@@ -16,10 +16,8 @@
   foreground.setAttribute('aria-hidden', 'true');
   panel.before(canvas);
   panel.after(foreground);
-  const wash = document.createElement('span');
-  wash.className = 'overview-lightwash';
-  wash.setAttribute('aria-hidden', 'true');
-  panel.prepend(wash);
+  const desktop = matchMedia('(min-width:701px)');
+  let aura;
 
   const colors = ['127,219,231', '176,149,237', '246,200,146'];
   const fog = colors.map(rgb => {
@@ -40,32 +38,41 @@
     }
     return tile;
   });
-  // The six rim pieces share edges with the irregular central face. At rest
-  // their texture coordinates are those of the single finished crystal.
-  const core = [[31,28],[59,22],[74,47],[64,70],[39,75],[24,55]];
-  const outside = [[[10,0],[74,0]],[[74,0],[100,0],[100,31]],
-    [[100,31],[100,100],[94,100]],[[94,100],[30,100]],
-    [[30,100],[0,100],[0,64]],[[0,64],[0,0],[10,0]]];
-  const launches = [[-26,-8],[23,-12],[34,6],[21,11],[-31,10],[-34,-5],[-23,17]];
-  const origins = [[44,14],[76,26],[84,60],[55,85],[22,72],[17,39],[48,48]];
-  const cuts = outside.map((edge,i) => [...edge,core[(i+1)%core.length],core[i]]);
-  cuts.push(core);
-  const dust = Array.from({length:64}, (_, i) => ({
-    position: (i * .618033989) % 1, spread: (i * .41421356) % 1,
-    phase: i * 1.37, size: .55 + (i % 5) * .2, color: i % 3,
-  }));
+  // The optical fracture plate and these eleven faces share one UV map.
+  // Rejoining them reveals the uninterrupted surface of the finished mineral.
+  const fragments = [
+    { origin:[32.94,17], cut:[[0,0],[46.14,0],[46.19,13.19],[44.85,27.17],[26.56,28.99],[8.29,16.12],[0,9.76]] },
+    { origin:[56.46,17.49], cut:[[46.14,0],[73.55,0],[65.13,25.66],[60.37,36.24],[59.41,36.2],[44.85,27.17],[46.19,13.19]] },
+    { origin:[75.43,26.27], cut:[[73.55,0],[100,0],[100,28.74],[76.27,36.9],[65.61,39.74],[60.37,36.24],[65.13,25.66]] },
+    { origin:[84.37,48.26], cut:[[100,28.74],[100,68.25],[80.74,61.07],[71.23,56.08],[65.61,39.74],[76.27,36.9]] },
+    { origin:[76.11,72.73], cut:[[100,68.25],[100,100],[82.89,100],[70.81,87.56],[59.03,73.16],[63.67,67.45],[71.23,56.08],[80.74,61.07]] },
+    { origin:[55.51,87.02], cut:[[82.89,100],[38.63,100],[43.37,87.04],[47.54,74.27],[59.03,73.16],[70.81,87.56]] },
+    { origin:[32.3,79.39], cut:[[38.63,100],[1.61,100],[14.34,83.47],[30.53,60.75],[35.51,61.69],[47.54,74.27],[43.37,87.04]] },
+    { origin:[15.22,64.86], cut:[[1.61,100],[0,100],[0,52.92],[7.27,54.11],[25.48,55.04],[30.53,60.75],[14.34,83.47]] },
+    { origin:[14.92,39.76], cut:[[0,52.92],[0,9.76],[8.29,16.12],[26.56,28.99],[26.29,44.58],[25.48,55.04],[7.27,54.11]] },
+    { origin:[38.82,42.24], cut:[[26.56,28.99],[44.85,27.17],[59.41,36.2],[45.7,51.44],[35.51,61.69],[30.53,60.75],[25.48,55.04],[26.29,44.58]] },
+    { origin:[55.15,57.13], cut:[[59.41,36.2],[60.37,36.24],[65.61,39.74],[71.23,56.08],[63.67,67.45],[59.03,73.16],[47.54,74.27],[35.51,61.69],[45.7,51.44]] }
+  ];
   const duration = 4000;
-  let width, height, box, textAreas = [], frame = 0, previous = 0, elapsed = 0;
+  const joins = [[44.85,27.17],[65.61,39.74],[71.23,56.08],[47.54,74.27],[25.48,55.04]];
+  let width, height, box, frame = 0, previous = 0, elapsed = 0;
   let inView = false, entered = false, complete = false;
-  let assembly = null;
-  let ready = false, material;
+  let formedAt = 0;
+  let assembly, material, fractureTexture, ready = false;
 
   function prepareMaterial() {
     if (material) return;
     material = new Image();
-    material.onload = () => { ready = true; sync(); };
+    const fracture = new Image();
+    const materialReady = new Promise(resolve => { material.onload = resolve; });
+    const fractureReady = new Promise(resolve => {
+      fracture.onload = () => { fractureTexture = fracture.src; resolve(); };
+      fracture.onerror = resolve;
+    });
+    Promise.all([materialReady,fractureReady]).then(() => { ready = true; sync(); });
     material.onerror = () => { entered = true; settle(); sync(); };
     material.src = document.getElementById('overview-material').href;
+    fracture.src = new URL('overview-fractures.webp',material.src).href;
   }
 
   function mountFacets() {
@@ -73,10 +80,19 @@
     assembly.className = 'overview-assembly';
     assembly.setAttribute('aria-hidden','true');
     assembly.style.setProperty('--mineral-texture',getComputedStyle(panel,'::before').backgroundImage);
-    for (const [index, cut] of cuts.entries()) {
+    if (fractureTexture) assembly.style.setProperty('--cut-texture',`url("${fractureTexture}")`);
+    for (const {cut,origin} of fragments) {
       const face = document.createElement('i');
-      face.style.setProperty('--fracture','polygon(' + cut.map(([x,y]) => x+'% '+y+'%').join(',') + ')');
-      face.style.transformOrigin = origins[index].map(value => value+'%').join(' ');
+      // Bound each composited piece tightly instead of uploading eleven full-screen layers.
+      const xs = cut.map(p => p[0]), ys = cut.map(p => p[1]);
+      const x = Math.min(...xs), y = Math.min(...ys);
+      const w = Math.max(...xs)-x, h = Math.max(...ys)-y;
+      const point = ([u,v]) => `${(u-x)*100/w}% ${(v-y)*100/h}%`;
+      Object.assign(face.style,{left:x+'%',top:y+'%',width:w+'%',height:h+'%',transformOrigin:point(origin)});
+      face.style.setProperty('--fracture','polygon('+cut.map(point).join(',')+')');
+      face.style.setProperty('--uv-size',`${10000/w}% ${10000/h}%`);
+      face.style.setProperty('--uv-position',`${100*x/(100-w)}% ${100*y/(100-h)}%`);
+      face.append(document.createElement('b'));
       assembly.append(face);
     }
     panel.prepend(assembly);
@@ -84,11 +100,15 @@
 
   function settle() {
     complete = true;
+    formedAt = elapsed;
     section.classList.remove('overview-gathering');
     assembly?.remove();
     assembly = null;
     panel.style.removeProperty('--formed');
     panel.style.removeProperty('--writing');
+    canvas.width = canvas.height = foreground.width = foreground.height = 1;
+    canvas.remove();
+    foreground.remove();
   }
 
   function measure() {
@@ -96,10 +116,8 @@
     width = area.width;
     height = area.height;
     box = { x:surface.x-area.x, y:surface.y-area.y, w:surface.width, h:surface.height };
-    textAreas = [...panel.querySelectorAll('.overview-intro, .overview-story')].map(el => {
-      const r = el.getBoundingClientRect();
-      return { left:r.left-area.x, right:r.right-area.x, top:r.top-area.y, bottom:r.bottom-area.y };
-    });
+    aura?.resize();
+    if (complete) return;
     const ratio = Math.min(devicePixelRatio || 1, 1.25, 2250 / Math.max(1,width));
     canvas.width = Math.max(1, Math.round(width * ratio));
     canvas.height = Math.max(1, Math.round(height * ratio));
@@ -118,105 +136,68 @@
     layer.restore();
   }
 
-  function journey(index, time) {
-    const start = (index % 3) * .035;
-    const t = clamp((time - start) / (.83 - start + (index % 2) * .036));
-    const eased = t*t*(3-2*t);
-    const theta = eased * 1.12;
-    const [dx,dy] = launches[index];
+  function journey(i, time) {
+    const [u,v] = fragments[i].origin;
+    const start = (i*7%11)*.008;
+    const t = clamp((time-start)/(.81 + (i*3%5)*.014-start));
+    const rest = 1-t*t*(3-2*t);
+    const angle = Math.atan2(v-50,u-50);
+    const close = i >= 9;
+    const turn = (.88+.13*Math.sin(i*1.62))*rest;
+    const rx = close ? 27 : Math.min(76,width/box.w*39);
+    const ry = close ? 19 : 38 + 4*Math.sin(i*1.7);
+    const dx = u-50, dy = v-50;
+    const alongX = (1-rest)*Math.hypot(dx,dy) + rest*rx;
+    const alongY = (1-rest)*Math.hypot(dx,dy) + rest*ry;
     return {
-      x:(dx*Math.cos(theta) - dy*Math.sin(theta)) * (1-eased),
-      y:(dx*Math.sin(theta) + dy*Math.cos(theta)) * (1-eased),
-      spin:((index%2 ? 23 : -19) + index) * (1-eased),
-      scale:.47 + .53*eased,
-      light:clamp((time-start*.5+.025)/.12),
+      x:alongX*Math.cos(angle-turn)-dx,
+      y:alongY*Math.sin(angle-turn)-dy,
+      roll:(i%2 ? -1 : 1)*(18+i*3)*rest,
+      yaw:(i%3 === 0 ? 1 : -1)*(33+i*1.9)*rest,
+      pitch:Math.cos(i*1.3)*39*rest,
+      scale:1-(.40+.026*(i%5))*rest,
+      visible:clamp((time-start*.4+.02)/.09),
+      cutLight:clamp((rest-.015)/.35),
     };
   }
 
   function assemble(progress) {
     const faces = assembly.children;
-    assembly.style.setProperty('--exposed-depth',Math.min(14,box.w*.016)*(1-clamp((progress-.50)/.34))+'px');
     for (let i=0; i<faces.length; i++) {
-      const face = journey(i,progress);
-      faces[i].style.transform = `translate(${face.x}%,${face.y}%) rotate(${face.spin}deg) scale(${face.scale})`;
-      faces[i].style.opacity = face.light;
-      // A physical wake follows each moving face on its own curved trajectory.
-      for (let k=1; k<=7; k++) {
-        const behind = k/8, past = journey(i,Math.max(0,progress-.15*behind));
-        const x = box.x + box.w*(origins[i][0]+past.x)/100;
-        const y = box.y + box.h*(origins[i][1]+past.y)/100;
-        const wake = Math.sin(Math.PI*Math.min(1,progress/.88))*(1-behind);
-        const curl = progress*7 + i + behind*4.8;
-        wisp(ctx,x+9*behind*Math.cos(curl),y+13*behind*Math.sin(curl),
-          box.w*(.10+.07*behind),box.h*(.018+.022*behind),curl*.37,i%3,wake*.7);
-        const radius = box.w*.028*behind;
-        const dustX = x + radius*Math.cos(curl*1.3+i);
-        const dustY = y + radius*Math.sin(curl*1.3+i);
-        ctx.fillStyle = `rgba(${colors[i%3]},${wake*.70})`;
-        ctx.fillRect(dustX,dustY,1.5+behind,1.5+behind);
+      const pose = journey(i,progress);
+      faces[i].style.transform = `translate(${box.w*pose.x/100}px,${box.h*pose.y/100}px) perspective(${box.w*1.8}px) rotateZ(${pose.roll}deg) rotateY(${pose.yaw}deg) rotateX(${pose.pitch}deg) scale(${pose.scale})`;
+      faces[i].style.opacity = pose.visible;
+      faces[i].style.setProperty('--cut-light',pose.cutLight);
+      const old = journey(i,Math.max(0,progress-.04));
+      const [u,v] = fragments[i].origin;
+      const x = box.x + box.w*(u+pose.x)/100, y = box.y + box.h*(v+pose.y)/100;
+      const dx=(old.x-pose.x)*box.w/100, dy=(old.y-pose.y)*box.h/100;
+      const wake = Math.sin(Math.PI*clamp(progress/.87))*Math.min(1,Math.hypot(dx,dy)/9);
+      if (wake < .01) continue;
+      const trailAngle=Math.atan2(dy,dx);
+      for(let j=1; j<=5; j++) {
+        const past=journey(i,Math.max(0,progress-j*.021)), f=j/6;
+        const sx=box.x+box.w*(u+past.x)/100, sy=box.y+box.h*(v+past.y)/100;
+        wisp(ctx,sx,sy,box.w*(.09+.04*f),box.h*(.014+.014*f),
+          trailAngle+Math.sin(i+f*4)*.08,i%3,wake*(1-f)*.60);
+      }
+      if (wake>.38) {
+        const flightAngle = trailAngle+.6*Math.sin(progress*5+i);
+        wisp(near,x+dx*.63,y+dy*.63,box.w*.040,2,flightAngle,i%3,wake*.27);
       }
     }
-    panel.style.setProperty('--writing',clamp((progress-.23)/.39));
-    panel.style.setProperty('--formed',clamp((progress-.83)/.10));
-    // As the joins close, brief caustics catch the actual fracture junctions.
-    for (const [i,point] of core.entries()) {
-      const intensity = Math.max(0,1-Math.abs(progress-(.85+i*.014))/.038);
-      if (!intensity) continue;
-      const x = box.x + point[0]*box.w/100, y = box.y + point[1]*box.h/100;
-      wisp(near,x,y,box.w*.09,6,-.72,i%3,intensity*.85);
+    panel.style.setProperty('--writing',clamp((progress-.35)/.35));
+    panel.style.setProperty('--formed',clamp((progress-.84)/.11));
+    // A few contact points catch the light in sequence as the final edges seal.
+    for (const [i,[u,v]] of joins.entries()) {
+      const peak = Math.sin(Math.PI*clamp((progress-.765-i*.023)/.091))**2;
+      if (peak < .01) continue;
+      const x=box.x+u*box.w/100, y=box.y+v*box.h/100;
+      wisp(near,x,y,box.w*(.065+.05*peak),5,-.54+i*.24,i%3,peak*.9);
     }
   }
 
-  const tau = Math.PI * 2;
   const clamp = n => Math.min(1,Math.max(0,n));
-  function clearance(x,y,reachX,reachY) {
-    let fade = 1;
-    for (const area of textAreas) {
-      const dx = Math.max(0,area.left-x,x-area.right)/reachX;
-      const dy = Math.max(0,area.top-y,y-area.bottom)/reachY;
-      fade = Math.min(fade,clamp((Math.hypot(dx,dy)-.65)/.75));
-    }
-    return fade;
-  }
-  function orbit(a, band, t) {
-    const c = Math.cos(a), s = Math.sin(a);
-    const bend = Math.sin(a*3 + t*.16 + band) * .037;
-    const x = (.427 + bend + band*.012) * c;
-    const y = (.356 + bend - band*.012) * s - c*.14 + .044*Math.sin(2*a - t*.13);
-    return { x:box.x+(x+.5)*box.w, y:box.y+(y+.5)*box.h, depth:Math.sin(a+.35) };
-  }
-  function atmosphere(t, gain) {
-    for (let band=0; band<3; band++) {
-      const start = t*(.058+band*.009) + band*2.13 + 2.4;
-      for (let i=0; i<19; i++) {
-        const u = (i+.5)/19;
-        const a = start + (u-.5)*(1.62+band*.21);
-        const point = orbit(a,band,t), next = orbit(a+.025,band,t);
-        const tangent = Math.atan2(next.y-point.y,next.x-point.x);
-        const envelope = Math.sin(Math.PI*u)**1.6;
-        const curl = Math.sin(u*10.4+t*.32+band);
-        const thickness = 13 + (.5+.5*curl) * Math.min(45,box.h*.11);
-        const opacity = envelope*(.24+.09*curl)*gain;
-        const front = clamp((point.depth+.22)/.44);
-        const w = Math.max(55,box.w*(.095+envelope*.055));
-        if (front<1) wisp(ctx,point.x,point.y,w,thickness,tangent+.07*curl,band,opacity*(1-front));
-        // A soft clearance follows the actual copy columns even when text reflows.
-        const fade = clearance(point.x,point.y,w*.52,thickness*.9+w*Math.abs(Math.sin(tangent))*.45);
-        // The far pass also leaves a faint transmitted glow on the glass face.
-        if (fade>0) wisp(near,point.x,point.y,w,thickness,tangent+.07*curl,band,opacity*(.14+.86*front)*fade);
-      }
-    }
-    for (const d of dust) {
-      const a = d.position*tau + t*(.052+d.color*.009);
-      const point = orbit(a,d.color,t);
-      const x = point.x + Math.sin(a*3+d.phase)*d.spread*24;
-      const y = point.y + Math.cos(a*4+d.phase)*d.spread*32;
-      const alpha = (.19+.17*Math.sin(t*.47+d.phase)) * gain * clearance(x,y,32,24);
-      const layer = point.depth>0 ? near : ctx;
-      layer.fillStyle = `rgba(${colors[d.color]},${alpha})`;
-      layer.fillRect(x,y,d.size,d.size);
-    }
-  }
 
   function draw(now) {
     frame = requestAnimationFrame(draw);
@@ -224,16 +205,33 @@
     if (previous && now - previous < interval-1) return;
     elapsed += previous ? now-previous : 0;
     previous = now;
-    ctx.clearRect(0,0,width,height);
-    near.clearRect(0,0,width,height);
-    const p = Math.min(1, elapsed/duration);
+    if (!complete) {
+      ctx.clearRect(0,0,width,height);
+      near.clearRect(0,0,width,height);
+    }
+    const p = complete ? 1 : Math.min(1, elapsed/duration);
     if (!complete && p < 1) assemble(p);
     else if (!complete) settle();
-    atmosphere(elapsed/1000, Math.min(1,p*1.4));
+    const angle = complete ? (elapsed - formedAt) / 120000 * 2 * Math.PI : 0;
+    if (complete) panel.style.setProperty('--crystal-angle', angle + 'rad');
+    aura?.draw(elapsed/1000, p, angle);
   }
 
   function sync() {
     if (motion.matches) prepareMaterial();
+    if (desktop.matches && inView && !aura) {
+      aura = window.createOverviewAtmosphere?.(scene, panel);
+      aura?.resize();
+    }
+    if (desktop.matches && !motion.matches && inView) {
+      entered = true;
+      if (!complete) settle();
+      panel.style.removeProperty('--crystal-angle');
+      aura?.draw(0, 1);
+    } else if (!desktop.matches && aura) {
+      aura.destroy();
+      aura = null;
+    }
     const active = motion.matches && ready && inView && !document.hidden;
     section.classList.toggle('overview-motion-active', active);
     section.classList.toggle('overview-awaiting', motion.matches && !entered && !active);
@@ -251,7 +249,11 @@
     if (!frame) { measure(); previous = performance.now(); frame = requestAnimationFrame(draw); }
   }
 
-  const resize = new ResizeObserver(() => { if (motion.matches && inView) measure(); });
+  const resize = new ResizeObserver(() => {
+    if (!desktop.matches || !inView) return;
+    measure();
+    if (!motion.matches) aura?.draw(0, 1);
+  });
   resize.observe(section);
   resize.observe(panel);
   new IntersectionObserver(([entry]) => {
@@ -263,6 +265,7 @@
   // at zero visible pixels. Cross a positive threshold to stop both canvases.
   }, {threshold:[0,.0001,...Array.from({length:25}, (_, i) => (i+1)/25)]}).observe(section);
   motion.addEventListener('change', sync);
+  desktop.addEventListener('change', sync);
   document.addEventListener('visibilitychange', sync);
   sync();
 })();

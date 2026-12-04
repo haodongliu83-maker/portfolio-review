@@ -1,4 +1,4 @@
-.overview-atmosphere, .overview-lightwash, .overview-assembly { display:none; }
+.overview-atmosphere, .overview-assembly { display:none; }
 
 @media (min-width:701px) and (prefers-reduced-motion:no-preference) {
   #overview .overview-atmosphere {
@@ -12,36 +12,8 @@
   }
   #overview .overview-copy { position:relative; z-index:1; }
   #overview .overview-atmosphere--near { z-index:2; }
-  #overview .overview-lightwash {
-    display:block;
-    position:absolute;
-    inset:0;
-    z-index:-1;
-    overflow:hidden;
-    pointer-events:none;
-    mix-blend-mode:screen;
-    mask:url("assets/overview-round.webp") center / contain no-repeat;
-  }
-  .overview-lightwash::before, .overview-lightwash::after {
-    content:"";
-    position:absolute;
-    inset:-8% -15%;
-    background:radial-gradient(ellipse 21% 8% at 24% 22%,#8cdefc48,transparent 87%),
-      radial-gradient(ellipse 17% 13% at 70% 77%,#e7b7ee30,transparent 90%);
-    animation:overview-far-reflection 12s ease-in-out infinite alternate both;
-    animation-play-state:paused;
-  }
-  .overview-lightwash::after {
-    background:radial-gradient(ellipse 11% 6% at 78% 23%,#f7d29b55,transparent 90%),
-      radial-gradient(ellipse 22% 11% at 29% 79%,#ac8ddd3a,transparent 90%);
-    animation:overview-near-reflection 9.3s ease-in-out -4s infinite alternate both;
-    animation-play-state:paused;
-  }
-  .overview-motion-active .overview-lightwash::before,
-  .overview-motion-active .overview-lightwash::after { animation-play-state:running; }
   .overview-awaiting .overview-copy::before,
   .overview-awaiting .overview-copy::after,
-  .overview-awaiting .overview-lightwash,
   .overview-awaiting .overview-intro,
   .overview-awaiting .overview-story { opacity:0; }
 
@@ -52,35 +24,42 @@
     inset:var(--mineral-inset);
     pointer-events:none;
   }
+  .overview-assembly { opacity:calc(1 - var(--formed,0)); }
   .overview-assembly i {
     position:absolute;
-    inset:0;
     opacity:0;
+    pointer-events:none;
     will-change:transform,opacity;
   }
-  .overview-assembly i::before, .overview-assembly i::after {
+  .overview-assembly i::before, .overview-assembly i::after, .overview-assembly i b {
     content:"";
     position:absolute;
     inset:0;
     clip-path:var(--fracture);
+    background-image:var(--cut-texture,var(--mineral-texture));
+    background-size:var(--uv-size);
+    background-position:var(--uv-position);
+    background-repeat:no-repeat;
   }
   .overview-assembly i::before {
-    background:linear-gradient(132deg,#274357 12%,#c4d6f5 25%,#56517b 38%,#31465c 52%,#d6b7bf 70%,#4a405e 86%);
-    mask:var(--mineral-texture) center / contain no-repeat;
-    transform:translate(calc(var(--exposed-depth) * -.52),var(--exposed-depth));
+    opacity:calc(var(--cut-light) * .52);
+    transform:translate(-2px,4px);
+    filter:brightness(.52) saturate(.8);
   }
-  .overview-assembly i::after { background:var(--mineral-texture) center / contain no-repeat; }
+  .overview-assembly i::after {
+    background-image:var(--mineral-texture);
+    opacity:calc(1 - var(--cut-light));
+    mask-image:var(--crystal-transmission,none);
+    mask-position:var(--uv-position);
+    mask-size:var(--uv-size);
+    mask-repeat:no-repeat;
+  }
+  .overview-assembly i b {
+    z-index:1;
+    opacity:var(--cut-light);
+  }
   .overview-gathering .overview-copy::before,
-  .overview-gathering .overview-copy::after,
-  .overview-gathering .overview-lightwash { opacity:var(--formed,0); }
+  .overview-gathering .overview-copy::after { opacity:var(--formed,0); }
   .overview-gathering .overview-intro,
   .overview-gathering .overview-story { opacity:var(--writing,0); }
-  @keyframes overview-far-reflection {
-    from { transform:translate(-7%,.5%); opacity:.42; }
-    to { transform:translate(8%,-.65%); opacity:.85; }
-  }
-  @keyframes overview-near-reflection {
-    from { transform:translate(6%,-.5%); opacity:.82; }
-    to { transform:translate(-5%,.65%); opacity:.38; }
-  }
 }

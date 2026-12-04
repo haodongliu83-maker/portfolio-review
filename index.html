@@ -13,14 +13,15 @@
   <link rel="stylesheet" href="greeting.css?v=4">
   <link rel="stylesheet" href="hero-shards.css?v=23">
   <link rel="stylesheet" href="magic-cursor.css?v=21">
-  <link rel="stylesheet" href="introduction.css?v=25">
-  <link rel="stylesheet" href="overview-motion.css?v=25">
-  <link rel="stylesheet" href="section-scroll.css?v=25">
+  <link rel="stylesheet" href="introduction.css?v=26">
+  <link rel="stylesheet" href="overview-motion.css?v=26">
+  <link rel="stylesheet" href="overview-atmosphere.css?v=26" media="(min-width:701px)">
+  <link rel="stylesheet" href="section-scroll.css?v=26">
   <script defer src="soundtrack.js?v=14"></script>
   <script defer src="app.js?v=22"></script>
   <script defer src="refraction.js?v=22"></script>
-  <script defer src="overview-motion.js?v=25.1"></script>
-  <script defer src="section-handoff.js?v=25"></script>
+  <script defer src="overview-atmosphere.js?v=26"></script>
+  <script defer src="overview-motion.js?v=26"></script>
   <script defer src="splinter-light.js?v=19"></script>
   <script defer src="crystal-light.js?v=19"></script>
   <script defer src="hero-shards.js?v=22"></script>
@@ -132,23 +133,24 @@
     </div>
     <section id="overview" aria-labelledby="overview-label overview-title">
       <div class="overview-scene">
-      <div class="overview-projection" aria-hidden="true"><canvas id="overview-refraction"></canvas></div>
-      <div class="overview-copy">
-        <div class="overview-intro">
-          <picture class="overview-portrait">
-            <source media="(min-width:701px)" srcset="assets/overview-portrait.webp">
-            <img width="760" height="950" alt="刘浩东的个人肖像" decoding="async" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
-          </picture>
-          <p id="overview-label">自我概述</p>
-          <h2 id="overview-title">刘浩东</h2>
-          <p class="overview-role">商业视觉与数字创意设计师</p>
-          <p class="overview-experience"><span><strong>6</strong>年视觉积累</span> · <span><strong>3</strong>年工作经验</span></p>
+        <div class="overview-projection" aria-hidden="true"><canvas id="overview-refraction"></canvas></div>
+        <div class="overview-copy">
+          <div class="overview-content">
+            <div class="overview-intro">
+              <picture class="overview-portrait">
+                <source media="(min-width:701px)" srcset="assets/overview-portrait.webp">
+                <img width="760" height="950" alt="刘浩东的个人肖像" decoding="async" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+              </picture>
+              <p id="overview-label">自我概述</p>
+              <h2 id="overview-title">刘浩东</h2>
+              <p class="overview-role">商业视觉与数字创意设计师</p>
+              <p class="overview-experience"><span><strong>6</strong>年视觉积累</span> · <span><strong>3</strong>年工作经验</span></p>
+            </div>
+            <div class="overview-story">
+              <p>我从2020年开始接触商业产品视觉。从早期的3D建模与产品渲染，到跨境电商视觉，再到品牌视觉与多平台电商设计，我始终在探索如何让设计更好地表达产品价值。</p>
+            </div>
+          </div>
         </div>
-        <div class="overview-story">
-          <p>我从2020年开始接触商业产品视觉。从早期的3D建模与产品渲染，到跨境电商视觉，再到品牌视觉与多平台电商设计，我始终在探索如何让设计更好地表达产品价值。</p>
-          <p>我始终认为，好的设计不只是让画面变得漂亮，更重要的是理解产品本身，找到值得表达的细节，再通过视觉语言将它准确、有质感地呈现出来。从创意构想到视觉呈现，从细节打磨到最终落地，我希望每一份作品都不只是完成一项设计任务，而是真正经得起审视、能够传递价值的视觉表达。</p>
-        </div>
-      </div>
       </div>
     </section>
     <section id="work" aria-labelledby="work-title">
