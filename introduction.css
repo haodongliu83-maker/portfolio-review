@@ -114,7 +114,7 @@
   .overview-content {
     position:relative;
     z-index:1;
-    width:68%;
+    width:73%;
     display:grid;
     justify-items:center;
     text-align:center;
@@ -125,8 +125,10 @@
     content:"";
     position:absolute;
     z-index:-1;
-    inset:-18% -12%;
-    background:radial-gradient(ellipse closest-side,#080d19a8 28%,#080e1975 70%,transparent);
+    inset:-17% -7%;
+    background:linear-gradient(to bottom,transparent 0%,rgb(6 10 21 / .35) 16%,
+      rgb(6 10 21 / .70) 32%,rgb(6 10 21 / .70) 68%,rgb(6 10 21 / .35) 84%,transparent);
+    mask-image:radial-gradient(ellipse 68% 68% at center,#000 45%,rgb(0 0 0 / .82) 68%,transparent 93%);
     pointer-events:none;
   }
   #overview-label {
@@ -134,7 +136,7 @@
     align-items:center;
     gap:.75em;
     margin:0 0 .7em;
-    font-size:clamp(.8rem,calc(var(--mineral-size) * .017),1.12rem);
+    font-size:clamp(.9rem,calc(var(--mineral-size) * .02),1.3rem);
     letter-spacing:.16em;
     color:#cfdae8;
   }
@@ -147,14 +149,14 @@
   #overview-title {
     margin:0 0 .2em;
     color:#fbfaf7;
-    font-size:clamp(3.75rem,calc(var(--mineral-size) * .105),7.7rem);
+    font-size:clamp(4.3rem,calc(var(--mineral-size) * .123),8.9rem);
     font-weight:700;
     letter-spacing:-.03em;
     line-height:1.04;
   }
   .overview-role {
     margin:0;
-    font-size:clamp(1.07rem,calc(var(--mineral-size) * .026),1.68rem);
+    font-size:clamp(1.25rem,calc(var(--mineral-size) * .0305),2rem);
     font-weight:700;
     color:#eef1f5;
     letter-spacing:.022em;
@@ -163,9 +165,9 @@
   .overview-experience {
     display:flex;
     align-items:baseline;
-    margin:.7em 0 1.5em;
+    margin:.7em 0 1.25em;
     color:#d4dce7;
-    font-size:clamp(.85rem,calc(var(--mineral-size) * .017),1.16rem);
+    font-size:clamp(.96rem,calc(var(--mineral-size) * .020),1.38rem);
     font-weight:700;
     line-height:1.4;
   }
@@ -178,9 +180,9 @@
   .overview-experience strong { margin-right:.14em; font-size:1.38em; font-weight:700; color:#f7f6f3; }
   .overview-story {
     margin:0;
-    max-width:25em;
-    font-size:clamp(1rem,calc(var(--mineral-size) * .023),1.48rem);
-    line-height:1.7;
+    max-width:24em;
+    font-size:clamp(1.12rem,calc(var(--mineral-size) * .027),1.78rem);
+    line-height:1.65;
     color:#e8ecf2;
     text-wrap:balance;
   }

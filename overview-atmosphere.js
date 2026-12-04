@@ -15,6 +15,7 @@
     uniform vec4 gemBox;
     uniform vec2 sceneSize;
     uniform float clock, progress, gemAngle;
+    uniform vec2 formation; // physical radius, then the transition to orbit
 
     float noiseSeed(vec2 p) {
       vec3 x=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
@@ -34,7 +35,14 @@
       // Backtrace in screen space: earlier fluid was farther out and
       // counterclockwise of the pixel it is passing through now.
       vec2 origin=gemBox.xy+.5*gemBox.zw;
-      vec2 pos=rotatePoint(field,-phase*mix(.15,.24,closeup));
+      float radial=length(field)/max(1.,.5*gemBox.z*sceneSize.x);
+      float feed=(1.-formation.y)*exp(-radial*radial*.94);
+      // Optical backtracking: incoming mist seen close to the axis came from a
+      // larger radius and from behind it. Curl and travel tail off at the walls,
+      // making a funnel instead of scaling an already-formed circular veil.
+      vec2 dir=field/max(length(field),3.);
+      vec2 source=field+dir*(.54+.23*phase)*gemBox.z*sceneSize.x*feed;
+      vec2 pos=rotatePoint(source,-phase*mix(.15,.24,closeup)-feed*(.41+.45*phase));
       return origin+pos*(1.+phase*.11-.065*(1.-arrive))/sceneSize;
     }
     float grains(vec2 position, float t) {
@@ -60,13 +68,14 @@
       vec3 silk=mix(smoke(p),smoke(q),blend);
       vec3 scattered=mix(smoke(p+vec2(.004,.012)),smoke(q+vec2(.004,.012)),blend);
 
-      vec2 crystalUV=(uv-gemBox.xy)/gemBox.zw;
-      vec2 centeredGem=(crystalUV-.5)*2.;
+      vec2 screenGem=((uv-gemBox.xy)/gemBox.zw-.5)*2.;
+      float fieldRadius=length(screenGem);
+      vec2 centeredGem=screenGem/max(.012,formation.x);
       float radius=length(centeredGem);
       vec2 texUV=.5+.5*rotatePoint(centeredGem,-gemAngle);
       float within=step(0.,texUV.x)*step(0.,texUV.y)*step(texUV.x,1.)*step(texUV.y,1.);
       vec4 surface=texture2D(mineral,clamp(texUV,0.,1.));
-      float gemCoverage=surface.a*within;
+      float gemCoverage=surface.a*within*smoothstep(.004,.034,formation.x);
       float readable=smoothstep(.63,.87,radius);
       // Backlight gives the incoming ribbons depth. The polished face
       // occludes the broad veil as soon as it reaches the cut edge.
@@ -76,14 +85,14 @@
       // the adjacent plume together. Sample the actual rotating mineral so
       // the highlight follows its irregular bevels instead of drawing a ring.
       float crest=1.50+t*.23;
-      vec2 direction=centeredGem/max(radius,.001);
+      vec2 direction=screenGem/max(fieldRadius,.001);
       vec2 key=vec2(cos(crest),sin(crest));
       float contact=pow(max(0.,dot(direction,key)),15.);
       vec2 trailingKey=vec2(cos(crest+.27),sin(crest+.27));
       float trailing=pow(max(0.,dot(direction,trailingKey)),9.);
       float coolContact=pow(max(0.,dot(direction,-key)),20.);
       float breathing=mix(farBreath,nearBreath,closeup);
-      float wave=.5+.5*sin(radius*12.-3.*atan(centeredGem.y,centeredGem.x+.00001)+t*.72);
+      float wave=.5+.5*sin(fieldRadius*12.-3.*atan(screenGem.y,screenGem.x+.00001)+t*.72);
       vec3 volume=silk*(.76+.48*breathing+.19*wave+.33*contact)+scattered*.14;
       volume*=occlusion*mix(.88,1.0,readable);
       float body=dot(silk,vec3(.24,.52,.24));
@@ -95,9 +104,18 @@
       float polish=dot(surface.rgb,vec3(.27,.50,.23));
       vec3 warmth=vec3(1.,.72,.43)*(contact*(.20+.83*nearBreath)+trailing*.14);
       vec3 cool=vec3(.43,.88,.92)*coolContact*(.12+.53*farBreath);
-      float lock=smoothstep(.74,.98,progress);
+      float lock=smoothstep(.08,.86,formation.x);
       vec3 glint=(warmth+cool)*bevel*(.025+.71*polish*polish)*lock;
-      gl_FragColor=vec4((volume*mix(.23,.57,arrive)+glint),1.);
+      // Scattered light compresses where the inflow meets, before the crystal
+      // is large enough to have a reflective edge. This spot never becomes a disc.
+      float gather=smoothstep(.015,.17,progress)*(1.-smoothstep(.035,.45,formation.x));
+      float dist=length(field*vec2(.87,1.25));
+      float scale=max(8.,min(17.,gemBox.z*sceneSize.x*.017));
+      float nucleus=.36*exp(-dist*dist/(scale*scale))+
+                    .085*exp(-dist*dist/(scale*scale*9.));
+      vec3 seed=vec3(1.,.84,.66)*gather*nucleus;
+      float suction=(1.-formation.y)*(.20+.32*exp(-fieldRadius*fieldRadius*2.));
+      gl_FragColor=vec4(volume*(mix(.23,.57,arrive)+suction)+glint+seed,1.);
     }`;
 
   function compile(gl, type, source) {
@@ -171,10 +189,14 @@
     layer.setAttribute('aria-hidden','true');
     const canvas=document.createElement('canvas');
     const contour=createContour();
-    let inflow, radiance;
+    let inflow, radiance, flatCanvas, flat, flatArt, flatLoading;
     let gl, program, buffer, locations;
     let textures=[], loaded, mounted=false, disposed=false, ready=false;
-    let width=0, height=0, bounds=[0,0,1,1], last=[0,1,0];
+    let width=0, height=0, bounds=[0,0,1,1], last=[0,1,0,1,1];
+    const smooth=(a,b,x)=>{
+      const u=Math.max(0,Math.min(1,(x-a)/(b-a)));
+      return u*u*(3-2*u);
+    };
 
     function resize() {
       const frame=scene.getBoundingClientRect(), stone=gem.getBoundingClientRect();
@@ -189,29 +211,32 @@
         canvas.width=w; canvas.height=h;
       }
       if(gl) gl.viewport(0,0,w,h);
+      if(flat) {
+        const factor=Math.min(.8,960/width);
+        flatCanvas.width=Math.max(1,Math.round(width*factor));
+        flatCanvas.height=Math.max(1,Math.round(height*factor));
+        flat.setTransform(flatCanvas.width/width,0,0,flatCanvas.height/height,0,0);
+      }
       inflow?.resize();
       radiance?.resize();
     }
 
     function paint() {
       if(disposed || !width || !height || document.hidden) return;
-      const [t, progress, angle]=last;
-      inflow?.draw(t,progress,angle);
-      radiance?.draw(t,progress,angle,inflow?.ports ?? []);
+      const [t, progress, angle, growth, orbit]=last;
+      inflow?.draw(t,progress,angle,growth,orbit);
+      const polish=.70+.30*smooth(.035,.83,growth);
+      radiance?.draw(t,polish,angle,inflow?.ports ?? []);
       if(!ready) {
-        if(layer.classList.contains('overview-smoke-field--still')) {
-          const breath=.5+.5*Math.sin(last[0]*.66);
-          layer.style.opacity=(.39+.18*breath)*(.35+.65*last[1]);
-          layer.style.backgroundSize=(103+2*breath)+'% '+(102+4*breath)+'%';
-          layer.style.backgroundPosition=(50+10*Math.sin(last[0]*.29))+'% center';
-        }
+        if(flat) paintFlat(t,progress,growth,orbit);
         return;
       }
       gl.uniform2f(locations.sceneSize,width,height);
       gl.uniform4fv(locations.gemBox,bounds);
-      gl.uniform1f(locations.clock,last[0]);
-      gl.uniform1f(locations.progress,last[1]);
-      gl.uniform1f(locations.gemAngle,last[2]);
+      gl.uniform1f(locations.clock,t);
+      gl.uniform1f(locations.progress,progress);
+      gl.uniform1f(locations.gemAngle,angle);
+      gl.uniform2f(locations.formation,growth,orbit);
       gl.drawArrays(gl.TRIANGLES,0,3);
     }
 
@@ -232,22 +257,76 @@
         const pos=gl.getAttribLocation(program,'position');
         gl.enableVertexAttribArray(pos); gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0);
         locations={};
-        for(const key of ['gemBox','sceneSize','clock','progress','gemAngle']) locations[key]=gl.getUniformLocation(program,key);
+        for(const key of ['gemBox','sceneSize','clock','progress','gemAngle','formation']) locations[key]=gl.getUniformLocation(program,key);
         for(const [i,name] of ['veil','mineral'].entries()) {
           textures.push(textureFrom(gl,loaded[i],i));
           gl.uniform1i(gl.getUniformLocation(program,name),i);
         }
         ready=true; canvas.hidden=false;
         layer.classList.remove('overview-smoke-field--still');
-        layer.style.removeProperty('opacity');
+        flatCanvas?.remove();
+        flatCanvas=flat=null;
         resize(); paint();
       } catch { fallback(); }
+    }
+
+    function paintFlat(t,progress,growth,orbit) {
+      const cx=width*(bounds[0]+bounds[2]*.5),cy=height*(bounds[1]+bounds[3]*.5);
+      const radius=Math.max(1,width*bounds[2]*.5*growth);
+      const breath=.5+.5*Math.sin(t*.66);
+      const intake=1-orbit;
+      flat.clearRect(0,0,width,height);
+      if(flatArt) {
+        flat.globalCompositeOperation='screen';
+        const w=width*(1.03+.02*breath),h=height*(1.02+.04*breath);
+        const shift=w*.405*intake, x=(width-w)*(.5+.1*Math.sin(t*.29)), y=(height-h)*.5;
+        const transmission=(.42+.19*breath)*(.63+.37*progress);
+        flat.globalAlpha=transmission*(1-.37*intake);
+        flat.drawImage(flatArt,x+shift,y,w,h);
+        if(intake>.001) {
+          flat.globalAlpha=transmission*.68*intake;
+          flat.drawImage(flatArt,x-shift,y,w,h);
+        }
+        flat.globalAlpha=1;flat.globalCompositeOperation='destination-out';
+        const shadow=flat.createRadialGradient(cx,cy,radius*.66,cx,cy,radius);
+        shadow.addColorStop(0,'#000');shadow.addColorStop(1,'transparent');flat.fillStyle=shadow;
+        flat.fillRect(cx-radius,cy-radius,2*radius,2*radius);
+      }
+      const seed=smooth(.015,.17,progress)*(1-smooth(.035,.45,growth));
+      flat.globalCompositeOperation='screen';
+      if(seed>.001) {
+        const r=Math.min(46,width*bounds[2]*.05),light=flat.createRadialGradient(cx,cy,0,cx,cy,r);
+        light.addColorStop(0,`rgba(255,224,185,${seed*.64})`);
+        light.addColorStop(.32,`rgba(231,185,151,${seed*.19})`);light.addColorStop(1,'transparent');
+        flat.fillStyle=light;flat.fillRect(cx-r,cy-r,2*r,2*r);
+      }
     }
 
     function fallback() {
       if(disposed) return;
       ready=false; canvas.hidden=true;
-      layer.classList.add('overview-smoke-field--still');
+      if(!flatCanvas) {
+        flatCanvas=document.createElement('canvas');
+        flat=flatCanvas.getContext('2d');
+        if(!flat) { layer.classList.add('overview-smoke-field--still'); return; }
+        layer.append(flatCanvas);resize();
+      }
+      if(!flatLoading) flatLoading=(loaded ? Promise.resolve(loaded[0]) : imageFrom('assets/overview-veil.webp')).then(image=>{
+        if(disposed) return;
+        // Feather the actual image boundary once so the two approaching plumes
+        // combine optically, without the rectangular edge of a translated tile.
+        flatArt=document.createElement('canvas');
+        const w=flatArt.width=Math.min(960,image.width),h=flatArt.height=Math.round(w*image.height/image.width);
+        const pen=flatArt.getContext('2d');
+        pen.drawImage(image,0,0,w,h);pen.globalCompositeOperation='destination-in';
+        for(const edge of [pen.createLinearGradient(0,0,w,0),pen.createLinearGradient(0,0,0,h)]) {
+          edge.addColorStop(0,'transparent');edge.addColorStop(.085,'#000');
+          edge.addColorStop(.915,'#000');edge.addColorStop(1,'transparent');
+          pen.fillStyle=edge;pen.fillRect(0,0,w,h);
+        }
+        paint();
+      }).catch(()=>{});
+      paint();
     }
     function lost(event) {
       event.preventDefault();
@@ -279,8 +358,8 @@
 
     return {
       resize,
-      draw(seconds,progress,angleRadians=0) {
-        last=[seconds,progress,angleRadians];
+      draw(seconds,progress,angleRadians=0,growth=1,orbit=1) {
+        last=[seconds,progress,angleRadians,growth,orbit];
         if(disposed || !desktop.matches) return;
         if(!mounted) mount();
         if(!width) resize();

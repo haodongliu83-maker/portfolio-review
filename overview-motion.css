@@ -1,63 +1,20 @@
-.overview-atmosphere, .overview-assembly { display:none; }
-
 @media (min-width:701px) and (prefers-reduced-motion:no-preference) {
-  #overview .overview-atmosphere {
-    display:block;
-    position:absolute;
-    inset:0;
-    width:100%;
-    height:100%;
-    pointer-events:none;
-    z-index:0;
-  }
-  #overview .overview-copy { position:relative; z-index:1; }
-  #overview .overview-atmosphere--near { z-index:2; }
+  #overview .overview-copy { z-index:1; }
+
   .overview-awaiting .overview-copy::before,
   .overview-awaiting .overview-copy::after,
+  .overview-awaiting .overview-radiance,
   .overview-awaiting .overview-content { opacity:0; }
 
-  .overview-gathering .overview-assembly {
-    display:block;
-    position:absolute;
-    z-index:-2;
-    inset:var(--mineral-inset);
-    pointer-events:none;
+  /* Keep the layout box fixed for the smoke and its contour lookup. Only
+     the visible mineral surfaces grow out of the gathering point. */
+  .overview-entering .overview-copy::before,
+  .overview-entering .overview-copy::after,
+  .overview-entering .overview-core,
+  .overview-entering .overview-radiance { scale:var(--overview-growth,0); }
+
+  .overview-entering .overview-content {
+    opacity:var(--overview-writing,0);
+    scale:calc(.94 + .06 * var(--overview-writing,0));
   }
-  .overview-assembly { opacity:calc(1 - var(--formed,0)); }
-  .overview-assembly i {
-    position:absolute;
-    opacity:0;
-    pointer-events:none;
-    will-change:transform,opacity;
-  }
-  .overview-assembly i::before, .overview-assembly i::after, .overview-assembly i b {
-    content:"";
-    position:absolute;
-    inset:0;
-    clip-path:var(--fracture);
-    background-image:var(--cut-texture,var(--mineral-texture));
-    background-size:var(--uv-size);
-    background-position:var(--uv-position);
-    background-repeat:no-repeat;
-  }
-  .overview-assembly i::before {
-    opacity:calc(var(--cut-light) * .52);
-    transform:translate(-2px,4px);
-    filter:brightness(.52) saturate(.8);
-  }
-  .overview-assembly i::after {
-    background-image:var(--mineral-texture);
-    opacity:calc(1 - var(--cut-light));
-    mask-image:var(--crystal-transmission,none);
-    mask-position:var(--uv-position);
-    mask-size:var(--uv-size);
-    mask-repeat:no-repeat;
-  }
-  .overview-assembly i b {
-    z-index:1;
-    opacity:var(--cut-light);
-  }
-  .overview-gathering .overview-copy::before,
-  .overview-gathering .overview-copy::after { opacity:var(--formed,0); }
-  .overview-gathering .overview-content { opacity:var(--writing,0); }
 }
