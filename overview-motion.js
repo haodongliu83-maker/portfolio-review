@@ -1,7 +1,8 @@
 (() => {
   const section = document.getElementById('overview');
+  const scene = section?.querySelector('.overview-scene');
   const panel = section?.querySelector('.overview-copy');
-  if (!panel || !window.IntersectionObserver || !window.ResizeObserver) return;
+  if (!scene || !panel || !window.IntersectionObserver || !window.ResizeObserver) return;
 
   const motion = matchMedia('(min-width:701px) and (prefers-reduced-motion:no-preference)');
   const canvas = document.createElement('canvas');
@@ -39,28 +40,45 @@
     }
     return tile;
   });
-  // Each shard starts inside the viewport and lands on a different broad facet.
-  const flights = [
-    { art:3,  color:0, startX:.06, startY:.16, turn:-1.12, dockX:.33, dockY:.27, size:.096 },
-    { art:11, color:2, startX:.94, startY:.18, turn:1.06, dockX:.70, dockY:.20, size:.077 },
-    { art:13, color:1, startX:.10, startY:.88, turn:.89, dockX:.29, dockY:.75, size:.067 },
-    { art:5,  color:0, startX:.94, startY:.77, turn:-1.04, dockX:.72, dockY:.79, size:.091 },
-  ];
+  // The six rim pieces share edges with the irregular central face. At rest
+  // their texture coordinates are those of the single finished crystal.
+  const core = [[31,28],[59,22],[74,47],[64,70],[39,75],[24,55]];
+  const outside = [[[10,0],[74,0]],[[74,0],[100,0],[100,31]],
+    [[100,31],[100,100],[94,100]],[[94,100],[30,100]],
+    [[30,100],[0,100],[0,64]],[[0,64],[0,0],[10,0]]];
+  const launches = [[-26,-8],[23,-12],[34,6],[21,11],[-31,10],[-34,-5],[-23,17]];
+  const origins = [[44,14],[76,26],[84,60],[55,85],[22,72],[17,39],[48,48]];
+  const cuts = outside.map((edge,i) => [...edge,core[(i+1)%core.length],core[i]]);
+  cuts.push(core);
   const dust = Array.from({length:64}, (_, i) => ({
     position: (i * .618033989) % 1, spread: (i * .41421356) % 1,
     phase: i * 1.37, size: .55 + (i % 5) * .2, color: i % 3,
   }));
-  const duration = 1600;
+  const duration = 4000;
   let width, height, box, textAreas = [], frame = 0, previous = 0, elapsed = 0;
   let inView = false, entered = false, complete = false;
   let assembly = null;
+  let ready = false, material;
+
+  function prepareMaterial() {
+    if (material) return;
+    material = new Image();
+    material.onload = () => { ready = true; sync(); };
+    material.onerror = () => { entered = true; settle(); sync(); };
+    material.src = document.getElementById('overview-material').href;
+  }
 
   function mountFacets() {
     assembly = document.createElement('span');
     assembly.className = 'overview-assembly';
     assembly.setAttribute('aria-hidden','true');
     assembly.style.setProperty('--mineral-texture',getComputedStyle(panel,'::before').backgroundImage);
-    for (let i=0; i<3; i++) assembly.append(document.createElement('i'));
+    for (const [index, cut] of cuts.entries()) {
+      const face = document.createElement('i');
+      face.style.setProperty('--fracture','polygon(' + cut.map(([x,y]) => x+'% '+y+'%').join(',') + ')');
+      face.style.transformOrigin = origins[index].map(value => value+'%').join(' ');
+      assembly.append(face);
+    }
     panel.prepend(assembly);
   }
 
@@ -69,10 +87,12 @@
     section.classList.remove('overview-gathering');
     assembly?.remove();
     assembly = null;
+    panel.style.removeProperty('--formed');
+    panel.style.removeProperty('--writing');
   }
 
   function measure() {
-    const area = section.getBoundingClientRect(), surface = panel.getBoundingClientRect();
+    const area = scene.getBoundingClientRect(), surface = panel.getBoundingClientRect();
     width = area.width;
     height = area.height;
     box = { x:surface.x-area.x, y:surface.y-area.y, w:surface.width, h:surface.height };
@@ -98,48 +118,53 @@
     layer.restore();
   }
 
-  function position(f, p) {
-    const radius = Math.pow(1-p, 1.55);
-    const dockX = box.x + f.dockX * box.w, dockY = box.y + f.dockY * box.h;
-    const dx = f.startX - dockX / width, dy = f.startY - dockY / height;
-    const reach = Math.hypot(dx,dy)*radius;
-    const theta = Math.atan2(dy,dx) + f.turn * (1-radius);
+  function journey(index, time) {
+    const start = (index % 3) * .035;
+    const t = clamp((time - start) / (.83 - start + (index % 2) * .036));
+    const eased = t*t*(3-2*t);
+    const theta = eased * 1.12;
+    const [dx,dy] = launches[index];
     return {
-      x:dockX + Math.cos(theta)*width*reach,
-      y:dockY + Math.sin(theta)*height*reach,
-      theta,
+      x:(dx*Math.cos(theta) - dy*Math.sin(theta)) * (1-eased),
+      y:(dx*Math.sin(theta) + dy*Math.cos(theta)) * (1-eased),
+      spin:((index%2 ? 23 : -19) + index) * (1-eased),
+      scale:.47 + .53*eased,
+      light:clamp((time-start*.5+.025)/.12),
     };
   }
 
   function assemble(progress) {
-    flights.forEach((f, i) => {
-      const p = Math.min(1, Math.max(0, (progress - i * .035) / .87));
-      if (p === 0 || p === 1) return;
-      const alpha = Math.min(1, p * 8, (1-p) * 5);
-      const head = position(f, p);
-      const length = Math.min(width, 1800) * f.size * (1-p*.83);
-      for (let j = 1; j <= 12; j++) {
-        const trail = j / 12, q = Math.max(0, p - trail * .23);
-        const past = position(f, q);
-        const spin = past.theta + q*11 + trail*8;
-        const spread = trail * (5 + length*.12);
-        const x = past.x + Math.sin(spin)*spread;
-        const y = past.y + Math.cos(spin)*spread;
-        wisp(ctx, x, y, length*.85+18, length*.24+6, past.theta+.24, f.color, alpha*(1-trail)*.30);
-        ctx.fillStyle = `rgba(${colors[f.color]},${alpha*(1-trail)*.77})`;
-        ctx.fillRect(x + Math.cos(j*9)*spread, y + Math.sin(j*4)*spread, 1.5, 1.5);
+    const faces = assembly.children;
+    assembly.style.setProperty('--exposed-depth',Math.min(14,box.w*.016)*(1-clamp((progress-.50)/.34))+'px');
+    for (let i=0; i<faces.length; i++) {
+      const face = journey(i,progress);
+      faces[i].style.transform = `translate(${face.x}%,${face.y}%) rotate(${face.spin}deg) scale(${face.scale})`;
+      faces[i].style.opacity = face.light;
+      // A physical wake follows each moving face on its own curved trajectory.
+      for (let k=1; k<=7; k++) {
+        const behind = k/8, past = journey(i,Math.max(0,progress-.15*behind));
+        const x = box.x + box.w*(origins[i][0]+past.x)/100;
+        const y = box.y + box.h*(origins[i][1]+past.y)/100;
+        const wake = Math.sin(Math.PI*Math.min(1,progress/.88))*(1-behind);
+        const curl = progress*7 + i + behind*4.8;
+        wisp(ctx,x+9*behind*Math.cos(curl),y+13*behind*Math.sin(curl),
+          box.w*(.10+.07*behind),box.h*(.018+.022*behind),curl*.37,i%3,wake*.7);
+        const radius = box.w*.028*behind;
+        const dustX = x + radius*Math.cos(curl*1.3+i);
+        const dustY = y + radius*Math.sin(curl*1.3+i);
+        ctx.fillStyle = `rgba(${colors[i%3]},${wake*.70})`;
+        ctx.fillRect(dustX,dustY,1.5+behind,1.5+behind);
       }
-      const image = f.image;
-      if (image?.complete && image.naturalWidth) {
-        ctx.save();
-        ctx.translate(head.x, head.y);
-        ctx.rotate(head.theta + Math.PI*.48 + p*.98);
-        ctx.globalAlpha = alpha*.93;
-        const w = length * image.naturalWidth / image.naturalHeight;
-        ctx.drawImage(image, -w/2, -length/2, w, length);
-        ctx.restore();
-      }
-    });
+    }
+    panel.style.setProperty('--writing',clamp((progress-.23)/.39));
+    panel.style.setProperty('--formed',clamp((progress-.83)/.10));
+    // As the joins close, brief caustics catch the actual fracture junctions.
+    for (const [i,point] of core.entries()) {
+      const intensity = Math.max(0,1-Math.abs(progress-(.85+i*.014))/.038);
+      if (!intensity) continue;
+      const x = box.x + point[0]*box.w/100, y = box.y + point[1]*box.h/100;
+      wisp(near,x,y,box.w*.09,6,-.72,i%3,intensity*.85);
+    }
   }
 
   const tau = Math.PI * 2;
@@ -208,7 +233,8 @@
   }
 
   function sync() {
-    const active = motion.matches && inView && !document.hidden;
+    if (motion.matches) prepareMaterial();
+    const active = motion.matches && ready && inView && !document.hidden;
     section.classList.toggle('overview-motion-active', active);
     section.classList.toggle('overview-awaiting', motion.matches && !entered && !active);
     if (!active) {
@@ -219,10 +245,6 @@
     }
     if (!entered) {
       entered = true;
-      for (const f of flights) {
-        f.image = new Image();
-        f.image.src = `assets/splinter-${f.art}.webp`;
-      }
       mountFacets();
       section.classList.add('overview-gathering');
     }
@@ -234,10 +256,10 @@
   resize.observe(panel);
   new IntersectionObserver(([entry]) => {
     const visibleHeight = Math.min(entry.rootBounds?.height || innerHeight,entry.boundingClientRect.height);
-    const threshold = entered ? 1 : visibleHeight * .16;
+    const threshold = entered ? 1 : visibleHeight * .58;
     inView = entry.isIntersecting && entry.intersectionRect.height >= threshold;
     sync();
-  }, {threshold:[0,.001,.08,.16,.2,.3,.5,1]}).observe(section);
+  }, {threshold:Array.from({length:26}, (_, i) => i/25)}).observe(section);
   motion.addEventListener('change', sync);
   document.addEventListener('visibilitychange', sync);
   sync();

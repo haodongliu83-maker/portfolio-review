@@ -1,4 +1,32 @@
 @media (min-width: 701px) {
+  .overview-scene {
+    position:relative;
+    isolation:isolate;
+    display:grid;
+    place-items:center;
+    width:100%;
+    min-height:100svh;
+    overflow:hidden;
+    background:#070b12;
+  }
+
+  /* Keep the section anchors in document flow while their pictures overlap. */
+  .scene-overlap #home .hero {
+    transform:translateY(var(--scene-reach));
+  }
+  .scene-overlap #overview {
+    overflow:visible;
+    background:transparent;
+    z-index:1;
+  }
+  .scene-overlap .overview-scene {
+    transform:translateY(calc(0px - var(--scene-reach)));
+    mask-image:url("assets/overview-handoff.svg"),linear-gradient(black,black);
+    mask-size:100% var(--scene-overlap),100% calc(100% - var(--scene-overlap) + 1px);
+    mask-position:top,bottom;
+    mask-repeat:no-repeat;
+  }
+
   #work {
     padding-top: var(--portfolio-nav-clearance);
     scroll-margin-top: 0;

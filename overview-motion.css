@@ -20,6 +20,7 @@
     overflow:hidden;
     pointer-events:none;
     mix-blend-mode:screen;
+    mask:url("assets/overview-round.webp") center / contain no-repeat;
   }
   .overview-lightwash::before, .overview-lightwash::after {
     content:"";
@@ -38,8 +39,12 @@
   }
   .overview-motion-active .overview-lightwash::before,
   .overview-motion-active .overview-lightwash::after { animation-play-state:running; }
-  .overview-awaiting .overview-copy::before, .overview-awaiting .overview-copy::after,
-  .overview-awaiting .overview-lightwash { opacity:0; }
+  .overview-awaiting .overview-copy::before,
+  .overview-awaiting .overview-copy::after,
+  .overview-awaiting .overview-lightwash,
+  .overview-awaiting .overview-intro,
+  .overview-awaiting .overview-story { opacity:0; }
+
   .overview-gathering .overview-assembly {
     display:block;
     position:absolute;
@@ -50,65 +55,26 @@
   .overview-assembly i {
     position:absolute;
     inset:0;
-    background:var(--mineral-texture) center / cover no-repeat;
-    mask-image:var(--mineral-mask);
-    mask-composite:intersect;
-    animation:overview-seat-facet 1600ms linear both paused;
+    opacity:0;
+    will-change:transform,opacity;
   }
-  .overview-assembly i:nth-child(1) {
-    /* The cyan wedge docks along its steep left-to-top diagonal. */
-    clip-path:polygon(0 0,53.1% 0,32.1% 19.1%,.1% 53.1%,0 53.1%);
-    --from-x:-66px; --from-y:-46px; --from-r:-3.6deg;
-    --bend-x:-26px; --bend-y:-40px; --bend-r:-1.8deg;
-    transform-origin:27% 20%;
+  .overview-assembly i::before, .overview-assembly i::after {
+    content:"";
+    position:absolute;
+    inset:0;
+    clip-path:var(--fracture);
   }
-  .overview-assembly i:nth-child(2) {
-    clip-path:polygon(0 53%,32% 19%,53% 0,100% 0,100% 56.1%,76% 78.1%,47% 99.1%,42% 97.1%,24% 80.1%,0 58.1%);
-    --from-x:72px; --from-y:-23px; --from-r:2.2deg;
-    --bend-x:38px; --bend-y:14px; --bend-r:1.1deg;
-    transform-origin:72% 46%;
+  .overview-assembly i::before {
+    background:linear-gradient(132deg,#274357 12%,#c4d6f5 25%,#56517b 38%,#31465c 52%,#d6b7bf 70%,#4a405e 86%);
+    mask:var(--mineral-texture) center / contain no-repeat;
+    transform:translate(calc(var(--exposed-depth) * -.52),var(--exposed-depth));
   }
-  .overview-assembly i:nth-child(3) {
-    clip-path:polygon(0 58%,24% 80%,42% 97%,47% 99%,76% 78%,100% 56%,100% 100%,0 100%);
-    --from-x:-39px; --from-y:68px; --from-r:-2.8deg;
-    --bend-x:-44px; --bend-y:28px; --bend-r:-1.1deg;
-    transform-origin:44% 82%;
-  }
-  .overview-gathering .overview-copy::before {
-    animation:overview-seat-base 1600ms linear both paused;
-  }
+  .overview-assembly i::after { background:var(--mineral-texture) center / contain no-repeat; }
+  .overview-gathering .overview-copy::before,
   .overview-gathering .overview-copy::after,
-  .overview-gathering .overview-lightwash {
-    animation:overview-settle-light 1600ms ease-out both paused;
-  }
-  .overview-gathering.overview-motion-active .overview-assembly i,
-  .overview-gathering.overview-motion-active .overview-copy::before,
-  .overview-gathering.overview-motion-active .overview-copy::after,
-  .overview-gathering.overview-motion-active .overview-lightwash { animation-play-state:running; }
-  .overview-gathering .overview-intro, .overview-gathering .overview-story {
-    animation:overview-settle-copy 1600ms ease-out both;
-    animation-play-state:paused;
-  }
-  .overview-gathering.overview-motion-active .overview-intro,
-  .overview-gathering.overview-motion-active .overview-story { animation-play-state:running; }
-  @keyframes overview-settle-copy {
-    0%,20% { opacity:.45; }
-    72%,100% { opacity:1; }
-  }
-  @keyframes overview-seat-facet {
-    0%, 10% { opacity:0; transform:translate(var(--from-x),var(--from-y)) rotate(var(--from-r)); }
-    32% { opacity:.88; transform:translate(var(--bend-x),var(--bend-y)) rotate(var(--bend-r)); animation-timing-function:cubic-bezier(.2,.64,.24,1); }
-    76%, 92% { opacity:1; transform:translate(0,0) rotate(0deg); }
-    100% { opacity:0; transform:none; }
-  }
-  @keyframes overview-seat-base {
-    0%,76% { opacity:0; }
-    88%,100% { opacity:1; }
-  }
-  @keyframes overview-settle-light {
-    0%,12% { opacity:0; }
-    70%,100% { opacity:1; }
-  }
+  .overview-gathering .overview-lightwash { opacity:var(--formed,0); }
+  .overview-gathering .overview-intro,
+  .overview-gathering .overview-story { opacity:var(--writing,0); }
   @keyframes overview-far-reflection {
     from { transform:translate(-7%,.5%); opacity:.42; }
     to { transform:translate(8%,-.65%); opacity:.85; }
