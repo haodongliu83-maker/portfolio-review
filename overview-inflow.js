@@ -1,0 +1,351 @@
+(() => {
+  // Each catchment starts on a different screen edge. Angles mark actual
+  // destinations on the mineral, not positions on an ellipse behind it.
+  // [perimeter angle, clockwise sweep in degrees, outer reach, bend, width, light, color]
+  const groups = [
+    [148,99,.19,.31,.130,.96,0], [219,78,.24,.81,.107,.87,1],
+    [249,110,.13,.58,.049,.51,2], [122,65,.12,.37,.064,.65,0],
+    [98,82,.16,.65,.028,.36,1], [172,121,.21,.46,.038,.46,2],
+    [324,95,.18,.91,.113,.91,2], [297,74,.16,.66,.068,.65,1],
+    [5,115,.24,.72,.083,.74,0], [45,101,.18,.39,.102,.84,1],
+    [68,78,.13,.85,.037,.43,2], [274,94,.18,.27,.032,.33,1],
+  ];
+  const palette = [[1.00,.77,.63],[.72,.69,1.00],[.52,.86,.94]];
+  const steps=36;
+  const smooth=x=>x*x*(3-2*x);
+  const seedValue=n=>{const x=Math.sin(n*39.17+11.31)*89437.12;return x-Math.floor(x)};
+
+  function makeRibbons() {
+    const ribbons=[];
+    function add(parent,group,start,join,bow,offset,width,gain,depth) {
+      const id=ribbons.length;
+      ribbons.push({parent,group,start,join,bow,offset,width,gain,depth,id,
+        points:new Float32Array((steps+1)*2),angles:new Float32Array(steps+1),
+        radii:new Float32Array(steps+1),halfWidths:new Float32Array(steps+1)});
+      return id;
+    }
+    groups.forEach((g,k)=>{
+      const main=add(-1,k,0,1,0,0,g[4],g[5],0);
+      const count=g[4]>.07?4:2;
+      for(let j=0;j<count;j++) {
+        const seed=k*17+j*7, side=(j+k)%2 ? 1 : -1;
+        const start=.012+.155*seedValue(seed+11);
+        const join=.42+.51*seedValue(seed+3);
+        const sub=add(main,k,start,join,side*(.065+.15*seedValue(seed+4)),
+          side*(.047+.14*seedValue(seed+1)),g[4]*(.26+.32*seedValue(seed+2)),
+          g[5]*(.38+.26*seedValue(seed+5)),1);
+        // Some strands emerge from an eddy partway across the screen,
+        // while others reach the same confluence from beyond the crop.
+        const toes=j%2===0 && g[4]>.06 ? 2 : 1;
+        for(let n=0;n<toes;n++) {
+          const sign=n ? side : -side;
+          add(sub,k,.02+.29*seedValue(seed+n+7),.47+.46*seedValue(seed+n+8),
+            sign*(.020+.074*seedValue(seed+n+9)),sign*(.021+.072*seedValue(seed+n+10)),
+            g[4]*(.11+.115*seedValue(seed+n+12)),g[5]*(.19+.18*seedValue(seed+n+13)),2);
+        }
+      }
+    });
+    return ribbons;
+  }
+
+  const vertex = `
+    attribute vec2 world, coordinate;
+    attribute vec4 ink;
+    attribute vec2 motion;
+    uniform vec2 size;
+    varying vec2 st, flow;
+    varying vec4 dye;
+    void main(){
+      gl_Position=vec4(2.*world.x/size.x-1.,1.-2.*world.y/size.y,0.,1.);
+      st=coordinate; dye=ink; flow=motion;
+    }`;
+  const fragment = `
+    precision mediump float;
+    varying vec2 st,flow;
+    varying vec4 dye;
+    uniform sampler2D weave;
+    uniform float clock,arrival;
+    void main(){
+      // The advancing texture transports actual folds and caustics along
+      // the mesh, right into the contact point, even when the path rests.
+      float t=clock;
+      float distanceAlong=st.x*(1.28-.28*st.x);
+      float x=distanceAlong*(.86+.34*flow.x)-t*(.097+.035*flow.x)+flow.y;
+      float crossflow=sin(st.x*7.5-t*.64+flow.y*5.)*.033;
+      float y=clamp(st.y+crossflow*sin(st.y*3.14159),0.,1.);
+      vec3 silk=texture2D(weave,vec2(x,y)).rgb;
+      float density=dot(silk,vec3(.31,.48,.21));
+      float warm=max(0.,silk.r-silk.b*.77);
+      vec3 tone=mix(silk,density*dye.rgb*1.19,.72)+vec3(.15,.085,.023)*warm;
+      float pulse=pow(.5+.5*cos(t*(.94+.17*flow.x)-distanceAlong*7.9+flow.y*6.),3.);
+      float softEnds=mix(1.,.77,smoothstep(.95,1.,st.x));
+      gl_FragColor=vec4(tone*(.85+.65*pulse)*dye.a*arrival*softEnds,1.);
+    }`;
+
+  function gpuRenderer(gl,image,ribbons) {
+    const shaders=[];
+    for(const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]) {
+      const shader=gl.createShader(type); shaders.push(shader);
+      gl.shaderSource(shader,source); gl.compileShader(shader);
+      if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error('Cannot compile inflow shader');
+    }
+    const program=gl.createProgram();
+    for(const shader of shaders) gl.attachShader(program,shader);
+    gl.linkProgram(program);
+    for(const shader of shaders) gl.deleteShader(shader);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error('Cannot link inflow shader');
+    gl.useProgram(program);
+    const texture=gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D,texture);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.MIRRORED_REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,image);
+    gl.generateMipmap(gl.TEXTURE_2D);
+
+    const vertCount=ribbons.length*(steps+1)*2;
+    const xy=new Float32Array(vertCount*2), uvInk=new Float32Array(vertCount*8);
+    const mesh=new Uint16Array(ribbons.length*steps*6);
+    let vertexIndex=0,index=0;
+    for(const r of ribbons) {
+      const color=palette[groups[r.group][6]], phase=seedValue(r.id*11);
+      for(let j=0;j<=steps;j++) {
+        for(let side=0;side<=1;side++) {
+          const offset=vertexIndex*8;
+          const u=j/steps;
+          const emerging=smooth(Math.min(1,u/(r.depth ? .20 : .085)));
+          const mixing=r.depth ? .55+.45*smooth(Math.min(1,(1-u)/.14)) : 1;
+          uvInk.set([u,side,...color,r.gain*emerging*mixing,phase,.15+seedValue(r.id*3)*1.75],offset);
+          vertexIndex++;
+        }
+        if(j===steps) continue;
+        const a=vertexIndex-2;
+        mesh.set([a,a+1,a+2,a+2,a+1,a+3],index); index+=6;
+      }
+    }
+    const attributes=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,attributes);
+    gl.bufferData(gl.ARRAY_BUFFER,uvInk,gl.STATIC_DRAW);
+    for(const [name,n,offset] of [['coordinate',2,0],['ink',4,8],['motion',2,24]]) {
+      const location=gl.getAttribLocation(program,name);
+      gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,n,gl.FLOAT,false,32,offset);
+    }
+    const positions=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,positions);
+    gl.bufferData(gl.ARRAY_BUFFER,xy.byteLength,gl.DYNAMIC_DRAW);
+    const world=gl.getAttribLocation(program,'world');
+    gl.enableVertexAttribArray(world);gl.vertexAttribPointer(world,2,gl.FLOAT,false,0,0);
+    const elements=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,elements);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh,gl.STATIC_DRAW);
+    const size=gl.getUniformLocation(program,'size'),clock=gl.getUniformLocation(program,'clock');
+    const arrival=gl.getUniformLocation(program,'arrival');
+    gl.clearColor(0,0,0,1);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
+    return {
+      xy,
+      paint(w,h,time,gain) {
+        gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);gl.clear(gl.COLOR_BUFFER_BIT);
+        if(!gain)return;
+        gl.uniform2f(size,w,h);gl.uniform1f(clock,time);gl.uniform1f(arrival,gain);
+        gl.bindBuffer(gl.ARRAY_BUFFER,positions);gl.bufferSubData(gl.ARRAY_BUFFER,0,xy);
+        gl.drawElements(gl.TRIANGLES,mesh.length,gl.UNSIGNED_SHORT,0);
+      },
+      destroy() {
+        if(gl.isContextLost()) return;
+        gl.deleteBuffer(elements);gl.deleteBuffer(positions);gl.deleteBuffer(attributes);
+        gl.deleteTexture(texture);gl.deleteProgram(program);
+      }
+    };
+  }
+
+  // The fallback follows the same measured paths using eight short textured
+  // slices per stream. It needs no WebGL or animation of the reading layer.
+  function flatRenderer(canvas,image,ribbons) {
+    const ctx=canvas.getContext('2d');
+    if(!ctx)return null;
+    const xy=new Float32Array(ribbons.length*(steps+1)*4);
+    return {
+      xy,
+      paint(w,h,time,gain) {
+        ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
+        ctx.clearRect(0,0,w,h);ctx.globalCompositeOperation='lighter';
+        for(const r of ribbons) {
+          if(r.depth>1 || (!gain)) continue;
+          ctx.globalAlpha=r.gain*gain;
+          for(let j=0;j<steps;j+=4) {
+            const end=Math.min(steps,j+4), a=j*2,b=end*2;
+            const dx=r.points[b]-r.points[a],dy=r.points[b+1]-r.points[a+1];
+            const radius=r.halfWidths[j];
+            const pos=j/steps,phase=seedValue(r.id*11);
+            const u=(pos*(1.28-.28*pos)*(.86+.34*phase)-
+              time*(.097+.035*phase)+.15+seedValue(r.id*3)*1.75)%2;
+            const uv=1-Math.abs(((u+2)%2)-1);
+            ctx.save();ctx.translate(r.points[a],r.points[a+1]);ctx.rotate(Math.atan2(dy,dx));
+            ctx.drawImage(image,uv*(image.width-130),0,130,image.height,0,-radius,Math.hypot(dx,dy)+1,radius*2);
+            ctx.restore();
+          }
+        }
+        ctx.globalAlpha=1;
+      },
+      destroy(){}
+    };
+  }
+
+  window.createOverviewInflow=(scene,gem,contour)=>{
+    const ribbons=makeRibbons();
+    const mains=ribbons.filter(r=>r.parent<0);
+    const ports=groups.map(g=>({angle:g[0]*Math.PI/180,strength:0,color:palette[g[6]]}));
+    let canvas,renderer,gl,loaded,disposed=false,frameWidth=0,frameHeight=0;
+    let cx=0,cy=0,gemRadius=0,last=[0,1,0];
+
+    function resize() {
+      const stage=scene.getBoundingClientRect(),stone=gem.getBoundingClientRect();
+      frameWidth=stage.width;frameHeight=stage.height;gemRadius=stone.width/2;
+      cx=stone.left-stage.left+stone.width/2;cy=stone.top-stage.top+stone.height/2;
+      if(!canvas || !frameWidth || !frameHeight)return;
+      const scale=Math.min(1,1450/frameWidth,Math.sqrt(970000/(frameWidth*frameHeight)));
+      const width=Math.round(frameWidth*scale),height=Math.round(frameHeight*scale);
+      if(canvas.width!==width || canvas.height!==height){canvas.width=width;canvas.height=height;}
+    }
+
+    function updatePorts(t,p) {
+      groups.forEach((g,k)=>{
+        const angle=g[0]*Math.PI/180+.046*Math.sin(t*(.105+k*.003)+k*1.73);
+        ports[k].angle=angle;
+        const phase=.15+seedValue(mains[k].id*3)*1.75;
+        const crest=.5+.5*Math.cos(t*(.94+.17*seedValue(mains[k].id*11))-7.9+phase*6.);
+        ports[k].strength=g[5]*(.38+.62*crest*crest*crest)*smooth(Math.min(1,p*1.25));
+      });
+    }
+
+    function geometry(time,rotation) {
+      const scale=Math.min(frameWidth,frameHeight), vertices=renderer.xy;
+      let write=0;
+      for(const r of ribbons) {
+        const g=groups[r.group],points=r.points,parent=r.parent<0?null:ribbons[r.parent];
+        const endAngle=ports[r.group].angle;
+        const sweep=g[1]*Math.PI/180, sourceAngle=endAngle-sweep;
+        const ca=Math.cos(sourceAngle),sa=Math.sin(sourceAngle);
+        const xLimit=(ca>=0 ? frameWidth-cx : cx)/Math.max(.0001,Math.abs(ca));
+        const yLimit=(sa>=0 ? frameHeight-cy : cy)/Math.max(.0001,Math.abs(sa));
+        const edgeRadius=gemRadius*contour.distance(endAngle-rotation)-1.3;
+        const sourceRadius=Math.max(Math.min(xLimit,yLimit)*(1+g[2]),gemRadius*(1.55+g[2]));
+        const travel=sourceRadius-edgeRadius;
+        // Build each curve backward from its destination. This keeps every
+        // station clockwise and closer than the previous one, including along
+        // the short irregularities of a real cut instead of a nominal circle.
+        for(let j=steps;j>=0;j--) {
+          const u=j/steps,remaining=1-u,envelope=Math.sin(Math.PI*u);
+          let a,radius;
+          if(!parent) {
+            const flutter=.047*Math.sin(u*5.6-time*.26+r.group)*envelope*envelope;
+            const phase=.74*u+.26*u*u+flutter;
+            a=endAngle-sweep*(1-phase);
+            // Radial speed eases near the glass; angular speed remains high,
+            // so the stream hugs the lip before its final narrowing.
+            radius=edgeRadius+travel*(.14*remaining+
+              .86*Math.pow(remaining,1.44+g[3]*.35));
+          } else {
+            // Children travel on the same turning sheet. Their angle and
+            // radius both meet the parent tangentially at the shared junction.
+            const sample=(r.start+(r.join-r.start)*u)*steps,base=Math.floor(sample);
+            const next=Math.min(steps,base+1),part=sample-base;
+            const a0=parent.angles[base],r0=parent.radii[base];
+            const plume=remaining*remaining;
+            const flutter=.10*Math.sin(6*u-time*.34+r.id)*envelope;
+            a=a0+(parent.angles[next]-a0)*part+
+              plume*(r.offset*.83+2.1*r.bow*u+flutter/(r.depth+1));
+            radius=r0+(parent.radii[next]-r0)*part+
+              scale*plume*(r.offset+2.7*r.bow*u+.023*envelope*Math.sin(r.id-time*.19));
+          }
+          if(j<steps) a=Math.min(a,r.angles[j+1]-(parent ? .00085 : .008));
+          if(j<steps) {
+            const surface=gemRadius*contour.distance(a-rotation);
+            radius=Math.max(radius,r.radii[j+1]+(parent ? .2 : .42),surface+remaining*1.8);
+          }
+          r.angles[j]=a;r.radii[j]=radius;
+          points[j*2]=cx+Math.cos(a)*radius;points[j*2+1]=cy+Math.sin(a)*radius;
+          const tide=.5+.5*Math.cos(u*6.4-time*.42+r.id*1.2);
+          const spread=(.33+.73*Math.sin(Math.PI*(u*.81+.12)))*(.76+.39*tide);
+          const tip=1-(parent ? .80 : .56)*smooth(Math.max(0,(u-.7)/.3));
+          const inlet=parent ? .08+.92*smooth(Math.min(1,u/.20)) : 1;
+          r.halfWidths[j]=scale*r.width*.5*spread*tip*inlet;
+        }
+        for(let j=0;j<=steps;j++) {
+          const prev=Math.max(0,j-1)*2,next=Math.min(steps,j+1)*2;
+          const dx=points[next]-points[prev],dy=points[next+1]-points[prev+1];
+          if(j>0 && j<steps) {
+            const ax=points[j*2]-points[prev],ay=points[j*2+1]-points[prev+1];
+            const bx=points[next]-points[j*2],by=points[next+1]-points[j*2+1];
+            const la=Math.hypot(ax,ay), lb=Math.hypot(bx,by);
+            const dot=(ax*bx+ay*by)/Math.max(.0001,la*lb);
+            const bend=Math.sqrt(Math.max(0,2-2*dot));
+            // Offset curves fold back across themselves below this local
+            // radius. Thin the narrow side-eddy naturally through the bend.
+            r.halfWidths[j]=Math.min(r.halfWidths[j],.78*Math.min(la,lb)/Math.max(.001,bend));
+          }
+          const m=r.halfWidths[j]/Math.max(.001,Math.hypot(dx,dy));
+          for(let side=-1;side<=1;side+=2){
+            let x=points[j*2]-dy*m*side, y=points[j*2+1]+dx*m*side;
+            // At the last bend, even the wide outside edge stops on the
+            // irregular silhouette. It never becomes a band across the copy.
+            const vx=x-cx,vy=y-cy,rr=Math.hypot(vx,vy);
+            if(rr<gemRadius*1.025){
+              const edge=gemRadius*contour.distance(Math.atan2(vy,vx)-rotation)-2;
+              if(rr<edge){const s=edge/Math.max(1,rr);x=cx+vx*s;y=cy+vy*s;}
+            }
+            vertices[write++]=x;vertices[write++]=y;
+          }
+        }
+      }
+    }
+
+    function paint() {
+      if(!renderer || disposed || !frameWidth || !gemRadius || document.hidden)return;
+      const [time,progress,rotation]=last;
+      geometry(time,rotation);
+      renderer.paint(frameWidth,frameHeight,time,.22+.78*smooth(Math.min(1,progress*1.17)));
+    }
+    function newCanvas() {
+      const el=document.createElement('canvas');
+      el.className='overview-inflow';el.setAttribute('aria-hidden','true');
+      return el;
+    }
+    function releaseRenderer() {
+      canvas?.removeEventListener('webglcontextlost',useFlatCanvas);
+      renderer?.destroy();renderer=null;
+      if(gl && !gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext();
+      gl=null;
+    }
+    function useFlatCanvas() {
+      if(disposed)return;
+      const old=canvas;
+      releaseRenderer();
+      // Context type is permanent for a canvas. Keep the operator's time
+      // and contour, and swap just its drawing surface in the same layer.
+      canvas=newCanvas();
+      renderer=flatRenderer(canvas,loaded,ribbons);
+      if(!renderer){old?.remove();return;}
+      if(old?.isConnected)old.replaceWith(canvas);
+      else scene.append(canvas);
+      resize();paint();
+    }
+    function install() {
+      if(disposed)return;
+      canvas=newCanvas();
+      try{
+        gl=canvas.getContext('webgl',{alpha:false,depth:false,stencil:false,antialias:false,powerPreference:'low-power'});
+        if(gl)renderer=gpuRenderer(gl,loaded,ribbons);
+      }catch{}
+      if(!renderer){useFlatCanvas();return;}
+      canvas.addEventListener('webglcontextlost',useFlatCanvas,{once:true});
+      scene.append(canvas);resize();paint();
+    }
+    const img=new Image();
+    img.onload=()=>{if(!disposed){loaded=img;install();}};
+    img.src='assets/overview-inflow-weave.webp';
+    return {
+      ports, resize,
+      draw(t,p,angle=0){last=[t,p,angle];updatePorts(t,p);paint();},
+      destroy(){disposed=true;img.onload=null;releaseRenderer();canvas?.remove();canvas=null;loaded=null;}
+    };
+  };
+})();

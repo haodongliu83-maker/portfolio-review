@@ -1,0 +1,275 @@
+(() => {
+  const tau = 2*Math.PI;
+  const vertex = `
+    attribute vec2 point;
+    varying vec2 uv;
+    void main() {
+      uv=vec2(point.x,-point.y)*.5+.5;
+      gl_Position=vec4(point,0.,1.);
+    }`;
+  const fragment = `
+    precision highp float;
+    varying vec2 uv;
+    uniform sampler2D relief, outline, inlets;
+    uniform vec3 clock; // seconds, angle of the crystal and closing progress
+    uniform vec3 pointerLamp;
+    const float tau=6.283185307;
+    vec2 direction(float a) { return vec2(cos(a),sin(a)); }
+    vec2 turn(vec2 p,float angle) {
+      vec2 axis=direction(angle);
+      return vec2(dot(p,vec2(axis.x,-axis.y)),dot(p,axis.yx));
+    }
+    float strip(vec2 radial,vec2 key,float tightness) {
+      return pow(max(dot(radial,key),0.),tightness);
+    }
+    float band(float difference,float width) {
+      float q=difference/width;
+      return exp(-q*q);
+    }
+    void main() {
+      vec2 world=(uv-.5)*2.08;
+      float r=length(world), lock=smoothstep(.71,.995,clock.z);
+      if(r<.52 || r>1.07 || lock<=.001) { gl_FragColor=vec4(0.); return; }
+      vec2 n=world/r, local=turn(world,-clock.y);
+      vec2 localUV=local*.5+.5;
+      float localAngle=atan(local.y,local.x);
+      vec2 edgeSample=texture2D(outline,vec2(fract(localAngle/tau),.5)).rg;
+      float edgeRadius=dot(edgeSample,vec2(1.,1./255.))*1.1;
+      float depth=edgeRadius-r;
+      // The outer silhouette can be nicked several pixels inside a perfect circle.
+      // All distances, including the weaker echo, follow that same moving contour.
+      if(depth<-.042 || depth>.40) { gl_FragColor=vec4(0.); return; }
+      vec4 cut=texture2D(relief,clamp(localUV,0.,1.));
+      float inside=cut.a*step(0.,localUV.x)*step(0.,localUV.y)*step(localUV.x,1.)*step(localUV.y,1.);
+      float ridge=cut.r, polish=cut.g;
+      vec2 normal=direction((cut.b*255.-2.)/250.*tau+clock.y);
+      float t=clock.x;
+      float keyAngle=-1.08+t*.265+.105*sin(t*.46);
+      float fillAngle=2.18+t*.198-.13*cos(t*.36);
+      vec2 key=direction(keyAngle),fill=direction(fillAngle);
+      float first=strip(n,key,19.),second=strip(n,fill,26.);
+      float warmWing=strip(n,direction(keyAngle-.19),8.);
+      float coolWing=strip(n,direction(fillAngle+.21),9.);
+      float pointerCore=strip(n,pointerLamp.xy,32.)*pointerLamp.z;
+      float pointerWing=strip(n,pointerLamp.xy,6.)*pointerLamp.z;
+      float broad=.72*warmWing+.55*coolWing+1.30*pointerWing;
+      float hot=.95*first+.83*second+2.0*pointerCore;
+      vec3 lightColour=vec3(1.,.84,.66)*warmWing*.62+
+        vec3(.67,.87,1.)*coolWing*.63+vec3(.98,.89,.76)*pointerWing;
+      vec4 inlet=texture2D(inlets,vec2(fract((localAngle+clock.y)/tau),.5));
+      hot+=inlet.a*1.42;
+      broad+=dot(inlet.rgb,vec3(.23,.54,.23))*.72;
+      lightColour+=inlet.rgb*.80;
+      float airy=smoothstep(.55,.78,r);
+      float rim=band(depth-.004,.0048);
+      float etched=ridge*ridge*(.5+2.*ridge)+ridge*.25;
+      // A planar softbox stretches across one optical face, then breaks direction
+      // at the next. The relief contains the photographed edges and their normals.
+      float facetLamp=.27+.73*strip(normal,key,2.8)+.36*strip(normal,fill,3.8);
+      float refracted=.125*dot(normal,n)+.057*sin(2.3*localAngle+t*.42);
+      float inset=depth + refracted;
+      float echo=band(inset-.145,.019);
+      float pearl=band(inset-.19,.071);
+      float lip=band(depth-.024,.033);
+      float facets=inside*airy;
+      float edgeWhite=hot*(rim*(.97+.34*polish)+etched*facets*1.82);
+      float narrowReturn=facets*echo*(.15+1.05*polish)*facetLamp;
+      vec3 colour=vec3(1.,.978,.933)*edgeWhite;
+      colour+=vec3(.88,.89,1.)*narrowReturn*(hot*.81+broad*.46);
+      colour+=lightColour*(lip*.53+facets*(.15+.75*polish)*pearl*facetLamp*.64);
+      colour+=vec3(1.,.77,.46)*band(depth+.002,.025)*hot*.31;
+      // The faint interior return is restricted to the crystal shoulders.
+      colour+=vec3(.62,.77,1.)*facets*band(inset-.26,.028)*
+        (.1+.53*ridge)*facetLamp*broad*.85;
+      colour=(1.-exp(-colour*1.5))*lock;
+      float alpha=max(colour.r,max(colour.g,colour.b));
+      gl_FragColor=vec4(colour/max(.0001,alpha),alpha);
+    }`;
+
+  function shader(gl,type,source) {
+    const s=gl.createShader(type);
+    gl.shaderSource(s,source); gl.compileShader(s);
+    if(gl.getShaderParameter(s,gl.COMPILE_STATUS)) return s;
+    gl.deleteShader(s);
+    throw Error('Crystal radiance shader unavailable');
+  }
+
+  window.createOverviewRadiance=(scene,gem,contour) => {
+    const canvas=document.createElement('canvas');
+    canvas.className='overview-radiance';
+    canvas.setAttribute('aria-hidden','true');
+    canvas.style.cssText='position:absolute;left:-2%;top:-2%;width:104%;height:104%;pointer-events:none;z-index:0;mix-blend-mode:screen';
+    gem.prepend(canvas);
+    const fine=matchMedia('(hover:hover) and (pointer:fine)');
+    const reduced=matchMedia('(prefers-reduced-motion:reduce)');
+    let gl,program,buffer,textures=[],loc={},fallback,paint,ready=false,disposed=false;
+    let side=0,lastTime,aim=null,strength=0,lx=1,ly=0;
+    let state=[0,0,0,[]];
+    const map=new Image();
+    const contourSize=512;
+    let contourRevision;
+    const inletSize=128,inletPixels=new Uint8Array(inletSize*4);
+    const inletDirections=Array.from({length:inletSize},(_,i)=>[
+      Math.cos(tau*(i+.5)/inletSize),Math.sin(tau*(i+.5)/inletSize)]);
+    function updateInlets(contacts) {
+      const ports=contacts.map(c=>[Math.cos(c.angle),Math.sin(c.angle),Math.min(1,Math.max(0,c.strength))**1.3,c.color||[1,.83,.66]]);
+      for(let i=0;i<inletSize;i++){
+        const [x,y]=inletDirections[i];
+        let red=0,green=0,blue=0,hot=0;
+        for(const [ax,ay,strength,color] of ports) {
+          const d=x*ax+y*ay;
+          if(d<.48 || strength<.002) continue;
+          const wide=d**10*strength;
+          hot+=d**27*strength;
+          red+=wide*(.58+color[0]*.42);
+          green+=wide*(.49+color[1]*.42);
+          blue+=wide*(.4+color[2]*.42);
+        }
+        const j=i*4;
+        inletPixels[j]=255*Math.min(1,red);
+        inletPixels[j+1]=255*Math.min(1,green);
+        inletPixels[j+2]=255*Math.min(1,blue);
+        inletPixels[j+3]=255*Math.min(1,hot);
+      }
+      gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,textures[2]);
+      gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,inletSize,1,gl.RGBA,gl.UNSIGNED_BYTE,inletPixels);
+    }
+    function silhouette() {
+      const pixels=new Uint8Array(contourSize*4);
+      for(let i=0;i<contourSize;i++){
+        const radius=contour.distance((i+.5)*tau/contourSize);
+        const value=Math.round(Math.max(0,Math.min(1,radius/1.1))*65025);
+        pixels[i*4]=Math.floor(value/255); pixels[i*4+1]=value%255; pixels[i*4+3]=255;
+      }
+      return pixels;
+    }
+    function texture(unit, data, tableWidth=0) {
+      const tex=gl.createTexture(); textures.push(tex);
+      gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(gl.TEXTURE_2D,tex);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,tableWidth ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      if(tableWidth) gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,tableWidth,1,0,gl.RGBA,gl.UNSIGNED_BYTE,data);
+      else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,data);
+    }
+    function useFallback() {
+      if(disposed) return;
+      ready=false; canvas.hidden=true;
+      if(!fallback) {
+        fallback=canvas.cloneNode(false); fallback.hidden=false;
+        canvas.after(fallback); paint=fallback.getContext('2d'); resize();
+      }
+      if(!document.hidden) drawFallback(...state);
+    }
+    function setup() {
+      if(disposed || !gl || gl.isContextLost() || !map.naturalWidth) return;
+      try {
+        const vs=shader(gl,gl.VERTEX_SHADER,vertex),fs=shader(gl,gl.FRAGMENT_SHADER,fragment);
+        program=gl.createProgram();
+        gl.attachShader(program,vs); gl.attachShader(program,fs); gl.linkProgram(program);
+        gl.deleteShader(vs); gl.deleteShader(fs);
+        if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error('Crystal radiance unavailable');
+        gl.useProgram(program);
+        buffer=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+        gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+        const a=gl.getAttribLocation(program,'point');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+        texture(0,map);texture(1,silhouette(),contourSize);texture(2,inletPixels,inletSize);
+        contourRevision=contour.revision;
+        gl.uniform1i(gl.getUniformLocation(program,'relief'),0); gl.uniform1i(gl.getUniformLocation(program,'outline'),1);
+        gl.uniform1i(gl.getUniformLocation(program,'inlets'),2);
+        for(const name of ['clock','pointerLamp']) loc[name]=gl.getUniformLocation(program,name);
+        ready=true; canvas.hidden=false; fallback?.remove(); fallback=null; paint=null;
+        resize(); draw(...state);
+      } catch { useFallback(); }
+    }
+    function contextLost(event) {
+      event.preventDefault(); textures=[]; program=buffer=null; useFallback();
+    }
+    function resize() {
+      const bounds=gem.getBoundingClientRect();
+      side=Math.max(2,Math.round(Math.min(1000,bounds.width*1.04*Math.min(1.3,devicePixelRatio||1))));
+      for(const layer of [canvas,fallback]) if(layer && layer.width!==side) layer.width=layer.height=side;
+      if(gl && !gl.isContextLost()) gl.viewport(0,0,side,side);
+      if(ready && contourRevision!==contour.revision) {
+        contourRevision=contour.revision;
+        gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,textures[1]);
+        gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,contourSize,1,gl.RGBA,gl.UNSIGNED_BYTE,silhouette());
+      }
+    }
+    function track(e) {
+      if(reduced.matches || !fine.matches || e.pointerType==='touch') return;
+      const b=gem.getBoundingClientRect();
+      const x=(e.clientX-b.left)/b.width*2-1,y=(e.clientY-b.top)/b.height*2-1;
+      const r=Math.hypot(x,y);
+      if(r>1.45) { aim=null; return; }
+      const fade=Math.min(1,Math.max(0,(1.45-r)/.47));
+      if(r>.10) aim={x:x/r,y:y/r,power:fade*(.26+.74*Math.min(1,r/.78))};
+      else aim=null;
+    }
+    function leave() { aim=null; }
+    function drawFallback(t,p,rotation,contacts) {
+      if(!paint || !side) return;
+      paint.clearRect(0,0,side,side);
+      const lock=Math.min(1,Math.max(0,(p-.74)/.25));
+      if(!lock) return;
+      const half=side/2.08;
+      const lights=[[-1.08+t*.265,.91],[2.18+t*.198,.82],
+        ...contacts.map(c=>[c.angle,c.strength]),[Math.atan2(ly,lx),strength*1.4]];
+      paint.save();paint.translate(side/2,side/2);paint.lineCap='round';
+      for(const [a,level] of lights) {
+        if(level<.015) continue;
+        for(const [dy,line,col,opacity] of [[.008,.024,'255,218,165',.28],[.003,.0048,'255,249,234',1],[.040,.007,'213,221,255',.52]]) {
+          paint.lineWidth=half*line;
+          for(let i=-12;i<12;i++) {
+            const theta=a+i*.032, to=theta+.032;
+            const dist=(contour.distance(theta-rotation)-dy)*half;
+            const end=(contour.distance(to-rotation)-dy)*half;
+            paint.strokeStyle='rgba('+col+','+Math.min(1,level*lock*opacity*Math.exp(-i*i/54))+')';
+            paint.beginPath(); paint.moveTo(Math.cos(theta)*dist,Math.sin(theta)*dist);
+            paint.lineTo(Math.cos(to)*end,Math.sin(to)*end);paint.stroke();
+          }
+        }
+      }
+      paint.restore();
+    }
+    function draw(t,p,angle=0,contacts=[]) {
+      state=[t,p,angle,contacts];
+      if(disposed || document.hidden) return;
+      const dt=lastTime==null ? .04 : Math.max(0,Math.min(.18,t-lastTime));
+      lastTime=t;
+      const f=1-Math.exp(-dt*10);
+      strength+=((aim?.power||0)-strength)*(1-Math.exp(-dt*(aim ? 8 : 4)));
+      if(aim) {
+        const from=Math.atan2(ly,lx),to=Math.atan2(aim.y,aim.x);
+        const delta=Math.atan2(Math.sin(to-from),Math.cos(to-from));
+        const a=strength<.02 ? to : from+delta*f;
+        lx=Math.cos(a); ly=Math.sin(a);
+      }
+      if(!ready) { drawFallback(t,p,angle,contacts); return; }
+      updateInlets(contacts);
+      gl.uniform3f(loc.clock,t,angle,p);gl.uniform3f(loc.pointerLamp,lx,ly,strength);
+      gl.drawArrays(gl.TRIANGLES,0,3);
+    }
+    scene.addEventListener('pointermove',track,{passive:true});
+    scene.addEventListener('pointerleave',leave);
+    try { gl=canvas.getContext('webgl',{alpha:true,premultipliedAlpha:false,depth:false,stencil:false,antialias:false,powerPreference:'low-power'}); }
+    catch { gl=null; }
+    if(gl){
+      canvas.addEventListener('webglcontextlost',contextLost);
+      canvas.addEventListener('webglcontextrestored',setup);
+      map.onload=setup; map.onerror=useFallback;
+      map.src=new URL('overview-relief.webp',document.getElementById('overview-material').href).href;
+    } else useFallback();
+    resize();
+    return {draw,resize,destroy(){
+      disposed=true; scene.removeEventListener('pointermove',track);scene.removeEventListener('pointerleave',leave);
+      canvas.removeEventListener('webglcontextlost',contextLost);canvas.removeEventListener('webglcontextrestored',setup);
+      if(gl && !gl.isContextLost()) {
+        textures.forEach(tex=>gl.deleteTexture(tex));if(buffer)gl.deleteBuffer(buffer);if(program)gl.deleteProgram(program);
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+      }
+      map.onload=map.onerror=null; canvas.remove();fallback?.remove();
+    }};
+  };
+})();

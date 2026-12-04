@@ -59,6 +59,33 @@
   let inView = false, entered = false, complete = false;
   let formedAt = 0;
   let assembly, material, fractureTexture, ready = false;
+  const finePointer = matchMedia('(hover:hover) and (pointer:fine)');
+  let depthActive = false;
+
+  function resetLook() {
+    panel.style.removeProperty('--overview-type-offset');
+    panel.style.removeProperty('--overview-core-offset');
+  }
+  function syncDepth() {
+    const enabled = complete && inView && !document.hidden && motion.matches && finePointer.matches;
+    if (depthActive === enabled) return;
+    depthActive = enabled;
+    section.classList.toggle('overview-depth-active', enabled);
+    if (!enabled) resetLook();
+  }
+  function trackDepth(event) {
+    if (!depthActive) return;
+    if (event.pointerType !== 'mouse') { resetLook(); return; }
+    // Measure the stationary scene. The two optical planes never affect the
+    // contour used by the rotating rim or by the incoming smoke.
+    const area = scene.getBoundingClientRect();
+    const axis = value => Math.max(-1, Math.min(1, value * 2 - 1));
+    const x = axis((event.clientX - area.left) / area.width);
+    const y = axis((event.clientY - area.top) / area.height);
+    const snap = px => Math.round(px * devicePixelRatio) / devicePixelRatio + 'px';
+    panel.style.setProperty('--overview-type-offset', snap(x*15) + ' ' + snap(y*10));
+    panel.style.setProperty('--overview-core-offset', snap(-x*13) + ' ' + snap(-y*9));
+  }
 
   function prepareMaterial() {
     if (material) return;
@@ -102,6 +129,7 @@
     complete = true;
     formedAt = elapsed;
     section.classList.remove('overview-gathering');
+    syncDepth();
     assembly?.remove();
     assembly = null;
     panel.style.removeProperty('--formed');
@@ -218,6 +246,7 @@
   }
 
   function sync() {
+    syncDepth();
     if (motion.matches) prepareMaterial();
     if (desktop.matches && inView && !aura) {
       aura = window.createOverviewAtmosphere?.(scene, panel);
@@ -265,6 +294,11 @@
   // at zero visible pixels. Cross a positive threshold to stop both canvases.
   }, {threshold:[0,.0001,...Array.from({length:25}, (_, i) => (i+1)/25)]}).observe(section);
   motion.addEventListener('change', sync);
+  finePointer.addEventListener('change', syncDepth);
+  scene.addEventListener('pointermove', trackDepth, {passive:true});
+  scene.addEventListener('pointerleave', resetLook);
+  scene.addEventListener('pointercancel', resetLook);
+  window.addEventListener('blur', resetLook);
   desktop.addEventListener('change', sync);
   document.addEventListener('visibilitychange', sync);
   sync();

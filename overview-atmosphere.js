@@ -30,6 +30,13 @@
       return texture2D(veil,clamp(pos,.001,.999)).rgb*
         smoothstep(-.02,.015,pos.y)*(1.-smoothstep(.985,1.02,pos.y));
     }
+    vec2 upstream(vec2 field,float phase,float closeup,float arrive) {
+      // Backtrace in screen space: earlier fluid was farther out and
+      // counterclockwise of the pixel it is passing through now.
+      vec2 origin=gemBox.xy+.5*gemBox.zw;
+      vec2 pos=rotatePoint(field,-phase*mix(.15,.24,closeup));
+      return origin+pos*(1.+phase*.11-.065*(1.-arrive))/sceneSize;
+    }
     float grains(vec2 position, float t) {
       vec2 cell=floor(position), local=fract(position);
       float seed=noiseSeed(cell);
@@ -45,21 +52,13 @@
       float nearBreath=.5+.5*sin(t*.76-.88);
       float farBreath=.5+.5*sin(t*.51+1.62);
       float arrive=smoothstep(.04,.93,progress);
-      vec2 centered=uv-.5;
-      // Advection varies along the open spiral. A fold can billow while
-      // another one rests; this preserves the fine filaments in the source.
-      float angle=(-.018+.046*sin(t*.30+uv.y*2.7))*closeup+
-                   .022*sin(t*.22+1.9)*(1.-closeup)-.072*(1.-arrive);
-      vec2 field=rotatePoint(centered,angle)*
-        (1.+.014*sin(t*.48+uv.x*3.)-.095*(1.-arrive));
-      vec2 flow=.012*vec2(
-        sin(t*.46+4.7*uv.y+2.7*uv.x)+.55*sin(9.3*uv.y-3.1*uv.x-t*.32),
-        cos(t*.31+4.8*uv.x-2.1*uv.y)+.49*sin(11.2*uv.x+3.4*uv.y+t*.41));
-      vec2 p=.5+field+flow*(.62+closeup*.82);
-      float freeEdge=smoothstep(0.,.095,uv.x)*(1.-smoothstep(.905,1.,uv.x));
-      p.x=mix(uv.x,p.x,freeEdge);
-      vec3 silk=smoke(p);
-      vec3 scattered=.5*(smoke(p+vec2(.004,.018))+smoke(p-vec2(.006,.015)));
+      vec2 field=(uv-gemBox.xy-.5*gemBox.zw)*sceneSize;
+      float phase=fract(t*.16);
+      float blend=.5+.5*cos(6.2831853*phase);
+      vec2 p=upstream(field,phase-.5,closeup,arrive);
+      vec2 q=upstream(field,fract(phase+.5)-.5,closeup,arrive);
+      vec3 silk=mix(smoke(p),smoke(q),blend);
+      vec3 scattered=mix(smoke(p+vec2(.004,.012)),smoke(q+vec2(.004,.012)),blend);
 
       vec2 crystalUV=(uv-gemBox.xy)/gemBox.zw;
       vec2 centeredGem=(crystalUV-.5)*2.;
@@ -69,14 +68,14 @@
       vec4 surface=texture2D(mineral,clamp(texUV,0.,1.));
       float gemCoverage=surface.a*within;
       float readable=smoothstep(.63,.87,radius);
-      // Mist is behind the top of the crystal. Only the thick, near sweep
-      // crosses its lower lip, between the glass and the viewer.
-      float occlusion=1.-gemCoverage*(1.-closeup*readable);
+      // Backlight gives the incoming ribbons depth. The polished face
+      // occludes the broad veil as soon as it reaches the cut edge.
+      float occlusion=1.-gemCoverage*(1.-.12*closeup*readable);
 
       // A moving pressure crest brightens a small patch of the cut rim and
       // the adjacent plume together. Sample the actual rotating mineral so
       // the highlight follows its irregular bevels instead of drawing a ring.
-      float crest=1.50+.94*sin(t*.268+.4);
+      float crest=1.50+t*.23;
       vec2 direction=centeredGem/max(radius,.001);
       vec2 key=vec2(cos(crest),sin(crest));
       float contact=pow(max(0.,dot(direction,key)),15.);
@@ -84,11 +83,11 @@
       float trailing=pow(max(0.,dot(direction,trailingKey)),9.);
       float coolContact=pow(max(0.,dot(direction,-key)),20.);
       float breathing=mix(farBreath,nearBreath,closeup);
-      float wave=.5+.5*sin(8.*p.x-2.*p.y-t*.57);
+      float wave=.5+.5*sin(radius*12.-3.*atan(centeredGem.y,centeredGem.x+.00001)+t*.72);
       vec3 volume=silk*(.76+.48*breathing+.19*wave+.33*contact)+scattered*.14;
       volume*=occlusion*mix(.88,1.0,readable);
       float body=dot(silk,vec3(.24,.52,.24));
-      float specks=grains((p*sceneSize+vec2(t*1.6,-t*.55))/18.,t);
+      float specks=grains((uv*sceneSize+vec2(t*1.6,-t*.55))/18.,t);
       volume+=mix(vec3(.46,.68,.71),vec3(.99,.78,.55),closeup)*specks*
               smoothstep(.002,.16,body+.06*dot(scattered,vec3(.33)))*occlusion;
 
@@ -98,7 +97,7 @@
       vec3 cool=vec3(.43,.88,.92)*coolContact*(.12+.53*farBreath);
       float lock=smoothstep(.74,.98,progress);
       vec3 glint=(warmth+cool)*bevel*(.025+.71*polish*polish)*lock;
-      gl_FragColor=vec4((volume*mix(.24,1.,arrive)+glint),1.);
+      gl_FragColor=vec4((volume*mix(.23,.57,arrive)+glint),1.);
     }`;
 
   function compile(gl, type, source) {
@@ -131,12 +130,48 @@
     });
   }
 
+  // Measure the silhouette from the same alpha map that rotates on screen.
+  // Both the incoming smoke and the light it deposits use these distances.
+  function createContour() {
+    const samples=new Float32Array(720).fill(.955);
+    return {
+      revision:0,
+      fit(image) {
+        const size=512, center=size/2;
+        const buffer=document.createElement('canvas');
+        buffer.width=buffer.height=size;
+        const ctx=buffer.getContext('2d',{willReadFrequently:true});
+        if(!ctx) return;
+        ctx.drawImage(image,0,0,size,size);
+        const rgba=ctx.getImageData(0,0,size,size).data;
+        for(let i=0;i<samples.length;i++) {
+          const a=i*2*Math.PI/samples.length, dx=Math.cos(a), dy=Math.sin(a);
+          for(let r=center-1;r>center*.5;r-=.5) {
+            const x=Math.floor(center+r*dx), y=Math.floor(center+r*dy);
+            if(rgba[(y*size+x)*4+3] < 130) continue;
+            samples[i]=r/center;
+            break;
+          }
+        }
+        this.revision++;
+      },
+      distance(angle) {
+        const turns=angle/(2*Math.PI);
+        const index=(turns-Math.floor(turns))*samples.length;
+        const floor=Math.floor(index), fraction=index-floor;
+        return samples[floor%samples.length]*(1-fraction)+samples[(floor+1)%samples.length]*fraction;
+      },
+    };
+  }
+
   window.createOverviewAtmosphere = (scene,gem) => {
     const desktop=matchMedia('(min-width:701px)');
     const layer=document.createElement('div');
     layer.className='overview-smoke-field';
     layer.setAttribute('aria-hidden','true');
     const canvas=document.createElement('canvas');
+    const contour=createContour();
+    let inflow, radiance;
     let gl, program, buffer, locations;
     let textures=[], loaded, mounted=false, disposed=false, ready=false;
     let width=0, height=0, bounds=[0,0,1,1], last=[0,1,0];
@@ -154,14 +189,19 @@
         canvas.width=w; canvas.height=h;
       }
       if(gl) gl.viewport(0,0,w,h);
+      inflow?.resize();
+      radiance?.resize();
     }
 
     function paint() {
       if(disposed || !width || !height || document.hidden) return;
+      const [t, progress, angle]=last;
+      inflow?.draw(t,progress,angle);
+      radiance?.draw(t,progress,angle,inflow?.ports ?? []);
       if(!ready) {
         if(layer.classList.contains('overview-smoke-field--still')) {
           const breath=.5+.5*Math.sin(last[0]*.66);
-          layer.style.opacity=(.6+.28*breath)*(.35+.65*last[1]);
+          layer.style.opacity=(.39+.18*breath)*(.35+.65*last[1]);
           layer.style.backgroundSize=(103+2*breath)+'% '+(102+4*breath)+'%';
           layer.style.backgroundPosition=(50+10*Math.sin(last[0]*.29))+'% center';
         }
@@ -216,13 +256,22 @@
     function mount() {
       mounted=true;
       layer.append(canvas); scene.append(layer);
+      inflow=window.createOverviewInflow?.(scene,gem,contour);
+      radiance=window.createOverviewRadiance?.(scene,gem,contour);
+      const material=document.getElementById('overview-material');
+      const stone=imageFrom(material.href);
+      stone.then(image => {
+        if(disposed) return;
+        contour.fit(image);
+        resize();
+        paint();
+      }).catch(() => {});
       try { gl=canvas.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'low-power'}); }
       catch { fallback(); return; }
       if(!gl) { fallback(); return; }
       canvas.addEventListener('webglcontextlost',lost);
       canvas.addEventListener('webglcontextrestored',setup);
-      const material=document.getElementById('overview-material');
-      Promise.all([imageFrom('assets/overview-veil.webp'),imageFrom(material.href)]).then(images => {
+      Promise.all([imageFrom('assets/overview-veil.webp'),stone]).then(images => {
         if(disposed) return;
         loaded=images; setup();
       }).catch(fallback);
@@ -239,6 +288,8 @@
       },
       destroy() {
         disposed=true;
+        inflow?.destroy();
+        radiance?.destroy();
         canvas.removeEventListener('webglcontextlost',lost);
         canvas.removeEventListener('webglcontextrestored',setup);
         if(gl && !gl.isContextLost()) {
