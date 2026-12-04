@@ -1,0 +1,205 @@
+@font-face {
+  font-family: 'Sivan Greeting';
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+  src: url(data:font/woff2;base64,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) format('woff2');
+  unicode-range: U+5174, U+5f88, U+60a8, U+8ba4, U+8bc6, U+9ad8;
+}
+
+/* Noto Sans SC · six-character display subset
+Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+*/
+/* The flex item reserves the space between the masthead and the lower
+   controls. Its composition is centered on the full hero, on both axes. */
+.hero .greeting {
+  --display-size: min(clamp(4rem, calc(9.4vw + 2.81rem), 16rem), 23svh);
+  position: static;
+  flex: 1 1 auto;
+  align-self: stretch;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  color: #f8f8f4;
+}
+
+.greet-composition {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  text-align: center;
+}
+
+.greeting .overline {
+  display: block;
+  margin: 0 0 clamp(.8rem, 2.6svh, 1.65rem);
+  padding-left: .14em;
+  font: 600 clamp(1.125rem, 1.64vw, 2rem)/1.45 "Microsoft YaHei UI", "PingFang SC", sans-serif;
+  letter-spacing: .14em;
+  color: #e2f0f8;
+  text-shadow: 0 1px 8px #071222a8;
+}
+
+.hero .greeting #welcome {
+  display: grid;
+  justify-items: center;
+  gap: .025em;
+  margin: 0;
+  padding: 0;
+  clip-path: none;
+  transform: none;
+  transition: none;
+  opacity: 1;
+  font-family: "Sivan Greeting", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+  font-size: var(--display-size);
+  font-weight: 900;
+  line-height: 1.045;
+  letter-spacing: 0;
+  color: #f8f8f4;
+}
+
+#welcome .greet-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 0;
+  color: inherit;
+  background: none;
+  -webkit-text-fill-color: currentColor;
+}
+
+.greet-word {
+  display: inline-flex;
+  align-items: center;
+  /* Equal internal spacing avoids any trailing tracking on the last glyph. */
+  gap: .018em;
+  line-height: inherit;
+  color: inherit;
+  text-shadow: 0 2px 22px #03102538;
+}
+
+.greet-word > span, .greet-word i { display: inline-block; }
+.greet-word i {
+  font-style: normal;
+  transform-origin: 50% 80%;
+  transition: transform .22s ease-out, text-shadow .22s ease;
+}
+
+.greeting .manifesto {
+  margin: clamp(1rem, 2.7svh, 2rem) 0 0;
+  padding-left: .065em;
+  font-size: clamp(1.125rem, min(4.9vw, 3.5svh), 2.125rem);
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: .065em;
+  text-align: center;
+  white-space: nowrap;
+  color: #eff5fa;
+  text-shadow: 0 2px 10px #03101c9c;
+}
+
+@media (max-height: 530px) and (min-aspect-ratio: 1.3) {
+  .hero .greeting { --display-size: min(12.5vw, 20svh); }
+  .greeting .overline { font-size: 1rem; margin-bottom: .4rem; }
+  .greeting .manifesto { font-size: 1.125rem; margin-top: .65rem; }
+}

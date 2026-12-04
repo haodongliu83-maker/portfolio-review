@@ -1,0 +1,26 @@
+@media (min-width: 701px) {
+  #work {
+    padding-top: var(--portfolio-nav-clearance);
+    scroll-margin-top: 0;
+  }
+}
+
+@media (min-width: 701px) and (hover: hover) and (pointer: fine) {
+  html,
+  html.in-work {
+    scroll-snap-type: y mandatory;
+  }
+
+  #home,
+  #overview,
+  #work {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+
+  /* The collection is one oversized snap area, with uninterrupted reading
+     between its top and bottom edges. */
+  .work-chapter {
+    scroll-snap-align: none;
+  }
+}

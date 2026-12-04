@@ -1,0 +1,341 @@
+.hero-shards {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  --optics: url("assets/crystal-optics.webp");
+}
+
+.hero-shards.is-ready { opacity: 1; }
+#crystal-light { display:none; }
+
+.crystal-plates, .crystal-debris, .small-crystals, .crystal-title-shade, .crystal-lens,
+.crystal-plate::before, .crystal-plate::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.crystal-plate {
+  position: absolute;
+  width: var(--plate-size);
+  isolation: isolate;
+  will-change: transform;
+  animation: crystal-float var(--drift-time) var(--delay) ease-in-out infinite alternate;
+}
+
+.crystal-plate::before, .crystal-plate::after {
+  content: "";
+  clip-path: var(--cut);
+  background: var(--optics) var(--art-position) / var(--art-size) no-repeat;
+}
+
+.crystal-plate::before { filter: saturate(.94) brightness(.94); }
+
+.crystal-plate::after {
+  clip-path: var(--aperture);
+  mix-blend-mode: screen;
+  opacity: .25;
+}
+
+.crystal-lens {
+  clip-path: var(--aperture);
+  overflow: hidden;
+}
+
+.crystal-lens::after {
+  position: absolute;
+  content: "";
+  inset: -8%;
+  background: linear-gradient(var(--light-angle),transparent 28%, #afacff36 40%, #cff6ff50 43%, transparent 46% 66%, #ffd09944 77%, transparent 88%);
+  mix-blend-mode: screen;
+  animation: crystal-sheen var(--shine-time) var(--delay) ease-in-out infinite alternate;
+}
+
+.crystal-window {
+  position:absolute;
+  left:var(--window-left);
+  top:var(--window-top);
+  width:var(--window-width);
+  height:var(--window-height);
+}
+
+.crystal-window video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--focus,center);
+  opacity: .84;
+  filter: saturate(.94) brightness(var(--movie-light,.94));
+  mask-image: linear-gradient(var(--light-angle),#0005,#000e 24%,#000 41% 72%,#0006 100%);
+}
+
+.crystal-plate--renxia {
+  --plate-size: min(44vw,78svh);
+  --drift-time: 25s; --delay: -4s; --shine-time: 19s; --light-angle: 142deg;
+  --drift-x: 9px; --drift-y: 3px; --turn: -.63deg;
+  --focus: 54% 46%;
+  left: -2.3%; top: -5.1%;
+}
+
+.crystal-plate--assemble {
+  --plate-size: min(35vw,59svh);
+  --drift-time: 29s; --delay: -7s; --shine-time: 21s; --light-angle: 54deg;
+  --drift-x: -7px; --drift-y: 6px; --turn: .72deg;
+  right: 3.6%; top: 7%;
+}
+
+.crystal-plate--s1113 {
+  --plate-size: min(30vw,47svh);
+  --drift-time: 26s; --delay: -11s; --shine-time: 20s; --light-angle: 121deg;
+  --drift-x: 6px; --drift-y: -4px; --turn: .60deg;
+  --focus: 52% 50%;
+  left: 3.7%; bottom: 5.2%;
+}
+
+.crystal-plate--airfryer {
+  --plate-size: min(45vw,75svh);
+  --drift-time: 32s; --delay: -8s; --shine-time: 23s; --light-angle: 62deg;
+  --drift-x: -7px; --drift-y: -5px; --turn: -.55deg;
+  --focus: 56% 50%;
+  right: -2.9%; bottom: -5.6%;
+}
+
+.crystal-debris { overflow: visible; }
+.crystal-chip { animation: chip-waver var(--chip-time) var(--chip-delay) ease-in-out infinite alternate; }
+.crystal-edge-light,.crystal-film,.crystal-stone,.small-crystals { display:none; }
+
+.crystal-title-shade {
+  background:
+    radial-gradient(ellipse 14% 12% at 7% 2%, #02050c7a, transparent 91%),
+    radial-gradient(ellipse 25% 13% at 94% 98%, #02050cbd, transparent 83%),
+    radial-gradient(ellipse 29% 43% at 50% 50%, #02050cf0 33%, #02050cca 56%, #02050c48 83%, transparent 100%);
+}
+
+.motion-paused .hero-shards *,
+.beyond-hero .hero-shards *,
+.motion-paused .crystal-lens::after,
+.beyond-hero .crystal-lens::after { animation-play-state: paused; }
+
+@keyframes crystal-float {
+  from { transform: translate(0,0) rotate(0); }
+  to { transform: translate(var(--drift-x),var(--drift-y)) rotate(var(--turn)); }
+}
+
+@keyframes crystal-sheen {
+  from { transform: translate(-9%,-2%); opacity: .28; }
+  to { transform: translate(9%,6%); opacity: .68; }
+}
+
+@keyframes chip-waver {
+  from { opacity: .68; transform: translate(0,0); }
+  to { opacity: .31; transform: translate(2px,-2px); }
+}
+
+@property --rim-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes crystal-rim-travel { from { --rim-angle: 0deg; } to { --rim-angle: 360deg; } }
+@keyframes crystal-float-desktop {
+  0% { transform:translate(0,0) rotate(0); }
+  46% { transform:translate(var(--drift-x),var(--drift-y)) rotate(var(--turn)); }
+  100% { transform:translate(var(--return-x),var(--return-y)) rotate(var(--return-turn)); }
+}
+
+@keyframes small-crystal-float {
+  from { transform:translate(calc(-50% - var(--float-x)),calc(-50% - var(--float-y))) rotate(calc(var(--angle) - 2deg)); }
+  to { transform:translate(calc(-50% + var(--float-x)),calc(-50% + var(--float-y))) rotate(calc(var(--angle) + 2deg)); }
+}
+
+@keyframes splinter-reflection {
+  0%, 15% { background-position:0% 68%; }
+  100% { background-position:100% 29%; }
+}
+
+/* The foil is the fixed depth reference, including at the seam with the overview. */
+@media (min-width:701px) and (any-hover:hover) and (any-pointer:fine) and (prefers-reduced-motion:no-preference) {
+  #home .crystal-plates, #home .small-crystals {
+    transition:translate 360ms cubic-bezier(.2,.7,.3,1);
+  }
+  #home .crystal-plates {
+    translate:calc(var(--pointer-shift-x,0px) * .67) calc(var(--pointer-shift-y,0px) * .67);
+  }
+  #home .small-crystals {
+    /* The small crystals already inherit the motion of their parent plate layer. */
+    translate:calc(var(--pointer-shift-x,0px) * .33) calc(var(--pointer-shift-y,0px) * .33);
+  }
+}
+
+@media (min-width: 701px) {
+  #refraction {
+    transform:scale(1.095);
+  }
+  .crystal-plates { z-index:0; }
+  #crystal-light {
+    display:block;
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    pointer-events:none;
+    z-index:1;
+    mix-blend-mode:screen;
+  }
+  .crystal-title-shade { z-index:2; }
+  .crystal-debris { display:none; }
+  .small-crystals {
+    display:block;
+    z-index:3;
+  }
+  .small-crystal {
+    position:absolute;
+    transform:translate(-50%,-50%) rotate(var(--angle));
+    animation:small-crystal-float var(--float-time) var(--float-delay) ease-in-out infinite alternate;
+  }
+  .small-crystal img {
+    display:block;
+    height:100%;
+    width:100%;
+    max-width:none;
+    /* The broad polished face transmits the live foil beneath it. */
+    opacity:.32;
+  }
+  .small-crystal::before, .small-crystal::after {
+    content:"";
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+  }
+  .small-crystal::before {
+    mask:var(--facet) center / 100% 100% no-repeat;
+    backdrop-filter:blur(.65px) saturate(1.15) brightness(1.08);
+    background:linear-gradient(110deg,transparent 30%,#b1daee0d 42%,#ffe8d731 47%,#cbb2ed1a 50%,transparent 57%) 0% 68% / 260% 155%;
+    animation:splinter-reflection var(--float-time) var(--float-delay) ease-in-out infinite alternate;
+  }
+  .small-crystal::after {
+    /* Restore the source reflections at the thicker sides and rounded ends. */
+    background:var(--facet) center / 100% 100% no-repeat;
+    mask-image:linear-gradient(100deg,#000e 3%,#0007 15%,transparent 35% 64%,#0007 85%,#000f 98%),
+               linear-gradient(0deg,#000e 1%,#0005 12%,transparent 25% 74%,#0005 88%,#000e 99%);
+  }
+  /* This cut has transmission painted into its alpha channel already. */
+  .small-crystal--clear img { opacity:.97; }
+  .small-crystal--clear::after { content:none; }
+  .motion-paused .small-crystal::before,
+  .beyond-hero .small-crystal::before { animation-play-state:paused; }
+
+  .crystal-plate { --drift-speed:1.872; animation-name:crystal-float-desktop; transform-origin:52% 56%; }
+  .crystal-plate--renxia {
+    --plate-size:min(44vw, calc(78svh - 41px));
+    --drift-time: calc(25s / var(--drift-speed)); --delay: calc(-4s / var(--drift-speed));
+    --drift-x: 24.336px; --drift-y: 20.592px; --turn: -2.34deg;
+    --return-x: -13.104px; --return-y: 1.872px; --return-turn: 1.1232deg;
+    --rim-time: 11.8s; --rim-delay: -1.7s;
+    --tip-primary: 10% 100%; --tip-secondary: 100% 47%;
+  }
+  .crystal-plate--assemble {
+    --plate-size:min(35vw, calc(59svh - 20px));
+    --drift-time: calc(29s / var(--drift-speed)); --delay: calc(-7s / var(--drift-speed));
+    --drift-x: -22.464px; --drift-y: 18.72px; --turn: 2.7144deg;
+    --return-x: 9.36px; --return-y: -13.104px; --return-turn: -1.2168deg;
+    --rim-time: 14s; --rim-delay: -6.1s;
+    --tip-primary: 100% 0%; --tip-secondary: 0% 100%;
+    top:5.8%;
+  }
+  .crystal-plate--s1113 {
+    --plate-size:min(30vw, calc(47svh - 30px));
+    --drift-time: calc(26s / var(--drift-speed)); --delay: calc(-11s / var(--drift-speed));
+    --drift-x: 22.464px; --drift-y: -18.72px; --turn: 2.5272deg;
+    --return-x: -7.488px; --return-y: 11.232px; --return-turn: -1.2168deg;
+    --rim-time: 13s; --rim-delay: -8.3s;
+    --tip-primary: 0% 0%; --tip-secondary: 86% 100%;
+    bottom:3.8%;
+  }
+  .crystal-plate--airfryer {
+    --drift-time: calc(32s / var(--drift-speed)); --delay: calc(-8s / var(--drift-speed));
+    --drift-x: -20.592px; --drift-y: -16.848px; --turn: -1.6848deg;
+    --return-x: 7.488px; --return-y: 14.976px; --return-turn: .8424deg;
+    --rim-time: 15.1s; --rim-delay: -5.7s;
+    --tip-primary: 0% 63%; --tip-secondary: 100% 0%;
+    bottom:-6.6%;
+  }
+
+  .crystal-lens { clip-path:var(--cut); }
+  .crystal-window { inset:0; width:100%; height:100%; }
+  .crystal-window video { mask-image:none; opacity:.85; }
+  .crystal-window.is-composited video { opacity:0; }
+  .crystal-film {
+    display:block;
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    opacity:.87;
+    filter:saturate(.94) brightness(.93);
+  }
+  .crystal-plate::after { clip-path:var(--cut); opacity:.32; }
+  .crystal-lens::after { opacity:.24; mix-blend-mode:screen; }
+  .crystal-stone {
+    display:block;
+    position:absolute;
+    inset:0;
+    z-index:1;
+    clip-path:var(--cut);
+    background:var(--optics) var(--art-position) / var(--art-size) no-repeat;
+    filter:saturate(.66) brightness(.91);
+    mask-image:
+      radial-gradient(ellipse 32% 36% at var(--tip-primary),#000 10%,#000e 31%,#000c 49%,#0003 78%,transparent 100%),
+      radial-gradient(ellipse 29% 32% at var(--tip-secondary),#000 7%,#000d 42%,#0005 73%,transparent 100%);
+  }
+  .crystal-stone::after {
+    content:"";
+    position:absolute;
+    inset:0;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='grain' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.63' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath d='M0 0h140v140H0z' filter='url(%23grain)'/%3E%3C/svg%3E");
+    mix-blend-mode:soft-light;
+    opacity:.36;
+  }
+  .crystal-stone svg { width:100%; height:100%; mix-blend-mode:screen; }
+  .crystal-edge-light {
+    display:block;
+    position:absolute;
+    inset:0;
+    z-index:2;
+    filter:drop-shadow(0 0 2px #d9edff) drop-shadow(0 0 8px #9594fcaf);
+  }
+  .crystal-rim {
+    display:block;
+    position:absolute;
+    inset:0;
+    mask:var(--rim-mask) center / 100% 100% no-repeat;
+    background:conic-gradient(from var(--rim-angle) at 51% 48%,
+      #7973fb00 0deg, #8d67fa42 19deg, #f493ea 28deg, #ffefd1 33deg, #fca05a 37deg,
+      #f554d93d 43deg, #496ae528 76deg, #4f7dfc2e 142deg,
+      #65e8fa 160deg, #f6fcff 164deg, #92b6ff 170deg, #6d3de238 181deg,
+      #d594fc22 248deg, #f58be9 265deg, #fff1fe 272deg, #b67ffa 279deg,
+      #6f72fd33 304deg, #7973fb00 360deg);
+    animation:crystal-rim-travel var(--rim-time) var(--rim-delay) linear infinite;
+  }
+}
+
+@media (min-width: 701px) and (max-height: 520px) {
+  .crystal-plate--assemble { --plate-size:min(35vw, calc(59svh - 34px)); top:5.2%; }
+}
+
+@media (max-width: 700px) {
+  .crystal-plate--renxia { --plate-size: min(66vw,37svh); left: -11%; top: -3%; }
+  .crystal-plate--assemble { --plate-size: min(54vw,32svh); right: -4.4%; top: 11.6%; }
+  .crystal-plate--s1113 { --plate-size: min(57vw,31svh); left: -5%; bottom: 14%; }
+  .crystal-plate--airfryer { --plate-size: min(66vw,39svh); right: -10%; bottom: 7%; }
+  .crystal-title-shade {
+    background:
+      radial-gradient(ellipse 49% 11% at 10% 1%, #02050c8a, transparent 91%),
+      radial-gradient(ellipse 72% 30% at 50% 50%, #02050cf4 39%, #02050cda 62%, #02050c65 83%, transparent 100%);
+  }
+}
