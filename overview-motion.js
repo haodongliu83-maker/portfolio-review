@@ -259,7 +259,9 @@
     const threshold = entered ? 1 : visibleHeight * .58;
     inView = entry.isIntersecting && entry.intersectionRect.height >= threshold;
     sync();
-  }, {threshold:Array.from({length:26}, (_, i) => i/25)}).observe(section);
+  // A section touching the bottom of the viewport can remain "intersecting"
+  // at zero visible pixels. Cross a positive threshold to stop both canvases.
+  }, {threshold:[0,.0001,...Array.from({length:25}, (_, i) => (i+1)/25)]}).observe(section);
   motion.addEventListener('change', sync);
   document.addEventListener('visibilitychange', sync);
   sync();
