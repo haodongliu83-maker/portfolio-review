@@ -85,7 +85,7 @@
   }
   .overview-core { display:none; }
   .overview-depth-active .overview-copy::before {
-    mask-image:var(--crystal-transmission),radial-gradient(circle closest-side,transparent 66%,#000 87%);
+    mask-image:var(--crystal-transmission),radial-gradient(circle closest-side,transparent 58%,rgb(0 0 0 / .17) 66%,rgb(0 0 0 / .83) 80%,#000 88%);
     mask-composite:intersect;
   }
   .overview-depth-active .overview-core {
@@ -94,22 +94,26 @@
     inset:var(--mineral-inset);
     z-index:-2;
     pointer-events:none;
-    mask-image:radial-gradient(circle closest-side,#000 66%,transparent 87%);
+    mask-image:radial-gradient(circle closest-side,#000 58%,rgb(0 0 0 / .83) 66%,rgb(0 0 0 / .17) 80%,transparent 88%);
   }
   .overview-core::before {
     content:"";
     position:absolute;
     inset:0;
     translate:var(--overview-core-offset,0px 0px);
-    transition:translate .22s ease-out;
+    transition:translate .38s cubic-bezier(.2,.7,.25,1);
   }
   .overview-depth-active .overview-content {
     translate:var(--overview-type-offset,0px 0px);
-    transition:translate .22s ease-out;
+    transition:translate .24s cubic-bezier(.2,.7,.25,1);
   }
   .overview-copy::after {
     z-index:-1;
-    background:radial-gradient(circle closest-side,#05081299 8%,#080c1685 44%,#0a0e1d38 67%,transparent 82%);
+    /* Shade the crystal itself. Its density reaches zero on every side,
+       before the bounds of the layer, even when the lettering moves. */
+    background:radial-gradient(ellipse 48% 43% at 50% 51%,
+      rgb(5 9 20 / .78) 0%,rgb(6 10 21 / .70) 32%,rgb(7 12 24 / .46) 56%,
+      rgb(9 14 28 / .18) 75%,rgb(9 14 28 / .04) 89%,transparent 100%);
   }
   .overview-content {
     position:relative;
@@ -120,16 +124,6 @@
     text-align:center;
     isolation:isolate;
     text-shadow:0 2px 9px #040710b8;
-  }
-  .overview-content::before {
-    content:"";
-    position:absolute;
-    z-index:-1;
-    inset:-17% -7%;
-    background:linear-gradient(to bottom,transparent 0%,rgb(6 10 21 / .35) 16%,
-      rgb(6 10 21 / .70) 32%,rgb(6 10 21 / .70) 68%,rgb(6 10 21 / .35) 84%,transparent);
-    mask-image:radial-gradient(ellipse 68% 68% at center,#000 45%,rgb(0 0 0 / .82) 68%,transparent 93%);
-    pointer-events:none;
   }
   #overview-label {
     display:flex;

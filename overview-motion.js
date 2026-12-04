@@ -9,8 +9,9 @@
   const finePointer = matchMedia('(hover:hover) and (pointer:fine)');
   const birth = .95, fullSize = 3.5, duration = 4.6;
   const turn = 2 * Math.PI;
+  const frameInterval = 1000 / 30;
   let aura, assets, assetsReady = false;
-  let elapsed = 0, previous = 0, frame = 0;
+  let elapsed = 0, previous = 0, nextPaint = 0, frame = 0;
   let entered = false, inView = false, complete = false, depthActive = false;
 
   function resetLook() {
@@ -66,10 +67,12 @@
 
   function tick(now) {
     frame = requestAnimationFrame(tick);
-    const delta = now - previous;
-    if (delta < (complete ? 1000 / 24 : 1000 / 40) - 1) return;
-    elapsed += delta / 1000;
+    if (now + .5 < nextPaint) return;
+    elapsed += (now - previous) / 1000;
     previous = now;
+    // Keep the smoke on the same cadence through the end of the introduction.
+    // Advance by whole intervals so irregular display refreshes don't accumulate drift.
+    nextPaint += (1 + Math.floor((now + .5 - nextPaint) / frameInterval)) * frameInterval;
     paint();
   }
 
@@ -132,6 +135,7 @@
     if (!frame) {
       paint();
       previous = performance.now();
+      nextPaint = previous + frameInterval;
       frame = requestAnimationFrame(tick);
     }
   }

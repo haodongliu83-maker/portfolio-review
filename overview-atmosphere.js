@@ -193,6 +193,7 @@
     let gl, program, buffer, locations;
     let textures=[], loaded, mounted=false, disposed=false, ready=false;
     let width=0, height=0, bounds=[0,0,1,1], last=[0,1,0,1,1];
+    let veilOrbit=1;
     const smooth=(a,b,x)=>{
       const u=Math.max(0,Math.min(1,(x-a)/(b-a)));
       return u*u*(3-2*u);
@@ -228,7 +229,7 @@
       const polish=.70+.30*smooth(.035,.83,growth);
       radiance?.draw(t,polish,angle,inflow?.ports ?? []);
       if(!ready) {
-        if(flat) paintFlat(t,progress,growth,orbit);
+        if(flat) paintFlat(t,progress,growth,veilOrbit);
         return;
       }
       gl.uniform2f(locations.sceneSize,width,height);
@@ -236,7 +237,7 @@
       gl.uniform1f(locations.clock,t);
       gl.uniform1f(locations.progress,progress);
       gl.uniform1f(locations.gemAngle,angle);
-      gl.uniform2f(locations.formation,growth,orbit);
+      gl.uniform2f(locations.formation,growth,veilOrbit);
       gl.drawArrays(gl.TRIANGLES,0,3);
     }
 
@@ -359,6 +360,11 @@
     return {
       resize,
       draw(seconds,progress,angleRadians=0,growth=1,orbit=1) {
+        // The diffuse veil follows the denser streams with some inertia. Keep
+        // both drawing paths in phase when rendering a still or resuming a visit.
+        const delta=seconds-last[0];
+        if(seconds===0 || delta<0 || orbit===0) veilOrbit=orbit;
+        else veilOrbit+=(orbit-veilOrbit)*(-Math.expm1(-delta/1.65));
         last=[seconds,progress,angleRadians,growth,orbit];
         if(disposed || !desktop.matches) return;
         if(!mounted) mount();

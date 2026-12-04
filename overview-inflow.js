@@ -46,11 +46,19 @@
         }
       }
     });
+    // A feeder deposits vapor into a separate, advected layer at the lip.
+    // This lets material orbit repeatedly without winding an anchored inlet
+    // around the entire crystal or ever needing to reset a visible strand.
+    groups.forEach((g,k)=>{
+      const id=add(-2,k,0,1,0,0,g[4]*.53,g[5]*.90,0);
+      ribbons[id].rim=true;
+    });
     return ribbons;
   }
 
   const vertex = `
-    attribute vec2 world, coordinate;
+    attribute vec3 world;
+    attribute vec2 coordinate;
     attribute vec4 ink;
     attribute vec2 motion;
     uniform vec2 size;
@@ -58,10 +66,10 @@
     varying vec4 dye;
     void main(){
       gl_Position=vec4(2.*world.x/size.x-1.,1.-2.*world.y/size.y,0.,1.);
-      st=coordinate; dye=ink; flow=motion;
+      st=coordinate; dye=vec4(ink.rgb,ink.a*world.z); flow=motion;
     }`;
   const fragment = `
-    precision mediump float;
+    precision highp float;
     varying vec2 st,flow;
     varying vec4 dye;
     uniform sampler2D weave;
@@ -111,7 +119,7 @@
     gl.generateMipmap(gl.TEXTURE_2D);
 
     const vertCount=ribbons.length*(steps+1)*2;
-    const xy=new Float32Array(vertCount*2), uvInk=new Float32Array(vertCount*8);
+    const xy=new Float32Array(vertCount*3), uvInk=new Float32Array(vertCount*8);
     const mesh=new Uint16Array(ribbons.length*steps*6);
     let vertexIndex=0,index=0;
     for(const r of ribbons) {
@@ -139,7 +147,7 @@
     const positions=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,positions);
     gl.bufferData(gl.ARRAY_BUFFER,xy.byteLength,gl.DYNAMIC_DRAW);
     const world=gl.getAttribLocation(program,'world');
-    gl.enableVertexAttribArray(world);gl.vertexAttribPointer(world,2,gl.FLOAT,false,0,0);
+    gl.enableVertexAttribArray(world);gl.vertexAttribPointer(world,3,gl.FLOAT,false,0,0);
     const elements=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,elements);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh,gl.STATIC_DRAW);
     const size=gl.getUniformLocation(program,'size'),clock=gl.getUniformLocation(program,'clock');
@@ -207,7 +215,7 @@
   function flatRenderer(canvas,image,ribbons) {
     const ctx=canvas.getContext('2d');
     if(!ctx)return null;
-    const xy=new Float32Array(ribbons.length*(steps+1)*4);
+    const xy=new Float32Array(ribbons.length*(steps+1)*6);
     const stamps=smokeStamps(image);
     return {
       xy,
@@ -216,7 +224,7 @@
         ctx.setTransform(1,0,0,1,0,0);
         ctx.clearRect(0,0,canvas.width,canvas.height);ctx.globalCompositeOperation='lighter';
         for(const r of ribbons) {
-          if(r.depth>1 || (!gain)) continue;
+          if(r.depth>1 || !gain || !r.opacity) continue;
           const atlas=stamps.atlases[groups[r.group][6]],phase=seedValue(r.id*11);
           for(let j=0;j<=steps;j+=2) {
             const a=Math.max(0,j-2)*2,b=Math.min(steps,j+2)*2;
@@ -229,7 +237,7 @@
             const behind=smooth(clamp((head-pos+.065)/.1));
             const ridge=1-smooth(clamp(Math.abs(head-pos-.025)/.115));
             const emerging=smooth(clamp(pos/(r.depth ? .20 : .085)));
-            const alpha=Math.min(1,r.gain*gain*emerging*(.045+.955*behind)*(1+.62*ridge));
+            const alpha=Math.min(1,r.opacity*r.gain*gain*emerging*(.045+.955*behind)*(1+.62*ridge));
             const u=(pos*(1.28-.28*pos)*(.86+.34*phase)-
               time*(.097+.035*phase)+.15+seedValue(r.id*3)*1.75)%2;
             const index=((u+2)%2)*stamps.count/2,tile=Math.floor(index),fraction=index-tile;
@@ -254,8 +262,14 @@
 
   window.createOverviewInflow=(scene,gem,contour)=>{
     const ribbons=makeRibbons();
-    const mains=ribbons.filter(r=>r.parent<0);
+    const mains=ribbons.filter(r=>r.parent===-1);
     const ports=groups.map(g=>({angle:g[0]*Math.PI/180,strength:0,color:palette[g[6]]}));
+    const field=groups.map((g,k)=>({
+      inlet:g[0]*Math.PI/180,fullSweep:g[1]*Math.PI/180,
+      variety:seedValue(k*23+7),seed:k*1.7,
+      headings:new Float64Array(steps+1),response:new Float32Array(steps+1),
+      rimGain:0,breath:1
+    }));
     let canvas,renderer,gl,loaded,disposed=false,frameWidth=0,frameHeight=0;
     let cx=0,cy=0,gemRadius=0,last=[0,1,0,1,1],orbitPhase=0;
 
@@ -274,12 +288,47 @@
       // during growth, no angle jump on fusion and no restart at p=1.
       if(!orbit || t<last[0]) orbitPhase=0;
       else if(last[4]>0) orbitPhase+=Math.max(0,t-last[0])*(last[4]+orbit)*.5*(Math.PI*2/43);
+      const staticPose=t===0 && p===1 && orbit===1;
+      const age=staticPose ? 21 : orbitPhase*(43/(2*Math.PI));
       groups.forEach((g,k)=>{
-        const drift=.025*(Math.sin(orbitPhase*1.3+k)-Math.sin(k));
-        ports[k].angle=g[0]*Math.PI/180+orbitPhase+drift;
+        const f=field[k],smallSweep=f.fullSweep*.17;
+        for(let j=0;j<=steps;j++){
+          const u=j/steps,remaining=1-u,envelope=Math.sin(Math.PI*u);
+          // Angular momentum is transferred at the mineral first. The
+          // upstream delay and slower response prevent the whole sheet from
+          // turning at the end of the entrance. The critically damped ramp
+          // starts with zero velocity and remains bounded for every cycle.
+          const lag=remaining*remaining*(3.6+1.5*f.variety);
+          const x=Math.max(0,age-lag)/(1.65+remaining*2.9+.48*f.variety);
+          const response=x>18 ? 1 : 1-(1+x)*Math.exp(-x);
+          f.response[j]=response;
+          const flutter=.047*Math.sin(u*5.6-t*.26+k)*envelope*envelope;
+          const phase=.74*u+.26*u*u+flutter;
+          const opening=(.17*Math.sin(u*5.7+k*1.3-t*.21)+.09*Math.cos(u*3.6-k))*envelope;
+          const outside=.032*Math.sin(age*(.105+.06*f.variety)+f.seed-u*2)+
+            .020*Math.sin(age*.071+u*5.1-f.seed*.7);
+          const fold=.10*envelope*Math.sin(6.4*u-age*(.30+.12*f.variety)+f.seed)+
+            .035*u*Math.sin(age*.18+3*u-f.seed);
+          f.headings[j]=f.inlet-smallSweep*(1-phase)+(1-response)*opening+
+            response*(outside+fold+f.fullSweep*(.57+.12*f.variety)*u*u*(.64+.36*u));
+        }
+        // Passing wisps at the rim have different velocities and densities.
+        // Their angles advance without modulo; the flow never jumps to a
+        // different inlet when a wisp crosses the angular origin.
+        const clock=staticPose ? .8 : orbitPhase;
+        const drift=.071*(Math.sin(clock*.83+f.seed)-Math.sin(f.seed))+
+          .032*(Math.sin(clock*1.62-f.seed)-Math.sin(-f.seed));
+        ports[k].angle=f.inlet+clock*(.76+.51*f.variety)+drift;
         const phase=.15+seedValue(mains[k].id*3)*1.75;
         const crest=.5+.5*Math.cos(t*(.94+.17*seedValue(mains[k].id*11))-7.9+phase*6.);
-        ports[k].strength=g[5]*(.38+.62*crest*crest*crest)*smooth(Math.min(1,p*1.25));
+        const feed=Math.exp(2.1*(Math.cos(ports[k].angle-f.headings[steps]-.34)-1));
+        const breathe=.52+.26*Math.sin(age*(.39+.12*f.variety)+f.seed)+.19*Math.sin(age*.23-f.seed);
+        const coupling=f.response[steps];
+        f.rimGain=coupling*(.25+.58*feed+.29*breathe);
+        f.breath=1+coupling*(-.18+.26*Math.sin(age*(.22+.13*f.variety)+f.seed)+
+          .11*Math.sin(age*.14-f.seed*.77));
+        ports[k].strength=g[5]*(.38+.62*crest*crest*crest)*smooth(Math.min(1,p*1.25))*
+          (1+coupling*(-.46+.37*feed+.20*breathe));
       });
     }
 
@@ -289,8 +338,12 @@
       let write=0;
       for(const r of ribbons) {
         const g=groups[r.group],points=r.points,parent=r.parent<0?null:ribbons[r.parent];
-        const endAngle=ports[r.group].angle;
-        const sweep=g[1]*Math.PI/180*(.17+.83*orbit), sourceAngle=endAngle-sweep;
+        const f=field[r.group],endAngle=f.headings[steps],sourceAngle=f.headings[0];
+        r.opacity=r.rim ? f.rimGain : f.breath;
+        if(r.rim && !r.opacity){
+          const end=write+(steps+1)*6;
+          vertices.fill(0,write,end);write=end;continue;
+        }
         const ca=Math.cos(sourceAngle),sa=Math.sin(sourceAngle);
         const xLimit=(ca>=0 ? frameWidth-cx : cx)/Math.max(.0001,Math.abs(ca));
         const yLimit=(sa>=0 ? frameHeight-cy : cy)/Math.max(.0001,Math.abs(sa));
@@ -303,16 +356,18 @@
         for(let j=steps;j>=0;j--) {
           const u=j/steps,remaining=1-u,envelope=Math.sin(Math.PI*u);
           let a,radius;
-          if(!parent) {
-            const flutter=.047*Math.sin(u*5.6-time*.26+r.group)*envelope*envelope;
-            const phase=.74*u+.26*u*u+flutter;
-            const gatheringBend=(1-orbit)*(.17*Math.sin(u*5.7+r.group*1.3-time*.21)+
-              .09*Math.cos(u*3.6-r.group)) *envelope;
-            a=endAngle-sweep*(1-phase)+gatheringBend;
-            // Radial speed eases near the glass; angular speed remains high,
-            // so the stream hugs the lip before its final narrowing.
+          const coupled=f.response[j];
+          if(r.rim) {
+            const span=.75+.61*f.variety+.13*Math.sin(time*.24+f.seed);
+            a=ports[r.group].angle+(u-.80)*span;
+            // The trailing fold sits further out, then settles onto the
+            // bevel. It can pass an inlet with no pull on the distant source.
+            const tail=remaining*remaining*(.048+.018*Math.sin(u*7.-time*.52+f.seed));
+            radius=surfaceRadius*(contour.distance(a-rotation)+.003+tail);
+          } else if(!parent) {
+            a=f.headings[j];
             const grazing=.14*remaining+.86*Math.pow(remaining,1.44+g[3]*.35);
-            radius=edgeRadius+travel*(remaining+(grazing-remaining)*orbit);
+            radius=edgeRadius+travel*(remaining+(grazing-remaining)*coupled);
           } else {
             // Children travel on the same turning sheet. Their angle and
             // radius both meet the parent tangentially at the shared junction.
@@ -326,22 +381,26 @@
             radius=r0+(parent.radii[next]-r0)*part+
               scale*plume*(r.offset+2.7*r.bow*u+.023*envelope*Math.sin(r.id-time*.19));
           }
-          if(j<steps && orbit>0) {
+          if(!r.rim && j<steps && coupled>0) {
             const limit=Math.min(a,r.angles[j+1]-(parent ? .00085 : .008));
-            a+=orbit*(limit-a);
+            a+=coupled*(limit-a);
           }
-          if(j<steps) {
+          if(!r.rim && j<steps) {
             const surface=surfaceRadius*contour.distance(a-rotation);
             radius=Math.max(radius,r.radii[j+1]+(parent ? .2 : .42),surface+remaining*1.8);
           }
           r.angles[j]=a;r.radii[j]=radius;
           points[j*2]=cx+Math.cos(a)*radius;points[j*2+1]=cy+Math.sin(a)*radius;
-          const tide=.5+.5*Math.cos(u*6.4-time*.42+r.id*1.2);
+          const original=.5+.5*Math.cos(u*6.4-time*.42+r.id*1.2);
+          const billow=.50+.33*Math.cos(u*5.2-time*(.28+.13*f.variety)+r.id*.81)+
+            .15*Math.sin(u*8.4-time*.19+r.id*1.17);
+          const tide=original+coupled*(billow-original);
           const spread=(.33+.73*Math.sin(Math.PI*(u*.81+.12)))*(.76+.39*tide);
           const tip=1-(parent ? .80 : .56)*smooth(Math.max(0,(u-.7)/.3));
           const inlet=parent ? .08+.92*smooth(Math.min(1,u/.20)) : 1;
           const pole=parent ? 1 : 1-.96*(1-smooth(clamp(growth*5)))*smooth(clamp((u-.62)/.38));
           r.halfWidths[j]=scale*r.width*.5*spread*tip*inlet*pole;
+          if(r.rim)r.halfWidths[j]*=envelope**.85;
         }
         for(let j=0;j<=steps;j++) {
           const prev=Math.max(0,j-1)*2,next=Math.min(steps,j+1)*2;
@@ -366,7 +425,7 @@
               const edge=surfaceRadius*contour.distance(Math.atan2(vy,vx)-rotation)-2;
               if(rr<edge){const s=edge/Math.max(1,rr);x=cx+vx*s;y=cy+vy*s;}
             }
-            vertices[write++]=x;vertices[write++]=y;
+            vertices[write++]=x;vertices[write++]=y;vertices[write++]=r.opacity;
           }
         }
       }
