@@ -96,14 +96,10 @@ function mountHeroShards() {
     for (const el of document.querySelectorAll('.greet-word,.greet-line .english-caption,.greeting .overline,.greeting .manifesto,.portfolio-nav,#header-sound,.signature--desktop,.hero-bottom .explore,#transport')) {
       const box = el.getBoundingClientRect();
       if (!box.width) continue;
-      const y = el.closest('.portfolio-header') ? box.top : box.top-stageBox.top;
+      const y = el.closest('.portfolio-header,.music-wizard') ? box.top : box.top-stageBox.top;
       fixedObstacles.push(rectangle(box.left-stageBox.left-clearanceX, y-clearanceY,
         box.right-stageBox.left+clearanceX, y+box.height+clearanceY));
     }
-    // The music invitation can appear after the browser resolves autoplay.
-    const audio = document.querySelector('#header-sound').getBoundingClientRect();
-    fixedObstacles.push(rectangle(audio.right-245-clearanceX,audio.bottom+8-clearanceY,
-      audio.right+clearanceX,audio.bottom+110+clearanceY));
     const bottomBar = document.querySelector('.hero-bottom').getBoundingClientRect();
     const divider = bottomBar.height ? bottomBar.top-stageBox.top : h;
     const stamp = [w,h,divider,JSON.stringify(fixedObstacles)].join('|');

@@ -4,7 +4,7 @@
   #work[data-collection="commerce"] > :not(.commerce-gallery) { display: none; }
   .commerce-gallery {
     min-height: calc(100svh - var(--portfolio-nav-clearance));
-    padding: clamp(2.5rem, 6vh, 5rem) var(--edge) clamp(4rem, 10vh, 8rem);
+    padding: clamp(2.5rem, 6vh, 5rem) max(var(--edge), clamp(86px, 8vw, 118px)) clamp(4rem, 10vh, 8rem);
     background:
       radial-gradient(ellipse at 50% 33%, #090d19 0%, #0a0e1de0 30%, transparent 76%),
       radial-gradient(ellipse at 2% 48%, #19456280, transparent 55%),
@@ -109,12 +109,28 @@
   .gallery-caption h3 { margin: 0; font-size: clamp(.98rem, 1.3vw, 1.24rem); line-height: 1.38; }
   .gallery-caption p { margin: .38rem 0 0; color: #b4bfd4; font-size: .875rem; }
   .gallery-reserved .gallery-frame {
-    color: #a9b2c7;
-    background: linear-gradient(138deg,#1c2941c2,#101427bd 60%,#221a38b3);
-    border-color: #a8b8e04c;
-    box-shadow: inset 0 1px #e3edff29, 0 12px 24px #05061063;
+    background: linear-gradient(142deg,#788ed056,#242d4cb0 20%,#12182bd9 51%,#211b38bf 80%,#7f61ba69);
+    border-color: #b6c4ef76;
+    box-shadow: inset 0 1px #e3edff63, inset 0 -1px #a188ed80, 0 14px 28px #0506108c;
   }
-  .gallery-reserved .gallery-flag { opacity: .66; }
+  .gallery-reserved .gallery-frame::before {
+    content: "";
+    position: absolute;
+    inset: clamp(.4rem, .65vw, .65rem);
+    border-radius: .55rem;
+    border: 1px solid #a5aeec24;
+    background:
+      linear-gradient(143deg,#b1c5fd25 0%,transparent 26% 75%,#ad8fee2b 100%),
+      radial-gradient(ellipse at 50% 92%,#2d3b7538,transparent 70%), #0c1021b8;
+    box-shadow: inset 0 0 1.7rem #0407117d;
+  }
+}
+
+@media (min-width: 1030px) {
+  .commerce-gallery[data-market="featured"] .gallery-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .commerce-gallery[data-market="featured"] .gallery-card:nth-child(5) { padding-top: .9rem; }
 }
 
 @media (min-width: 701px) and (prefers-reduced-motion: no-preference) {
@@ -133,6 +149,12 @@
 
 @media (701px <= width < 1030px) {
   .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 45rem; }
+  .commerce-gallery[data-market="featured"] .gallery-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    column-gap: clamp(.55rem, 1.6vw, 1.25rem);
+  }
+  .commerce-gallery[data-market="featured"] .gallery-card { grid-column: span 2; }
+  .commerce-gallery[data-market="featured"] .gallery-card:nth-child(4) { grid-column: 2 / span 2; }
 }
 
 @media (prefers-reduced-motion: reduce) {

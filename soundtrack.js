@@ -6,6 +6,10 @@ const portfolioSoundtrack = (() => {
   const tip = document.querySelector('#sound-tip');
   const headerButton = document.querySelector('#header-sound');
   const headerTip = document.querySelector('#header-sound-tip');
+  const wizard = headerButton.closest('.music-wizard');
+  const wizardPlay = document.querySelector('#header-sound-play');
+  const volume = document.querySelector('#wizard-volume');
+  const volumeValue = document.querySelector('#wizard-volume-value');
   const desktop = matchMedia('(min-width: 701px)');
   let blocked = false;
   let dismissed = false;
@@ -35,9 +39,12 @@ const portfolioSoundtrack = (() => {
     label.textContent = text;
     const hideTip = !blocked || !wantsMusic || on || dismissed || Boolean(audio.error);
     headerButton.setAttribute('aria-pressed', on);
-    headerButton.title = wantsMusic && !audio.paused ? '关闭音乐' : '开启音乐';
+    const action = wantsMusic && !audio.paused ? '暂停音乐' : '播放音乐';
+    headerButton.setAttribute('aria-label', action);
+    wizardPlay.textContent = action;
     if (!hideTip && desktop.matches) headerButton.setAttribute('aria-describedby', 'header-sound-prompt');
     else headerButton.removeAttribute('aria-describedby');
+    wizard.toggleAttribute('data-inviting', !hideTip && desktop.matches);
     showTip(tip, button, !hideTip && !desktop.matches);
     showTip(headerTip, headerButton, !hideTip && desktop.matches);
   }
@@ -73,9 +80,16 @@ const portfolioSoundtrack = (() => {
   }
   tip.querySelector('#sound-tip-dismiss').addEventListener('click', dismissTip);
   headerTip.querySelector('#header-sound-dismiss').addEventListener('click', dismissTip);
-  headerTip.querySelector('#header-sound-play').addEventListener('click', () => setMusic(true));
-  headerButton.parentElement.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !headerTip.hidden) dismissTip();
+  wizard.addEventListener('pointerenter', () => wizard.removeAttribute('data-dismissed'));
+  wizard.addEventListener('focusin', event => {
+    if (!wizard.contains(event.relatedTarget)) wizard.removeAttribute('data-dismissed');
+  });
+  wizard.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    if (!headerTip.hidden) dismissTip();
+    headerButton.focus({preventScroll:true});
+    wizard.setAttribute('data-dismissed', '');
+    event.stopPropagation();
   });
   function setMusic(enabled) {
     wantsMusic = enabled;
@@ -93,9 +107,26 @@ const portfolioSoundtrack = (() => {
     renderControl();
   }
   button.addEventListener('click', () => setMusic(!wantsMusic));
-  headerButton.addEventListener('click', () => setMusic(!wantsMusic || audio.paused));
+  function toggleWizardMusic() {
+    wizard.removeAttribute('data-dismissed');
+    setMusic(!wantsMusic || audio.paused || Boolean(audio.error));
+  }
+  headerButton.addEventListener('click', toggleWizardMusic);
+  wizardPlay.addEventListener('click', toggleWizardMusic);
   desktop.addEventListener('change', renderControl);
-  audio.volume = .88;
+  function updateVolume() {
+    audio.volume = Number(volume.value) / 100;
+    volumeValue.value = volume.value + '%';
+  }
+  try {
+    const savedVolume = localStorage.getItem('sivan-sound-volume');
+    if (savedVolume !== null && /^\d{1,3}$/.test(savedVolume)) volume.value = savedVolume;
+  } catch {}
+  updateVolume();
+  volume.addEventListener('input', () => {
+    updateVolume();
+    try { localStorage.setItem('sivan-sound-volume', volume.value); } catch {}
+  });
   audio.addEventListener('playing', () => {
     blocked = false;
     playing = true;

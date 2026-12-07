@@ -8,9 +8,10 @@
   <title>Sivan 刘浩东 · 视觉设计作品集</title>
   <link id="overview-material" rel="preload" as="image" media="(min-width:701px)" href="assets/overview-round.webp">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%230b101b'/%3E%3Cpath d='M47 14H22l-8 17 25 5-5 10H14l-4 7h28l10-22-25-5 3-5h18z' fill='%23dce8fe'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=31">
+  <link rel="stylesheet" href="music-wizard.css?v=31">
   <link rel="stylesheet" href="projects.css?v=13">
-  <link rel="stylesheet" href="commerce-gallery.css?v=30">
+  <link rel="stylesheet" href="commerce-gallery.css?v=31">
   <link rel="stylesheet" href="greeting.css?v=4">
   <link rel="stylesheet" href="hero-shards.css?v=23">
   <link rel="stylesheet" href="magic-cursor.css?v=21">
@@ -18,8 +19,8 @@
   <link rel="stylesheet" href="overview-motion.css?v=28">
   <link rel="stylesheet" href="overview-atmosphere.css?v=27" media="(min-width:701px)">
   <link rel="stylesheet" href="section-scroll.css?v=26">
-  <script defer src="soundtrack.js?v=14"></script>
-  <script defer src="app.js?v=30"></script>
+  <script defer src="soundtrack.js?v=31"></script>
+  <script defer src="app.js?v=31"></script>
   <script defer src="refraction.js?v=22"></script>
   <script defer src="overview-inflow.js?v=29"></script>
   <script defer src="overview-radiance.js?v=27"></script>
@@ -27,7 +28,7 @@
   <script defer src="overview-motion.js?v=29"></script>
   <script defer src="splinter-light.js?v=19"></script>
   <script defer src="crystal-light.js?v=19"></script>
-  <script defer src="hero-shards.js?v=22"></script>
+  <script defer src="hero-shards.js?v=31"></script>
   <script defer src="cinema.js?v=23"></script>
   <script defer src="greeting.js"></script>
   <script defer src="cursor-effects.js?v=23"></script>
@@ -46,21 +47,30 @@
       <a href="#/work/packaging" data-collection="packaging">包装盒</a>
       <a href="#portfolio-end">尾页</a>
     </nav>
-    <div class="header-sound-control">
-      <button type="button" id="header-sound" aria-label="背景音乐" aria-pressed="false" aria-controls="soundtrack" title="开启音乐">
-        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 13.5v-2a8 8 0 0 1 16 0v2"/>
-          <rect x="3.5" y="12.5" width="4.5" height="7.5" rx="2"/>
-          <rect x="16" y="12.5" width="4.5" height="7.5" rx="2"/>
-        </svg>
-      </button>
-      <div class="header-sound-tip" id="header-sound-tip" role="group" aria-label="背景音乐提示" hidden>
-        <p id="header-sound-prompt" role="status">有音乐哦！要不要开启听听？</p>
-        <button type="button" id="header-sound-play" aria-controls="soundtrack">开启音乐</button>
-        <button type="button" id="header-sound-dismiss" aria-label="关闭音乐提示">×</button>
+  </header>
+  <aside class="music-wizard" aria-label="背景音乐">
+    <button type="button" id="header-sound" aria-label="开启音乐" aria-pressed="false" aria-controls="soundtrack">
+      <span class="wizard-portrait" aria-hidden="true">
+        <span class="wizard-smoke"></span>
+        <img src="assets/music-wizard.webp" alt="" draggable="false">
+        <span class="wizard-eyes"></span>
+        <span class="wizard-notes"><i>♪</i><i>♫</i><i>♪</i><i>✦</i></span>
+      </span>
+    </button>
+    <div class="wizard-dock">
+      <div class="wizard-card" role="group" aria-label="音乐控制">
+        <div class="wizard-invitation" id="header-sound-tip" hidden>
+          <p id="header-sound-prompt" role="status">有音乐哦！要不要开启听听？</p>
+          <button type="button" id="header-sound-dismiss" aria-label="关闭音乐提示">×</button>
+        </div>
+        <div class="wizard-control-row">
+          <button type="button" id="header-sound-play" aria-controls="soundtrack">播放音乐</button>
+          <output for="wizard-volume" id="wizard-volume-value">88%</output>
+        </div>
+        <input type="range" id="wizard-volume" min="0" max="100" value="88" aria-label="音乐音量">
       </div>
     </div>
-  </header>
+  </aside>
   <main>
     <div id="home">
     <section class="hero" aria-labelledby="welcome">
@@ -163,83 +173,53 @@
           <span class="work-sr" id="gallery-count" role="status"></span>
         </header>
         <div class="gallery-grid">
-          <article class="gallery-card" data-market="cross" data-featured="true">
-            <a class="gallery-link" href="#/2d/ep1221" data-images="5" aria-label="飞利浦 EP1221 咖啡机，Ozon，查看套图">
-              <div class="gallery-frame"><img class="gallery-art" src="assets/2d/ep1221-cover.webp" alt="" loading="lazy"><span class="gallery-plus" aria-hidden="true">+</span><img class="gallery-flag" src="assets/2d/flag-ozon.webp" alt="Ozon" width="200" height="58" loading="lazy"></div>
-              <div class="gallery-caption"><h3>飞利浦 EP1221 咖啡机</h3><p>俄语主图与卖点套图</p></div>
-            </a>
+          <article class="gallery-card gallery-reserved" data-market="domestic" data-featured="true">
+            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-jd.webp" alt="京东" width="200" height="58"></div>
           </article>
-          <article class="gallery-card" data-market="domestic" data-featured="true">
-            <a class="gallery-link" href="#/2d/diamond9" data-images="4" aria-label="飞利浦 Sonicare 钻9，京东，查看套图">
-              <div class="gallery-frame"><img class="gallery-art" src="assets/2d/diamond9-cover.webp" alt="" loading="lazy"><span class="gallery-plus" aria-hidden="true">+</span><img class="gallery-flag" src="assets/2d/flag-jd.webp" alt="京东" width="200" height="58" loading="lazy"></div>
-              <div class="gallery-caption"><h3>飞利浦 Sonicare 钻9</h3><p>商品主图与卖点编排</p></div>
-            </a>
+          <article class="gallery-card gallery-reserved" data-market="domestic" data-featured="true">
+            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-taobao.webp" alt="淘宝" width="200" height="58"></div>
           </article>
-          <article class="gallery-card" data-market="cross" data-featured="true">
-            <a class="gallery-link" href="#/2d/na555" data-images="5" aria-label="飞利浦 NA555 双仓空气炸锅，Ozon，查看套图">
-              <div class="gallery-frame"><img class="gallery-art" src="assets/2d/na555-cover.webp" alt="" loading="lazy"><span class="gallery-plus" aria-hidden="true">+</span><img class="gallery-flag" src="assets/2d/flag-ozon.webp" alt="Ozon" width="200" height="58" loading="lazy"></div>
-              <div class="gallery-caption"><h3>飞利浦 NA555 双仓空气炸锅</h3><p>俄语商品套图</p></div>
-            </a>
+          <article class="gallery-card gallery-reserved" data-market="domestic" data-featured="true">
+            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-pdd.webp" alt="拼多多" width="200" height="58"></div>
           </article>
-          <article class="gallery-card" data-market="domestic" data-featured="true">
-            <a class="gallery-link" href="#/2d/usmile-white" data-images="5" aria-label="usmile 光感酵素白，淘宝，查看套图">
-              <div class="gallery-frame"><img class="gallery-art" src="assets/2d/usmile-white-cover.webp" alt="" loading="lazy"><span class="gallery-plus" aria-hidden="true">+</span><img class="gallery-flag" src="assets/2d/flag-taobao.webp" alt="淘宝" width="200" height="58" loading="lazy"></div>
-              <div class="gallery-caption"><h3>usmile 光感酵素白</h3><p>主图与多规格 SKU</p></div>
-            </a>
+          <article class="gallery-card gallery-reserved" data-market="cross" data-featured="true">
+            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-ozon.webp" alt="Ozon" width="200" height="58"></div>
           </article>
-          <article class="gallery-card" data-market="domestic" data-featured="false">
-            <a class="gallery-link" href="#/2d/s5277" data-images="4" aria-label="飞利浦 S5277 剃须刀，拼多多，查看套图">
-              <div class="gallery-frame"><img class="gallery-art" src="assets/2d/s5277-cover.webp" alt="" loading="lazy"><span class="gallery-plus" aria-hidden="true">+</span><img class="gallery-flag" src="assets/2d/flag-pdd.webp" alt="拼多多" width="200" height="58" loading="lazy"></div>
-              <div class="gallery-caption"><h3>飞利浦 S5277 剃须刀</h3><p>规格与礼赠组合</p></div>
-            </a>
-          </article>
-          <article class="gallery-card" data-market="domestic" data-featured="false">
-            <a class="gallery-link" href="#/2d/x5001" data-images="6" aria-label="飞利浦 X5001 剃须刀，拼多多，查看套图">
-              <div class="gallery-frame"><img class="gallery-art" src="assets/2d/x5001-cover.webp" alt="" loading="lazy"><span class="gallery-plus" aria-hidden="true">+</span><img class="gallery-flag" src="assets/2d/flag-pdd.webp" alt="拼多多" width="200" height="58" loading="lazy"></div>
-              <div class="gallery-caption"><h3>飞利浦 X5001 剃须刀</h3><p>礼盒与配件 SKU</p></div>
-            </a>
-          </article>
-          <article class="gallery-card" data-market="domestic" data-featured="false">
-            <a class="gallery-link" href="#/2d/bhd321" data-images="1" aria-label="飞利浦 BHD321 吹风机，京东，放大作品">
-              <div class="gallery-frame"><img class="gallery-art" src="assets/2d/bhd321-cover.webp" alt="" loading="lazy"><img class="gallery-flag" src="assets/2d/flag-jd.webp" alt="京东" width="200" height="58" loading="lazy"></div>
-              <div class="gallery-caption"><h3>飞利浦 BHD321 吹风机</h3><p>单张主图</p></div>
-            </a>
-          </article>
-          <article class="gallery-card" data-market="domestic" data-featured="false">
-            <a class="gallery-link" href="#/2d/usmile-floss" data-images="1" aria-label="usmile 薄荷与防蛀牙线，淘宝，放大作品">
-              <div class="gallery-frame"><img class="gallery-art" src="assets/2d/usmile-floss-cover.webp" alt="" loading="lazy"><img class="gallery-flag" src="assets/2d/flag-taobao.webp" alt="淘宝" width="200" height="58" loading="lazy"></div>
-              <div class="gallery-caption"><h3>usmile 薄荷与防蛀牙线</h3><p>组合 SKU</p></div>
-            </a>
-          </article>
-          <article class="gallery-card" data-market="cross" data-featured="false">
-            <a class="gallery-link" href="#/2d/bt529" data-images="5" aria-label="BT529 汽车电池检测仪，Ozon，查看套图">
-              <div class="gallery-frame"><img class="gallery-art" src="assets/2d/bt529-cover.webp" alt="" loading="lazy"><span class="gallery-plus" aria-hidden="true">+</span><img class="gallery-flag" src="assets/2d/flag-ozon.webp" alt="Ozon" width="200" height="58" loading="lazy"></div>
-              <div class="gallery-caption"><h3>BT529 汽车电池检测仪</h3><p>俄语商品套图</p></div>
-            </a>
-          </article>
-          <article class="gallery-card" data-market="cross" data-featured="false">
-            <a class="gallery-link" href="#/2d/clutch" data-images="4" aria-label="摩托车离合器，Ozon，查看套图">
-              <div class="gallery-frame"><img class="gallery-art" src="assets/2d/clutch-cover.webp" alt="" loading="lazy"><span class="gallery-plus" aria-hidden="true">+</span><img class="gallery-flag" src="assets/2d/flag-ozon.webp" alt="Ozon" width="200" height="58" loading="lazy"></div>
-              <div class="gallery-caption"><h3>摩托车离合器</h3><p>俄语结构卖点</p></div>
-            </a>
+          <article class="gallery-card gallery-reserved" data-market="cross" data-featured="true">
+            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-amazon.webp" alt="Amazon" width="200" height="58"></div>
           </article>
           <article class="gallery-card gallery-reserved" data-market="domestic" data-featured="false" hidden>
-            <div class="gallery-frame"><span>待选作品</span><img class="gallery-flag" src="assets/2d/flag-pdd.webp" alt="拼多多" width="200" height="58" loading="lazy"></div>
+            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-jd.webp" alt="京东" width="200" height="58"></div>
           </article>
           <article class="gallery-card gallery-reserved" data-market="domestic" data-featured="false" hidden>
-            <div class="gallery-frame"><span>待选作品</span><img class="gallery-flag" src="assets/2d/flag-jd.webp" alt="京东" width="200" height="58" loading="lazy"></div>
+            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-taobao.webp" alt="淘宝" width="200" height="58"></div>
+          </article>
+          <article class="gallery-card gallery-reserved" data-market="domestic" data-featured="false" hidden>
+            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-pdd.webp" alt="拼多多" width="200" height="58"></div>
+          </article>
+          <article class="gallery-card gallery-reserved" data-market="domestic" data-featured="false" hidden>
+            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-jd.webp" alt="京东" width="200" height="58"></div>
+          </article>
+          <article class="gallery-card gallery-reserved" data-market="domestic" data-featured="false" hidden>
+            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-pdd.webp" alt="拼多多" width="200" height="58"></div>
           </article>
           <article class="gallery-card gallery-reserved" data-market="cross" data-featured="false" hidden>
-            <div class="gallery-frame"><span>待选作品</span><img class="gallery-flag" src="assets/2d/flag-amazon.webp" alt="Amazon" width="200" height="58" loading="lazy"></div>
+            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-ozon.webp" alt="Ozon" width="200" height="58"></div>
           </article>
           <article class="gallery-card gallery-reserved" data-market="cross" data-featured="false" hidden>
-            <div class="gallery-frame"><span>待选作品</span><img class="gallery-flag" src="assets/2d/flag-amazon.webp" alt="Amazon" width="200" height="58" loading="lazy"></div>
+            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-amazon.webp" alt="Amazon" width="200" height="58"></div>
           </article>
           <article class="gallery-card gallery-reserved" data-market="cross" data-featured="false" hidden>
-            <div class="gallery-frame"><span>待选作品</span><img class="gallery-flag" src="assets/2d/flag-ozon.webp" alt="Ozon" width="200" height="58" loading="lazy"></div>
+            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-ozon.webp" alt="Ozon" width="200" height="58"></div>
           </article>
           <article class="gallery-card gallery-reserved" data-market="cross" data-featured="false" hidden>
-            <div class="gallery-frame"><span>待选作品</span><img class="gallery-flag" src="assets/2d/flag-ozon.webp" alt="Ozon" width="200" height="58" loading="lazy"></div>
+            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-amazon.webp" alt="Amazon" width="200" height="58"></div>
+          </article>
+          <article class="gallery-card gallery-reserved" data-market="cross" data-featured="false" hidden>
+            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-ozon.webp" alt="Ozon" width="200" height="58"></div>
+          </article>
+          <article class="gallery-card gallery-reserved" data-market="cross" data-featured="false" hidden>
+            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-amazon.webp" alt="Amazon" width="200" height="58"></div>
           </article>
         </div>
       </div>

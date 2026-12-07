@@ -172,8 +172,10 @@
     for (const card of galleryCards) {
       card.hidden = key === 'featured' ? card.dataset.featured !== 'true' : card.dataset.market !== key;
     }
-    const count = galleryCards.filter(card => !card.hidden && !card.classList.contains('gallery-reserved')).length;
-    gallery.querySelector('#gallery-count').textContent = '当前显示 ' + count + ' 件作品';
+    gallery.dataset.market = key;
+    const visibleCards = galleryCards.filter(card => !card.hidden);
+    const count = visibleCards.filter(card => !card.classList.contains('gallery-reserved')).length;
+    gallery.querySelector('#gallery-count').textContent = count ? '当前显示 ' + count + ' 件作品' : '当前显示 ' + visibleCards.length + ' 个平台展位';
   }
 
   function showAbout(trigger) {
@@ -197,6 +199,10 @@
 
   function syncProjectRoute() {
     const hash = location.hash || '#home';
+    if (desktop.matches && hash.startsWith('#/2d/') && !galleryLinks.some(link => link.hash === hash)) {
+      history.replaceState(history.state, '', defaultCollection.hash);
+      return syncProjectRoute();
+    }
     const chapter = chapters.find(item => item.querySelector('a').hash === hash);
     const galleryLink = desktop.matches && galleryLinks.find(link => link.hash === hash);
     const collectionRoute = collections.find(link => link.hash === hash);
