@@ -9,19 +9,19 @@
   <link id="overview-material" rel="preload" as="image" media="(min-width:701px)" href="assets/overview-round.webp">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%230b101b'/%3E%3Cpath d='M47 14H22l-8 17 25 5-5 10H14l-4 7h28l10-22-25-5 3-5h18z' fill='%23dce8fe'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css?v=31">
-  <link rel="stylesheet" href="music-wizard.css?v=33">
+  <link rel="stylesheet" href="music-wizard.css?v=34">
   <link rel="stylesheet" href="projects.css?v=13">
-  <link rel="stylesheet" href="commerce-gallery.css?v=31">
+  <link rel="stylesheet" href="commerce-gallery.css?v=34">
   <link rel="stylesheet" href="greeting.css?v=4">
   <link rel="stylesheet" href="hero-shards.css?v=23">
   <link rel="stylesheet" href="magic-cursor.css?v=21">
-  <link rel="stylesheet" href="introduction.css?v=29">
+  <link rel="stylesheet" href="introduction.css?v=30">
   <link rel="stylesheet" href="overview-motion.css?v=28">
   <link rel="stylesheet" href="overview-atmosphere.css?v=27" media="(min-width:701px)">
   <link rel="stylesheet" href="section-scroll.css?v=26">
   <script defer src="soundtrack.js?v=33"></script>
   <script defer src="music-wizard.js?v=33"></script>
-  <script defer src="app.js?v=31"></script>
+  <script defer src="app.js?v=34"></script>
   <script defer src="refraction.js?v=22"></script>
   <script defer src="overview-inflow.js?v=29"></script>
   <script defer src="overview-radiance.js?v=27"></script>
@@ -30,7 +30,7 @@
   <script defer src="splinter-light.js?v=19"></script>
   <script defer src="crystal-light.js?v=19"></script>
   <script defer src="hero-shards.js?v=31"></script>
-  <script defer src="cinema.js?v=23"></script>
+  <script defer src="cinema.js?v=24"></script>
   <script defer src="greeting.js"></script>
   <script defer src="cursor-effects.js?v=23"></script>
   <script defer src="magic-cursor.js?v=23"></script>
@@ -41,7 +41,7 @@
     <nav class="portfolio-nav" aria-label="作品集导航">
       <a href="#home" aria-current="location">首页</a>
       <a href="#overview">自我概述</a>
-      <a href="#/work/2d" data-collection="commerce">2D平面</a>
+      <a href="#/work/2d" id="commerce-nav" data-collection="commerce">2D平面</a>
       <a href="#/work/3d" data-collection="render">3D渲染</a>
       <a href="#/work/ai-video" data-collection="ai-video">AI视频</a>
       <a href="#/work/manuals" data-collection="manuals">说明书</a>
@@ -177,67 +177,7 @@
       </div>
     </section>
     <section id="work" aria-labelledby="work-title">
-      <div class="commerce-gallery" hidden>
-        <header class="gallery-header">
-          <h2 tabindex="-1" id="gallery-title">2D 平面</h2>
-          <div class="gallery-filters" role="group" aria-label="筛选平面作品">
-            <button type="button" data-market-filter="featured" aria-pressed="true">精选作品</button>
-            <button type="button" data-market-filter="domestic" aria-pressed="false">国内电商</button>
-            <button type="button" data-market-filter="cross" aria-pressed="false">跨境电商</button>
-          </div>
-          <span class="work-sr" id="gallery-count" role="status"></span>
-        </header>
-        <div class="gallery-grid">
-          <article class="gallery-card gallery-reserved" data-market="domestic" data-featured="true">
-            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-jd.webp" alt="京东" width="200" height="58"></div>
-          </article>
-          <article class="gallery-card gallery-reserved" data-market="domestic" data-featured="true">
-            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-taobao.webp" alt="淘宝" width="200" height="58"></div>
-          </article>
-          <article class="gallery-card gallery-reserved" data-market="domestic" data-featured="true">
-            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-pdd.webp" alt="拼多多" width="200" height="58"></div>
-          </article>
-          <article class="gallery-card gallery-reserved" data-market="cross" data-featured="true">
-            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-ozon.webp" alt="Ozon" width="200" height="58"></div>
-          </article>
-          <article class="gallery-card gallery-reserved" data-market="cross" data-featured="true">
-            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-amazon.webp" alt="Amazon" width="200" height="58"></div>
-          </article>
-          <article class="gallery-card gallery-reserved" data-market="domestic" data-featured="false" hidden>
-            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-jd.webp" alt="京东" width="200" height="58"></div>
-          </article>
-          <article class="gallery-card gallery-reserved" data-market="domestic" data-featured="false" hidden>
-            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-taobao.webp" alt="淘宝" width="200" height="58"></div>
-          </article>
-          <article class="gallery-card gallery-reserved" data-market="domestic" data-featured="false" hidden>
-            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-pdd.webp" alt="拼多多" width="200" height="58"></div>
-          </article>
-          <article class="gallery-card gallery-reserved" data-market="domestic" data-featured="false" hidden>
-            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-jd.webp" alt="京东" width="200" height="58"></div>
-          </article>
-          <article class="gallery-card gallery-reserved" data-market="domestic" data-featured="false" hidden>
-            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-pdd.webp" alt="拼多多" width="200" height="58"></div>
-          </article>
-          <article class="gallery-card gallery-reserved" data-market="cross" data-featured="false" hidden>
-            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-ozon.webp" alt="Ozon" width="200" height="58"></div>
-          </article>
-          <article class="gallery-card gallery-reserved" data-market="cross" data-featured="false" hidden>
-            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-amazon.webp" alt="Amazon" width="200" height="58"></div>
-          </article>
-          <article class="gallery-card gallery-reserved" data-market="cross" data-featured="false" hidden>
-            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-ozon.webp" alt="Ozon" width="200" height="58"></div>
-          </article>
-          <article class="gallery-card gallery-reserved" data-market="cross" data-featured="false" hidden>
-            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-amazon.webp" alt="Amazon" width="200" height="58"></div>
-          </article>
-          <article class="gallery-card gallery-reserved" data-market="cross" data-featured="false" hidden>
-            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-ozon.webp" alt="Ozon" width="200" height="58"></div>
-          </article>
-          <article class="gallery-card gallery-reserved" data-market="cross" data-featured="false" hidden>
-            <div class="gallery-frame"><img class="gallery-flag" src="assets/2d/flag-amazon.webp" alt="Amazon" width="200" height="58"></div>
-          </article>
-        </div>
-      </div>
+      <div class="work-projection" aria-hidden="true"><canvas id="work-refraction"></canvas></div>
       <div class="work-toolbar">
         <h2 id="work-title" tabindex="-1">精选作品</h2>
         <div class="work-filters" role="group" aria-label="按设计类别筛选作品">

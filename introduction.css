@@ -1,4 +1,4 @@
-.english-caption, #overview { display:none; }
+.english-caption, #overview, .work-projection { display:none; }
 
 @media (min-width:701px) {
   .hero .hero-bottom { display:none; }
@@ -33,7 +33,13 @@
     color:#f4f4f1;
     background:#070b12;
   }
-  .overview-projection {
+  #work[data-collection="commerce"] {
+    position:relative;
+    isolation:isolate;
+    background:#070b12;
+  }
+  #work[data-collection="commerce"] .work-projection { display:block; }
+  .overview-projection, .work-projection {
     position:absolute;
     z-index:-1;
     inset:0;
@@ -41,7 +47,7 @@
     pointer-events:none;
     background:linear-gradient(90deg,#173040,#080c15 30%,#070a11 70%,#212036);
   }
-  #overview-refraction {
+  #overview-refraction, #work-refraction {
     display:block;
     position:absolute;
     inset:0;
@@ -49,12 +55,17 @@
     height:100%;
     transform:scale(1.095);
   }
-  .overview-projection::after {
+  .overview-projection::after, .work-projection::after {
     content:"";
     position:absolute;
     inset:0;
+  }
+  .overview-projection::after {
     background:linear-gradient(180deg,#04080e72,transparent 22%,transparent 78%,#050812a3),
       radial-gradient(ellipse 65% 45% at 50% 51%,#050812ba 12%,#060a155e 73%,transparent);
+  }
+  .work-projection::after {
+    background:linear-gradient(180deg,#050812a3,transparent 28%,transparent 82%,#05081275);
   }
   .overview-copy {
     --mineral-size:min(97vw, max(38rem, 95svh));

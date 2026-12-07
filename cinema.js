@@ -9,9 +9,11 @@
   const finePointer = matchMedia('(any-hover: hover) and (any-pointer: fine)');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const surface = createRefraction(document.querySelector('#refraction'));
-  const overview = document.getElementById('overview');
-  const overviewCanvas = document.getElementById('overview-refraction');
-  let overviewSurface = null, overviewVisible = false;
+  const continuation = new Map(
+    Array.from(document.querySelectorAll('#overview-refraction, #work-refraction'), canvas => [
+      canvas.parentElement, {canvas, surface: null, visible: false},
+    ]),
+  );
   const shards = mountHeroShards();
   const crystalStage = hero.querySelector('.hero-shards');
   let depthX = 0, depthY = 0;
@@ -31,19 +33,25 @@
   let lastDraw = 0;
   let lastBandUpdate = 0;
 
-  function overviewOnScreen() {
-    return desktop.matches && overviewVisible && !!overviewCanvas;
+  function continuationOnScreen() {
+    if (!desktop.matches) return false;
+    for (const pane of continuation.values()) {
+      if (pane.visible) return true;
+    }
+    return false;
   }
   function drawFoil() {
     if (visible) surface.draw(frame);
-    if (overviewOnScreen()) {
-      if (!overviewSurface) overviewSurface=createRefraction(overviewCanvas,hero);
-      overviewSurface.draw(frame);
+    if (!desktop.matches) return;
+    for (const pane of continuation.values()) {
+      if (!pane.visible) continue;
+      pane.surface ??= createRefraction(pane.canvas,hero);
+      pane.surface.draw(frame);
     }
   }
   function step(now) {
     nextFrame = 0;
-    if ((!visible && !overviewOnScreen()) || document.hidden || paused) return;
+    if ((!visible && !continuationOnScreen()) || document.hidden || paused) return;
     const elapsed = (now - lastDraw) / 1000;
     if (!lastDraw || elapsed >= 1 / 32) {
       const dt = lastDraw ? Math.min(.12, elapsed) : 1 / 30;
@@ -75,7 +83,7 @@
     if (!animating) setDepth();
     shards.setActive(animating);
     if (!animating) shards.light.clear();
-    if ((!visible && !overviewOnScreen()) || document.hidden) return;
+    if ((!visible && !continuationOnScreen()) || document.hidden) return;
     drawFoil();
     if (!paused) nextFrame = requestAnimationFrame(step);
   }
@@ -156,29 +164,36 @@
   document.querySelectorAll('dialog').forEach(dialog => {
     observeDialogs.observe(dialog, {attributes: true, attributeFilter: ['open']});
   });
+  function syncSurfaceVisibility() {
+    document.body.classList.toggle('beyond-hero', !visible);
+    positionSound();
+    syncMotion();
+  }
   if ('IntersectionObserver' in window) {
     const surfaces = new IntersectionObserver(entries => {
       for (const entry of entries) {
-        if (entry.target === hero) visible = entry.isIntersecting && entry.intersectionRect.height>0;
-        else overviewVisible = entry.isIntersecting && entry.intersectionRect.height>0;
+        const onScreen = entry.isIntersecting && entry.intersectionRect.height > 0;
+        if (entry.target === hero) visible = onScreen;
+        else continuation.get(entry.target).visible = onScreen;
       }
-      document.body.classList.toggle('beyond-hero', !visible);
-      positionSound();
-      syncMotion();
+      syncSurfaceVisibility();
     }, {threshold: [0,.0001,.03]});
     surfaces.observe(hero);
-    if (overview && overviewCanvas) surfaces.observe(overview);
-  } else if (overview && overviewCanvas) {
-    const updateVisible=() => {
-      const first=hero.getBoundingClientRect(), second=overview.getBoundingClientRect();
-      visible=first.bottom>0 && first.top<innerHeight;
-      overviewVisible=second.bottom>0 && second.top<innerHeight;
-      document.body.classList.toggle('beyond-hero', !visible);
-      positionSound();
-      syncMotion();
+    for (const projection of continuation.keys()) surfaces.observe(projection);
+  } else {
+    const isOnScreen = element => {
+      const {top, bottom, height} = element.getBoundingClientRect();
+      return height > 0 && bottom > 0 && top < innerHeight;
+    };
+    const updateVisible = () => {
+      visible = isOnScreen(hero);
+      for (const [projection, pane] of continuation) pane.visible = isOnScreen(projection);
+      syncSurfaceVisibility();
     };
     window.addEventListener('scroll',updateVisible,{passive:true});
     window.addEventListener('resize',updateVisible,{passive:true});
+    window.addEventListener('hashchange',updateVisible);
+    updateVisible();
   }
   document.addEventListener('visibilitychange', syncMotion);
   updateControls();

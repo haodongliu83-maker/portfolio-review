@@ -1,19 +1,21 @@
 .music-wizard { display: none; }
 
 @media (min-width: 701px) {
-  .music-wizard {
+  :root {
     --wizard-size: clamp(86px, 7.6vw, 116px);
+    --wizard-left: clamp(8px, 1.15vw, 23px);
+  }
+  .music-wizard {
     --doll-atlas: url("assets/music-wizard-doll.webp");
     position: fixed;
     z-index: 10;
-    left: clamp(8px, 1.15vw, 23px);
+    left: var(--wizard-left);
     top: 51%;
     translate: 0 -50%;
     display: block;
   }
-  .beyond-hero .music-wizard {
-    --wizard-size: clamp(69px, 6.4vw, 94px);
-    left: clamp(5px, .65vw, 12px);
+  #work .chapter-copy {
+    padding-inline-start: max(var(--edge), calc(var(--wizard-left) + var(--wizard-size) + 12px));
   }
   .music-wizard #header-sound {
     position: relative;
