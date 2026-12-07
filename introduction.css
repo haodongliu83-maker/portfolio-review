@@ -74,7 +74,7 @@
     position:relative;
     isolation:isolate;
     z-index:1;
-    width:min(85%, 82.5rem);
+    width:min(82%, 80rem);
     min-height:clamp(21rem, 44svh, 30rem);
     display:grid;
     align-items:center;

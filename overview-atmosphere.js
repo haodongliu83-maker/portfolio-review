@@ -1,5 +1,5 @@
 (() => {
-  const smokeTexture = 'assets/overview-vapor.webp';
+  const smokeTextures = ['overview-vapor.webp', 'overview-veil.webp', 'overview-inflow-weave.webp'];
   const vertexSource = `
     attribute vec2 vertex;
     varying vec2 uv;
@@ -10,7 +10,7 @@
   const fragmentSource = `
     precision highp float;
     varying vec2 uv;
-    uniform sampler2D vapor;
+    uniform sampler2D vapor, veil, weave;
     uniform vec2 canvasSize;
     uniform vec4 panel;
     uniform float clock, density, presence;
@@ -50,43 +50,84 @@
       return (exp(-distance * distance) + .23 * exp(-distance * distance * .12)) * glitter;
     }
 
-    void main() {
-      float x = uv.x, y = uv.y;
-      vec2 halfPanel = panel.zw*.5;
-      vec2 fromCenter = uv - panel.xy;
-      // A small deflection along the distant side of the panel makes the
-      // passing cloud brighten like light scattering through the crystal edge.
-      float rimX = abs(fromCenter.x) - halfPanel.x;
-      float rimY = abs(fromCenter.y) - halfPanel.y;
-      float lipDistance = abs(max(rimX, rimY));
-      float refraction = exp(-lipDistance*lipDistance/.00054) * presence;
-      vec2 bent = uv + vec2(.009, -.013)*refraction * sin(22.*x - 9.*y - clock*.7);
-      vec3 mainFog = current(bent*vec2(.94,.92)+vec2(.025,.034), vec2(.16,-.105), 9.6, .13);
-      vec3 farFog = current(vec2(.83*x + .08,.97 - .76*y), vec2(-.13,-.07), 11.6, .48);
-      vec3 pocket = current(vec2(x*.78+.10,y*.69+.17), vec2(.09,-.10), 10.8, .71);
-      vec3 luma = vec3(.27,.58,.15);
-      float body = dot(mainFog, luma);
-      float reading = exp(-pow((x-.54)*3.1,2.) - pow((y-.50)*7.8,2.));
-      float backlight = smoothstep(.005,.24,dot(farFog,luma));
-      float leftBasin = exp(-pow((x-.26)*3.9,2.) - pow((y-.67)*4.6,2.));
-      float rightRim = exp(-pow((x-.79)*4.,2.) - pow((y-.31)*5.4,2.));
-      vec3 violet = vec3(.57,.34,1.), cyan = vec3(.22,.68,.83), gold = vec3(1.,.78,.50);
-      vec3 coloredHalo = mix(violet, cyan, smoothstep(.27,.73,x));
-      float depth = (1.-.84*reading) * (.41+.37*leftBasin+.32*rightRim);
-      vec3 color = pow(mainFog,vec3(.94)) * (.80 + .15*refraction);
-      color += cyan * backlight * depth * .27;
-      color += coloredHalo * pow(dot(pocket,luma),.58) * depth * .36;
-      color += mix(cyan,gold,.58 + .23*sin(clock*.62 + x*16.)) * refraction * body * .19;
+    const vec3 luma = vec3(.27,.58,.15);
+    const vec3 warm = vec3(1.,.74,.53);
+    const vec3 lilac = vec3(.79,.63,1.);
+    const vec3 teal = vec3(.51,.84,.94);
+    const float turn = 6.2831853;
 
-      vec2 area = canvasSize/19.;
-      float dustBand = smoothstep(.025,.25,body + .16*backlight) * (1.-.94*reading);
-      float glints = dust(uv*area - vec2(clock*.49,-clock*.25), 16., .956) * dustBand;
-      float depthDust = dust(uv*area*.62 + vec2(clock*.18,clock*.05), 13., .929) * dustBand;
-      color += mix(gold,vec3(.72,.82,1.),smoothstep(.26,.76,x)) * (.69*glints + .22*depthDust);
-      float entrance = smoothstep(0.,1.,density);
-      float lead = mix(.28,1.13, entrance);
-      float arrival = (1.-smoothstep(lead,lead+.19,x))*.78+.22;
-      color *= arrival * mix(.065,1., entrance) * (1.-.56*reading*presence);
+    // Each stream bends clockwise as it approaches the crystal. The weave
+    // advances down the path even at rest, so incoming vapor never freezes.
+    vec3 inlet(float radius, float angle, float floorRadius, float arrival,
+        float entryAngle, float width, float phase, vec3 light) {
+      float distance = radius - floorRadius;
+      float turnIn = entryAngle - .91 * distance - .17 * sin(distance * 3.1 + phase);
+      float fold = sin(radius * (9.1 + phase) - clock * .55 + phase * 11.);
+      float sway = (.045 * fold + .029 * sin(radius * 17. - clock*.71 + phase * 19.))
+        * smoothstep(-.12,.34,distance);
+      float delta = mod(angle - turnIn + .5*turn, turn) - .5*turn + sway;
+      float spread = width * (1.04 + .19*fold + .31*smoothstep(.12,1.1,distance));
+      float body = exp(-delta * delta / (spread * spread));
+      float taper = smoothstep(-.12,.13,distance) *
+        (1.-smoothstep(1.4,2.15,distance)) * smoothstep(arrival-.19,arrival+.16,radius);
+      float weight = body * taper;
+      if (weight < .006) return vec3(0.);
+      float progress = -distance * (.62 + phase * .5) - clock * (.19 + phase*.025) + phase;
+      float ribbon = clamp(.50 + .43 * delta/spread, .015, .985);
+      float mirrored = 1.-abs(mod(progress,2.)-1.);
+      vec3 silk = texture2D(weave, vec2(mirrored, ribbon)).rgb;
+      float brightness = pow(dot(silk, luma), .89);
+      return mix(silk, light * brightness * 1.23, .64) * weight;
+    }
+
+    vec3 circling(float angle, float radius) {
+      // Angular backtrace in screen coordinates is clockwise. Radius also
+      // breathes slightly and varies around the irregular optical rim.
+      float phase = angle - clock*.275;
+      float bend = .029*sin(2.*angle - clock*.63)+.023*sin(5.*angle + clock*.37);
+      float tube = radius + bend;
+      vec2 source = .5 + vec2(cos(phase),sin(phase)) * tube * vec2(.405,.409);
+      vec3 strands = texture2D(veil,clamp(source,.002,.998)).rgb;
+      float active = smoothstep(.77,.935,radius) * (1.-smoothstep(1.32,1.55,radius));
+      float pulse = .66+.34*pow(.5+.5*sin(4.*phase+.8),2.);
+      return strands * active * pulse;
+    }
+
+    void main() {
+      vec2 fromCenter = (uv - panel.xy)/max(panel.zw*.5,vec2(.01));
+      float radius = length(fromCenter);
+      float angle = atan(fromCenter.y, fromCenter.x + .00001);
+      float stage = smoothstep(.025,.98,density);
+      float collected = smoothstep(.14,.82,presence);
+      float inner = mix(.24,1.015,collected);
+      float leadingEdge = mix(2.40,.22,stage);
+
+      vec3 air = current(uv*vec2(.94,.91)+.037, vec2(.12,-.09),10.7,.13);
+      vec3 opposite = current(vec2(.87*uv.x + .05,.93 - .78*uv.y),vec2(-.10,-.04),11.6,.48);
+      float halo = pow(dot(opposite,luma),.58);
+      float ambientMask = smoothstep(.69,1.32,radius);
+      vec3 color = (air*.42 + mix(lilac,teal,uv.x)*halo*.12) * ambientMask * (.18+.82*stage);
+
+      vec3 streams = inlet(radius,angle,inner,leadingEdge,2.49,.214,.31,warm) * 1.32
+        + inlet(radius,angle,inner,leadingEdge,-.74,.192,.69,teal) * 1.19
+        + inlet(radius,angle,inner,leadingEdge,1.16,.145,.41,lilac) * .75
+        + inlet(radius,angle,inner,leadingEdge,-2.29,.120,.83,lilac) * .72
+        + inlet(radius,angle,inner,leadingEdge,2.92,.057,.22,teal) * .58
+        + inlet(radius,angle,inner,leadingEdge,-.20,.064,.54,warm) * .62;
+      float pressure = .88 + .12*sin(clock*.52 + angle*2.);
+      color += streams * pressure * (.2+.8*stage);
+      color += circling(angle,radius) * (collected*1.16);
+
+      float dustBand = smoothstep(.025,.27,dot(color,luma)) * smoothstep(.73,.98,radius);
+      vec2 area = canvasSize/23.;
+      vec2 tangent = vec2(-fromCenter.y,fromCenter.x) * 3.;
+      float glints = dust(uv*area - tangent * clock*.075, 16., .95) * dustBand;
+      color += mix(warm,lilac,.5 + .5*sin(angle)) * (.54*glints);
+
+      // Keep the reading surface calm even while transparency allows some of
+      // the approaching smoke to catch the glass and the central foil.
+      float center = smoothstep(.45,.99,radius);
+      color *= mix(.45+.55*center,.12+.88*center,collected);
       gl_FragColor = vec4(color,1.);
     }`;
 
@@ -128,8 +169,9 @@
     const wisps = document.createElement('span');
     wisps.className = 'overview-smoke-wisps';
     const canvas = document.createElement('canvas');
-    const textureImage = new Image();
-    let gl, texture, program, buffer, uniforms;
+    const images = smokeTextures.map(() => new Image());
+    const textures = [];
+    let gl, program, buffer, uniforms;
     let sceneWidth = 0, sceneHeight = 0, bounds;
     let lastFrame = [0, 0, 0], disposed = false, ready = false;
     rear.append(canvas, wisps);
@@ -179,7 +221,7 @@
     }
 
     function setup() {
-      if (disposed || !textureImage.naturalWidth || gl.isContextLost()) return;
+      if (disposed || !images.every(image => image.naturalWidth) || gl.isContextLost()) return;
       try {
         program = createProgram(gl);
         gl.useProgram(program);
@@ -190,14 +232,18 @@
         gl.enableVertexAttribArray(vertex);
         gl.vertexAttribPointer(vertex, 2, gl.FLOAT, false, 0, 0);
         uniforms = Object.fromEntries(['canvasSize','panel','clock','density','presence'].map(name => [name, gl.getUniformLocation(program, name)]));
-        texture = gl.createTexture();
-        gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, textureImage);
-        gl.uniform1i(gl.getUniformLocation(program, 'vapor'), 0);
+        for (const [unit, name] of ['vapor', 'veil', 'weave'].entries()) {
+          const texture = gl.createTexture();
+          textures[unit] = texture;
+          gl.activeTexture(gl.TEXTURE0 + unit);
+          gl.bindTexture(gl.TEXTURE_2D, texture);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, images[unit]);
+          gl.uniform1i(gl.getUniformLocation(program, name), unit);
+        }
         gl.viewport(0, 0, canvas.width, canvas.height);
         ready = true;
         rear.classList.add('overview-smoke--drawn');
@@ -222,8 +268,10 @@
     if (gl) {
       canvas.addEventListener('webglcontextlost', contextLost);
       canvas.addEventListener('webglcontextrestored', setup);
-      textureImage.onload = setup;
-      textureImage.src = smokeTexture;
+      Promise.all(images.map((image, index) => {
+        image.src = 'assets/' + smokeTextures[index];
+        return image.decode();
+      })).then(setup).catch(() => {});
     }
 
     return {
@@ -241,11 +289,10 @@
       destroy() {
         disposed = true;
         crystalSize?.disconnect();
-        textureImage.onload = null;
         canvas.removeEventListener('webglcontextlost', contextLost);
         canvas.removeEventListener('webglcontextrestored', setup);
         if (gl && !gl.isContextLost()) {
-          gl.deleteTexture(texture);
+          textures.forEach(texture => gl.deleteTexture(texture));
           gl.deleteBuffer(buffer);
           gl.deleteProgram(program);
           gl.getExtension('WEBGL_lose_context')?.loseContext();

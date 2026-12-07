@@ -1,4 +1,30 @@
+.overview-scroll-light { display:none; }
+
 @media (min-width:701px) and (prefers-reduced-motion:no-preference) {
+  .overview-crossing #home .greet-composition {
+    translate:0 calc(var(--overview-travel) * 12svh);
+    scale:calc(1 - var(--overview-travel) * .10);
+    opacity:clamp(0, calc(1.1 - var(--overview-travel) * 1.95), 1);
+  }
+
+  .overview-crossing #home .hero-shards {
+    scale:calc(1 - var(--overview-travel) * .09);
+    opacity:clamp(0, calc(1.18 - var(--overview-travel) * 1.65), 1);
+  }
+
+  .overview-crossing .overview-scroll-light {
+    display:block;
+    position:fixed;
+    z-index:5;
+    inset-inline:0;
+    width:100%;
+    height:clamp(118px, 34svh, 315px);
+    translate:0 -45%;
+    pointer-events:none;
+    opacity:var(--overview-glancing-light);
+    mix-blend-mode:screen;
+  }
+
   .overview-awaiting :is(.overview-glass, .overview-edge, .overview-identity, .overview-experience, .overview-story) {
     opacity:0;
   }
