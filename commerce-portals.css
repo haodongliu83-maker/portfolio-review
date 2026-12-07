@@ -7,6 +7,14 @@
   #work[data-collection="commerce"]:has(.commerce-portals:not([hidden])) {
     padding:0;
   }
+  /* Overlap adjacent foil surfaces so fractional scroll positions cannot expose their backplates. */
+  #work:has(> .commerce-portals:not([hidden])) > .work-projection {
+    top:-2px;
+  }
+  #overview:has(+ #work > .commerce-portals:not([hidden])) .overview-projection::after,
+  #work:has(> .commerce-portals:not([hidden])) > .work-projection::after {
+    inset-block:-2px;
+  }
   .commerce-portals:not([hidden]) {
     position:relative;
     isolation:isolate;
@@ -19,7 +27,13 @@
     background:
       radial-gradient(ellipse 20% 4% at 28% 91%,#fc8d471a,transparent 90%),
       radial-gradient(ellipse 20% 4% at 72% 91%,#a38afa1a,transparent 90%),
-      linear-gradient(to bottom,#06091230,#090914d4 18%,#080a14e0 68%,#070b14a6 93%,#090c1599);
+      linear-gradient(to bottom,transparent,#09091428 8%,#090914d4 24%,#080a14e0 68%,#070b14a6 93%,#090c1599);
+  }
+  /* The smoke crosses the section boundary; the links and snap area keep their positions. */
+  #work > .commerce-portals:not([hidden]) {
+    --portal-overlap:clamp(38px,8svh,82px);
+    overflow:visible;
+    clip-path:inset(calc(-1 * var(--portal-overlap)) 0 0);
   }
   .commerce-portal {
     --gate-accent:#ffd49b;
@@ -97,6 +111,15 @@
   }
   .commerce-portals.portal-awake .portal-smoke { visibility:visible; }
   .commerce-portals.portal-live .portal-flow { visibility:visible; }
+  #work > .commerce-portals :is(.portal-flow,.portal-smoke) {
+    top:calc(-1 * var(--portal-overlap));
+    height:calc(100% + var(--portal-overlap));
+    mask-image:linear-gradient(to bottom,transparent,
+      rgb(0 0 0 / .05) calc(.5 * var(--portal-overlap)),
+      rgb(0 0 0 / .3) var(--portal-overlap),
+      rgb(0 0 0 / .72) calc(var(--portal-overlap) + .38 * var(--portfolio-nav-clearance)),
+      #000 calc(var(--portal-overlap) + .85 * var(--portfolio-nav-clearance)));
+  }
   .commerce-portals.portal-live .portal-art { opacity:0; }
   .portal-label {
     position:relative;

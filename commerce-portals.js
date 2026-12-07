@@ -308,13 +308,15 @@
     layer.className='portal-smoke';
     layer.setAttribute('aria-hidden','true');
     stage.prepend(layer);
+    layout.observe(layer);
     const ribbons=smokeRibbons();
     let positions=[],lastPaint=-1,paintInterval=1/60,inks,mesh;
     function resize(area,rects) {
       const scale=Math.min(1,1480/area.width,Math.sqrt(1050000/(area.width*area.height)));
       layer.width=Math.round(area.width*scale); layer.height=Math.round(area.height*scale);
-      positions=rects.map(r=>({x:(r.left-area.left+r.width/2)*scale,
-        y:(r.top-area.top+r.height/2)*scale, radius:r.width*.44*scale}));
+      const sx=layer.width/area.width,sy=layer.height/area.height;
+      positions=rects.map(r=>({x:(r.left-area.left+r.width/2)*sx,
+        y:(r.top-area.top+r.height/2)*sy, radius:r.width*.44*sx}));
       lastPaint=-1;
     }
     function draw(t) {
@@ -372,7 +374,7 @@
       const cost=(performance.now()-started)/1000;
       paintInterval+=.12*(Math.max(1/60,Math.min(1/25,cost*2.7))-paintInterval);
     }
-    return {resize,draw,resetMesh:()=>{mesh=undefined;}};
+    return {layer,resize,draw,resetMesh:()=>{mesh=undefined;}};
   }
 
   async function loadSmoke() {
@@ -434,8 +436,14 @@
   }
   function resize() {
     if ((!program && !smoke) || !visible) return;
-    const area = stage.getBoundingClientRect();
-    if (!area.width || !area.height) return;
+    // Both surfaces can extend into the preceding section. The gate links stay
+    // in the grid, so use the rendered canvas as the origin for both pipelines.
+    let area = canvas.isConnected && canvas.getBoundingClientRect();
+    if ((!area || !area.width || !area.height) && smoke) {
+      if (!program || failed) smoke.layer.hidden = false;
+      area = smoke.layer.getBoundingClientRect();
+    }
+    if (!area || !area.width || !area.height) return;
     const rects=gates.map(gate=>gate.art.getBoundingClientRect());
     smoke?.resize(area,rects);
     if (!program) return;
@@ -535,7 +543,7 @@
       if (!motion.matches || !visible || document.hidden) return;
       if (!gl) gl = canvas.getContext('webgl',{ alpha:true,antialias:false,depth:false,stencil:false });
       if (!gl) throw Error('WebGL unavailable');
-      stage.append(canvas); setup();
+      stage.append(canvas); setup(); resize();
     } catch {
       failed = true; program = null;
       canvas.remove();
@@ -561,10 +569,15 @@
     event.preventDefault(); failed = true; program = null; smoke?.resetMesh(); sync();
   });
   canvas.addEventListener('webglcontextrestored',() => { failed = false; sync(); });
-  const observer = new IntersectionObserver(entries => { visible = entries.at(-1).isIntersecting; sync(); });
+  const observer = new IntersectionObserver(entries => {
+    const entry=entries.at(-1);
+    visible=entry.isIntersecting && entry.boundingClientRect.width>0;
+    sync();
+  }, {rootMargin:'90px 0px'});
   observer.observe(stage);
   const layout = new ResizeObserver(resize);
   layout.observe(stage);
+  layout.observe(canvas);
   gates.forEach(gate => layout.observe(gate.art));
   motion.addEventListener('change',sync);
   document.addEventListener('visibilitychange',sync);
