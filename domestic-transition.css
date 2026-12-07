@@ -33,7 +33,6 @@ html[data-domestic-transition] #cursor-effects { visibility: hidden; }
     background-color: #080b13;
     animation: domestic-push-left var(--domestic-slide) both;
   }
-  .domestic-departure .portal-art::before { mask: none; }
   .domestic-page.domestic-leaving {
     position: fixed;
     z-index: 2;
