@@ -68,6 +68,10 @@
       vec3 copper = mix(vec3(.80,.095,.018),vec3(1.,.85,.32),smoothstep(.16,.82,peak));
       vec3 indigo = mix(vec3(.27,.08,.79),vec3(.35,.78,1.),smoothstep(.10,.80,peak));
       vec3 material = mix(mix(copper,indigo,cool)*peak,skin,.39+.44*smoothstep(.67,.98,peak));
+      // Preserve the yellow-white cores while separated pockets of the warm shell cool to ember red.
+      float ember = (1.-cool)*(1.-smoothstep(.68,.98,peak))*
+                    (.23+.77*smoothstep(-.65,.65,sin(p.y*4.-p.x*3.+1.4*back.x)));
+      material *= vec3(1.+.12*ember,1.-.66*ember,1.-.49*ember);
       float ridge = 1.-smoothstep(.014,.105,abs(front.x-.49-.12*(front.y-.5)));
       float pocket = smoothstep(.43,.69,front.y);
       float dome = (1.-smoothstep(.94,1.04,radius))*smoothstep(.22,.82,radius);

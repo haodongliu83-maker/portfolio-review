@@ -149,6 +149,11 @@
     outline-offset:5px;
   }
 }
+@media (min-width:701px) and (max-width:1690px) {
+  body:has(#commerce-nav[aria-current]):has(.commerce-portals:not([hidden])) .music-wizard:not([data-placed]) {
+    top:21%;
+  }
+}
 @media (min-width:701px) and (prefers-reduced-motion:no-preference) {
   .portal-awake:not(.portal-live) .portal-art::before {
     animation:portal-shell-flare var(--ring-period) ease-in-out infinite;
