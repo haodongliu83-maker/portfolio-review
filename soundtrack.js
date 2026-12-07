@@ -6,6 +6,9 @@ const portfolioSoundtrack = (() => {
   const tip = document.querySelector('#sound-tip');
   const headerButton = document.querySelector('#header-sound');
   const headerTip = document.querySelector('#header-sound-tip');
+  const headerPrompt = headerTip.querySelector('#header-sound-prompt');
+  const portalHint = headerTip.querySelector('#wizard-portal-hint');
+  const headerDismiss = headerTip.querySelector('#header-sound-dismiss');
   const wizard = headerButton.closest('.music-wizard');
   const panel = document.querySelector('#wizard-panel');
   const playbackStatus = document.querySelector('#wizard-playback-status');
@@ -16,6 +19,8 @@ const portfolioSoundtrack = (() => {
   const desktop = matchMedia('(min-width: 701px)');
   let blocked = false;
   let dismissed = false;
+  let viewingPortals = false;
+  let portalHintDismissed = false;
   let wantsMusic = true;
   try { wantsMusic = sessionStorage.getItem('sivan-sound-disabled') !== '1'; } catch {}
   let playing = false;
@@ -42,7 +47,9 @@ const portfolioSoundtrack = (() => {
     button.title = description;
     label.textContent = text;
     const hideTip = !blocked || !wantsMusic || on || dismissed || Boolean(audio.error);
-    const inviting = !hideTip && desktop.matches && panel.hidden;
+    const canSpeak = desktop.matches && panel.hidden;
+    const inviting = canSpeak && !viewingPortals && !hideTip;
+    const guiding = canSpeak && viewingPortals && !portalHintDismissed;
     let status = '已关闭';
     if (wantsMusic) {
       if (audio.error) status = '暂时无法播放';
@@ -52,11 +59,15 @@ const portfolioSoundtrack = (() => {
     if (playbackStatus.textContent !== status) playbackStatus.textContent = status;
     wizardPlay.setAttribute('aria-pressed', String(on));
     wizardStop.setAttribute('aria-pressed', String(!wantsMusic));
-    if (inviting) headerButton.setAttribute('aria-describedby', 'header-sound-prompt');
+    if (guiding) headerButton.setAttribute('aria-describedby', portalHint.id);
+    else if (inviting) headerButton.setAttribute('aria-describedby', headerPrompt.id);
     else headerButton.removeAttribute('aria-describedby');
     wizard.toggleAttribute('data-inviting', inviting);
     showTip(tip, button, !hideTip && !desktop.matches);
-    showTip(headerTip, headerButton, inviting);
+    showTip(headerPrompt, headerButton, inviting);
+    if (portalHint) portalHint.hidden = !guiding;
+    headerDismiss.setAttribute('aria-label', guiding ? '关闭传送门提示' : '关闭音乐提示');
+    showTip(headerTip, headerButton, inviting || guiding);
   }
   function showTip(prompt, trigger, show) {
     if (!show && prompt.contains(document.activeElement)) trigger.focus({preventScroll:true});
@@ -87,11 +98,12 @@ const portfolioSoundtrack = (() => {
   }
   tip.querySelector('#sound-tip-play').addEventListener('click', requestPlay);
   function dismissTip() {
-    dismissed = true;
+    if (desktop.matches && viewingPortals) portalHintDismissed = true;
+    else dismissed = true;
     renderControl();
   }
   tip.querySelector('#sound-tip-dismiss').addEventListener('click', dismissTip);
-  headerTip.querySelector('#header-sound-dismiss').addEventListener('click', dismissTip);
+  headerDismiss.addEventListener('click', dismissTip);
   function setPanelOpen(open) {
     if (open) dismissed = true;
     panel.hidden = !open;
@@ -101,7 +113,7 @@ const portfolioSoundtrack = (() => {
     renderControl();
   }
   headerButton.addEventListener('click', () => setPanelOpen(panel.hidden));
-  headerTip.querySelector('#header-sound-prompt').addEventListener('click', () => {
+  headerPrompt.addEventListener('click', () => {
     setPanelOpen(true);
     wizardPlay.focus({preventScroll:true});
   });
@@ -139,6 +151,20 @@ const portfolioSoundtrack = (() => {
   wizardPlay.addEventListener('click', () => setMusic(true));
   wizardStop.addEventListener('click', () => setMusic(false));
   desktop.addEventListener('change', () => setPanelOpen(false));
+  // The same portal screen can be reached by scrolling, navigation or a deep link.
+  // Observe its actual visibility so opening a collection also ends the guidance.
+  const portals = document.querySelector('.commerce-portals');
+  if (portals && portalHint) {
+    const portalObserver = new IntersectionObserver(entries => {
+      const entry = entries[entries.length-1];
+      const visible = desktop.matches && entry.isIntersecting && entry.intersectionRatio >= .5;
+      if (visible === viewingPortals) return;
+      viewingPortals = visible;
+      portalHintDismissed = false;
+      renderControl();
+    }, {threshold:[0,.5]});
+    portalObserver.observe(portals);
+  }
   function updateVolume() {
     audio.volume = Number(volume.value) / 100;
     volumeValue.value = volume.value + '%';
