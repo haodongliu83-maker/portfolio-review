@@ -1,5 +1,13 @@
 .english-caption, #overview, .work-projection { display:none; }
 
+@font-face {
+  font-family:"Profile Serif";
+  src:url("assets/overview-serif.woff2") format("woff2");
+  font-weight:200 900;
+  font-style:normal;
+  font-display:swap;
+}
+
 @media (min-width:701px) {
   .hero .hero-bottom { display:none; }
   .hero .greeting {
@@ -70,7 +78,7 @@
   .overview-copy {
     --mineral-size:min(clamp(88vw,calc(66vw + 240px),96vw),163svh,138rem);
     --mineral-inset:0;
-    --crystal-image:url("assets/overview-cleft-prism.webp");
+    --crystal-image:url("assets/overview-polished.webp");
     --crystal-transmission:linear-gradient(145deg,#000 16%,#000e 30%,#000a 47%,#000a 57%,#000e 74%,#000 87%);
     position:relative;
     isolation:isolate;
@@ -95,6 +103,23 @@
     inset:var(--mineral-inset);
   }
   .overview-core { display:none; }
+  /* Subsurface reflections from the previous cut, clipped to the new polish. */
+  .overview-underpolish {
+    position:absolute;
+    inset:var(--mineral-inset);
+    z-index:-2;
+    pointer-events:none;
+    background:url("assets/overview-cleft-prism.webp") center / 100% 100% no-repeat;
+    mask-image:var(--crystal-image),linear-gradient(115deg,#000 5%,#0009 24%,transparent 49%),
+      linear-gradient(0deg,#000 4%,#000a 15%,transparent 32%);
+    mask-size:100% 100%;
+    mask-repeat:no-repeat;
+    mask-composite:intersect,add;
+    mix-blend-mode:screen;
+    opacity:calc(.18 * var(--overview-face,1));
+    transform:rotate(var(--crystal-angle,0rad));
+  }
+  .overview-awaiting .overview-underpolish { opacity:0; }
   .overview-depth-active .overview-copy::before {
     mask-image:var(--crystal-transmission),radial-gradient(ellipse 51% 48% at 53% 52%,transparent 30%,#000 91%);
     mask-composite:intersect;
@@ -138,33 +163,36 @@
     align-items:center;
     text-align:left;
     isolation:isolate;
-    text-shadow:0 2px 8px #04071096;
+    font-family:"PingFang SC","Microsoft YaHei UI","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
+    text-shadow:0 1px 6px #04071094;
   }
   .overview-identity {
     position:relative;
     top:calc(var(--mineral-size) * .036);
   }
   #overview-label {
-    margin:0 0 .8em;
+    margin:0 0 .72em;
     font-size:clamp(.75rem,calc(var(--mineral-size) * .012),1.125rem);
-    font-weight:550;
-    letter-spacing:.2em;
+    font-weight:500;
+    letter-spacing:.19em;
     color:#cbddec;
   }
   #overview-title {
-    margin:0 0 .2em;
-    color:#fbfaf7;
-    font-size:clamp(2.75rem,calc(var(--mineral-size) * .07),8rem);
-    font-weight:750;
-    letter-spacing:-.047em;
-    line-height:1.04;
+    margin:0 0 .22em -.036em;
+    color:#fbf7ed;
+    font-family:"Profile Serif","Noto Serif CJK SC","Songti SC",SimSun,serif;
+    font-size:clamp(2.8rem,calc(var(--mineral-size) * .071),8.1rem);
+    font-weight:620;
+    font-synthesis:none;
+    letter-spacing:.012em;
+    line-height:1.1;
   }
   .overview-role {
     margin:0;
     font-size:clamp(.875rem,calc(var(--mineral-size) * .0165),1.8rem);
-    font-weight:650;
+    font-weight:550;
     color:#eef1f5;
-    letter-spacing:.005em;
+    letter-spacing:.026em;
     line-height:1.45;
   }
   .overview-experience {
@@ -188,28 +216,32 @@
   }
   .overview-stat-value { display:flex; align-items:baseline; gap:.32em; color:#dee6f2; }
   .overview-experience strong {
-    font:800 clamp(1.85rem,calc(var(--mineral-size) * .035),4rem)/.95 Barlow,"Segoe UI",sans-serif;
-    font-variant-numeric:tabular-nums;
+    font:440 clamp(1.85rem,calc(var(--mineral-size) * .033),3.8rem)/1 "Profile Serif",Georgia,serif;
+    font-variant-numeric:lining-nums tabular-nums;
+    font-synthesis:none;
+    letter-spacing:-.055em;
     color:#edf2fa;
   }
   .overview-story {
     position:relative;
     top:calc(var(--mineral-size) * -.019);
     font-size:clamp(.9rem,calc(var(--mineral-size) * .0155),1.6rem);
-    line-height:1.85;
-    color:#d5deea;
+    line-height:1.83;
+    color:#e0e4ee;
   }
   .overview-story h3 {
-    margin:0 0 .56em;
-    font-size:clamp(1.35rem,calc(var(--mineral-size) * .035),3.8rem);
-    font-weight:700;
-    letter-spacing:-.035em;
-    line-height:1.2;
-    color:#fbfaf7;
+    margin:0 0 .54em -.035em;
+    font-family:"Profile Serif","Noto Serif CJK SC","Songti SC",SimSun,serif;
+    font-size:clamp(1.45rem,calc(var(--mineral-size) * .0355),3.85rem);
+    font-weight:560;
+    font-synthesis:none;
+    letter-spacing:.015em;
+    line-height:1.25;
+    color:#fbf7ed;
   }
   .overview-story h3 span { display:block; }
+  .overview-story h3 span + span { padding-inline-start:.82em; }
   .overview-story p { margin:0; text-wrap:pretty; }
-  .overview-closing { color:#f9f6f3; font-weight:550; }
   .overview-final-phrase { white-space:nowrap; }
 }
 @media (min-width:1100px) {

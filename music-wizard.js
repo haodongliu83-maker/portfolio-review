@@ -5,6 +5,7 @@
   const stopButton = document.querySelector('#header-sound-stop');
   const audio = document.querySelector('#soundtrack');
   const character = wizard?.querySelector('.wizard-character');
+  const desktop = matchMedia('(min-width: 701px)');
   const motion = matchMedia('(min-width: 701px) and (prefers-reduced-motion: no-preference)');
   if (!character || !figureButton || !playButton || !stopButton || !audio) return;
 
@@ -19,6 +20,7 @@
   let pendingReaction;
   let reactionTimer;
   let beatTimer;
+  let drag = null;
 
   function sampleBeat() {
     const {attack} = portfolioSoundtrack.read();
@@ -66,7 +68,7 @@
   }
 
   function trackPointer(event) {
-    if (!motion.matches || event.pointerType === 'touch') return;
+    if (!motion.matches || event.pointerType === 'touch' || drag?.moved) return;
     if (!center) {
       const box = figureButton.getBoundingClientRect();
       center = [box.left + box.width / 2, box.top + box.height / 2];
@@ -127,6 +129,128 @@
     }
   }
 
+  const invitation = wizard.querySelector('.wizard-invitation');
+  const dock = wizard.querySelector('.wizard-dock');
+  const positionKey = 'sivan-wizard-position-v1';
+  const margin = 8;
+  let position = null;
+  let ignoreClickUntil = 0;
+  try {
+    const saved = JSON.parse(localStorage.getItem(positionKey));
+    if (Array.isArray(saved) && saved.length === 2 &&
+        saved.every(n => Number.isFinite(n) && n >= 0 && n <= 1)) position = saved;
+  } catch {}
+
+  function dimensions() {
+    return {
+      width: document.documentElement.clientWidth,
+      height: document.documentElement.clientHeight,
+      handleWidth: figureButton.offsetWidth,
+      handleHeight: figureButton.offsetHeight
+    };
+  }
+  const bounded = (n, min, max) => Math.max(min, Math.min(max, n));
+  function placePopups(left, top, box) {
+    const {width, height, handleWidth, handleHeight} = box;
+    const leftSide = left + handleWidth / 2 > width / 2;
+    wizard.toggleAttribute('data-pop-left', leftSide);
+    const room = leftSide ? left : width - left - handleWidth;
+    wizard.style.setProperty('--wizard-popup-space', Math.max(1, room - 12 - margin) + 'px');
+    // Keep the anchor on the doll while the popup itself clears the viewport.
+    for (const [popup, property, anchor, align] of [
+      [dock, '--wizard-dock-y', .42, .5], [invitation, '--wizard-invite-bottom', .44, 1]
+    ]) {
+      if (!popup.offsetHeight) continue;
+      const desired = top + handleHeight * anchor - popup.offsetHeight * align;
+      const y = bounded(desired, margin, height - margin - popup.offsetHeight);
+      const offset = popup === dock ? y - top + popup.offsetHeight / 2 : top + handleHeight - y - popup.offsetHeight;
+      wizard.style.setProperty(property, offset + 'px');
+    }
+  }
+  function renderPosition(box = dimensions()) {
+    if (!desktop.matches) return;
+    wizard.toggleAttribute('data-placed', !!position);
+    let left, top;
+    if (position) {
+      left = margin + position[0] * Math.max(0, box.width - box.handleWidth - 2 * margin);
+      top = margin + position[1] * Math.max(0, box.height - box.handleHeight - 2 * margin);
+      wizard.style.setProperty('--wizard-x', left + 'px');
+      wizard.style.setProperty('--wizard-y', top + 'px');
+    } else {
+      const rect = figureButton.getBoundingClientRect();
+      left = rect.left;
+      top = rect.top;
+    }
+    center = undefined;
+    placePopups(left, top, box);
+  }
+  function moveWizard(event) {
+    if (!drag || drag.id !== event.pointerId) return;
+    if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      wizard.setAttribute('data-dragging', '');
+      resetAim();
+    }
+    const {width, height, handleWidth, handleHeight} = drag.box;
+    position = [
+      bounded((event.clientX - drag.offsetX - margin) / Math.max(1, width - handleWidth - 2 * margin), 0, 1),
+      bounded((event.clientY - drag.offsetY - margin) / Math.max(1, height - handleHeight - 2 * margin), 0, 1)
+    ];
+    renderPosition(drag.box);
+  }
+  function endDrag(commit) {
+    if (!drag) return;
+    const previous = drag;
+    drag = null;
+    wizard.removeAttribute('data-dragging');
+    if (figureButton.hasPointerCapture(previous.id)) figureButton.releasePointerCapture(previous.id);
+    if (!previous.moved) return;
+    ignoreClickUntil = performance.now() + 750;
+    if (commit) {
+      try { localStorage.setItem(positionKey, JSON.stringify(position)); } catch {}
+    } else {
+      position = previous.start;
+      renderPosition();
+    }
+  }
+
+  // Some browsers dispatch the release click on a captured button, others
+  // on an ancestor. The next pointer press and all keyboard activations are independent.
+  window.addEventListener('pointerdown', () => { ignoreClickUntil = 0; }, true);
+  window.addEventListener('click', event => {
+    if (!ignoreClickUntil || !event.detail || performance.now() > ignoreClickUntil) return;
+    ignoreClickUntil = 0;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+  figureButton.addEventListener('pointerdown', event => {
+    if (!desktop.matches || !event.isPrimary || event.button !== 0 || drag) return;
+    const rect = figureButton.getBoundingClientRect();
+    try { figureButton.setPointerCapture(event.pointerId); } catch {}
+    drag = {id:event.pointerId, x:event.clientX, y:event.clientY, moved:false,
+      offsetX:event.clientX-rect.left, offsetY:event.clientY-rect.top, box:dimensions(), start:position};
+  });
+  window.addEventListener('pointermove', moveWizard, {capture:true, passive:true});
+  window.addEventListener('pointerup', event => {
+    if (drag?.id !== event.pointerId) return;
+    moveWizard(event);
+    endDrag(true);
+  }, true);
+  function cancelDrag(event) {
+    if (drag?.id === event.pointerId) endDrag(false);
+  }
+  window.addEventListener('pointercancel', cancelDrag, true);
+  figureButton.addEventListener('lostpointercapture', cancelDrag);
+  window.addEventListener('blur', () => endDrag(false));
+  window.addEventListener('resize', () => { endDrag(false); renderPosition(); }, {passive:true});
+  desktop.addEventListener('change', () => { endDrag(false); renderPosition(); });
+  if (window.ResizeObserver) {
+    const observer = new ResizeObserver(() => renderPosition());
+    for (const element of [figureButton, invitation, dock]) observer.observe(element);
+  }
+  renderPosition();
+
   figureButton.addEventListener('click', () => animateReaction('tap'));
   playButton.addEventListener('click', () => {
     pendingReaction = motion.matches && audio.paused ? 'play' : undefined;
@@ -141,7 +265,6 @@
     audio.addEventListener(event, syncBeat);
   }
   document.addEventListener('visibilitychange', syncBeat);
-  window.addEventListener('resize', resetAim, {passive:true});
   window.addEventListener('blur', resetAim);
   document.documentElement.addEventListener('pointerleave', resetAim);
   motion.addEventListener('change', updateMotionPreference);

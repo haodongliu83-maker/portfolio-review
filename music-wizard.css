@@ -14,6 +14,11 @@
     translate: 0 -50%;
     display: block;
   }
+  .music-wizard[data-placed] {
+    left:var(--wizard-x);
+    top:var(--wizard-y);
+    translate:none;
+  }
   #work .chapter-copy {
     padding-inline-start: max(var(--edge), calc(var(--wizard-left) + var(--wizard-size) + 12px));
   }
@@ -26,8 +31,10 @@
     gap: 5px;
     border-radius: 42% 42% 20px 20px;
     isolation: isolate;
-    touch-action: manipulation;
+    touch-action: none;
+    cursor: grab;
   }
+  .music-wizard[data-dragging] #header-sound { cursor:grabbing; }
   .wizard-portrait {
     position: relative;
     display: block;
@@ -166,13 +173,18 @@
     z-index: 1;
     transform-origin: left center;
   }
+  .music-wizard[data-pop-left] :is(.wizard-invitation,.wizard-dock) {
+    left:auto;
+    right:calc(100% + 12px);
+    transform-origin:right center;
+  }
   .wizard-invitation[hidden], .wizard-dock[hidden] { display: none; }
   .wizard-invitation {
-    bottom: 56%;
+    bottom: var(--wizard-invite-bottom,56%);
     display: inline-flex;
     align-items: center;
     width: max-content;
-    max-width: calc(100vw - var(--wizard-size) - 32px);
+    max-width: var(--wizard-popup-space,calc(100vw - var(--wizard-size) - 32px));
     border: 1px solid transparent;
     border-radius: 15px 15px 15px 4px;
     background: linear-gradient(120deg,#30283ef5,#242640f0) padding-box,
@@ -194,6 +206,15 @@
     transform: rotate(45deg);
     pointer-events: none;
   }
+  .music-wizard[data-pop-left] .wizard-invitation {
+    border-radius:15px 15px 4px 15px;
+  }
+  .music-wizard[data-pop-left] .wizard-invitation::before {
+    left:auto;
+    right:-5px;
+    transform:rotate(225deg);
+  }
+  .music-wizard[data-placed] #header-sound-tip:not([hidden]) { display:inline-flex; }
   #header-sound-prompt {
     padding: 10px 2px 10px 13px;
     border-radius: 11px;
@@ -211,10 +232,12 @@
     font: 17px/1 Arial,sans-serif;
   }
   #header-sound-dismiss:hover { color: white; }
-  .wizard-dock { top: 42%; translate: 0 -50%; }
+  .wizard-dock { top:var(--wizard-dock-y,42%); translate:0 -50%; }
   .wizard-card {
     position: relative;
-    width: 205px;
+    width:min(205px,var(--wizard-popup-space,205px));
+    max-height:calc(100dvh - 16px);
+    overflow:auto;
     padding: 15px;
     border: 1px solid transparent;
     border-radius: 18px;
