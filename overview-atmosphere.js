@@ -70,52 +70,28 @@
 
       vec2 screenGem=((uv-gemBox.xy)/gemBox.zw-.5)*2.;
       float fieldRadius=length(screenGem);
-      vec2 centeredGem=screenGem/max(.012,formation.x);
-      float radius=length(centeredGem);
-      vec2 texUV=.5+.5*rotatePoint(centeredGem,-gemAngle);
+      vec2 plateSize=gemBox.zw*sceneSize;
+      vec2 texUV=.5+rotatePoint(field,-gemAngle)/plateSize;
       float within=step(0.,texUV.x)*step(0.,texUV.y)*step(texUV.x,1.)*step(texUV.y,1.);
       vec4 surface=texture2D(mineral,clamp(texUV,0.,1.));
-      float gemCoverage=surface.a*within*smoothstep(.004,.034,formation.x);
-      float readable=smoothstep(.63,.87,radius);
-      // Backlight gives the incoming ribbons depth. The polished face
-      // occludes the broad veil as soon as it reaches the cut edge.
-      float occlusion=1.-gemCoverage*(1.-.12*closeup*readable);
-
-      // A moving pressure crest brightens a small patch of the cut rim and
-      // the adjacent plume together. Sample the actual rotating mineral so
-      // the highlight follows its irregular bevels instead of drawing a ring.
+      float occlusion=1.-surface.a*within;
+      // Brighten the plume near the passing light while the mineral's alpha
+      // keeps the smoke outside the photographed face.
       float crest=1.50+t*.23;
-      vec2 direction=screenGem/max(fieldRadius,.001);
+      vec2 direction=field/max(length(field),.001);
       vec2 key=vec2(cos(crest),sin(crest));
       float contact=pow(max(0.,dot(direction,key)),15.);
-      vec2 trailingKey=vec2(cos(crest+.27),sin(crest+.27));
-      float trailing=pow(max(0.,dot(direction,trailingKey)),9.);
-      float coolContact=pow(max(0.,dot(direction,-key)),20.);
       float breathing=mix(farBreath,nearBreath,closeup);
       float wave=.5+.5*sin(fieldRadius*12.-3.*atan(screenGem.y,screenGem.x+.00001)+t*.72);
       vec3 volume=silk*(.76+.48*breathing+.19*wave+.33*contact)+scattered*.14;
-      volume*=occlusion*mix(.88,1.0,readable);
+      volume*=occlusion;
       float body=dot(silk,vec3(.24,.52,.24));
       float specks=grains((uv*sceneSize+vec2(t*1.6,-t*.55))/18.,t);
       volume+=mix(vec3(.46,.68,.71),vec3(.99,.78,.55),closeup)*specks*
               smoothstep(.002,.16,body+.06*dot(scattered,vec3(.33)))*occlusion;
 
-      float bevel=smoothstep(.74,.95,radius)*gemCoverage;
-      float polish=dot(surface.rgb,vec3(.27,.50,.23));
-      vec3 warmth=vec3(1.,.72,.43)*(contact*(.20+.83*nearBreath)+trailing*.14);
-      vec3 cool=vec3(.43,.88,.92)*coolContact*(.12+.53*farBreath);
-      float lock=smoothstep(.08,.86,formation.x);
-      vec3 glint=(warmth+cool)*bevel*(.025+.71*polish*polish)*lock;
-      // Scattered light compresses where the inflow meets, before the crystal
-      // is large enough to have a reflective edge. This spot never becomes a disc.
-      float gather=smoothstep(.015,.17,progress)*(1.-smoothstep(.035,.45,formation.x));
-      float dist=length(field*vec2(.87,1.25));
-      float scale=max(8.,min(17.,gemBox.z*sceneSize.x*.017));
-      float nucleus=.36*exp(-dist*dist/(scale*scale))+
-                    .085*exp(-dist*dist/(scale*scale*9.));
-      vec3 seed=vec3(1.,.84,.66)*gather*nucleus;
       float suction=(1.-formation.y)*(.20+.32*exp(-fieldRadius*fieldRadius*2.));
-      gl_FragColor=vec4(volume*(mix(.23,.57,arrive)+suction)+glint+seed,1.);
+      gl_FragColor=vec4(volume*(mix(.23,.57,arrive)+suction),1.);
     }`;
 
   function compile(gl, type, source) {
@@ -148,38 +124,57 @@
     });
   }
 
-  // Measure the silhouette from the same alpha map that rotates on screen.
-  // Both the incoming smoke and the light it deposits use these distances.
+  // Angles and distances are measured in the on-screen plate, in units of
+  // half its displayed height. This remains accurate if a narrower screen stretches the image.
   function createContour() {
-    const samples=new Float32Array(720).fill(.955);
-    return {
-      revision:0,
+    const samples=new Float32Array(1024);
+    const tau=2*Math.PI;
+    let alpha,w=0,h=0,aspect=0;
+    const contour={
+      revision:0, maximum:0, image:null,
       fit(image) {
-        const size=512, center=size/2;
         const buffer=document.createElement('canvas');
-        buffer.width=buffer.height=size;
+        w=buffer.width=Math.min(900,image.naturalWidth);
+        h=buffer.height=Math.max(1,Math.round(w*image.naturalHeight/image.naturalWidth));
         const ctx=buffer.getContext('2d',{willReadFrequently:true});
         if(!ctx) return;
-        ctx.drawImage(image,0,0,size,size);
-        const rgba=ctx.getImageData(0,0,size,size).data;
-        for(let i=0;i<samples.length;i++) {
-          const a=i*2*Math.PI/samples.length, dx=Math.cos(a), dy=Math.sin(a);
-          for(let r=center-1;r>center*.5;r-=.5) {
-            const x=Math.floor(center+r*dx), y=Math.floor(center+r*dy);
-            if(rgba[(y*size+x)*4+3] < 130) continue;
-            samples[i]=r/center;
-            break;
-          }
-        }
-        this.revision++;
+        ctx.drawImage(image,0,0,w,h);
+        alpha=ctx.getImageData(0,0,w,h).data;
+        contour.image=image;
+        sample();
+      },
+      resize(width,height) {
+        const next=width/height;
+        if(!Number.isFinite(next) || next<=0 || Math.abs(next-aspect)<.0005) return;
+        aspect=next;
+        sample();
       },
       distance(angle) {
-        const turns=angle/(2*Math.PI);
-        const index=(turns-Math.floor(turns))*samples.length;
-        const floor=Math.floor(index), fraction=index-floor;
-        return samples[floor%samples.length]*(1-fraction)+samples[(floor+1)%samples.length]*fraction;
-      },
+        const turns=angle/tau;
+        const i=(turns-Math.floor(turns))*samples.length;
+        const a=Math.floor(i), f=i-a;
+        return samples[a%samples.length]*(1-f)+samples[(a+1)%samples.length]*f;
+      }
     };
+    function sample() {
+      if(!alpha || !aspect) return;
+      let maximum=0;
+      for(let i=0;i<samples.length;i++) {
+        const angle=i*tau/samples.length;
+        const dx=Math.cos(angle)/aspect,dy=Math.sin(angle);
+        let r=Math.min(1/Math.abs(dx),1/Math.abs(dy));
+        for(;r>0;r-=1/h) {
+          const x=Math.min(w-1,Math.max(0,Math.floor((1+r*dx)*w/2)));
+          const y=Math.min(h-1,Math.max(0,Math.floor((1+r*dy)*h/2)));
+          if(alpha[(y*w+x)*4+3]>90) break;
+        }
+        samples[i]=Math.max(0,r);
+        maximum=Math.max(maximum,r);
+      }
+      contour.maximum=maximum;
+      contour.revision++;
+    }
+    return contour;
   }
 
   window.createOverviewAtmosphere = (scene,gem) => {
@@ -194,16 +189,13 @@
     let textures=[], loaded, mounted=false, disposed=false, ready=false;
     let width=0, height=0, bounds=[0,0,1,1], last=[0,1,0,1,1];
     let veilOrbit=1;
-    const smooth=(a,b,x)=>{
-      const u=Math.max(0,Math.min(1,(x-a)/(b-a)));
-      return u*u*(3-2*u);
-    };
 
     function resize() {
       const frame=scene.getBoundingClientRect(), stone=gem.getBoundingClientRect();
       width=frame.width;
       height=frame.height;
       if(!width || !height) return;
+      contour.resize(stone.width,stone.height);
       bounds=[(stone.left-frame.left)/width,(stone.top-frame.top)/height,stone.width/width,stone.height/height];
       // Art is sampled at a bounded resolution. The copy stays native DOM.
       const scale=Math.min(1,1500/width,Math.sqrt(1000000/(width*height)));
@@ -226,10 +218,9 @@
       if(disposed || !width || !height || document.hidden) return;
       const [t, progress, angle, growth, orbit]=last;
       inflow?.draw(t,progress,angle,growth,orbit);
-      const polish=.70+.30*smooth(.035,.83,growth);
-      radiance?.draw(t,polish,angle,inflow?.ports ?? []);
+      radiance?.draw(t,progress,angle,inflow?.ports ?? []);
       if(!ready) {
-        if(flat) paintFlat(t,progress,growth,veilOrbit);
+        if(flat) paintFlat(t,progress,angle,veilOrbit);
         return;
       }
       gl.uniform2f(locations.sceneSize,width,height);
@@ -271,9 +262,8 @@
       } catch { fallback(); }
     }
 
-    function paintFlat(t,progress,growth,orbit) {
+    function paintFlat(t,progress,angle,orbit) {
       const cx=width*(bounds[0]+bounds[2]*.5),cy=height*(bounds[1]+bounds[3]*.5);
-      const radius=Math.max(1,width*bounds[2]*.5*growth);
       const breath=.5+.5*Math.sin(t*.66);
       const intake=1-orbit;
       flat.clearRect(0,0,width,height);
@@ -289,17 +279,14 @@
           flat.drawImage(flatArt,x-shift,y,w,h);
         }
         flat.globalAlpha=1;flat.globalCompositeOperation='destination-out';
-        const shadow=flat.createRadialGradient(cx,cy,radius*.66,cx,cy,radius);
-        shadow.addColorStop(0,'#000');shadow.addColorStop(1,'transparent');flat.fillStyle=shadow;
-        flat.fillRect(cx-radius,cy-radius,2*radius,2*radius);
-      }
-      const seed=smooth(.015,.17,progress)*(1-smooth(.035,.45,growth));
-      flat.globalCompositeOperation='screen';
-      if(seed>.001) {
-        const r=Math.min(46,width*bounds[2]*.05),light=flat.createRadialGradient(cx,cy,0,cx,cy,r);
-        light.addColorStop(0,`rgba(255,224,185,${seed*.64})`);
-        light.addColorStop(.32,`rgba(231,185,151,${seed*.19})`);light.addColorStop(1,'transparent');
-        flat.fillStyle=light;flat.fillRect(cx-r,cy-r,2*r,2*r);
+        if(contour.image) {
+          flat.save();
+          flat.translate(cx,cy);
+          flat.rotate(angle);
+          const w=width*bounds[2],h=height*bounds[3];
+          flat.drawImage(contour.image,-w/2,-h/2,w,h);
+          flat.restore();
+        }
       }
     }
 

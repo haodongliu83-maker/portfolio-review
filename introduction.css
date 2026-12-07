@@ -68,16 +68,16 @@
     background:linear-gradient(180deg,#050812a3,transparent 28%,transparent 82%,#05081275);
   }
   .overview-copy {
-    --mineral-size:min(97vw, max(38rem, 95svh));
+    --mineral-size:min(clamp(88vw,calc(66vw + 240px),96vw),163svh,138rem);
     --mineral-inset:0;
+    --crystal-image:url("assets/overview-cleft.webp");
+    --crystal-transmission:linear-gradient(145deg,#000 16%,#000e 30%,#000a 47%,#000a 57%,#000e 74%,#000 87%);
     position:relative;
     isolation:isolate;
     width:var(--mineral-size);
-    aspect-ratio:1;
+    aspect-ratio:1.88;
     display:grid;
     place-items:center;
-    --crystal-transmission:radial-gradient(circle closest-side,
-      rgb(0 0 0 / .16) 0%, rgb(0 0 0 / .23) 41%, rgb(0 0 0 / .52) 65%, #000 86%, rgb(0 0 0 / .94) 100%);
   }
   .overview-copy::before, .overview-copy::after {
     content:"";
@@ -86,7 +86,7 @@
     pointer-events:none;
   }
   .overview-copy::before, .overview-core::before {
-    background:url("assets/overview-round.webp") center / contain no-repeat;
+    background:var(--crystal-image) center / 100% 100% no-repeat;
     mask-image:var(--crystal-transmission);
     transform:rotate(var(--crystal-angle,0rad));
   }
@@ -96,7 +96,7 @@
   }
   .overview-core { display:none; }
   .overview-depth-active .overview-copy::before {
-    mask-image:var(--crystal-transmission),radial-gradient(circle closest-side,transparent 58%,rgb(0 0 0 / .17) 66%,rgb(0 0 0 / .83) 80%,#000 88%);
+    mask-image:var(--crystal-transmission),radial-gradient(ellipse 51% 48% at 53% 52%,transparent 30%,#000 91%);
     mask-composite:intersect;
   }
   .overview-depth-active .overview-core {
@@ -105,7 +105,7 @@
     inset:var(--mineral-inset);
     z-index:-2;
     pointer-events:none;
-    mask-image:radial-gradient(circle closest-side,#000 58%,rgb(0 0 0 / .83) 66%,rgb(0 0 0 / .17) 80%,transparent 88%);
+    mask-image:radial-gradient(ellipse 51% 48% at 53% 52%,#000 30%,transparent 91%);
   }
   .overview-core::before {
     content:"";
@@ -120,43 +120,48 @@
   }
   .overview-copy::after {
     z-index:-1;
-    /* Shade the crystal itself. Its density reaches zero on every side,
-       before the bounds of the layer, even when the lettering moves. */
-    background:radial-gradient(ellipse 55% 37% at 50% 51%,
-      rgb(5 9 20 / .81) 0%,rgb(6 10 21 / .77) 46%,rgb(7 12 24 / .58) 68%,
-      rgb(9 14 28 / .26) 82%,rgb(9 14 28 / .06) 94%,transparent 100%);
+    /* The two reading areas follow the diagonal cut. Bitmap alpha keeps
+       the soft tonal adjustment inside the polished silhouette. */
+    background:
+      radial-gradient(ellipse 34% 38% at 35% 59%,#060b1a91 7%,#060b1a69 46%,transparent),
+      radial-gradient(ellipse 36% 42% at 66% 46%,#070b197a 9%,#070b194f 53%,transparent);
+    mask:var(--crystal-image) center / 100% 100% no-repeat;
+    transform:rotate(var(--crystal-angle,0rad));
   }
   .overview-content {
     position:relative;
     z-index:1;
-    width:80%;
-    max-width:68rem;
+    width:72%;
     display:grid;
-    grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);
-    gap:clamp(1rem,calc(var(--mineral-size) * .045),3.25rem);
+    grid-template-columns:minmax(0,.83fr) minmax(0,1.17fr);
+    gap:clamp(1.2rem,calc(var(--mineral-size) * .052),5.75rem);
     align-items:center;
     text-align:left;
     isolation:isolate;
-    text-shadow:0 2px 9px #040710b8;
+    text-shadow:0 2px 8px #04071096;
+  }
+  .overview-identity {
+    position:relative;
+    top:calc(var(--mineral-size) * .036);
   }
   #overview-label {
-    margin:0 0 .85em;
-    font-size:clamp(.75rem,calc(var(--mineral-size) * .015),1rem);
+    margin:0 0 .8em;
+    font-size:clamp(.75rem,calc(var(--mineral-size) * .012),1.125rem);
     font-weight:550;
-    letter-spacing:.17em;
-    color:#cfdeec;
+    letter-spacing:.2em;
+    color:#cbddec;
   }
   #overview-title {
-    margin:0 0 .17em;
+    margin:0 0 .2em;
     color:#fbfaf7;
-    font-size:clamp(3.2rem,calc(var(--mineral-size) * .092),6.6rem);
+    font-size:clamp(2.75rem,calc(var(--mineral-size) * .07),8rem);
     font-weight:750;
     letter-spacing:-.047em;
     line-height:1.04;
   }
   .overview-role {
     margin:0;
-    font-size:clamp(.875rem,calc(var(--mineral-size) * .021),1.5rem);
+    font-size:clamp(.875rem,calc(var(--mineral-size) * .0165),1.8rem);
     font-weight:650;
     color:#eef1f5;
     letter-spacing:.005em;
@@ -165,38 +170,61 @@
   .overview-experience {
     display:flex;
     align-items:flex-start;
-    gap:clamp(1.1rem,calc(var(--mineral-size) * .035),2.5rem);
-    margin:clamp(1.15rem,calc(var(--mineral-size) * .031),2rem) 0 0;
-    color:#d4dce7;
-    font-size:clamp(.75rem,calc(var(--mineral-size) * .016),1rem);
+    width:max-content;
+    max-width:100%;
+    gap:clamp(1rem,calc(var(--mineral-size) * .038),4.25rem);
+    margin:clamp(1rem,calc(var(--mineral-size) * .024),2.65rem) 0 0;
+    padding-top:clamp(.65rem,calc(var(--mineral-size) * .015),1.5rem);
+    background:linear-gradient(90deg,#ccd8ee7a,#b4c7e22e 75%,transparent) top left / 100% 1px no-repeat;
+    color:#d1dae9;
+    font-size:clamp(.75rem,calc(var(--mineral-size) * .0105),1.125rem);
     font-weight:500;
     line-height:1.4;
   }
-  .overview-experience span {
+  .overview-stat {
     display:grid;
-    gap:.25em;
+    gap:.24em;
     white-space:nowrap;
   }
+  .overview-stat-value { display:flex; align-items:baseline; gap:.32em; color:#dee6f2; }
   .overview-experience strong {
-    font:800 clamp(2.15rem,calc(var(--mineral-size) * .051),3.9rem)/.95 Barlow,"Segoe UI",sans-serif;
+    font:800 clamp(1.85rem,calc(var(--mineral-size) * .035),4rem)/.95 Barlow,"Segoe UI",sans-serif;
     font-variant-numeric:tabular-nums;
     color:#edf2fa;
   }
   .overview-story {
-    font-size:clamp(.92rem,calc(var(--mineral-size) * .0215),1.42rem);
-    line-height:1.87;
+    position:relative;
+    top:calc(var(--mineral-size) * -.019);
+    font-size:clamp(.9rem,calc(var(--mineral-size) * .0155),1.6rem);
+    line-height:1.85;
     color:#d5deea;
   }
   .overview-story h3 {
-    margin:0 0 .64em;
-    font-size:clamp(1.125rem,calc(var(--mineral-size) * .032),2rem);
-    font-weight:650;
-    letter-spacing:-.03em;
-    line-height:1.4;
+    margin:0 0 .56em;
+    font-size:clamp(1.35rem,calc(var(--mineral-size) * .035),3.8rem);
+    font-weight:700;
+    letter-spacing:-.035em;
+    line-height:1.2;
     color:#fbfaf7;
   }
-  .overview-story p { margin:0; }
+  .overview-story h3 span { display:block; }
+  .overview-story p { margin:0; text-wrap:pretty; }
   .overview-closing { color:#f9f6f3; font-weight:550; }
+  .overview-final-phrase { white-space:nowrap; }
+}
+@media (min-width:1100px) {
+  .overview-identity { padding-inline-start:calc(var(--mineral-size) * .033); }
+  .overview-opening { display:block; }
+  .overview-term { white-space:nowrap; }
+}
+@media (min-width:701px) and (max-width:900px) {
+  .overview-copy { aspect-ratio:1.65; }
+  .overview-content {
+    width:77%;
+    grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);
+    gap:clamp(1rem,2.8vw,1.6rem);
+  }
+  .overview-story { line-height:1.72; }
 }
 @media (min-width:701px) and (max-width:940px) {
   .portfolio-nav a { padding-inline:clamp(5px, .82vw, 8px); }
@@ -205,10 +233,11 @@
 
 @media (min-width:701px) and (max-width:1400px) {
   .overview-content {
-    /* The centred text starts at 50vw minus 40% of the crystal's diameter.
-       Keep even the far-left parallax position clear of the fixed music button. */
-    padding-inline-start:max(0px, calc(var(--wizard-left) + var(--wizard-size) + 32px - 50vw + var(--mineral-size) * .4));
+    /* Leave room for the fixed music button even at the far-left parallax position. */
+    padding-inline-start:max(0px,calc(var(--wizard-left) + var(--wizard-size) + 32px - 50vw + var(--mineral-size) * .385));
   }
+}
+@media (min-width:701px) and (max-width:2150px) {
   .portfolio-header:has(a[href="#overview"][aria-current="location"]) + .music-wizard .wizard-invitation {
     display:none;
   }

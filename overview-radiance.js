@@ -10,7 +10,9 @@
   const fragment = `
     precision highp float;
     varying vec2 uv;
-    uniform sampler2D relief, outline, inlets;
+    uniform sampler2D mineral, outline, inlets;
+    uniform vec2 texel;
+    uniform float aspect;
     uniform vec3 clock; // seconds, angle of the crystal and closing progress
     uniform vec3 pointerLamp;
     const float tau=6.283185307;
@@ -27,29 +29,35 @@
       return exp(-q*q);
     }
     void main() {
-      vec2 world=(uv-.5)*2.08;
-      float r=length(world), lock=smoothstep(.71,.995,clock.z);
-      if(r<.52 || r>1.07 || lock<=.001) { gl_FragColor=vec4(0.); return; }
+      vec2 world=(uv-.5)*2.08*vec2(aspect,1.);
+      float r=length(world), lock=smoothstep(.008,.145,clock.z);
+      if(r<.2 || lock<=.001) { gl_FragColor=vec4(0.); return; }
       vec2 n=world/r, local=turn(world,-clock.y);
-      vec2 localUV=local*.5+.5;
+      vec2 localUV=local*vec2(.5/aspect,.5)+.5;
       float localAngle=atan(local.y,local.x);
       vec2 edgeSample=texture2D(outline,vec2(fract(localAngle/tau),.5)).rg;
-      float edgeRadius=dot(edgeSample,vec2(1.,1./255.))*1.1;
+      float edgeRadius=dot(edgeSample,vec2(1.,1./255.))*4.;
       float depth=edgeRadius-r;
-      // The outer silhouette can be nicked several pixels inside a perfect circle.
-      // All distances, including the weaker echo, follow that same moving contour.
       if(depth<-.042 || depth>.40) { gl_FragColor=vec4(0.); return; }
-      vec4 cut=texture2D(relief,clamp(localUV,0.,1.));
+      vec4 cut=texture2D(mineral,clamp(localUV,0.,1.));
       float inside=cut.a*step(0.,localUV.x)*step(0.,localUV.y)*step(localUV.x,1.)*step(localUV.y,1.);
-      float ridge=cut.r, polish=cut.g;
-      vec2 normal=direction((cut.b*255.-2.)/250.*tau+clock.y);
+      vec3 luma=vec3(.26,.56,.18);
+      float polish=dot(cut.rgb,luma);
+      float dx=dot(texture2D(mineral,localUV+vec2(texel.x,0.)).rgb-
+                   texture2D(mineral,localUV-vec2(texel.x,0.)).rgb,luma);
+      float dy=dot(texture2D(mineral,localUV+vec2(0.,texel.y)).rgb-
+                   texture2D(mineral,localUV-vec2(0.,texel.y)).rgb,luma);
+      vec2 slope=vec2(dx,dy);
+      float ridge=min(1.,length(slope)*1.55);
+      vec2 normal=turn(slope/max(.001,length(slope)),clock.y);
       float t=clock.x;
-      float keyAngle=-1.08+t*.265+.105*sin(t*.46);
+      float sweep=smoothstep(.11,.66,clock.z);
+      float keyAngle=mix(2.37,tau-1.08+t*.265+.105*sin(t*.46),sweep);
       float fillAngle=2.18+t*.198-.13*cos(t*.36);
       vec2 key=direction(keyAngle),fill=direction(fillAngle);
-      float first=strip(n,key,19.),second=strip(n,fill,26.);
+      float first=strip(n,key,19.),second=strip(n,fill,26.)*smoothstep(.40,.76,clock.z);
       float warmWing=strip(n,direction(keyAngle-.19),8.);
-      float coolWing=strip(n,direction(fillAngle+.21),9.);
+      float coolWing=strip(n,direction(fillAngle+.21),9.)*smoothstep(.40,.76,clock.z);
       float pointerCore=strip(n,pointerLamp.xy,32.)*pointerLamp.z;
       float pointerWing=strip(n,pointerLamp.xy,6.)*pointerLamp.z;
       float broad=.72*warmWing+.55*coolWing+1.30*pointerWing;
@@ -60,11 +68,11 @@
       hot+=inlet.a*1.42;
       broad+=dot(inlet.rgb,vec3(.23,.54,.23))*.72;
       lightColour+=inlet.rgb*.80;
-      float airy=smoothstep(.55,.78,r);
+      float airy=1.-smoothstep(.24,.4,depth);
       float rim=band(depth-.004,.0048);
       float etched=ridge*ridge*(.5+2.*ridge)+ridge*.25;
       // A planar softbox stretches across one optical face, then breaks direction
-      // at the next. The relief contains the photographed edges and their normals.
+      // at the next. Normals come directly from the gradients of the photographed bevels.
       float facetLamp=.27+.73*strip(normal,key,2.8)+.36*strip(normal,fill,3.8);
       float refracted=.125*dot(normal,n)+.057*sin(2.3*localAngle+t*.42);
       float inset=depth + refracted;
@@ -103,7 +111,7 @@
     const fine=matchMedia('(hover:hover) and (pointer:fine)');
     const reduced=matchMedia('(prefers-reduced-motion:reduce)');
     let gl,program,buffer,textures=[],loc={},fallback,paint,ready=false,disposed=false;
-    let side=0,lastTime,aim=null,strength=0,lx=1,ly=0;
+    let width=0,height=0,lastTime,aim=null,strength=0,lx=1,ly=0;
     let state=[0,0,0,[]];
     const map=new Image();
     const contourSize=512;
@@ -138,7 +146,7 @@
       const pixels=new Uint8Array(contourSize*4);
       for(let i=0;i<contourSize;i++){
         const radius=contour.distance((i+.5)*tau/contourSize);
-        const value=Math.round(Math.max(0,Math.min(1,radius/1.1))*65025);
+        const value=Math.round(Math.max(0,Math.min(1,radius/4))*65025);
         pixels[i*4]=Math.floor(value/255); pixels[i*4+1]=value%255; pixels[i*4+3]=255;
       }
       return pixels;
@@ -176,9 +184,10 @@
         const a=gl.getAttribLocation(program,'point');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
         texture(0,map);texture(1,silhouette(),contourSize);texture(2,inletPixels,inletSize);
         contourRevision=contour.revision;
-        gl.uniform1i(gl.getUniformLocation(program,'relief'),0); gl.uniform1i(gl.getUniformLocation(program,'outline'),1);
+        gl.uniform1i(gl.getUniformLocation(program,'mineral'),0); gl.uniform1i(gl.getUniformLocation(program,'outline'),1);
         gl.uniform1i(gl.getUniformLocation(program,'inlets'),2);
-        for(const name of ['clock','pointerLamp']) loc[name]=gl.getUniformLocation(program,name);
+        for(const name of ['clock','pointerLamp','aspect']) loc[name]=gl.getUniformLocation(program,name);
+        gl.uniform2f(gl.getUniformLocation(program,'texel'),2/map.naturalWidth,2/map.naturalHeight);
         ready=true; canvas.hidden=false; fallback?.remove(); fallback=null; paint=null;
         resize(); draw(...state);
       } catch { useFallback(); }
@@ -188,9 +197,18 @@
     }
     function resize() {
       const bounds=gem.getBoundingClientRect();
-      side=Math.max(2,Math.round(Math.min(1000,bounds.width*1.04*Math.min(1.3,devicePixelRatio||1))));
-      for(const layer of [canvas,fallback]) if(layer && layer.width!==side) layer.width=layer.height=side;
-      if(gl && !gl.isContextLost()) gl.viewport(0,0,side,side);
+      const factor=Math.min(1350/Math.max(1,bounds.width),1.2,devicePixelRatio||1);
+      width=Math.max(2,Math.round(bounds.width*1.04*factor));
+      height=Math.max(2,Math.round(bounds.height*1.04*factor));
+      for(const layer of [canvas,fallback]) {
+        if(layer && (layer.width!==width || layer.height!==height)) {
+          layer.width=width;layer.height=height;
+        }
+      }
+      if(gl && !gl.isContextLost()) {
+        gl.viewport(0,0,width,height);
+        if(ready)gl.uniform1f(loc.aspect,bounds.width/bounds.height);
+      }
       if(ready && contourRevision!==contour.revision) {
         contourRevision=contour.revision;
         gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,textures[1]);
@@ -200,23 +218,31 @@
     function track(e) {
       if(reduced.matches || !fine.matches || e.pointerType==='touch') return;
       const b=gem.getBoundingClientRect();
-      const x=(e.clientX-b.left)/b.width*2-1,y=(e.clientY-b.top)/b.height*2-1;
+      const x=(e.clientX-b.left-b.width/2)*2/b.height,y=(e.clientY-b.top-b.height/2)*2/b.height;
       const r=Math.hypot(x,y);
-      if(r>1.45) { aim=null; return; }
-      const fade=Math.min(1,Math.max(0,(1.45-r)/.47));
-      if(r>.10) aim={x:x/r,y:y/r,power:fade*(.26+.74*Math.min(1,r/.78))};
+      const localLimit=contour.distance(Math.atan2(y,x)-state[2]);
+      const distance=r/Math.max(.01,localLimit);
+      if(distance>1.45) { aim=null; return; }
+      const fade=Math.min(1,Math.max(0,(1.45-distance)/.47));
+      if(r>.10) aim={x:x/r,y:y/r,power:fade*(.26+.74*Math.min(1,distance/.78))};
       else aim=null;
     }
     function leave() { aim=null; }
     function drawFallback(t,p,rotation,contacts) {
-      if(!paint || !side) return;
-      paint.clearRect(0,0,side,side);
-      const lock=Math.min(1,Math.max(0,(p-.74)/.25));
+      if(!paint || !width || !height || !contour.revision) return;
+      paint.clearRect(0,0,width,height);
+      const smooth=(from,to,x)=>{
+        const v=Math.max(0,Math.min(1,(x-from)/(to-from)));
+        return v*v*(3-2*v);
+      };
+      const lock=smooth(.008,.145,p);
       if(!lock) return;
-      const half=side/2.08;
-      const lights=[[-1.08+t*.265,.91],[2.18+t*.198,.82],
+      const half=height/2.08;
+      const sweep=smooth(.11,.66,p);
+      const key=2.37+(tau-1.08+t*.265+.105*Math.sin(t*.46)-2.37)*sweep;
+      const lights=[[key,.91],[2.18+t*.198,.82*smooth(.40,.76,p)],
         ...contacts.map(c=>[c.angle,c.strength]),[Math.atan2(ly,lx),strength*1.4]];
-      paint.save();paint.translate(side/2,side/2);paint.lineCap='round';
+      paint.save();paint.translate(width/2,height/2);paint.lineCap='round';
       for(const [a,level] of lights) {
         if(level<.015) continue;
         for(const [dy,line,col,opacity] of [[.008,.024,'255,218,165',.28],[.003,.0048,'255,249,234',1],[.040,.007,'213,221,255',.52]]) {
@@ -246,6 +272,7 @@
         const a=strength<.02 ? to : from+delta*f;
         lx=Math.cos(a); ly=Math.sin(a);
       }
+      if(!contour.revision) return;
       if(!ready) { drawFallback(t,p,angle,contacts); return; }
       updateInlets(contacts);
       gl.uniform3f(loc.clock,t,angle,p);gl.uniform3f(loc.pointerLamp,lx,ly,strength);
@@ -259,7 +286,7 @@
       canvas.addEventListener('webglcontextlost',contextLost);
       canvas.addEventListener('webglcontextrestored',setup);
       map.onload=setup; map.onerror=useFallback;
-      map.src=new URL('overview-relief.webp',document.getElementById('overview-material').href).href;
+      map.src=document.getElementById('overview-material').href;
     } else useFallback();
     resize();
     return {draw,resize,destroy(){

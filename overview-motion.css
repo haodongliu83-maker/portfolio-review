@@ -1,60 +1,12 @@
-.overview-contact-light { display:none; }
-
 @media (min-width:701px) and (prefers-reduced-motion:no-preference) {
   #overview .overview-copy { z-index:1; }
 
   .overview-awaiting .overview-copy::before { opacity:.09; }
   .overview-awaiting :is(.overview-radiance, .overview-content) { opacity:0; }
 
-  /* Keep the layout box fixed; the existing smoke continues to sample its contour. */
-  .overview-entering .overview-copy::before,
-  .overview-entering .overview-contact-light::before,
-  .overview-entering .overview-contact-light::after {
-    transform:perspective(1400px) rotateY(var(--overview-tilt, -12deg))
-      rotate(var(--crystal-angle, 0rad));
-  }
-  .overview-entering .overview-copy::before { opacity:var(--overview-face, .09); }
-  .overview-entering .overview-radiance { opacity:var(--overview-polish, 0); }
-
-  .overview-entering .overview-contact-light {
-    display:block;
-    position:absolute;
-    inset:var(--mineral-inset, 0);
-    z-index:0;
-    pointer-events:none;
-    mix-blend-mode:screen;
-    opacity:var(--overview-contact, 0);
-    mask-image:conic-gradient(from var(--overview-key, 180deg),
-      transparent, #0004 19deg, #000 43deg 51deg, #0009 64deg, transparent 89deg);
-  }
-  .overview-contact-light::before, .overview-contact-light::after {
-    content:"";
-    position:absolute;
-    inset:0;
-  }
-  .overview-contact-light::before {
-    background:center / contain no-repeat url("assets/overview-round.webp");
-    mask-image:radial-gradient(circle closest-side, transparent 68%, #0003 79%, #000 91%);
-    opacity:.7;
-  }
-  .overview-contact-light::after {
-    /* Treat the black glint plate as light intensity. The photographed alpha
-       then trims each highlight to its cut facet, including the irregular lip. */
-    background:linear-gradient(130deg,#b5e5ff 12%,#fffbf9 49%,#ffe1b0);
-    mask-image:url("assets/overview-facet-glint.webp"),url("assets/overview-round.webp"),
-      radial-gradient(circle closest-side,transparent 66%,#000a 84%,#000 93%);
-    mask-mode:luminance,alpha,alpha;
-    mask-size:contain;
-    mask-position:center;
-    mask-repeat:no-repeat;
-    mask-composite:intersect;
-  }
+  .overview-entering .overview-copy::before { opacity:var(--overview-face,.09); }
   .overview-entering :is(.overview-inflow, .overview-smoke-field) {
-    opacity:var(--overview-plumes, .22);
-    mask-image:radial-gradient(circle var(--overview-flow-radius,45svh) at center,
-        rgb(0 0 0 / var(--overview-plumes,.22)) 80%,#000 118%),
-      linear-gradient(to bottom,transparent,#000 6%,#000 97%,transparent);
-    mask-composite:intersect;
+    opacity:var(--overview-plumes,.22);
   }
   .overview-entering :is(#overview-label, #overview-title, .overview-role) {
     opacity:var(--overview-name, 0);

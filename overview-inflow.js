@@ -275,7 +275,7 @@
 
     function resize() {
       const stage=scene.getBoundingClientRect(),stone=gem.getBoundingClientRect();
-      frameWidth=stage.width;frameHeight=stage.height;gemRadius=stone.width/2;
+      frameWidth=stage.width;frameHeight=stage.height;gemRadius=stone.height/2;
       cx=stone.left-stage.left+stone.width/2;cy=stone.top-stage.top+stone.height/2;
       if(!canvas || !frameWidth || !frameHeight)return;
       const scale=Math.min(1,1450/frameWidth,Math.sqrt(970000/(frameWidth*frameHeight)));
@@ -421,7 +421,7 @@
             // At the last bend, even the wide outside edge stops on the
             // irregular silhouette. It never becomes a band across the copy.
             const vx=x-cx,vy=y-cy,rr=Math.hypot(vx,vy);
-            if(rr<surfaceRadius*1.025){
+            if(rr<surfaceRadius*contour.maximum+.01){
               const edge=surfaceRadius*contour.distance(Math.atan2(vy,vx)-rotation)-2;
               if(rr<edge){const s=edge/Math.max(1,rr);x=cx+vx*s;y=cy+vy*s;}
             }
@@ -432,7 +432,7 @@
     }
 
     function paint() {
-      if(!renderer || disposed || !frameWidth || !gemRadius || document.hidden)return;
+      if(!renderer || disposed || !frameWidth || !gemRadius || !contour.revision || document.hidden)return;
       const [time,progress,rotation,growth,orbit]=last;
       geometry(time,rotation,growth,orbit);
       const head=.12+1.06*smooth(clamp(progress/.17));

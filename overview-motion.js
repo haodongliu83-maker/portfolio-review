@@ -8,9 +8,8 @@
   const motion = matchMedia('(min-width:701px) and (prefers-reduced-motion:no-preference)');
   const finePointer = matchMedia('(hover:hover) and (pointer:fine)');
   const duration = 3.6;
-  const turn = 2 * Math.PI;
   const frameInterval = 1000 / 30;
-  let aura, contactLight, assets, assetsReady = false;
+  let aura, assets, assetsReady = false;
   let elapsed = 0, previous = 0, nextPaint = 0, frame = 0;
   let entered = false, inView = false, complete = false, depthActive = false;
 
@@ -47,11 +46,8 @@
   function finish() {
     complete = true;
     section.classList.remove('overview-entering');
-    contactLight?.remove();
-    contactLight = null;
     scene.style.removeProperty('--overview-plumes');
-    scene.style.removeProperty('--overview-flow-radius');
-    for (const name of ['tilt','face','contact','key','polish','name','years','story']) {
+    for (const name of ['face','name','years','story']) {
       panel.style.removeProperty('--overview-' + name);
     }
   }
@@ -60,18 +56,14 @@
     const progress = Math.min(1, elapsed / duration);
     // During the opening the streams travel to the lower lip of a mostly dark
     // crystal. After contact, their original advection and orbit take over.
-    const growth = .96 + .04 * ease(0, .85, elapsed);
+    const growth = 1;
     const orbit = ease(.85, 2.8, elapsed);
     const upright = ease(.42, 2.12, elapsed);
-    const angle = (upright - 1) * .055 * Math.PI + (elapsed - 2.12) * turn / 120;
+    const angle = (upright - 1) * .045 + upright * .0075 * Math.sin(elapsed * .22);
     panel.style.setProperty('--crystal-angle', angle + 'rad');
     if (!complete) {
-      panel.style.setProperty('--overview-tilt', (upright - 1) * 12 + 'deg');
       panel.style.setProperty('--overview-face', .09 + .91 * ease(.78, 1.98, elapsed));
       scene.style.setProperty('--overview-plumes', .22 + .78 * ease(.15, 1.95, elapsed));
-      panel.style.setProperty('--overview-contact', ease(.04, .53, elapsed) * (1 - ease(1.96, 2.69, elapsed)));
-      panel.style.setProperty('--overview-key', 181 + 219 * ease(.37, 2.50, elapsed) + 'deg');
-      panel.style.setProperty('--overview-polish', ease(1.65, 2.68, elapsed));
       panel.style.setProperty('--overview-name', ease(1.04, 1.68, elapsed));
       panel.style.setProperty('--overview-years', ease(1.83, 2.45, elapsed));
       panel.style.setProperty('--overview-story', ease(2.34, 3.46, elapsed));
@@ -98,8 +90,7 @@
     if (assets) return;
     // Start the shared clock once the photograph and the flow texture can be drawn.
     const mineral = document.getElementById('overview-material').href;
-    const entranceTextures = [mineral, new URL('overview-inflow-weave.webp', mineral).href,
-      new URL('overview-facet-glint.webp', mineral).href];
+    const entranceTextures = [mineral, new URL('overview-inflow-weave.webp', mineral).href];
     assets = Promise.allSettled(entranceTextures.map(url => {
       const image = new Image();
       image.src = url;
@@ -142,18 +133,13 @@
     if (!active || !assetsReady) {
       cancelAnimationFrame(frame);
       frame = 0;
-      if (active && !complete) aura?.draw(0, 0, 0, .96, 0);
+      if (active && !complete) aura?.draw(0, 0, -.045, 1, 0);
       return;
     }
     if (!entered) {
       entered = true;
-      contactLight = document.createElement('span');
-      contactLight.className = 'overview-contact-light';
-      contactLight.setAttribute('aria-hidden', 'true');
-      panel.prepend(contactLight);
       section.classList.remove('overview-awaiting');
       section.classList.add('overview-entering');
-      scene.style.setProperty('--overview-flow-radius', panel.offsetWidth / 2 + 'px');
     }
     if (!frame) {
       paint();
@@ -165,7 +151,6 @@
 
   const resize = new ResizeObserver(() => {
     if (!desktop.matches || !inView || document.hidden) return;
-    if (!complete) scene.style.setProperty('--overview-flow-radius', panel.offsetWidth / 2 + 'px');
     aura?.resize();
     if (!motion.matches) aura?.draw(0, 1, 0, 1, 1);
   });
