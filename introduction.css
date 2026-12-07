@@ -1,13 +1,5 @@
 .english-caption, #overview, .work-projection { display:none; }
 
-@font-face {
-  font-family:"Profile Serif";
-  src:url("assets/overview-serif.woff2") format("woff2");
-  font-weight:200 900;
-  font-style:normal;
-  font-display:swap;
-}
-
 @media (min-width:701px) {
   .hero .hero-bottom { display:none; }
   .hero .greeting {
@@ -163,8 +155,9 @@
     align-items:center;
     text-align:left;
     isolation:isolate;
-    font-family:"PingFang SC","Microsoft YaHei UI","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
-    text-shadow:0 1px 6px #04071094;
+    font-family:"Microsoft YaHei","Microsoft YaHei UI","PingFang SC","Noto Sans CJK SC",sans-serif;
+    font-weight:400;
+    text-shadow:0 1px 4px #04071080;
   }
   .overview-identity {
     position:relative;
@@ -178,19 +171,18 @@
     color:#cbddec;
   }
   #overview-title {
-    margin:0 0 .22em -.036em;
-    color:#fbf7ed;
-    font-family:"Profile Serif","Noto Serif CJK SC","Songti SC",SimSun,serif;
-    font-size:clamp(2.8rem,calc(var(--mineral-size) * .071),8.1rem);
-    font-weight:620;
-    font-synthesis:none;
-    letter-spacing:.012em;
-    line-height:1.1;
+    margin:0 0 .23em -.035em;
+    color:#f5f7fa;
+    font-family:inherit;
+    font-size:clamp(2.8rem,calc(var(--mineral-size) * .067),7.6rem);
+    font-weight:700;
+    letter-spacing:-.035em;
+    line-height:1.14;
   }
   .overview-role {
     margin:0;
     font-size:clamp(.875rem,calc(var(--mineral-size) * .0165),1.8rem);
-    font-weight:550;
+    font-weight:400;
     color:#eef1f5;
     letter-spacing:.026em;
     line-height:1.45;
@@ -216,38 +208,35 @@
   }
   .overview-stat-value { display:flex; align-items:baseline; gap:.32em; color:#dee6f2; }
   .overview-experience strong {
-    font:440 clamp(1.85rem,calc(var(--mineral-size) * .033),3.8rem)/1 "Profile Serif",Georgia,serif;
+    font-family:inherit;
+    font-size:clamp(1.85rem,calc(var(--mineral-size) * .033),3.8rem);
+    font-weight:400;
+    line-height:1;
     font-variant-numeric:lining-nums tabular-nums;
-    font-synthesis:none;
-    letter-spacing:-.055em;
+    letter-spacing:-.025em;
     color:#edf2fa;
   }
   .overview-story {
     position:relative;
     top:calc(var(--mineral-size) * -.019);
     font-size:clamp(.9rem,calc(var(--mineral-size) * .0155),1.6rem);
-    line-height:1.83;
+    line-height:1.8;
     color:#e0e4ee;
   }
   .overview-story h3 {
-    margin:0 0 .54em -.035em;
-    font-family:"Profile Serif","Noto Serif CJK SC","Songti SC",SimSun,serif;
-    font-size:clamp(1.45rem,calc(var(--mineral-size) * .0355),3.85rem);
-    font-weight:560;
-    font-synthesis:none;
-    letter-spacing:.015em;
-    line-height:1.25;
-    color:#fbf7ed;
+    margin:0 0 .64em -.035em;
+    font-family:inherit;
+    font-size:clamp(1.35rem,calc(var(--mineral-size) * .032),3.5rem);
+    font-weight:700;
+    letter-spacing:-.024em;
+    line-height:1.28;
+    color:#f5f7fa;
   }
-  .overview-story h3 span { display:block; }
-  .overview-story h3 span + span { padding-inline-start:.82em; }
   .overview-story p { margin:0; text-wrap:pretty; }
-  .overview-final-phrase { white-space:nowrap; }
+  .overview-story p + p { margin-top:.55em; }
 }
 @media (min-width:1100px) {
   .overview-identity { padding-inline-start:calc(var(--mineral-size) * .033); }
-  .overview-opening { display:block; }
-  .overview-term { white-space:nowrap; }
 }
 @media (min-width:701px) and (max-width:900px) {
   .overview-copy { aspect-ratio:1.65; }
