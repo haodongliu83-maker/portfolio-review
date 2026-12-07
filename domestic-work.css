@@ -77,6 +77,11 @@
     background: #232322;
   }
 
+  img.domestic-frame {
+    display: block;
+    height: auto;
+  }
+
   .domestic-work--portrait .domestic-frame { aspect-ratio: 3 / 4; }
   #crossborder-page .domestic-frame { aspect-ratio: 3 / 4; }
   #crossborder-page .crossborder-work--landscape .domestic-frame { aspect-ratio: 4 / 3; }
