@@ -116,13 +116,16 @@
   function smokeRibbons() {
     // Contact angle, clockwise sweep, starting radius, half-width, density.
     const inlets = [
-      [.21,1.31,1.90,.102,.97], [.96,.82,1.67,.048,.59],
-      [1.74,1.49,2.12,.128,.92], [2.61,.92,1.77,.052,.64],
-      [3.43,1.16,2.26,.088,.82], [4.22,1.38,1.80,.046,.53],
-      [4.72,.82,2.05,.105,.94], [5.72,1.15,1.72,.058,.63]
+      [.21,1.31,1.90,.245,.98], [.96,.82,1.67,.067,.60],
+      [1.74,1.49,2.12,.305,.93], [2.61,.92,1.77,.083,.67],
+      [3.43,1.16,2.26,.225,.89], [4.22,1.38,1.80,.068,.58],
+      [4.72,.82,2.05,.265,.96], [5.72,1.15,1.72,.085,.64],
+      [.66,.74,1.54,.205,.86], [2.22,1.05,1.97,.240,.81],
+      [3.87,.82,1.73,.215,.83], [5.30,1.16,1.87,.255,.87]
     ];
     const ribbons = [];
     inlets.forEach(([angle,sweep,reach,width,density], i) => {
+      const broad = width >= .2;
       function add(depth, side, rim = false) {
         const count = [24,18,14][depth];
         const start = depth ? .015 + .04 * (i % 4) : 0;
@@ -144,9 +147,10 @@
           const length=Math.hypot(b[0]-a[0],b[1]-a[1]);
           const u=j/count;
           const body = rim ? .65*Math.sin(Math.PI*u)**.7 :
+            broad && depth === 0 ? .64+.46*Math.sin(Math.PI*u)-.18*u**3 :
             (.49+.55*Math.sin(Math.PI*u)) * (1-.48*u**3);
           return { x,y,u, dx:(b[0]-a[0])/length,dy:(b[1]-a[1])/length,
-            width:width * [1,.48,.22][depth] * body,
+            width:(depth ? Math.min(width,.14) : width) * [1,.48,.22][depth] * body,
             halfLength:length*(j===0 || j===count ? .96 : .55),
             alpha:Math.min(1, (j+.25)/2, (count-j+.25)/(depth ? 3 : 1.6)) };
         });
@@ -154,7 +158,7 @@
       }
       add(0,0);
       add(1,i%2 ? -1 : 1);
-      if (width>.07) { add(2,i%2 ? 1 : -1); add(0,0,true); }
+      if (broad) { add(2,i%2 ? 1 : -1); add(0,0,true); }
     });
     return ribbons;
   }
