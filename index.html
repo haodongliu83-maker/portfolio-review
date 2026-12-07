@@ -9,7 +9,7 @@
   <link id="overview-material" rel="preload" as="image" media="(min-width:701px)" href="assets/overview-round.webp">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%230b101b'/%3E%3Cpath d='M47 14H22l-8 17 25 5-5 10H14l-4 7h28l10-22-25-5 3-5h18z' fill='%23dce8fe'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css?v=31">
-  <link rel="stylesheet" href="music-wizard.css?v=31">
+  <link rel="stylesheet" href="music-wizard.css?v=32">
   <link rel="stylesheet" href="projects.css?v=13">
   <link rel="stylesheet" href="commerce-gallery.css?v=31">
   <link rel="stylesheet" href="greeting.css?v=4">
@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="overview-atmosphere.css?v=27" media="(min-width:701px)">
   <link rel="stylesheet" href="section-scroll.css?v=26">
   <script defer src="soundtrack.js?v=31"></script>
+  <script defer src="music-wizard.js?v=32"></script>
   <script defer src="app.js?v=31"></script>
   <script defer src="refraction.js?v=22"></script>
   <script defer src="overview-inflow.js?v=29"></script>
@@ -51,9 +52,16 @@
   <aside class="music-wizard" aria-label="背景音乐">
     <button type="button" id="header-sound" aria-label="开启音乐" aria-pressed="false" aria-controls="soundtrack">
       <span class="wizard-portrait" aria-hidden="true">
-        <span class="wizard-smoke"></span>
-        <img src="assets/music-wizard.webp" alt="" draggable="false">
-        <span class="wizard-eyes"></span>
+        <span class="wizard-gesture">
+          <span class="wizard-smoke"></span>
+          <span class="wizard-character">
+            <img class="wizard-tail" src="assets/music-wizard.webp" alt="" draggable="false">
+            <img class="wizard-cap" src="assets/music-wizard.webp" alt="" draggable="false">
+            <img class="wizard-face" src="assets/music-wizard.webp" alt="" draggable="false">
+            <img class="wizard-wave" src="assets/music-wizard-gesture.webp" alt="" draggable="false">
+            <span class="wizard-eyes"></span>
+          </span>
+        </span>
         <span class="wizard-notes"><i>♪</i><i>♫</i><i>♪</i><i>✦</i></span>
       </span>
     </button>
