@@ -49,66 +49,28 @@
     precision mediump float;
     #endif
     varying vec2 uv;
-    uniform sampler2D plate, currents;
+    uniform sampler2D plate;
     uniform float phase, cool, emphasis;
-    uniform vec2 lightDirection;
-    const float tau = 6.2831853;
-    vec3 plasma(float heat) {
-      vec3 low = mix(vec3(.86,.065,.012),vec3(.26,.055,.87),cool);
-      vec3 high = mix(vec3(1.,.83,.18),vec3(.26,.72,1.),cool);
-      return mix(low,high,smoothstep(.16,.83,heat));
-    }
+    uniform vec2 lightPoint, texel;
+    float luminance(vec3 c) { return dot(c,vec3(.23,.60,.17)); }
     void main() {
-      vec2 p = (uv-.5)/.44;
-      float radius = length(p);
-      if (radius > 1.13) discard;
-      vec2 radial = p/max(radius,.001);
-      vec2 tangent = vec2(-radial.y,radial.x);
-      float facing = max(dot(radial,lightDirection),0.);
-      float focus = emphasis*facing*facing*facing*facing;
-      float turn = phase/tau;
-      float z = sqrt(max(0.,1.-dot(p,p)));
-      // Opposite hemispheres project different currents into the same aperture.
-      // Tiled flow maps translate by whole periods so the seam is continuous.
-      vec2 surface = p*vec2(.31,.235)+vec2(.35*z,-.17*z);
-      vec2 wake = texture2D(currents,surface*.84+vec2(.29,2.*turn)).rg-.5;
-      vec2 front = texture2D(currents,surface+wake*.23+vec2(cool*.31,4.*turn)).rg;
-      vec2 back = texture2D(currents,p*vec2(.22,.30)-vec2(.26*z,.11*z)+vec2(-turn,-2.*turn)+wake*.12).gb;
-      float bend = (.042+.016*emphasis)*(front.x-.5)+.012*(back.x-.5);
-      vec2 q = uv + radial*(bend-.012*focus) + tangent*(front.y-.5)*(.032+.025*focus);
-      // Advect the material in overlapping passes. The invisible pass resets on every fold.
-      float travel = fract(8.*turn);
-      float blend = .5-.5*cos(tau*travel);
-      vec2 lift = vec2(-p.x*p.y*.056,-.020-.044*abs(p.x)) + tangent*(wake.y*.075);
-      vec3 skin = mix(texture2D(plate,q-lift*(fract(travel+.5)-.5)).rgb,
-                      texture2D(plate,q-lift*(travel-.5)).rgb,blend);
-      float peak = max(skin.r,max(skin.g,skin.b));
-      vec3 copper = mix(vec3(.80,.095,.018),vec3(1.,.85,.32),smoothstep(.16,.82,peak));
-      vec3 indigo = mix(vec3(.27,.08,.79),vec3(.35,.78,1.),smoothstep(.10,.80,peak));
-      vec3 material = mix(mix(copper,indigo,cool)*peak,skin,.39+.44*smoothstep(.67,.98,peak));
-      // Preserve the yellow-white cores while separated pockets of the warm shell cool to ember red.
-      float ember = (1.-cool)*(1.-smoothstep(.68,.98,peak))*
-                    (.23+.77*smoothstep(-.65,.65,sin(p.y*4.-p.x*3.+1.4*back.x)));
-      material *= vec3(1.+.12*ember,1.-.66*ember,1.-.49*ember);
-      float ridge = 1.-smoothstep(.014,.105,abs(front.x-.49-.12*(front.y-.5)));
-      float pocket = smoothstep(.43,.69,front.y);
-      float dome = (1.-smoothstep(.94,1.04,radius))*smoothstep(.22,.82,radius);
-      float flame = ridge*ridge*pocket*dome;
-      float rear = smoothstep(.40,.78,back.x)*smoothstep(.34,.72,back.y)*dome;
-      float rimDist = (radius-.99-(wake.x*.024));
-      float corona = exp(-rimDist*rimDist*420.)*(.24+.76*back.x);
-      float glint = smoothstep(.42,.72,front.x)*smoothstep(.32,.72,back.y);
-      vec3 colour = material*(.81+.47*front.y+.46*glint+.19*emphasis)
-        + plasma(back.x)*(.095*rear+.19*corona)
-        + plasma(front.y)*flame*(.46+.23*emphasis);
-      // Grazing light rides over the moving shell on the side closest to the pointer.
-      float lip = radius-1.024-.018*(front.y-.5);
-      float outerGlow = exp(-lip*lip*340.)*(.61+.55*glint);
-      vec3 highlight = mix(vec3(1.,.59,.15),vec3(.48,.69,1.),cool);
-      colour *= 1.-.11*emphasis+.55*focus;
-      colour += highlight*focus*(outerGlow+.55*flame+.18*peak);
-      float alpha = clamp(max(colour.r,max(colour.g,colour.b)),0.,1.);
-      gl_FragColor = vec4(colour,alpha);
+      vec4 stone=texture2D(plate,uv);
+      if (stone.a < .004) discard;
+      vec4 east=texture2D(plate,uv+vec2(texel.x,0.));
+      vec4 north=texture2D(plate,uv-vec2(0.,texel.y));
+      float value=luminance(stone.rgb);
+      vec2 cut=vec2(luminance(east.rgb)-value,luminance(north.rgb)-value);
+      float edge=smoothstep(.012,.22,length(cut)+abs(east.a-stone.a)+abs(north.a-stone.a));
+      float polish=smoothstep(.23,.80,max(stone.r,max(stone.g,stone.b)));
+      vec2 p=2.*uv-1., delta=p-lightPoint;
+      float spot=exp(-dot(delta,delta)*6.);
+      float line=dot(p,normalize(vec2(.79+.12*sin(phase),-.51)));
+      float offset=line-.98*sin(phase);
+      float sweep=exp(-22.*offset*offset);
+      vec3 reflection=mix(vec3(1.,.83,.68),vec3(.71,.90,1.),cool);
+      float shine=(.035*polish+.23*edge)*sweep + emphasis*spot*(.035+.13*polish+.39*edge);
+      vec3 colour=stone.rgb*(.985+.035*sweep*polish)+reflection*shine;
+      gl_FragColor=vec4(min(colour,vec3(1.))*stone.a,stone.a);
     }`;
 
   // A sheet of the overview's woven smoke is sampled along each spiral.
@@ -145,11 +107,15 @@
         const stations = points.map(([x,y],j) => {
           const a=points[Math.max(0,j-1)], b=points[Math.min(count,j+1)];
           const length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+          const dx=(b[0]-a[0])/length,dy=(b[1]-a[1])/length, r=Math.hypot(x,y);
+          const blend=Math.min(1,Math.max(0,(r-1)/.95));
           const u=j/count;
           const body = rim ? .65*Math.sin(Math.PI*u)**.7 :
             broad && depth === 0 ? .64+.46*Math.sin(Math.PI*u)-.18*u**3 :
             (.49+.55*Math.sin(Math.PI*u)) * (1-.48*u**3);
-          return { x,y,u, dx:(b[0]-a[0])/length,dy:(b[1]-a[1])/length,
+          return { x,y,u,dx,dy,r,angle:Math.atan2(y,x),
+            dr:(x*dx+y*dy)/r, da:(x*dy-y*dx)/(r*r),
+            contact:1-blend*blend*(3-2*blend), contactSlope:-6*blend*(1-blend)/.95,
             width:(depth ? Math.min(width,.14) : width) * [1,.48,.22][depth] * body,
             halfLength:length*(j===0 || j===count ? .96 : .55),
             alpha:Math.min(1, (j+.25)/2, (count-j+.25)/(depth ? 3 : 1.6)) };
@@ -185,9 +151,9 @@
     for (let i=0;i<data.length;i+=4) {
       const l=(.31*data[i]+.48*data[i+1]+.21*data[i+2])/255;
       const glow=Math.min(1,l*1.45);
-      const red=cool ? .40+.36*glow : 1;
-      const green=cool ? .39+.54*glow : .23+.66*glow;
-      const blue=cool ? 1 : .13+.45*glow;
+      const red=cool ? .40+.32*glow : .85+.15*glow;
+      const green=cool ? .37+.58*glow : .36+.51*glow;
+      const blue=cool ? .92+.08*glow : .42+.24*glow;
       data[i]=255*red;data[i+1]=255*green;data[i+2]=255*blue;
       data[i+3]=255*Math.min(1,l*1.46)*falloff[(i/4)%tileWidth];
     }
@@ -196,21 +162,35 @@
   }
 
   function smokeMesh(ribbons,material) {
+    // Some WebGL 1 devices only support fragment texture reads. The Canvas
+    // renderer follows the same sampled outlines on those devices.
+    if (!gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS)) return null;
+    const contourLookup=`
+      uniform sampler2D contours;
+      float outline(vec2 direction,float family) {
+        float angle=atan(direction.y,direction.x)/6.2831853;
+        vec2 packedEdge=texture2D(contours,vec2(angle+.5/${contourSamples}.,(family+.5)*.5)).rg;
+        return 2.*dot(packedEdge,vec2(256./257.,1./257.));
+      }`;
     const vs=compile(gl.VERTEX_SHADER,`
+      precision highp float;
       attribute vec4 station, edge;
       attribute vec3 dye;
       uniform vec4 gate;
       uniform float clock;
       uniform lowp float cool;
-      varying vec4 ribbon;
-      varying vec2 world;
+      varying mediump vec4 ribbon;
+      varying mediump vec2 world;
+      ${contourLookup}
       void main() {
         float seed=dye.y, u=station.z;
         float turn=cool*1.18+mix(.034*sin(clock*.19+seed),clock*(.078+.007*seed),station.w);
         float cs=cos(turn),sn=sin(turn);
         float sway=.019*sin(8.*u-clock*.38+seed)*sin(3.14159*u);
         vec2 p=station.xy+edge.xy+vec2(-edge.w,edge.z)*sway;
-        world=vec2(cs*p.x-sn*p.y,sn*p.x+cs*p.y);
+        vec2 q=vec2(cs*p.x-sn*p.y,sn*p.x+cs*p.y);
+        float r=length(q), lip=outline(q,cool);
+        world=q*(1.+(lip-1.)*(1.-smoothstep(1.,1.95,r))/max(r,.001));
         gl_Position=vec4(gate.xy+world*gate.zw,0.,1.);
         ribbon=vec4(u,dye);
       }`);
@@ -224,8 +204,9 @@
       uniform vec3 other;
       uniform float yarnTime;
       uniform lowp float cool;
-      varying vec4 ribbon;
-      varying vec2 world;
+      varying mediump vec4 ribbon;
+      varying mediump vec2 world;
+      ${contourLookup}
       void main() {
         float u=ribbon.x,v=ribbon.y,seed=ribbon.z;
         float along=u*(1.28-.28*u)*(.88+.15*cos(seed))-yarnTime*(.092+.012*sin(seed))+seed;
@@ -233,11 +214,12 @@
         vec3 silk=texture2D(weave,vec2(along,clamp(v+fold,0.,1.))).rgb;
         float density=dot(silk,vec3(.31,.48,.21));
         float crest=smoothstep(.14,.78,density);
-        vec3 warm=mix(vec3(.99,.23,.105),vec3(1.,.88,.57),crest);
-        vec3 ice=mix(vec3(.45,.32,.98),vec3(.69,.92,1.),crest);
+        vec3 warm=mix(vec3(.85,.36,.42),vec3(1.,.87,.66),crest);
+        vec3 ice=mix(vec3(.40,.37,.92),vec3(.72,.95,1.),crest);
         float breathe=.93+.12*sin(5.*u-yarnTime*.49+seed);
-        float aperture=smoothstep(.984,1.001,length(world));
-        float otherLip=smoothstep(.985,1.21,length(world-other.xy)/other.z);
+        float aperture=smoothstep(-.014,.003,length(world)-outline(world,cool));
+        vec2 peer=(world-other.xy)/other.z;
+        float otherLip=smoothstep(-.014,.20,length(peer)-outline(peer,1.-cool));
         float alpha=density*ribbon.w*1.48*breathe*aperture*otherLip;
         gl_FragColor=vec4(mix(warm,ice,cool)*alpha,alpha);
       }`);
@@ -264,6 +246,19 @@
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(values),gl.STATIC_DRAW);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,faces);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.STATIC_DRAW);
+    const outlines=new Uint8Array(contourSamples*2*4);
+    gates.forEach(({contour},g)=>contour.distances.forEach((r,i)=>{
+      const n=Math.round(Math.min(1,r*.5)*65535),offset=(g*contourSamples+i)*4;
+      outlines[offset]=n>>8;outlines[offset+1]=n&255;outlines[offset+3]=255;
+    }));
+    gl.activeTexture(gl.TEXTURE1);
+    const shapeTexture=gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D,shapeTexture);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,contourSamples,2,0,gl.RGBA,gl.UNSIGNED_BYTE,outlines);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     gl.activeTexture(gl.TEXTURE2);
     const texture=gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D,texture);
@@ -276,6 +271,7 @@
     gl.activeTexture(gl.TEXTURE0);
     const params=Object.fromEntries(['gate','clock','yarnTime','cool','other','weave'].map(name=>[name,gl.getUniformLocation(mesh,name)]));
     gl.useProgram(mesh);gl.uniform1i(params.weave,2);
+    gl.uniform1i(gl.getUniformLocation(mesh,'contours'),1);
     const shellPoint=gl.getAttribLocation(program,'point');
     return (positions,w,h,t)=>{
       gl.useProgram(mesh);
@@ -309,12 +305,22 @@
     layer.setAttribute('aria-hidden','true');
     stage.prepend(layer);
     const ribbons=smokeRibbons();
-    let positions=[],lastPaint=-1,paintInterval=1/60,inks,mesh;
+    let positions=[],exterior,lastPaint=-1,paintInterval=1/60,inks,mesh;
     function resize(area,rects) {
       const scale=Math.min(1,1480/area.width,Math.sqrt(1050000/(area.width*area.height)));
       layer.width=Math.round(area.width*scale); layer.height=Math.round(area.height*scale);
       positions=rects.map(r=>({x:(r.left-area.left+r.width/2)*scale,
         y:(r.top-area.top+r.height/2)*scale, radius:r.width*.44*scale}));
+      exterior=new Path2D();
+      exterior.rect(0,0,layer.width,layer.height);
+      positions.forEach(({x,y,radius},g)=>{
+        gates[g].contour.distances.forEach((edge,i)=>{
+          const angle=i*tau/contourSamples;
+          const px=x+Math.cos(angle)*radius*edge,py=y+Math.sin(angle)*radius*edge;
+          if(i===0) exterior.moveTo(px,py); else exterior.lineTo(px,py);
+        });
+        exterior.closePath();
+      });
       lastPaint=-1;
     }
     function draw(t) {
@@ -333,26 +339,35 @@
       brush.setTransform(1,0,0,1,0,0);
       brush.clearRect(0,0,layer.width,layer.height);
       brush.globalCompositeOperation='lighter';
+      brush.save();
+      brush.clip(exterior,'evenodd');
       positions.forEach(({x,y,radius},g) => {
         const {atlas,tiles,columns,tileWidth,tileHeight}=inks[g], other=positions[1-g];
+        const shape=gates[g].contour.distances,peerShape=gates[1-g].contour;
         const clock=t+g*2.8;
-        brush.save();
-        brush.beginPath();brush.rect(0,0,layer.width,layer.height);
-        brush.moveTo(x+radius*.986,y);brush.arc(x,y,radius*.986,0,Math.PI*2);
-        brush.moveTo(other.x+other.radius*.986,other.y);brush.arc(other.x,other.y,other.radius*.986,0,Math.PI*2);
-        brush.clip('evenodd');
         for (const {stations,seed,gain,rim} of ribbons) {
           const rotation=g*1.18 + (rim ? clock*(.078+.007*seed) : .034*Math.sin(clock*.19+seed));
           const cs=Math.cos(rotation),sn=Math.sin(rotation);
           for (const s of stations) {
-            const dx=cs*s.dx-sn*s.dy,dy=sn*s.dx+cs*s.dy;
+            const angle=(s.angle+rotation)/tau;
+            const index=(angle-Math.floor(angle))*contourSamples;
+            const i0=Math.floor(index),i1=(i0+1)%contourSamples;
+            const slope=(shape[i1]-shape[i0])*contourSamples/tau;
+            const lip=shape[i0]+(shape[i1]-shape[i0])*(index-i0);
+            const r=s.r+(lip-1)*s.contact;
+            const ux=(cs*s.x-sn*s.y)/s.r,uy=(sn*s.x+cs*s.y)/s.r;
+            const dr=s.dr*(1+(lip-1)*s.contactSlope)+slope*s.da*s.contact;
+            const tx=ux*dr-uy*r*s.da,ty=uy*dr+ux*r*s.da;
+            const tangentLength=Math.max(.001,Math.hypot(tx,ty)),dx=tx/tangentLength,dy=ty/tangentLength;
             const sway=.019*Math.sin(8*s.u-clock*.38+seed)*Math.sin(Math.PI*s.u);
-            const px=x+radius*(cs*s.x-sn*s.y-dy*sway), py=y+radius*(sn*s.x+cs*s.y+dx*sway);
-            const length=radius*s.halfLength, width=radius*s.width;
+            const px=x+radius*(ux*r-dy*sway), py=y+radius*(uy*r+dx*sway);
+            const length=radius*s.halfLength*tangentLength, width=radius*s.width;
             const margin=length+width;
             if (px < -margin || px > layer.width+margin || py < -margin || py > layer.height+margin) continue;
             const distance=Math.hypot(px-other.x,py-other.y)/other.radius;
-            const opacity=gain*s.alpha*Math.min(1,Math.max(0,(distance-.99)*4.5));
+            const fade=distance>=peerShape.max+.2 ? 1 : Math.min(1,Math.max(0,
+              (distance-peerShape.radius(Math.atan2(py-other.y,px-other.x))+.014)/.214));
+            const opacity=gain*s.alpha*fade;
             if (opacity<.012 || width<.3) continue;
             // Perturbations ride downstream along a stationary catchment. Mirrored
             // texture phases and overlapping stamps give it a seamless woven surface.
@@ -367,8 +382,8 @@
             }
           }
         }
-        brush.restore();
       });
+      brush.restore();
       const cost=(performance.now()-started)/1000;
       paintInterval+=.12*(Math.max(1/60,Math.min(1/25,cost*2.7))-paintInterval);
     }
@@ -380,50 +395,51 @@
     const material=new Image();
     material.src='assets/overview-inflow-weave.webp';
     try {
-      await material.decode();
+      await Promise.all([material.decode(),loadGems()]);
       smoke=makeSmoke(material);
       resize();
       sync();
     } catch { /* The underlying portal shells remain fully interactive. */ }
   }
 
-  // A small periodic noise tile supplies independent, smoothly interpolated currents.
-  // Baking the octaves once keeps each display frame to a few texture lookups.
-  function makeCurrentTexture() {
-    const size = 128;
-    const pixels = new Uint8Array(size*size*4);
-    let seed = 71023;
-    const grids = [4,8,16,32].map(count => {
-      const grid = new Float32Array(count*count*3);
-      for (let i=0;i<grid.length;i++) {
-        seed = (Math.imul(seed,1664525)+1013904223)>>>0;
-        grid[i] = seed/4294967296;
+  const contourSamples=256, tau=Math.PI*2;
+  let gemAssets;
+  function readContour(image) {
+    const size=320, sample=document.createElement('canvas');
+    sample.width=sample.height=size;
+    const brush=sample.getContext('2d',{willReadFrequently:true});
+    brush.drawImage(image,0,0,size,size);
+    const {data}=brush.getImageData(0,0,size,size);
+    const distances=new Float32Array(contourSamples);
+    // Sample outside-in. Requiring a few consecutive solid texels ignores
+    // stray glints while retaining a translucent bevel around a dark face.
+    for(let k=0;k<contourSamples;k++) {
+      const angle=k*tau/contourSamples,dx=Math.cos(angle),dy=Math.sin(angle);
+      const limit=(size*.5-1)/Math.max(Math.abs(dx),Math.abs(dy));
+      let run=0,edge=0;
+      for(let r=limit;r>=0;r--) {
+        const x=Math.floor(size*.5+dx*r),y=Math.floor(size*.5+dy*r);
+        if(data[(y*size+x)*4+3]>=46) {
+          if (++run===3) { edge=r+2; break; }
+        } else run=0;
       }
-      return {count,grid};
-    });
-    for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
-      const index = (y*size+x)*4;
-      for (let channel=0;channel<3;channel++) {
-        let value = 0;
-        for (const [octave,{count,grid}] of grids.entries()) {
-          const u = x*count/size, v = y*count/size;
-          const ix = Math.floor(u), iy = Math.floor(v);
-          const dx = u-ix, dy = v-iy;
-          const sx = dx*dx*(3-2*dx), sy = dy*dy*(3-2*dy);
-          const at = (a,b) => grid[((b%count)*count+a%count)*3+channel];
-          const upper = at(ix,iy)*(1-sx)+at(ix+1,iy)*sx;
-          const lower = at(ix,iy+1)*(1-sx)+at(ix+1,iy+1)*sx;
-          value += ((1-sy)*upper+sy*lower)/(2**octave);
-        }
-        pixels[index+channel] = Math.round(value*255/1.875);
-      }
-      pixels[index+3] = 255;
+      distances[k]=edge/(size*.44);
     }
-    const texture = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D,texture);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,size,size,0,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    const radius=(angle)=>{
+      const index=(angle/tau-Math.floor(angle/tau))*contourSamples;
+      const i=Math.floor(index),f=index-i;
+      return distances[i]*(1-f)+distances[(i+1)%contourSamples]*f;
+    };
+    return {distances,radius,max:Math.max(...distances)};
+  }
+  function loadGems() {
+    return gemAssets??=Promise.all(gates.map(async gate=>{
+      const image=new Image();
+      image.src='assets/2d/gem-'+gate.link.dataset.market+'.webp';
+      await image.decode();
+      gate.image=image;
+      gate.contour=readContour(image);
+    }));
   }
 
   function compile(type, source) {
@@ -471,10 +487,8 @@
         const rect = gate.art.getBoundingClientRect();
         const x = gate.pointer.clientX-(rect.left+rect.width/2);
         const y = gate.pointer.clientY-(rect.top+rect.height/2);
-        const distance = Math.hypot(x,y);
-        if (distance > rect.width*.045) {
-          gate.targetX = x/distance; gate.targetY = y/distance;
-        }
+        gate.targetX = Math.max(-1,Math.min(1,2*x/rect.width));
+        gate.targetY = Math.max(-1,Math.min(1,2*y/rect.height));
         gate.pointer = null;
       }
       const follow = 1-Math.exp(-delta*13);
@@ -487,7 +501,8 @@
       gl.uniform1f(uniforms.phase,((time/duration+(cool ? .28 : 0))%1)*Math.PI*2);
       gl.uniform1f(uniforms.cool,cool ? 1 : 0);
       gl.uniform1f(uniforms.emphasis,gate.emphasis);
-      gl.uniform2f(uniforms.lightDirection,gate.lightX,gate.lightY);
+      gl.uniform2f(uniforms.lightPoint,gate.lightX,gate.lightY);
+      gl.uniform2f(uniforms.texel,2.5/gate.image.width,2.5/gate.image.height);
       gl.drawArrays(gl.TRIANGLES,0,3);
     }
     smoke?.draw(time);
@@ -506,11 +521,8 @@
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
     const position = gl.getAttribLocation(program,'point');
     gl.enableVertexAttribArray(position); gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
-    uniforms = Object.fromEntries(['phase','cool','emphasis','lightDirection'].map(name => [name,gl.getUniformLocation(program,name)]));
+    uniforms = Object.fromEntries(['phase','cool','emphasis','lightPoint','texel'].map(name => [name,gl.getUniformLocation(program,name)]));
     gl.uniform1i(gl.getUniformLocation(program,'plate'),0);
-    gl.uniform1i(gl.getUniformLocation(program,'currents'),1);
-    gl.activeTexture(gl.TEXTURE1);
-    makeCurrentTexture();
     gl.activeTexture(gl.TEXTURE0);
     for (const gate of gates) {
       gate.texture = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,gate.texture);
@@ -518,20 +530,14 @@
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,gate.image);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,gate.image);
     }
     gl.clearColor(0,0,0,0);
   }
   async function initialize() {
     loading = true;
     try {
-      await Promise.all(gates.map(async gate => {
-        if (gate.image) return;
-        const image = new Image();
-        image.src = 'assets/2d/portal-ring-'+gate.link.dataset.market+'.webp';
-        await image.decode();
-        gate.image = image;
-      }));
+      await loadGems();
       if (!motion.matches || !visible || document.hidden) return;
       if (!gl) gl = canvas.getContext('webgl',{ alpha:true,antialias:false,depth:false,stencil:false });
       if (!gl) throw Error('WebGL unavailable');
