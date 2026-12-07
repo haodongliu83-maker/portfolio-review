@@ -7,6 +7,13 @@
   const empty = work.querySelector('#collection-empty');
   const portals = work.querySelector('.commerce-portals');
   const portalLinks = [...portals.querySelectorAll('.commerce-portal')];
+  const domesticPortal = portalLinks.find(link => link.dataset.market === 'domestic');
+  const portfolioMain = document.querySelector('#portfolio-main');
+  const domesticPage = document.querySelector('#domestic-page');
+  const domesticTitle = document.querySelector('#domestic-title');
+  const hasDomesticPage = Boolean(portfolioMain && domesticPage && domesticTitle && domesticPortal);
+  const viewingDomestic = () => hasDomesticPage && portfolioMain.hidden;
+  const formerDomesticCases = new Set(['diamond9','usmile-white','s5277','x5001','bhd321','usmile-floss']);
   const gallery = work.querySelector('.commerce-gallery');
   const galleryTitle = gallery.querySelector('#gallery-title');
   const galleryCount = gallery.querySelector('#gallery-count');
@@ -33,6 +40,8 @@
   let destination = null;
   let scrollTimer;
   let portalEntry = null;
+  let sceneChange = null;
+  let returningFromDomestic = false;
 
   // The first image, name and category come from the same chapter seen in the index.
   const cases = {
@@ -209,9 +218,99 @@
     }
   }
 
+  function finishSceneChange() {
+    if (!sceneChange) return;
+    const {enter, departure, timer} = sceneChange;
+    sceneChange = null;
+    clearTimeout(timer);
+    departure?.remove();
+    if (!enter) domesticPage.hidden = true;
+    domesticPage.classList.remove('domestic-enter-fallback', 'domestic-leaving');
+    domesticPage.style.removeProperty('--domestic-exit-y');
+    domesticPage.inert = false;
+    domesticPage.removeAttribute('aria-hidden');
+    delete document.documentElement.dataset.domesticTransition;
+  }
+
+  function beginSceneChange(hash, enter) {
+    let departure = null;
+    if (enter) {
+      const bounds = portals.getBoundingClientRect();
+      if (!portals.hidden && bounds.bottom > 0 && bounds.top < window.innerHeight) {
+        departure = portals.cloneNode(true);
+        departure.querySelectorAll('canvas').forEach(canvas => canvas.remove());
+        departure.classList.remove('portal-awake', 'portal-live');
+        departure.classList.add('domestic-departure');
+        departure.setAttribute('aria-hidden', 'true');
+        departure.inert = true;
+        departure.style.setProperty('--domestic-origin-y', bounds.top + 'px');
+        document.body.append(departure);
+      }
+      domesticPage.classList.add('domestic-enter-fallback');
+    } else {
+      domesticPage.style.setProperty('--domestic-exit-y', -window.scrollY + 'px');
+      domesticPage.inert = true;
+      domesticPage.setAttribute('aria-hidden', 'true');
+      domesticPage.classList.add('domestic-leaving');
+    }
+    document.documentElement.dataset.domesticTransition = enter ? 'enter' : 'leave';
+    // Also release the temporary scene if animations are suppressed by the browser.
+    sceneChange = {hash, enter, departure, timer:setTimeout(finishSceneChange, enter ? 560 : 540)};
+  }
+
   function syncProjectRoute() {
     cancelPortalEntry();
-    const hash = location.hash || '#home';
+    returningFromDomestic = false;
+    let hash = location.hash || '#home';
+    // Cached editions use the market gallery until their HTML is refreshed.
+    if (!hasDomesticPage) { renderPortfolioRoute(hash); return; }
+    if (desktop.matches && hash.startsWith('#/2d/') && formerDomesticCases.has(hash.slice(5))) {
+      hash = domesticPortal.hash;
+      history.replaceState(history.state, '', hash);
+    } else if (desktop.matches && viewingDomestic() && hash === '#work') {
+      hash = defaultCollection.hash;
+      history.replaceState(history.state, '', hash);
+    }
+    const enter = desktop.matches && hash === domesticPortal.hash;
+    if (sceneChange) {
+      if (sceneChange.hash === hash && sceneChange.enter === enter) return;
+      finishSceneChange();
+    }
+    if (!enter) domesticPortal.classList.remove('portal-opening');
+    if (enter === viewingDomestic()) {
+      if (!enter) renderPortfolioRoute(hash);
+      return;
+    }
+
+    const animate = desktop.matches && previousHash !== null && !reducedMotion.matches && !document.hidden;
+    if (animate) beginSceneChange(hash, enter);
+    destination = null;
+    clearTimeout(scrollTimer);
+    document.documentElement.toggleAttribute('data-domestic-page', enter);
+    portfolioMain.hidden = enter;
+    domesticPage.hidden = !enter && !animate;
+    domesticPortal.classList.remove('portal-opening');
+    if ('scrollRestoration' in history) history.scrollRestoration = enter ? 'manual' : 'auto';
+    if (enter) {
+      if (viewer.open) viewer.close();
+      setCurrentLink(defaultCollection.hash);
+      previousHash = hash;
+      document.title = domesticTitle.textContent + ' · ' + initialTitle;
+      window.scrollTo({top:0, behavior:'instant'});
+      domesticTitle.focus({preventScroll:true});
+    } else {
+      document.title = initialTitle;
+      renderPortfolioRoute(hash);
+      if (desktop.matches && hash === defaultCollection.hash) {
+        work.scrollIntoView({behavior:'instant'});
+        domesticPortal.focus({preventScroll:true});
+      } else if (!desktop.matches && hash === domesticPortal.hash) {
+        window.scrollTo({top:0, behavior:'instant'});
+      }
+    }
+  }
+
+  function renderPortfolioRoute(hash) {
     const chapter = chapters.find(item => item.querySelector('a').hash === hash);
     const galleryLink = desktop.matches && galleryLinks.find(link => link.hash === hash);
     if (desktop.matches && ((hash.startsWith('#/2d/') && !galleryLink) || chapter?.dataset.group === 'commerce')) {
@@ -238,7 +337,8 @@
     const lastMarket = work.dataset.market;
     const market = marketRoute || (galleryLink && portalLinks.find(link =>
       link.dataset.market === galleryLink.closest('.gallery-card').dataset.market)) ||
-      (hash === '#portfolio-end' && portalLinks.find(link => link.dataset.market === history.state?.sivanMarket));
+      (hash === '#portfolio-end' && portalLinks.find(link => (!hasDomesticPage || link.dataset.market === 'crossborder') &&
+        link.dataset.market === history.state?.sivanMarket));
     setMarket(market, collection === defaultCollection);
     work.setAttribute('aria-labelledby', !gallery.hidden ? 'gallery-title' :
       collection === defaultCollection ? 'commerce-nav' : 'work-title');
@@ -305,9 +405,24 @@
     portalEntry = null;
   }
 
+  function enterDomestic() {
+    // Scrolling can reach the portals just before scrollend updates the address.
+    if (location.hash !== defaultCollection.hash)
+      history.replaceState(history.state, '', defaultCollection.hash);
+    history.pushState({sivanDomesticFromPortals:true}, '', domesticPortal.hash);
+    syncProjectRoute();
+  }
+
   function finishPortalEntry() {
     if (!portalEntry) return;
     const { link, origin } = portalEntry;
+    if (hasDomesticPage && link === domesticPortal && desktop.matches && !portals.hidden && location.href === origin) {
+      // Preserve the wave as the door hands off to the incoming page.
+      clearTimeout(portalEntry.timer);
+      portalEntry = null;
+      enterDomestic();
+      return;
+    }
     cancelPortalEntry();
     if (desktop.matches && !portals.hidden && location.href === origin) location.assign(link.href);
   }
@@ -317,15 +432,38 @@
     if (!link || event.defaultPrevented || event.button !== 0 ||
         event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
         link.hasAttribute('download') || (link.target && link.target !== '_self') ||
-        !desktop.matches || reducedMotion.matches || document.hidden || portals.hidden) return;
+        !desktop.matches || portals.hidden) return;
+    if (reducedMotion.matches || document.hidden) {
+      if (hasDomesticPage && link === domesticPortal) { event.preventDefault(); enterDomestic(); }
+      return;
+    }
     event.preventDefault();
     if (portalEntry) return;
     link.classList.add('portal-opening');
-    portalEntry = { link, origin: location.href, timer: setTimeout(finishPortalEntry, 320) };
+    const duration = hasDomesticPage && link === domesticPortal ? 120 : 320;
+    portalEntry = { link, origin: location.href, timer: setTimeout(finishPortalEntry, duration) };
   });
-  window.addEventListener('pagehide', cancelPortalEntry);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) finishPortalEntry(); });
-  reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) finishPortalEntry(); });
+  domesticPage?.addEventListener('click', event => {
+    const link = event.target.closest('a[data-domestic-return]');
+    if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey ||
+        event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (returningFromDomestic) return;
+    returningFromDomestic = true;
+    if (history.state?.sivanDomesticFromPortals && history.length > 1) history.back();
+    else location.replace(link.href);
+  });
+  domesticPage?.addEventListener('animationend', event => {
+    if (sceneChange && event.target === domesticPage && !event.pseudoElement &&
+        event.animationName === (sceneChange.enter ? 'domestic-arrive' : 'domestic-exit')) finishSceneChange();
+  });
+  window.addEventListener('pagehide', () => { cancelPortalEntry(); finishSceneChange(); });
+  function finishPortalMotion() {
+    finishPortalEntry();
+    finishSceneChange();
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) finishPortalMotion(); });
+  reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) finishPortalMotion(); });
 
   for (const collection of collections) {
     collection.addEventListener('click', event => {
@@ -389,12 +527,12 @@
     delete viewer.dataset.view;
     delete viewer.dataset.market;
     content.onkeydown = null;
-    document.title = initialTitle;
+    document.title = viewingDomestic() ? domesticTitle.textContent + ' · ' + initialTitle : initialTitle;
     if (focus?.getClientRects().length) focus.focus({ preventScroll: true });
   });
   window.addEventListener('popstate', syncProjectRoute);
   window.addEventListener('hashchange', syncProjectRoute);
-  desktop.addEventListener('change', syncProjectRoute);
+  desktop.addEventListener('change', () => { finishSceneChange(); syncProjectRoute(); });
   syncProjectRoute();
 
   if (overview) {
@@ -429,7 +567,8 @@
     }
 
     function syncVisibleSection() {
-      if (!desktop.matches || document.querySelector('dialog[open]')) return;
+      if (!desktop.matches || viewingDomestic() || sceneChange || (hasDomesticPage && location.hash === domesticPortal.hash) ||
+          document.querySelector('dialog[open]')) return;
       // A click on a table of contents link or an intercepted turn can still
       // be animating when an earlier scrollend is delivered.
       if (destination !== null && Math.abs(window.scrollY - destination) > tolerance) return;
@@ -465,7 +604,7 @@
     let accumulated = 0;
     let usedGesture = false;
     window.addEventListener('wheel', event => {
-      if (!finePointer.matches || !event.cancelable || event.defaultPrevented || event.ctrlKey ||
+      if (!finePointer.matches || viewingDomestic() || sceneChange || !event.cancelable || event.defaultPrevented || event.ctrlKey ||
           event.metaKey || event.shiftKey || event.altKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY) ||
           document.querySelector('dialog[open]') ||
           event.target.closest?.('textarea, select, [contenteditable="true"], [data-free-scroll]')) return;
@@ -493,7 +632,7 @@
     }, { passive: false });
 
     window.addEventListener('keydown', event => {
-      if (!finePointer.matches || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
+      if (!finePointer.matches || viewingDomestic() || sceneChange || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
           (event.shiftKey && event.key !== ' ') || document.querySelector('dialog[open]') ||
           event.target.closest?.('a, button, input, textarea, select, [contenteditable="true"], [data-free-scroll]')) return;
       const up = event.key === 'ArrowUp' || event.key === 'PageUp' || (event.key === ' ' && event.shiftKey);

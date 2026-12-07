@@ -1,0 +1,103 @@
+@media (min-width: 701px) {
+  .domestic-page {
+    --domestic-rule: #44423f;
+    --domestic-muted: #bbb6ad;
+    background: #121211;
+    color: #f4f1eb;
+    min-height: 100svh;
+  }
+
+  .domestic-wrap {
+    width: calc(100% - 2 * clamp(2rem, 5.8vw, 9rem));
+    max-width: 140rem;
+    margin-inline: auto;
+    padding-block: calc(var(--portfolio-nav-clearance) + clamp(1.5rem, 3.6svh, 3.25rem)) clamp(2rem, 5svh, 5rem);
+  }
+
+  .domestic-heading {
+    margin-block-end: clamp(1.35rem, 3svh, 2.75rem);
+    padding-block-end: clamp(1.25rem, 2.9svh, 2.4rem);
+    border-bottom: 1px solid var(--domestic-rule);
+  }
+
+  .domestic-return {
+    display: inline-flex;
+    align-items: center;
+    gap: .7em;
+    min-height: 2.6rem;
+    color: var(--domestic-muted);
+    font-size: clamp(.85rem, .86vw, 1rem);
+    line-height: 1.4;
+  }
+
+  .domestic-return > span {
+    font-family: "Segoe UI Symbol", sans-serif;
+    font-size: 1.22em;
+  }
+
+  .domestic-return:is(:hover, :focus-visible) {
+    color: #fffaf2;
+    text-decoration: underline;
+    text-underline-offset: .3em;
+  }
+
+  .domestic-return:focus-visible {
+    outline-color: currentColor;
+  }
+
+  #domestic-title {
+    margin: clamp(.55rem, 1.6svh, 1.5rem) 0 0;
+    font-size: clamp(2.65rem, 4.8vw, 7.25rem);
+    font-weight: 650;
+    line-height: 1.14;
+    letter-spacing: -.035em;
+    white-space: normal;
+  }
+
+  .domestic-works {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, .48fr) minmax(0, 1fr);
+    align-items: end;
+    gap: clamp(2.8rem, 6.8svh, 6.8rem) clamp(1.25rem, 2vw, 3.25rem);
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .domestic-work { min-width: 0; }
+
+  .domestic-work:nth-child(4n + 1),
+  .domestic-work:nth-child(4n) {
+    grid-column: span 2;
+  }
+
+  .domestic-frame {
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    max-height: 39svh;
+    background: #232322;
+  }
+
+  .domestic-work:nth-child(4n + 1) .domestic-frame,
+  .domestic-work:nth-child(4n) .domestic-frame {
+    aspect-ratio: 1.88;
+    max-height: 48svh;
+  }
+
+  .domestic-caption {
+    padding: 0;
+    margin: clamp(.65rem, 1.5svh, 1.3rem) 0 0;
+    color: #e1ddd5;
+    font-size: clamp(1rem, 1.16vw, 1.6rem);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+    letter-spacing: .015em;
+  }
+
+  .domestic-end {
+    margin-top: clamp(3.75rem, 9svh, 8rem);
+    padding: 1rem 0 0;
+    border-top: 1px solid var(--domestic-rule);
+  }
+}

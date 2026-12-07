@@ -83,20 +83,6 @@
     object-fit: contain;
     background: #10141d;
   }
-  .gallery-plus {
-    position: absolute;
-    top: .8rem;
-    right: .8rem;
-    display: grid;
-    place-items: center;
-    width: 2rem;
-    height: 2rem;
-    border: 1px solid #ffffff70;
-    border-radius: 50%;
-    color: #fff;
-    background: #0a0e17bc;
-    font: 400 1.45rem/1 system-ui;
-  }
   .gallery-flag {
     position: absolute;
     bottom: -.65rem;
@@ -117,11 +103,6 @@
   }
   .gallery-caption p { margin: .38rem 0 0; color: #b6c1d2; font-size: .9rem; line-height: 1.5; }
   .gallery-link:is(:hover, :focus-visible) h3 { color: var(--gallery-accent); }
-  .gallery-link:is(:hover, :focus-visible) .gallery-plus {
-    border-color: var(--gallery-accent);
-    background: #101827;
-    color: var(--gallery-accent);
-  }
 
   #viewer[data-view="gallery"] {
     position: fixed;
