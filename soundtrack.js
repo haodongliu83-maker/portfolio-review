@@ -7,7 +7,10 @@ const portfolioSoundtrack = (() => {
   const headerButton = document.querySelector('#header-sound');
   const headerTip = document.querySelector('#header-sound-tip');
   const wizard = headerButton.closest('.music-wizard');
+  const panel = document.querySelector('#wizard-panel');
+  const playbackStatus = document.querySelector('#wizard-playback-status');
   const wizardPlay = document.querySelector('#header-sound-play');
+  const wizardStop = document.querySelector('#header-sound-stop');
   const volume = document.querySelector('#wizard-volume');
   const volumeValue = document.querySelector('#wizard-volume-value');
   const desktop = matchMedia('(min-width: 701px)');
@@ -16,6 +19,7 @@ const portfolioSoundtrack = (() => {
   let wantsMusic = true;
   try { wantsMusic = sessionStorage.getItem('sivan-sound-disabled') !== '1'; } catch {}
   let playing = false;
+  let playAttempt = 0;
   let features;
   let lastBeat = -1;
 
@@ -38,15 +42,21 @@ const portfolioSoundtrack = (() => {
     button.title = description;
     label.textContent = text;
     const hideTip = !blocked || !wantsMusic || on || dismissed || Boolean(audio.error);
-    headerButton.setAttribute('aria-pressed', on);
-    const action = wantsMusic && !audio.paused ? '暂停音乐' : '播放音乐';
-    headerButton.setAttribute('aria-label', action);
-    wizardPlay.textContent = action;
-    if (!hideTip && desktop.matches) headerButton.setAttribute('aria-describedby', 'header-sound-prompt');
+    const inviting = !hideTip && desktop.matches && panel.hidden;
+    let status = '已关闭';
+    if (wantsMusic) {
+      if (audio.error) status = '暂时无法播放';
+      else if (on) status = '播放中';
+      else status = audio.paused ? '待开启' : '加载中';
+    }
+    if (playbackStatus.textContent !== status) playbackStatus.textContent = status;
+    wizardPlay.setAttribute('aria-pressed', String(on));
+    wizardStop.setAttribute('aria-pressed', String(!wantsMusic));
+    if (inviting) headerButton.setAttribute('aria-describedby', 'header-sound-prompt');
     else headerButton.removeAttribute('aria-describedby');
-    wizard.toggleAttribute('data-inviting', !hideTip && desktop.matches);
+    wizard.toggleAttribute('data-inviting', inviting);
     showTip(tip, button, !hideTip && !desktop.matches);
-    showTip(headerTip, headerButton, !hideTip && desktop.matches);
+    showTip(headerTip, headerButton, inviting);
   }
   function showTip(prompt, trigger, show) {
     if (!show && prompt.contains(document.activeElement)) trigger.focus({preventScroll:true});
@@ -54,7 +64,9 @@ const portfolioSoundtrack = (() => {
   }
   function requestPlay() {
     if (!wantsMusic || !audio.paused || audio.error) return;
+    const attempt = ++playAttempt;
     audio.play().catch(error => {
+      if (attempt !== playAttempt || !wantsMusic) return;
       if (error.name === 'NotAllowedError') blocked = true;
       renderControl();
     });
@@ -80,17 +92,33 @@ const portfolioSoundtrack = (() => {
   }
   tip.querySelector('#sound-tip-dismiss').addEventListener('click', dismissTip);
   headerTip.querySelector('#header-sound-dismiss').addEventListener('click', dismissTip);
-  wizard.addEventListener('pointerenter', () => wizard.removeAttribute('data-dismissed'));
-  wizard.addEventListener('focusin', event => {
-    if (!wizard.contains(event.relatedTarget)) wizard.removeAttribute('data-dismissed');
+  function setPanelOpen(open) {
+    if (open) dismissed = true;
+    panel.hidden = !open;
+    wizard.toggleAttribute('data-open', open);
+    headerButton.setAttribute('aria-expanded', String(open));
+    headerButton.setAttribute('aria-label', open ? '收起音乐控制' : '展开音乐控制');
+    renderControl();
+  }
+  headerButton.addEventListener('click', () => setPanelOpen(panel.hidden));
+  headerTip.querySelector('#header-sound-prompt').addEventListener('click', () => {
+    setPanelOpen(true);
+    wizardPlay.focus({preventScroll:true});
   });
   wizard.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
-    if (!headerTip.hidden) dismissTip();
-    headerButton.focus({preventScroll:true});
-    wizard.setAttribute('data-dismissed', '');
+    if (!panel.hidden) {
+      headerButton.focus({preventScroll:true});
+      setPanelOpen(false);
+    } else if (!headerTip.hidden) dismissTip();
+    else return;
     event.stopPropagation();
   });
+  function closeOutside(event) {
+    if (!panel.hidden && !wizard.contains(event.target)) setPanelOpen(false);
+  }
+  document.addEventListener('click', closeOutside);
+  document.addEventListener('focusin', closeOutside);
   function setMusic(enabled) {
     wantsMusic = enabled;
     try {
@@ -101,19 +129,16 @@ const portfolioSoundtrack = (() => {
       if (audio.error) audio.load();
       requestPlay();
     } else {
+      ++playAttempt;
       playing = false;
       audio.pause();
     }
     renderControl();
   }
   button.addEventListener('click', () => setMusic(!wantsMusic));
-  function toggleWizardMusic() {
-    wizard.removeAttribute('data-dismissed');
-    setMusic(!wantsMusic || audio.paused || Boolean(audio.error));
-  }
-  headerButton.addEventListener('click', toggleWizardMusic);
-  wizardPlay.addEventListener('click', toggleWizardMusic);
-  desktop.addEventListener('change', renderControl);
+  wizardPlay.addEventListener('click', () => setMusic(true));
+  wizardStop.addEventListener('click', () => setMusic(false));
+  desktop.addEventListener('change', () => setPanelOpen(false));
   function updateVolume() {
     audio.volume = Number(volume.value) / 100;
     volumeValue.value = volume.value + '%';

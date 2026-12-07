@@ -9,7 +9,7 @@
   <link id="overview-material" rel="preload" as="image" media="(min-width:701px)" href="assets/overview-round.webp">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%230b101b'/%3E%3Cpath d='M47 14H22l-8 17 25 5-5 10H14l-4 7h28l10-22-25-5 3-5h18z' fill='%23dce8fe'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css?v=31">
-  <link rel="stylesheet" href="music-wizard.css?v=32">
+  <link rel="stylesheet" href="music-wizard.css?v=33">
   <link rel="stylesheet" href="projects.css?v=13">
   <link rel="stylesheet" href="commerce-gallery.css?v=31">
   <link rel="stylesheet" href="greeting.css?v=4">
@@ -19,8 +19,8 @@
   <link rel="stylesheet" href="overview-motion.css?v=28">
   <link rel="stylesheet" href="overview-atmosphere.css?v=27" media="(min-width:701px)">
   <link rel="stylesheet" href="section-scroll.css?v=26">
-  <script defer src="soundtrack.js?v=31"></script>
-  <script defer src="music-wizard.js?v=32"></script>
+  <script defer src="soundtrack.js?v=33"></script>
+  <script defer src="music-wizard.js?v=33"></script>
   <script defer src="app.js?v=31"></script>
   <script defer src="refraction.js?v=22"></script>
   <script defer src="overview-inflow.js?v=29"></script>
@@ -50,29 +50,36 @@
     </nav>
   </header>
   <aside class="music-wizard" aria-label="背景音乐">
-    <button type="button" id="header-sound" aria-label="开启音乐" aria-pressed="false" aria-controls="soundtrack">
+    <button type="button" id="header-sound" aria-label="展开音乐控制" aria-expanded="false" aria-controls="wizard-panel">
       <span class="wizard-portrait" aria-hidden="true">
         <span class="wizard-gesture">
           <span class="wizard-smoke"></span>
           <span class="wizard-character">
-            <img class="wizard-tail" src="assets/music-wizard.webp" alt="" draggable="false">
-            <img class="wizard-cap" src="assets/music-wizard.webp" alt="" draggable="false">
-            <img class="wizard-face" src="assets/music-wizard.webp" alt="" draggable="false">
-            <img class="wizard-wave" src="assets/music-wizard-gesture.webp" alt="" draggable="false">
-            <span class="wizard-eyes"></span>
+            <span class="wizard-doll-body"></span>
+            <span class="wizard-doll-hand wizard-doll-hand--rest"></span>
+            <span class="wizard-doll-hand wizard-doll-hand--wave"></span>
           </span>
         </span>
         <span class="wizard-notes"><i>♪</i><i>♫</i><i>♪</i><i>✦</i></span>
       </span>
+      <span class="wizard-label" aria-hidden="true">音乐</span>
     </button>
-    <div class="wizard-dock">
-      <div class="wizard-card" role="group" aria-label="音乐控制">
-        <div class="wizard-invitation" id="header-sound-tip" hidden>
-          <p id="header-sound-prompt" role="status">有音乐哦！要不要开启听听？</p>
-          <button type="button" id="header-sound-dismiss" aria-label="关闭音乐提示">×</button>
+    <div class="wizard-invitation" id="header-sound-tip" hidden>
+      <button type="button" id="header-sound-prompt" aria-controls="wizard-panel">有音乐听哦，要不要开启呢？</button>
+      <button type="button" id="header-sound-dismiss" aria-label="关闭音乐提示">×</button>
+    </div>
+    <div class="wizard-dock" id="wizard-panel" hidden>
+      <div class="wizard-card" role="group" aria-labelledby="wizard-panel-title">
+        <div class="wizard-panel-heading">
+          <strong id="wizard-panel-title">音乐控制</strong>
+          <span id="wizard-playback-status" role="status">待开启</span>
         </div>
         <div class="wizard-control-row">
-          <button type="button" id="header-sound-play" aria-controls="soundtrack">播放音乐</button>
+          <button type="button" id="header-sound-play" aria-controls="soundtrack" aria-pressed="false">开启音乐</button>
+          <button type="button" id="header-sound-stop" aria-controls="soundtrack" aria-pressed="false">关闭音乐</button>
+        </div>
+        <div class="wizard-volume-row">
+          <label for="wizard-volume">音量</label>
           <output for="wizard-volume" id="wizard-volume-value">88%</output>
         </div>
         <input type="range" id="wizard-volume" min="0" max="100" value="88" aria-label="音乐音量">

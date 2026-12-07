@@ -2,9 +2,11 @@
   const wizard = document.querySelector('.music-wizard');
   const figureButton = document.querySelector('#header-sound');
   const playButton = document.querySelector('#header-sound-play');
+  const stopButton = document.querySelector('#header-sound-stop');
   const audio = document.querySelector('#soundtrack');
+  const character = wizard?.querySelector('.wizard-character');
   const motion = matchMedia('(min-width: 701px) and (prefers-reduced-motion: no-preference)');
-  if (!wizard || !figureButton || !playButton || !audio) return;
+  if (!character || !figureButton || !playButton || !stopButton || !audio) return;
 
   const trackingRadius = 190;
   let center;
@@ -16,6 +18,22 @@
   let targetY = 0;
   let pendingReaction;
   let reactionTimer;
+  let beatTimer;
+
+  function sampleBeat() {
+    const {attack} = portfolioSoundtrack.read();
+    character.style.setProperty('--wizard-beat', Math.min(1, attack * 1.35).toFixed(2));
+  }
+
+  function syncBeat() {
+    clearInterval(beatTimer);
+    if (motion.matches && !document.hidden && document.body.classList.contains('sound-on')) {
+      sampleBeat();
+      beatTimer = setInterval(sampleBeat, 40);
+    } else {
+      character.style.removeProperty('--wizard-beat');
+    }
+  }
 
   function setGaze() {
     wizard.style.setProperty('--wizard-gaze-x', x.toFixed(3));
@@ -82,19 +100,25 @@
     delete wizard.dataset.reaction;
   }
 
-  function requestReaction() {
-    if (motion.matches) pendingReaction = audio.paused || audio.error ? 'play' : 'pause';
-  }
-
-  function reactTo(state) {
-    if (!motion.matches || pendingReaction !== state) return;
-    pendingReaction = undefined;
+  function animateReaction(state) {
+    if (!motion.matches) return;
     clearTimeout(reactionTimer);
     wizard.dataset.reaction = state;
+    // Rewind an in-progress spring when the visitor taps again.
+    wizard.querySelector('.wizard-gesture').getAnimations().forEach(animation => {
+      animation.currentTime = 0;
+    });
     reactionTimer = setTimeout(() => { delete wizard.dataset.reaction; }, 720);
   }
 
+  function reactToPlayback(state) {
+    if (pendingReaction !== state) return;
+    pendingReaction = undefined;
+    animateReaction(state);
+  }
+
   function updateMotionPreference() {
+    syncBeat();
     if (motion.matches) {
       window.addEventListener('pointermove', trackPointer, {passive:true});
     } else {
@@ -103,11 +127,20 @@
     }
   }
 
-  figureButton.addEventListener('click', requestReaction, {capture:true});
-  playButton.addEventListener('click', requestReaction, {capture:true});
-  audio.addEventListener('playing', () => reactTo('play'));
-  audio.addEventListener('pause', () => reactTo('pause'));
+  figureButton.addEventListener('click', () => animateReaction('tap'));
+  playButton.addEventListener('click', () => {
+    pendingReaction = motion.matches && audio.paused ? 'play' : undefined;
+  }, {capture:true});
+  stopButton.addEventListener('click', () => {
+    pendingReaction = motion.matches && !audio.paused ? 'pause' : undefined;
+  }, {capture:true});
+  audio.addEventListener('playing', () => reactToPlayback('play'));
+  audio.addEventListener('pause', () => reactToPlayback('pause'));
   audio.addEventListener('error', () => { pendingReaction = undefined; });
+  for (const event of ['playing', 'pause', 'waiting', 'ended', 'error', 'emptied']) {
+    audio.addEventListener(event, syncBeat);
+  }
+  document.addEventListener('visibilitychange', syncBeat);
   window.addEventListener('resize', resetAim, {passive:true});
   window.addEventListener('blur', resetAim);
   document.documentElement.addEventListener('pointerleave', resetAim);
