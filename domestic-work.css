@@ -114,8 +114,8 @@
     pointer-events: none;
   }
 
-  .domestic-work:nth-child(2) .domestic-platform-mark::before { animation-delay: -1.3s; }
-  .domestic-work:nth-child(3) .domestic-platform-mark::before { animation-delay: -2.6s; }
+  .domestic-work:nth-child(3n + 2) .domestic-platform-mark::before { animation-delay: -1.3s; }
+  .domestic-work:nth-child(3n) .domestic-platform-mark::before { animation-delay: -2.6s; }
   .domestic-platform-mark > * { position: relative; }
 
   @keyframes domestic-crystal-sweep {
@@ -133,11 +133,19 @@
     height: auto;
   }
 
-  .domestic-taobao-logo {
+  .domestic-taobao-logo,
+  .domestic-jd-logo {
     width: 18%;
     aspect-ratio: 1;
     border-radius: 25%;
+  }
+
+  .domestic-taobao-logo {
     background: url("assets/2d/flag-taobao.webp") 35.1% 51.7% / 833% 274% no-repeat;
+  }
+
+  .domestic-jd-logo {
+    background: url("assets/2d/flag-jd.webp") 35.5% 50% / 752% 244% no-repeat;
   }
 
   .domestic-work--portrait .domestic-frame { aspect-ratio: 3 / 4; }
