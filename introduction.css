@@ -146,122 +146,61 @@
     transform:rotate(var(--crystal-angle,0rad));
   }
   .overview-content {
-    position:relative;
+    position:absolute;
+    inset:0;
     z-index:1;
-    width:72%;
-    display:grid;
-    grid-template-columns:minmax(0,.83fr) minmax(0,1.17fr);
-    gap:clamp(1.2rem,calc(var(--mineral-size) * .052),5.75rem);
-    align-items:center;
-    text-align:left;
-    isolation:isolate;
-    font-family:"Microsoft YaHei","Microsoft YaHei UI","PingFang SC","Noto Sans CJK SC",sans-serif;
-    font-weight:400;
-    text-shadow:0 1px 4px #04071080;
+    pointer-events:none;
+  }
+  .overview-transcript {
+    position:absolute;
+    width:1px;
+    height:1px;
+    overflow:hidden;
+    clip-path:inset(50%);
+  }
+  /* Transparent Photoshop exports on a 1920 × 1080 artboard. Anchor them
+     to the crystal instead of the viewport; each retains its own pixel aspect. */
+  .overview-lettering {
+    position:absolute;
+    background-position:center;
+    background-repeat:no-repeat;
+    background-size:100% 100%;
+    background-image:var(--lettering-1x);
+    background-image:image-set(var(--lettering-1x) 1x, var(--lettering-2x) 2x);
   }
   .overview-identity {
-    position:relative;
-    top:calc(var(--mineral-size) * .036);
-  }
-  #overview-label {
-    margin:0 0 .72em;
-    font-size:clamp(.75rem,calc(var(--mineral-size) * .012),1.125rem);
-    font-weight:500;
-    letter-spacing:.19em;
-    color:#cbddec;
-  }
-  #overview-title {
-    margin:0 0 .23em -.035em;
-    color:#f5f7fa;
-    font-family:inherit;
-    font-size:clamp(2.8rem,calc(var(--mineral-size) * .067),7.6rem);
-    font-weight:700;
-    letter-spacing:-.035em;
-    line-height:1.14;
-  }
-  .overview-role {
-    margin:0;
-    font-size:clamp(.875rem,calc(var(--mineral-size) * .0165),1.8rem);
-    font-weight:400;
-    color:#eef1f5;
-    letter-spacing:.026em;
-    line-height:1.45;
+    left:11.7955%; top:22.4052%; width:37.4054%; aspect-ratio:632 / 361;
+    --lettering-1x:url("assets/profile-type-identity-1x.png");
+    --lettering-2x:url("assets/profile-type-identity-2x.png");
   }
   .overview-experience {
-    display:flex;
-    align-items:flex-start;
-    width:max-content;
-    max-width:100%;
-    gap:clamp(1rem,calc(var(--mineral-size) * .038),4.25rem);
-    margin:clamp(1rem,calc(var(--mineral-size) * .024),2.65rem) 0 0;
-    padding-top:clamp(.65rem,calc(var(--mineral-size) * .015),1.5rem);
-    background:linear-gradient(90deg,#ccd8ee7a,#b4c7e22e 75%,transparent) top left / 100% 1px no-repeat;
-    color:#d1dae9;
-    font-size:clamp(.75rem,calc(var(--mineral-size) * .0105),1.125rem);
-    font-weight:500;
-    line-height:1.4;
+    left:16.4120%; top:62.7960%; width:29.1194%; aspect-ratio:492 / 189;
+    --lettering-1x:url("assets/profile-type-stats-1x.png");
+    --lettering-2x:url("assets/profile-type-stats-2x.png");
   }
-  .overview-stat {
-    display:grid;
-    gap:.24em;
-    white-space:nowrap;
+  .overview-headline {
+    left:54.2910%; top:33.9772%; width:30.7174%; aspect-ratio:519 / 174;
+    --lettering-1x:url("assets/profile-type-headline-1x.png");
+    --lettering-2x:url("assets/profile-type-headline-2x.png");
   }
-  .overview-stat-value { display:flex; align-items:baseline; gap:.32em; color:#dee6f2; }
-  .overview-experience strong {
-    font-family:inherit;
-    font-size:clamp(1.85rem,calc(var(--mineral-size) * .033),3.8rem);
-    font-weight:400;
-    line-height:1;
-    font-variant-numeric:lining-nums tabular-nums;
-    letter-spacing:-.025em;
-    color:#edf2fa;
+  .overview-body {
+    left:47.7213%; top:56.6762%; width:44.3302%; aspect-ratio:749 / 204;
+    --lettering-1x:url("assets/profile-type-body-1x.png");
+    --lettering-2x:url("assets/profile-type-body-2x.png");
   }
-  .overview-story {
-    position:relative;
-    top:calc(var(--mineral-size) * -.019);
-    font-size:clamp(.9rem,calc(var(--mineral-size) * .0155),1.6rem);
-    line-height:1.8;
-    color:#e0e4ee;
-  }
-  .overview-story h3 {
-    margin:0 0 .64em -.035em;
-    font-family:inherit;
-    font-size:clamp(1.35rem,calc(var(--mineral-size) * .032),3.5rem);
-    font-weight:700;
-    letter-spacing:-.024em;
-    line-height:1.28;
-    color:#f5f7fa;
-  }
-  .overview-story h3 span { display:block; }
-  .overview-story h3 span + span { padding-inline-start:.82em; }
-  .overview-story p { margin:0; text-wrap:pretty; }
-  .overview-final-phrase { white-space:nowrap; }
 }
-@media (min-width:1100px) {
-  .overview-identity { padding-inline-start:calc(var(--mineral-size) * .033); }
-  .overview-opening { display:block; }
-  .overview-term { white-space:nowrap; }
+@media (min-width:1921px) and (min-height:1037px) {
+  .overview-lettering { background-image:var(--lettering-2x); }
 }
 @media (min-width:701px) and (max-width:900px) {
   .overview-copy { aspect-ratio:1.65; }
-  .overview-content {
-    width:77%;
-    grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);
-    gap:clamp(1rem,2.8vw,1.6rem);
-  }
-  .overview-story { line-height:1.72; }
+  .overview-body { left:46.5%; width:48%; }
 }
 @media (min-width:701px) and (max-width:940px) {
   .portfolio-nav a { padding-inline:clamp(5px, .82vw, 8px); }
   .signature--desktop { width:clamp(63px, 8vw, 82px); }
 }
 
-@media (min-width:701px) and (max-width:1400px) {
-  .overview-content {
-    /* Leave room for the fixed music button even at the far-left parallax position. */
-    padding-inline-start:max(0px,calc(var(--wizard-left) + var(--wizard-size) + 32px - 50vw + var(--mineral-size) * .385));
-  }
-}
 @media (min-width:701px) and (max-width:2150px) {
   .portfolio-header:has(a[href="#overview"][aria-current="location"]) + .music-wizard .wizard-invitation {
     display:none;

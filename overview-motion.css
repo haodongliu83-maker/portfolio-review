@@ -8,7 +8,7 @@
   .overview-entering :is(.overview-inflow, .overview-smoke-field) {
     opacity:var(--overview-plumes,.22);
   }
-  .overview-entering :is(#overview-label, #overview-title, .overview-role) {
+  .overview-entering .overview-identity {
     opacity:var(--overview-name, 0);
     translate:0 calc((1 - var(--overview-name, 0)) * 8px);
   }
@@ -16,7 +16,7 @@
     opacity:var(--overview-years, 0);
     translate:0 calc((1 - var(--overview-years, 0)) * 6px);
   }
-  .overview-entering .overview-story {
+  .overview-entering :is(.overview-headline, .overview-body) {
     opacity:var(--overview-story, 0);
     translate:0 calc((1 - var(--overview-story, 0)) * 8px);
   }
