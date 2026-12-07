@@ -24,18 +24,14 @@
     display: inline-flex;
     align-items: center;
     gap: .7em;
-    min-height: 2.6rem;
+    min-height: 3rem;
     color: var(--domestic-muted);
-    font-size: clamp(.85rem, .86vw, 1rem);
+    font-size: clamp(1.125rem, 1.48vw, 1.625rem);
     line-height: 1.4;
   }
 
   .domestic-return > span {
     font-family: "Segoe UI Symbol", sans-serif;
-    font-size: 1.22em;
-  }
-
-  .domestic-heading .domestic-return > span {
     font-size: 2em;
     line-height: 1;
   }
@@ -82,6 +78,8 @@
   }
 
   .domestic-work--portrait .domestic-frame { aspect-ratio: 3 / 4; }
+
+  #domestic-work-07 { scroll-margin-bottom: clamp(1.5rem, 5svh, 4rem); }
 
   .domestic-caption {
     padding: 0;

@@ -11,6 +11,8 @@
   const portfolioMain = document.querySelector('#portfolio-main');
   const domesticPage = document.querySelector('#domestic-page');
   const domesticTitle = document.querySelector('#domestic-title');
+  const firstPortrait = document.getElementById('domestic-work-07');
+  const portraitRoute = '#/work/2d/domestic/07';
   const hasDomesticPage = Boolean(portfolioMain && domesticPage && domesticTitle && domesticPortal);
   const viewingDomestic = () => hasDomesticPage && portfolioMain.hidden;
   const formerDomesticCases = new Set(['diamond9','usmile-white','s5277','x5001','bhd321','usmile-floss']);
@@ -258,6 +260,17 @@
     sceneChange = {hash, enter, departure, timer:setTimeout(finishSceneChange, enter ? 560 : 540)};
   }
 
+  function positionDomesticPage(hash) {
+    if (hash === portraitRoute && firstPortrait) {
+      // Keep the caption visible, including when the portrait is taller than the viewport.
+      firstPortrait.scrollIntoView({block:'end', behavior:'instant'});
+      firstPortrait.querySelector('.domestic-caption').focus({preventScroll:true});
+    } else {
+      window.scrollTo({top:0, behavior:'instant'});
+      domesticTitle.focus({preventScroll:true});
+    }
+  }
+
   function syncProjectRoute() {
     cancelPortalEntry();
     returningFromDomestic = false;
@@ -271,7 +284,7 @@
       hash = defaultCollection.hash;
       history.replaceState(history.state, '', hash);
     }
-    const enter = desktop.matches && hash === domesticPortal.hash;
+    const enter = desktop.matches && (hash === domesticPortal.hash || hash === portraitRoute);
     if (sceneChange) {
       if (sceneChange.hash === hash && sceneChange.enter === enter) return;
       finishSceneChange();
@@ -279,6 +292,10 @@
     if (!enter) domesticPortal.classList.remove('portal-opening');
     if (enter === viewingDomestic()) {
       if (!enter) renderPortfolioRoute(hash);
+      else if (hash !== previousHash) {
+        previousHash = hash;
+        positionDomesticPage(hash);
+      }
       return;
     }
 
@@ -296,8 +313,7 @@
       setCurrentLink(defaultCollection.hash);
       previousHash = hash;
       document.title = domesticTitle.textContent + ' · ' + initialTitle;
-      window.scrollTo({top:0, behavior:'instant'});
-      domesticTitle.focus({preventScroll:true});
+      positionDomesticPage(hash);
     } else {
       document.title = initialTitle;
       renderPortfolioRoute(hash);
