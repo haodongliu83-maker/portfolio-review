@@ -177,6 +177,131 @@
     return contour;
   }
 
+  // Inclusions stay almost still inside the glass. Each bright grain catches
+  // the light briefly, then another grain elsewhere in the same bed takes over.
+  function createCrystalDust(gem,image) {
+    const canvas=document.createElement('canvas');
+    const ctx=canvas.getContext('2d');
+    if(!ctx) return;
+    canvas.className='overview-stardust';
+    canvas.setAttribute('aria-hidden','true');
+    gem.append(canvas);
+
+    // Trace the lower cut of the actual crystal so the sparkle bed follows its slope.
+    const scan=document.createElement('canvas');
+    scan.width=160;
+    scan.height=Math.max(1,Math.round(scan.width*image.naturalHeight/image.naturalWidth));
+    const sample=scan.getContext('2d');
+    sample.drawImage(image,0,0,scan.width,scan.height);
+    const pixels=sample.getImageData(0,0,scan.width,scan.height).data;
+    const floor=Array.from({length:scan.width},(_,x)=>{
+      let y=scan.height-1;
+      while(y>=0 && pixels[(y*scan.width+x)*4+3]<128) y--;
+      return (y+.5)/scan.height;
+    });
+    function floorAt(x) {
+      const p=x*(floor.length-1), i=Math.floor(p);
+      return floor[i]+(floor[Math.min(i+1,floor.length-1)]-floor[i])*(p-i);
+    }
+    const tints=['140,210,255','179,156,255','225,175,249','255,205,152'];
+    function tintAt(x) {
+      const local=x+(Math.random()-.5)*.28;
+      return local<.28 ? 0 : local<.62 ? 1 : local<.83 ? 2 : 3;
+    }
+    function scatter() {
+      const x=.026+Math.random()*.948;
+      // A low bank of closely spaced inclusions, a few well above it, and
+      // irregular pockets of fine dust near the bevel.
+      const spread=Math.random()<.10 ? .76 : .27+.09*Math.cos(x*13);
+      const lift=.024+Math.pow(Math.random(),1.55)*spread;
+      const y=floorAt(x)-lift;
+      return {x,y,tint:tintAt(x),light:y<.62 ? .30 : .95};
+    }
+    const stars=tints.map(rgb=>{
+      const sprite=document.createElement('canvas');
+      sprite.width=sprite.height=64;
+      const pen=sprite.getContext('2d');
+      pen.translate(32,32);
+      const glow=pen.createRadialGradient(0,0,0,0,0,30);
+      glow.addColorStop(0,'#fff'); glow.addColorStop(.13,'rgba('+rgb+',.88)');
+      glow.addColorStop(.42,'rgba('+rgb+',.22)'); glow.addColorStop(1,'rgba('+rgb+',0)');
+      pen.fillStyle=glow; pen.fillRect(-32,-32,64,64);
+      pen.beginPath(); pen.moveTo(0,-30);
+      pen.quadraticCurveTo(1,-3,18,0); pen.quadraticCurveTo(2,2,0,30);
+      pen.quadraticCurveTo(-1,3,-18,0); pen.quadraticCurveTo(-2,-2,0,-30);
+      pen.fillStyle='rgba('+rgb+',.94)'; pen.fill();
+      pen.beginPath(); pen.arc(0,0,2.5,0,Math.PI*2); pen.fillStyle='#fffaf4'; pen.fill();
+      return sprite;
+    });
+    const bed=document.createElement('canvas');
+    const still=bed.getContext('2d');
+    const sparks=[];
+    let w=0,h=0,unit=1;
+    function place(glint,t,alreadyGlowing) {
+      const period=glint.flare ? 1.15+Math.random()*1.9 : .45+Math.random()*1.05;
+      Object.assign(glint,scatter(),{
+        period,start:t-(alreadyGlowing ? Math.random()*period : 0),
+        size:glint.flare ? 6+Math.random()**2*14 : .65+Math.random()**2*1.65,
+        angle:(Math.random()-.5)*.85
+      });
+    }
+    function resize(t) {
+      const width=gem.clientWidth, height=gem.clientHeight;
+      if(!width || !height) return;
+      const ratio=Math.min(1.35,devicePixelRatio||1,1400/width);
+      const nextW=Math.round(width*ratio), nextH=Math.round(height*ratio);
+      if(w===nextW && h===nextH) return;
+      w=canvas.width=bed.width=nextW; h=canvas.height=bed.height=nextH;
+      unit=Math.min(1.35,Math.max(.7,w/1120));
+
+      // Coloured haze and the smallest shards are drawn once at each resolution.
+      for(let i=0;i<12;i++) {
+        const x=.07+i*.079, y=floorAt(x)-.053-.022*Math.sin(i*2.4);
+        const rgb=tints[tintAt(x)];
+        still.save(); still.translate(x*w,y*h); still.scale(w*(.09+.035*Math.sin(i)),h*(.065+.025*Math.cos(i)));
+        const veil=still.createRadialGradient(0,0,0,0,0,1);
+        veil.addColorStop(0,'rgba('+rgb+',.19)'); veil.addColorStop(.46,'rgba('+rgb+',.085)');
+        veil.addColorStop(1,'rgba('+rgb+',0)');
+        still.fillStyle=veil; still.fillRect(-1,-1,2,2); still.restore();
+      }
+      const grains=Math.round(w/unit*1.25);
+      for(let i=0;i<grains;i++) {
+        const p=scatter(), r=(.3+Math.random()**3*.96)*unit;
+        still.fillStyle='rgba('+tints[p.tint]+','+((.19+Math.random()*.56)*p.light)+')';
+        still.beginPath();still.ellipse(p.x*w,p.y*h,r,r*(.64+Math.random()*.44),-.4,0,2*Math.PI);still.fill();
+      }
+      sparks.length=0;
+      for(let i=0;i<Math.round(grains*.115);i++) {
+        const glint={flare:i%11===0};
+        place(glint,t,true); sparks.push(glint);
+      }
+    }
+    function draw(t) {
+      if(!w || !h) return;
+      ctx.clearRect(0,0,w,h);
+      ctx.drawImage(bed,0,0);
+      for(const glint of sparks) {
+        if(t>=glint.start+glint.period || t<glint.start) place(glint,t,t===0);
+        const phase=(t-glint.start)/glint.period;
+        const flash=Math.sin(Math.PI*phase)**(glint.flare ? 5 : 2);
+        const intensity=flash*glint.light;
+        if(intensity<.012) continue;
+        const x=glint.x*w,y=glint.y*h;
+        const size=glint.size*unit*(.54+.46*flash);
+        ctx.globalAlpha=intensity;
+        if(glint.flare) {
+          ctx.save();ctx.translate(x,y);ctx.rotate(glint.angle);
+          ctx.drawImage(stars[glint.tint],-size/2,-size/2,size,size);ctx.restore();
+        } else {
+          ctx.fillStyle='rgb('+tints[glint.tint]+')';
+          ctx.beginPath();ctx.arc(x,y,size,0,Math.PI*2);ctx.fill();
+        }
+      }
+      ctx.globalAlpha=1;
+    }
+    return {draw,resize,destroy:()=>canvas.remove()};
+  }
+
   window.createOverviewAtmosphere = (scene,gem) => {
     const desktop=matchMedia('(min-width:701px)');
     const layer=document.createElement('div');
@@ -184,7 +309,7 @@
     layer.setAttribute('aria-hidden','true');
     const canvas=document.createElement('canvas');
     const contour=createContour();
-    let inflow, radiance, flatCanvas, flat, flatArt, flatLoading;
+    let inflow, radiance, stardust, flatCanvas, flat, flatArt, flatLoading;
     let gl, program, buffer, locations;
     let textures=[], loaded, mounted=false, disposed=false, ready=false;
     let width=0, height=0, bounds=[0,0,1,1], last=[0,1,0,1,1];
@@ -212,11 +337,13 @@
       }
       inflow?.resize();
       radiance?.resize();
+      stardust?.resize(last[0]);
     }
 
     function paint() {
       if(disposed || !width || !height || document.hidden) return;
       const [t, progress, angle, growth, orbit]=last;
+      stardust?.draw(t);
       inflow?.draw(t,progress,angle,growth,orbit);
       radiance?.draw(t,progress,angle,inflow?.ports ?? []);
       if(!ready) {
@@ -330,6 +457,7 @@
       stone.then(image => {
         if(disposed) return;
         contour.fit(image);
+        stardust=createCrystalDust(gem,image);
         resize();
         paint();
       }).catch(() => {});
@@ -362,6 +490,7 @@
         disposed=true;
         inflow?.destroy();
         radiance?.destroy();
+        stardust?.destroy();
         canvas.removeEventListener('webglcontextlost',lost);
         canvas.removeEventListener('webglcontextrestored',setup);
         if(gl && !gl.isContextLost()) {

@@ -1,6 +1,19 @@
 .overview-smoke-field { display:none; }
 
 @media (min-width:701px) {
+  .overview-stardust {
+    position:absolute;
+    inset:var(--mineral-inset);
+    width:100%;
+    height:100%;
+    z-index:-2;
+    pointer-events:none;
+    mask:var(--crystal-image) center / 100% 100% no-repeat;
+    transform:rotate(var(--crystal-angle,0rad));
+    mix-blend-mode:screen;
+    opacity:var(--overview-face,1);
+  }
+  .overview-awaiting .overview-stardust { visibility:hidden; }
   .overview-inflow {
     position:absolute;
     inset:0;

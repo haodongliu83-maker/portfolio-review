@@ -232,11 +232,15 @@
     line-height:1.28;
     color:#f5f7fa;
   }
+  .overview-story h3 span { display:block; }
+  .overview-story h3 span + span { padding-inline-start:.82em; }
   .overview-story p { margin:0; text-wrap:pretty; }
-  .overview-story p + p { margin-top:.55em; }
+  .overview-final-phrase { white-space:nowrap; }
 }
 @media (min-width:1100px) {
   .overview-identity { padding-inline-start:calc(var(--mineral-size) * .033); }
+  .overview-opening { display:block; }
+  .overview-term { white-space:nowrap; }
 }
 @media (min-width:701px) and (max-width:900px) {
   .overview-copy { aspect-ratio:1.65; }

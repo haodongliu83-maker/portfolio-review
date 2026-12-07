@@ -9,7 +9,7 @@
   const finePointer = matchMedia('(hover:hover) and (pointer:fine)');
   const duration = 3.6;
   const frameInterval = 1000 / 30;
-  let aura, assets, assetsReady = false;
+  let aura, assets, assetsReady = false, needsResize = true;
   let elapsed = 0, previous = 0, nextPaint = 0, frame = 0;
   let entered = false, inView = false, complete = false, depthActive = false;
 
@@ -110,10 +110,14 @@
     if (!desktop.matches) {
       aura?.destroy();
       aura = null;
+      needsResize = true;
     } else if (inView && !document.hidden) {
       if (!aura) {
         aura = window.createOverviewAtmosphere?.(scene, panel);
-        aura?.resize();
+      }
+      if (needsResize && aura) {
+        aura.resize();
+        needsResize = false;
       }
       if (motion.matches) {
         prepare();
@@ -150,8 +154,12 @@
   }
 
   const resize = new ResizeObserver(() => {
+    needsResize = true;
     if (!desktop.matches || !inView || document.hidden) return;
-    aura?.resize();
+    if (aura) {
+      aura.resize();
+      needsResize = false;
+    }
     if (!motion.matches) aura?.draw(0, 1, 0, 1, 1);
   });
   resize.observe(scene);
