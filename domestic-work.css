@@ -80,9 +80,12 @@
   img.domestic-frame {
     display: block;
     height: auto;
+    object-view-box: inset(1.6%);
   }
 
   .domestic-platform-mark {
+    --crystal: url("assets/2d/pinduoduo-crystal.webp");
+    position: relative;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -91,13 +94,37 @@
     max-width: 100%;
     aspect-ratio: 3.15;
     margin: clamp(.75rem, 1.6svh, 1.2rem) auto 0;
-    background: url("assets/2d/pinduoduo-crystal.webp") center / 100% 100% no-repeat;
+    background: var(--crystal) center / 100% 100% no-repeat;
     color: #faf7ff;
     font-size: clamp(1.125rem, 1.6vw, 1.75rem);
     font-weight: 700;
     line-height: 1;
     letter-spacing: .045em;
     white-space: nowrap;
+  }
+
+  .domestic-platform-mark::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    mask: var(--crystal) center / 100% 100% no-repeat;
+    background: linear-gradient(112deg, transparent 43%, #b6d8ff44 47%, #fcf4ffb3 50%, #b294fa55 53%, transparent 58%) no-repeat;
+    background-size: 250% 100%;
+    animation: domestic-crystal-sweep 5.6s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  .domestic-work:nth-child(2) .domestic-platform-mark::before { animation-delay: -1.3s; }
+  .domestic-work:nth-child(3) .domestic-platform-mark::before { animation-delay: -2.6s; }
+  .domestic-platform-mark > * { position: relative; }
+
+  @keyframes domestic-crystal-sweep {
+    0%, 14% { background-position: 125% center; }
+    64%, 100% { background-position: -25% center; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .domestic-platform-mark::before { animation: none; background-position: 125% center; }
   }
 
   .domestic-platform-mark img {
