@@ -12,18 +12,23 @@
     isolation:isolate;
     display:grid;
     grid-template-columns:repeat(2,minmax(0,1fr));
+    column-gap:clamp(8px,1.7vw,34px);
     min-height:100svh;
-    padding:var(--portfolio-nav-clearance) clamp(14px,5.2vw,112px) clamp(12px,3svh,38px);
+    padding:var(--portfolio-nav-clearance) clamp(12px,2.8vw,72px) clamp(12px,3svh,38px);
     overflow:hidden;
     background:
-      radial-gradient(ellipse 20% 4% at 28% 91%,#efb29a16,transparent 90%),
+      radial-gradient(ellipse 20% 4% at 28% 91%,#fc8d471a,transparent 90%),
       radial-gradient(ellipse 20% 4% at 72% 91%,#a38afa1a,transparent 90%),
       linear-gradient(to bottom,#06091230,#090914d4 18%,#080a14e0 68%,#070b14a6 93%,#090c1599);
   }
   .commerce-portal {
-    --gate-accent:#f2cdb7;
-    --gate-ink:#fff2e8;
-    --gate-art:url("assets/2d/portal-domestic.webp");
+    --gate-accent:#ffd49b;
+    --gate-ink:#fff3dc;
+    --gate-art:url("assets/2d/portal-ring-domestic.webp");
+    --gate-current:#ffd269;
+    --gate-secondary:#ee4a36;
+    --ring-period:7.4s;
+    --current-period:9s;
     position:relative;
     display:grid;
     place-items:center;
@@ -34,7 +39,11 @@
   .commerce-portal[data-market="crossborder"] {
     --gate-accent:#b9c6ff;
     --gate-ink:#eff3ff;
-    --gate-art:url("assets/2d/portal-crossborder.webp");
+    --gate-art:url("assets/2d/portal-ring-crossborder.webp");
+    --gate-current:#85caff;
+    --gate-secondary:#b28bff;
+    --ring-period:8.8s;
+    --current-period:10.6s;
   }
   .commerce-portal::before {
     content:"";
@@ -48,16 +57,32 @@
     left:50%;
     top:50%;
     translate:-50% -50%;
-    width:min(102%,66svh,60rem);
-    aspect-ratio:3 / 4;
-    background:var(--gate-art) center / 94% 94% no-repeat;
-    mask:var(--gate-art) center / 94% 94% no-repeat;
-    mask-mode:luminance;
+    width:min(100%,calc(100svh - var(--portfolio-nav-clearance) - clamp(12px,3svh,38px)),64rem);
+    aspect-ratio:1;
     pointer-events:none;
     mix-blend-mode:screen;
   }
+  .portal-art::before,
+  .portal-art::after {
+    content:"";
+    position:absolute;
+    inset:0;
+  }
+  .portal-art::before {
+    background:var(--gate-art) center / contain no-repeat;
+    mask:var(--gate-art) center / contain no-repeat;
+    mask-mode:luminance;
+  }
+  .portal-art::after {
+    border-radius:50%;
+    background:conic-gradient(from 15deg,transparent 3%,var(--gate-secondary) 13%,transparent 23% 43%,var(--gate-current) 52%,transparent 66% 80%,var(--gate-secondary) 86%,transparent 96%);
+    mask-image:radial-gradient(closest-side,transparent 48%,#0001 59%,#0006 68%,#0002 72%,transparent 78%);
+    mix-blend-mode:screen;
+    opacity:.75;
+  }
   .portal-flow {
     position:absolute;
+    visibility:hidden;
     inset:0;
     width:100%;
     height:100%;
@@ -65,18 +90,19 @@
     mix-blend-mode:screen;
     z-index:1;
   }
+  .commerce-portals.portal-live .portal-flow { visibility:visible; }
   .commerce-portals.portal-live .portal-art { opacity:0; }
   .portal-label {
     position:relative;
     z-index:2;
-    display:flex;
-    flex-direction:column;
-    align-items:center;
-    gap:clamp(10px,1.8svh,24px);
-    padding-bottom:clamp(9px,1.6svh,24px);
+    display:grid;
+    place-items:center;
     text-shadow:0 2px 16px #03050a;
   }
   .portal-en {
+    position:absolute;
+    bottom:calc(100% + clamp(8px,1.15svh,17px));
+    white-space:nowrap;
     font-family:"Segoe UI",Arial,sans-serif;
     font-size:clamp(.70rem,.87vw,1.1rem);
     font-weight:500;
@@ -87,21 +113,21 @@
   }
   .portal-title {
     font-family:"Microsoft YaHei","PingFang SC",sans-serif;
-    font-size:clamp(1.75rem,min(3.5vw,7.6svh),5.15rem);
+    font-size:clamp(1.35rem,min(3.1vw,5.85svh),4.5rem);
     line-height:1.16;
-    letter-spacing:.025em;
+    letter-spacing:.012em;
     font-weight:700;
     white-space:nowrap;
   }
   .portal-arrow {
     position:absolute;
-    top:calc(50% + clamp(43px,7.2svh,92px));
+    top:calc(50% + clamp(29px,min(4.7vw,6.1svh),78px));
     left:50%;
     translate:-50% 0;
     z-index:2;
     display:grid;
     place-items:center;
-    width:clamp(33px,3vw,52px);
+    width:clamp(27px,2.4vw,44px);
     aspect-ratio:1;
     border:1px solid color-mix(in srgb,var(--gate-accent) 53%,transparent);
     border-radius:50%;
@@ -124,32 +150,23 @@
   }
 }
 @media (min-width:701px) and (prefers-reduced-motion:no-preference) {
-  /* A pair of continuously crossing light exposures also runs when WebGL
-     is unavailable. Both the first and last poses are the same. */
-  .portal-awake:not(.portal-live) .portal-art {
-    animation:portal-breathe 6.8s ease-in-out infinite;
+  .portal-awake:not(.portal-live) .portal-art::before {
+    animation:portal-shell-flare var(--ring-period) ease-in-out infinite;
   }
   .portal-awake:not(.portal-live) .portal-art::after {
-    content:"";
-    position:absolute;
-    inset:0;
-    background:inherit;
-    mix-blend-mode:screen;
-    mask-image:linear-gradient(145deg,transparent 13%,#000 49%,transparent 81%);
-    animation:portal-veil 4.2s ease-in-out infinite;
+    animation:portal-current-orbit var(--current-period) linear infinite reverse;
   }
-  .portal-awake:not(.portal-live) [data-market="crossborder"] .portal-art,
   .portal-awake:not(.portal-live) [data-market="crossborder"] .portal-art::after {
-    animation-direction:reverse;
-    animation-delay:-2.1s;
+    animation-direction:normal;
   }
-  @keyframes portal-breathe {
-    0%,100% { transform:scale(.993,1.005) skewX(-.5deg); filter:brightness(.93); }
-    50% { transform:scale(1.015,.995) skewX(.7deg); filter:brightness(1.14); }
+  @keyframes portal-shell-flare {
+    0%,100% { transform:rotate(-.8deg) scale(.998); filter:brightness(.98); }
+    54% { transform:rotate(.8deg) scale(1.005); filter:brightness(1.14); }
   }
-  @keyframes portal-veil {
-    0%,100% { opacity:.13; transform:translateY(.7%) scaleX(.99); }
-    50% { opacity:.34; transform:translateY(-1.3%) scaleX(1.018); }
+  @keyframes portal-current-orbit {
+    0% { transform:rotate(0) scale(1); }
+    50% { transform:rotate(.5turn) scale(.94); }
+    100% { transform:rotate(1turn) scale(1); }
   }
 }
 @media (prefers-reduced-motion:reduce) {
