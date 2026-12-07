@@ -122,78 +122,94 @@
     z-index:-1;
     /* Shade the crystal itself. Its density reaches zero on every side,
        before the bounds of the layer, even when the lettering moves. */
-    background:radial-gradient(ellipse 48% 43% at 50% 51%,
-      rgb(5 9 20 / .78) 0%,rgb(6 10 21 / .70) 32%,rgb(7 12 24 / .46) 56%,
-      rgb(9 14 28 / .18) 75%,rgb(9 14 28 / .04) 89%,transparent 100%);
+    background:radial-gradient(ellipse 55% 37% at 50% 51%,
+      rgb(5 9 20 / .81) 0%,rgb(6 10 21 / .77) 46%,rgb(7 12 24 / .58) 68%,
+      rgb(9 14 28 / .26) 82%,rgb(9 14 28 / .06) 94%,transparent 100%);
   }
   .overview-content {
     position:relative;
     z-index:1;
-    width:73%;
+    width:80%;
+    max-width:68rem;
     display:grid;
-    justify-items:center;
-    text-align:center;
+    grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);
+    gap:clamp(1rem,calc(var(--mineral-size) * .045),3.25rem);
+    align-items:center;
+    text-align:left;
     isolation:isolate;
     text-shadow:0 2px 9px #040710b8;
   }
   #overview-label {
-    display:flex;
-    align-items:center;
-    gap:.75em;
-    margin:0 0 .7em;
-    font-size:clamp(.9rem,calc(var(--mineral-size) * .02),1.3rem);
-    letter-spacing:.16em;
-    color:#cfdae8;
-  }
-  #overview-label::before, #overview-label::after {
-    content:"";
-    width:2em;
-    height:1px;
-    background:linear-gradient(90deg,#acb9d1,#e9d6ac);
+    margin:0 0 .85em;
+    font-size:clamp(.75rem,calc(var(--mineral-size) * .015),1rem);
+    font-weight:550;
+    letter-spacing:.17em;
+    color:#cfdeec;
   }
   #overview-title {
-    margin:0 0 .2em;
+    margin:0 0 .17em;
     color:#fbfaf7;
-    font-size:clamp(4.3rem,calc(var(--mineral-size) * .123),8.9rem);
-    font-weight:700;
-    letter-spacing:-.03em;
+    font-size:clamp(3.2rem,calc(var(--mineral-size) * .092),6.6rem);
+    font-weight:750;
+    letter-spacing:-.047em;
     line-height:1.04;
   }
   .overview-role {
     margin:0;
-    font-size:clamp(1.25rem,calc(var(--mineral-size) * .0305),2rem);
-    font-weight:700;
+    font-size:clamp(.875rem,calc(var(--mineral-size) * .021),1.5rem);
+    font-weight:650;
     color:#eef1f5;
-    letter-spacing:.022em;
+    letter-spacing:.005em;
     line-height:1.45;
   }
   .overview-experience {
     display:flex;
-    align-items:baseline;
-    margin:.7em 0 1.25em;
+    align-items:flex-start;
+    gap:clamp(1.1rem,calc(var(--mineral-size) * .035),2.5rem);
+    margin:clamp(1.15rem,calc(var(--mineral-size) * .031),2rem) 0 0;
     color:#d4dce7;
-    font-size:clamp(.96rem,calc(var(--mineral-size) * .020),1.38rem);
-    font-weight:700;
+    font-size:clamp(.75rem,calc(var(--mineral-size) * .016),1rem);
+    font-weight:500;
     line-height:1.4;
   }
-  .overview-experience span { white-space:nowrap; }
-  .overview-experience span + span {
-    margin-left:.95em;
-    padding-left:.95em;
-    border-left:1px solid #b7c4d75c;
+  .overview-experience span {
+    display:grid;
+    gap:.25em;
+    white-space:nowrap;
   }
-  .overview-experience strong { margin-right:.14em; font-size:1.38em; font-weight:700; color:#f7f6f3; }
+  .overview-experience strong {
+    font:800 clamp(2.15rem,calc(var(--mineral-size) * .051),3.9rem)/.95 Barlow,"Segoe UI",sans-serif;
+    font-variant-numeric:tabular-nums;
+    color:#edf2fa;
+  }
   .overview-story {
-    margin:0;
-    max-width:24em;
-    font-size:clamp(1.12rem,calc(var(--mineral-size) * .027),1.78rem);
-    line-height:1.65;
-    color:#e8ecf2;
-    text-wrap:balance;
+    font-size:clamp(.92rem,calc(var(--mineral-size) * .0215),1.42rem);
+    line-height:1.87;
+    color:#d5deea;
+  }
+  .overview-story h3 {
+    margin:0 0 .64em;
+    font-size:clamp(1.125rem,calc(var(--mineral-size) * .032),2rem);
+    font-weight:650;
+    letter-spacing:-.03em;
+    line-height:1.4;
+    color:#fbfaf7;
   }
   .overview-story p { margin:0; }
+  .overview-closing { color:#f9f6f3; font-weight:550; }
 }
 @media (min-width:701px) and (max-width:940px) {
   .portfolio-nav a { padding-inline:clamp(5px, .82vw, 8px); }
   .signature--desktop { width:clamp(63px, 8vw, 82px); }
+}
+
+@media (min-width:701px) and (max-width:1400px) {
+  .overview-content {
+    /* The centred text starts at 50vw minus 40% of the crystal's diameter.
+       Keep even the far-left parallax position clear of the fixed music button. */
+    padding-inline-start:max(0px, calc(var(--wizard-left) + var(--wizard-size) + 32px - 50vw + var(--mineral-size) * .4));
+  }
+  .portfolio-header:has(a[href="#overview"][aria-current="location"]) + .music-wizard .wizard-invitation {
+    display:none;
+  }
 }
