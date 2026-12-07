@@ -27,6 +27,7 @@
     --gate-art:url("assets/2d/portal-ring-domestic.webp");
     --gate-current:#ffd269;
     --gate-secondary:#ee4a36;
+    --gate-size:min(100%,calc(100svh - var(--portfolio-nav-clearance) - clamp(12px,3svh,38px)),64rem);
     --ring-period:7.4s;
     --current-period:9s;
     position:relative;
@@ -57,10 +58,13 @@
     left:50%;
     top:50%;
     translate:-50% -50%;
-    width:min(100%,calc(100svh - var(--portfolio-nav-clearance) - clamp(12px,3svh,38px)),64rem);
+    width:var(--gate-size);
     aspect-ratio:1;
     pointer-events:none;
     mix-blend-mode:screen;
+  }
+  .commerce-portals:not(.portal-live) .commerce-portal:is(:hover,:focus-visible) .portal-art {
+    filter:brightness(1.28) saturate(1.14) drop-shadow(0 0 10px color-mix(in srgb,var(--gate-current) 28%,transparent));
   }
   .portal-art::before,
   .portal-art::after {
@@ -94,7 +98,7 @@
   .commerce-portals.portal-live .portal-art { opacity:0; }
   .portal-label {
     position:relative;
-    z-index:2;
+    z-index:3;
     display:grid;
     place-items:center;
     text-shadow:0 2px 16px #03050a;
@@ -124,7 +128,7 @@
     top:calc(50% + clamp(29px,min(4.7vw,6.1svh),78px));
     left:50%;
     translate:-50% 0;
-    z-index:2;
+    z-index:3;
     display:grid;
     place-items:center;
     width:clamp(27px,2.4vw,44px);
@@ -149,12 +153,39 @@
     outline-offset:5px;
   }
 }
-@media (min-width:701px) and (max-width:1690px) {
-  body:has(#commerce-nav[aria-current]):has(.commerce-portals:not([hidden])) .music-wizard:not([data-placed]) {
-    top:21%;
-  }
-}
 @media (min-width:701px) and (prefers-reduced-motion:no-preference) {
+  .portal-art {
+    transition:filter .2s ease-out;
+  }
+  .commerce-portal.portal-opening::after {
+    content:"";
+    position:absolute;
+    pointer-events:none;
+    z-index:2;
+    left:50%;
+    top:50%;
+    translate:-50% -50%;
+    width:var(--gate-size);
+    aspect-ratio:1;
+    border-radius:50%;
+    mix-blend-mode:screen;
+    background:radial-gradient(closest-side,
+      transparent 81%,
+      color-mix(in srgb,var(--gate-secondary) 18%,transparent) 87%,
+      color-mix(in srgb,var(--gate-current) 72%,transparent) 91%,
+      var(--gate-ink) 92%,
+      color-mix(in srgb,var(--gate-current) 66%,transparent) 92.7%,
+      transparent 95%,
+      color-mix(in srgb,var(--gate-accent) 36%,transparent) 96%,
+      transparent 99%);
+    animation:portal-entry-wave 320ms cubic-bezier(.17,.65,.3,1) both;
+  }
+  @keyframes portal-entry-wave {
+    0% { transform:scale(.84); opacity:0; }
+    15% { opacity:.96; }
+    55% { opacity:.76; }
+    100% { transform:scale(1.26); opacity:0; }
+  }
   .portal-awake:not(.portal-live) .portal-art::before {
     animation:portal-shell-flare var(--ring-period) ease-in-out infinite;
   }

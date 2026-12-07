@@ -5,7 +5,8 @@
 
   const gates = links.map(link => ({
     link, art: link.querySelector('.portal-art'), emphasis: 0, selected: false,
-    cool: link.dataset.market === 'crossborder', image: null, texture: null, viewport: null
+    cool: link.dataset.market === 'crossborder', image: null, texture: null, viewport: null,
+    pointer: null, lightX: 0, lightY: -1, targetX: 0, targetY: -1
   }));
   if (gates.some(gate => !gate.art)) return;
   const motion = matchMedia('(min-width:701px) and (prefers-reduced-motion:no-preference)');
@@ -16,8 +17,21 @@
   let frame = 0, previous = 0, time = 0;
   let renderQuality = 1, sampleTime = 0, sampleFrames = 0;
   for (const gate of gates) {
-    const select = () => { gate.selected = gate.link.matches(':hover,:focus-visible'); };
-    for (const event of ['pointerenter','pointerleave','focus','blur']) gate.link.addEventListener(event,select);
+    function follow(event) {
+      if (event.pointerType === 'touch') return;
+      gate.selected = true;
+      gate.pointer = event;
+    }
+    function resetLight() {
+      gate.selected = gate.link.matches(':focus-visible');
+      gate.pointer = null;
+      gate.targetX = 0; gate.targetY = -1;
+    }
+    gate.link.addEventListener('pointerenter',follow);
+    gate.link.addEventListener('pointermove',follow,{passive:true});
+    gate.link.addEventListener('pointerleave',resetLight);
+    gate.link.addEventListener('focus',() => { gate.selected = true; });
+    gate.link.addEventListener('blur',() => { gate.selected = gate.link.matches(':hover'); });
   }
 
   const vertex = `
@@ -36,6 +50,7 @@
     varying vec2 uv;
     uniform sampler2D plate, currents;
     uniform float phase, cool, emphasis;
+    uniform vec2 lightDirection;
     const float tau = 6.2831853;
     vec3 plasma(float heat) {
       vec3 low = mix(vec3(.86,.065,.012),vec3(.26,.055,.87),cool);
@@ -48,6 +63,8 @@
       if (radius > 1.13) discard;
       vec2 radial = p/max(radius,.001);
       vec2 tangent = vec2(-radial.y,radial.x);
+      float facing = max(dot(radial,lightDirection),0.);
+      float focus = emphasis*facing*facing*facing*facing;
       float turn = phase/tau;
       float z = sqrt(max(0.,1.-dot(p,p)));
       // Opposite hemispheres project different currents into the same aperture.
@@ -57,7 +74,7 @@
       vec2 front = texture2D(currents,surface+wake*.23+vec2(cool*.31,4.*turn)).rg;
       vec2 back = texture2D(currents,p*vec2(.22,.30)-vec2(.26*z,.11*z)+vec2(-turn,-2.*turn)+wake*.12).gb;
       float bend = (.042+.016*emphasis)*(front.x-.5)+.012*(back.x-.5);
-      vec2 q = uv + radial*bend + tangent*(front.y-.5)*.032;
+      vec2 q = uv + radial*(bend-.012*focus) + tangent*(front.y-.5)*(.032+.025*focus);
       // Advect the material in overlapping passes. The invisible pass resets on every fold.
       float travel = fract(8.*turn);
       float blend = .5-.5*cos(tau*travel);
@@ -83,6 +100,12 @@
       vec3 colour = material*(.81+.47*front.y+.46*glint+.19*emphasis)
         + plasma(back.x)*(.095*rear+.19*corona)
         + plasma(front.y)*flame*(.46+.23*emphasis);
+      // Grazing light rides over the moving shell on the side closest to the pointer.
+      float lip = radius-1.024-.018*(front.y-.5);
+      float outerGlow = exp(-lip*lip*340.)*(.61+.55*glint);
+      vec3 highlight = mix(vec3(1.,.59,.15),vec3(.48,.69,1.),cool);
+      colour *= 1.-.11*emphasis+.55*focus;
+      colour += highlight*focus*(outerGlow+.55*flame+.18*peak);
       float alpha = clamp(max(colour.r,max(colour.g,colour.b)),0.,1.);
       gl_FragColor = vec4(colour,alpha);
     }`;
@@ -163,13 +186,27 @@
     for (const gate of gates) {
       if (!gate.viewport) continue;
       const cool = gate.cool;
-      gate.emphasis += (Number(gate.selected)-gate.emphasis)*(1-Math.exp(-delta*6));
+      if (gate.pointer) {
+        const rect = gate.art.getBoundingClientRect();
+        const x = gate.pointer.clientX-(rect.left+rect.width/2);
+        const y = gate.pointer.clientY-(rect.top+rect.height/2);
+        const distance = Math.hypot(x,y);
+        if (distance > rect.width*.045) {
+          gate.targetX = x/distance; gate.targetY = y/distance;
+        }
+        gate.pointer = null;
+      }
+      const follow = 1-Math.exp(-delta*13);
+      gate.lightX += (gate.targetX-gate.lightX)*follow;
+      gate.lightY += (gate.targetY-gate.lightY)*follow;
+      gate.emphasis += (Number(gate.selected)-gate.emphasis)*(1-Math.exp(-delta*8));
       const duration = cool ? 18 : 21;
       gl.viewport(...gate.viewport);
       gl.bindTexture(gl.TEXTURE_2D,gate.texture);
       gl.uniform1f(uniforms.phase,((time/duration+(cool ? .28 : 0))%1)*Math.PI*2);
       gl.uniform1f(uniforms.cool,cool ? 1 : 0);
       gl.uniform1f(uniforms.emphasis,gate.emphasis);
+      gl.uniform2f(uniforms.lightDirection,gate.lightX,gate.lightY);
       gl.drawArrays(gl.TRIANGLES,0,3);
     }
     if (!stage.classList.contains('portal-live')) stage.classList.add('portal-live');
@@ -187,7 +224,7 @@
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
     const position = gl.getAttribLocation(program,'point');
     gl.enableVertexAttribArray(position); gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
-    uniforms = Object.fromEntries(['phase','cool','emphasis'].map(name => [name,gl.getUniformLocation(program,name)]));
+    uniforms = Object.fromEntries(['phase','cool','emphasis','lightDirection'].map(name => [name,gl.getUniformLocation(program,name)]));
     gl.uniform1i(gl.getUniformLocation(program,'plate'),0);
     gl.uniform1i(gl.getUniformLocation(program,'currents'),1);
     gl.activeTexture(gl.TEXTURE1);

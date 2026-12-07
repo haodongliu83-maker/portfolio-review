@@ -7,17 +7,12 @@
   }
   .music-wizard {
     --doll-atlas: url("assets/music-wizard-doll.webp");
+    --wizard-size:clamp(48px,calc(5.3svh + 28px),76px);
     position: fixed;
     z-index: 10;
-    left: var(--wizard-left);
-    top: 51%;
-    translate: 0 -50%;
+    left:var(--wizard-x,calc(100% - var(--wizard-size) - 8px));
+    top:var(--wizard-y,8px);
     display: block;
-  }
-  .music-wizard[data-placed] {
-    left:var(--wizard-x);
-    top:var(--wizard-y);
-    translate:none;
   }
   #work .chapter-copy {
     padding-inline-start: max(var(--edge), calc(var(--wizard-left) + var(--wizard-size) + 12px));
@@ -28,7 +23,7 @@
     flex-direction: column;
     align-items: center;
     width: var(--wizard-size);
-    gap: 5px;
+    height:var(--wizard-size);
     border-radius: 42% 42% 20px 20px;
     isolation: isolate;
     touch-action: none;
@@ -36,9 +31,10 @@
   }
   .music-wizard[data-dragging] #header-sound { cursor:grabbing; }
   .wizard-portrait {
-    position: relative;
+    position:absolute;
+    top:-4%;
     display: block;
-    width: 100%;
+    width:92%;
     aspect-ratio: 1;
     animation: wizard-float 4s ease-in-out infinite;
     pointer-events: none;
@@ -113,17 +109,19 @@
     filter: blur(3px);
   }
   .wizard-label {
+    position:absolute;
+    bottom:0;
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    min-height: 21px;
-    padding: 2px 9px;
+    min-height: 15px;
+    padding: 1px 6px;
     border: 1px solid #e5caff6b;
     border-radius: 99px;
     background: linear-gradient(120deg, #302341f0, #191424e8);
     color: #fcf2ff;
     box-shadow: 0 2px 6px #1207206b;
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 600;
     line-height: 1.2;
     letter-spacing: .08em;
@@ -169,22 +167,20 @@
 
   .wizard-invitation, .wizard-dock {
     position: absolute;
-    left: calc(100% + 12px);
+    left:var(--wizard-popup-x,calc(100% + 10px));
+    top:var(--wizard-popup-y,0);
     z-index: 1;
     transform-origin: left center;
   }
-  .music-wizard[data-pop-left] :is(.wizard-invitation,.wizard-dock) {
-    left:auto;
-    right:calc(100% + 12px);
+  .music-wizard[data-pop-side="left"] :is(.wizard-invitation,.wizard-dock) {
     transform-origin:right center;
   }
   .wizard-invitation[hidden], .wizard-dock[hidden] { display: none; }
   .wizard-invitation {
-    bottom: var(--wizard-invite-bottom,56%);
     display: inline-flex;
     align-items: center;
     width: max-content;
-    max-width: var(--wizard-popup-space,calc(100vw - var(--wizard-size) - 32px));
+    max-width: min(42ch,calc(100vw - 16px));
     border: 1px solid transparent;
     border-radius: 15px 15px 15px 4px;
     background: linear-gradient(120deg,#30283ef5,#242640f0) padding-box,
@@ -197,7 +193,7 @@
     content: "";
     position: absolute;
     left: -5px;
-    bottom: 7px;
+    top:calc(var(--wizard-tail-y,50%) - 4px);
     width: 8px;
     height: 8px;
     background: #31293f;
@@ -206,13 +202,26 @@
     transform: rotate(45deg);
     pointer-events: none;
   }
-  .music-wizard[data-pop-left] .wizard-invitation {
+  .music-wizard[data-pop-side="left"] .wizard-invitation {
     border-radius:15px 15px 4px 15px;
   }
-  .music-wizard[data-pop-left] .wizard-invitation::before {
+  .music-wizard[data-pop-side="left"] .wizard-invitation::before {
     left:auto;
     right:-5px;
     transform:rotate(225deg);
+  }
+  .music-wizard:is([data-pop-side="below"],[data-pop-side="above"]) .wizard-invitation {
+    border-radius:15px;
+  }
+  .music-wizard:is([data-pop-side="below"],[data-pop-side="above"]) .wizard-invitation::before {
+    left:calc(var(--wizard-tail-x,50%) - 4px);
+    top:-5px;
+    transform:rotate(135deg);
+  }
+  .music-wizard[data-pop-side="above"] .wizard-invitation::before {
+    top:auto;
+    bottom:-5px;
+    transform:rotate(-45deg);
   }
   .music-wizard[data-placed] #header-sound-tip:not([hidden]) { display:inline-flex; }
   .music-wizard #header-sound-tip:not([hidden]):has(#wizard-portal-hint:not([hidden])) {
@@ -250,10 +259,9 @@
     font: 17px/1 Arial,sans-serif;
   }
   #header-sound-dismiss:hover { color: white; }
-  .wizard-dock { top:var(--wizard-dock-y,42%); translate:0 -50%; }
   .wizard-card {
     position: relative;
-    width:min(205px,var(--wizard-popup-space,205px));
+    width:min(205px,calc(100vw - 16px));
     max-height:calc(100dvh - 16px);
     overflow:auto;
     padding: 15px;

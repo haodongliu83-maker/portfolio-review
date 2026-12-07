@@ -32,6 +32,7 @@
   let previousHash = null;
   let destination = null;
   let scrollTimer;
+  let portalEntry = null;
 
   // The first image, name and category come from the same chapter seen in the index.
   const cases = {
@@ -209,6 +210,7 @@
   }
 
   function syncProjectRoute() {
+    cancelPortalEntry();
     const hash = location.hash || '#home';
     const chapter = chapters.find(item => item.querySelector('a').hash === hash);
     const galleryLink = desktop.matches && galleryLinks.find(link => link.hash === hash);
@@ -295,6 +297,35 @@
     status.textContent = '当前显示 ' + count + ' 个项目';
     empty.hidden = count !== 0;
   }
+
+  function cancelPortalEntry() {
+    if (!portalEntry) return;
+    clearTimeout(portalEntry.timer);
+    portalEntry.link.classList.remove('portal-opening');
+    portalEntry = null;
+  }
+
+  function finishPortalEntry() {
+    if (!portalEntry) return;
+    const { link, origin } = portalEntry;
+    cancelPortalEntry();
+    if (desktop.matches && !portals.hidden && location.href === origin) location.assign(link.href);
+  }
+
+  portals.addEventListener('click', event => {
+    const link = event.target.closest('a.commerce-portal');
+    if (!link || event.defaultPrevented || event.button !== 0 ||
+        event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
+        link.hasAttribute('download') || (link.target && link.target !== '_self') ||
+        !desktop.matches || reducedMotion.matches || document.hidden || portals.hidden) return;
+    event.preventDefault();
+    if (portalEntry) return;
+    link.classList.add('portal-opening');
+    portalEntry = { link, origin: location.href, timer: setTimeout(finishPortalEntry, 320) };
+  });
+  window.addEventListener('pagehide', cancelPortalEntry);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) finishPortalEntry(); });
+  reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) finishPortalEntry(); });
 
   for (const collection of collections) {
     collection.addEventListener('click', event => {

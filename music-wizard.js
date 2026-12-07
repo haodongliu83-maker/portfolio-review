@@ -1,5 +1,6 @@
 (() => {
   const wizard = document.querySelector('.music-wizard');
+  const navigation = document.querySelector('.portfolio-nav');
   const figureButton = document.querySelector('#header-sound');
   const playButton = document.querySelector('#header-sound-play');
   const stopButton = document.querySelector('#header-sound-stop');
@@ -7,7 +8,7 @@
   const character = wizard?.querySelector('.wizard-character');
   const desktop = matchMedia('(min-width: 701px)');
   const motion = matchMedia('(min-width: 701px) and (prefers-reduced-motion: no-preference)');
-  if (!character || !figureButton || !playButton || !stopButton || !audio) return;
+  if (!character || !navigation || !figureButton || !playButton || !stopButton || !audio) return;
 
   const trackingRadius = 190;
   let center;
@@ -152,20 +153,31 @@
   const bounded = (n, min, max) => Math.max(min, Math.min(max, n));
   function placePopups(left, top, box) {
     const {width, height, handleWidth, handleHeight} = box;
-    const leftSide = left + handleWidth / 2 > width / 2;
-    wizard.toggleAttribute('data-pop-left', leftSide);
-    const room = leftSide ? left : width - left - handleWidth;
-    wizard.style.setProperty('--wizard-popup-space', Math.max(1, room - 12 - margin) + 'px');
-    // Keep the anchor on the doll while the popup itself clears the viewport.
-    for (const [popup, property, anchor, align] of [
-      [dock, '--wizard-dock-y', .42, .5], [invitation, '--wizard-invite-bottom', .44, 1]
-    ]) {
-      if (!popup.offsetHeight) continue;
-      const desired = top + handleHeight * anchor - popup.offsetHeight * align;
-      const y = bounded(desired, margin, height - margin - popup.offsetHeight);
-      const offset = popup === dock ? y - top + popup.offsetHeight / 2 : top + handleHeight - y - popup.offsetHeight;
-      wizard.style.setProperty(property, offset + 'px');
+    const popup = dock.hidden ? invitation : dock;
+    const popupWidth = popup.offsetWidth, popupHeight = popup.offsetHeight;
+    if (!popupWidth || !popupHeight) return;
+    const gap = 10;
+    let side = 'right';
+    let x = left + handleWidth + gap;
+    let y = top + (handleHeight - popupHeight) / 2;
+    if (x + popupWidth > width - margin) {
+      if (position && left - gap - popupWidth >= margin) {
+        side = 'left';
+        x = left - gap - popupWidth;
+      } else {
+        // Leave the navigation accessible when the default dock is near the edge.
+        side = top + handleHeight + gap + popupHeight <= height - margin ? 'below' : 'above';
+        x = left + handleWidth - popupWidth;
+        y = side === 'below' ? top + handleHeight + gap : top - gap - popupHeight;
+      }
     }
+    x = bounded(x, margin, width - popupWidth - margin);
+    y = bounded(y, margin, height - popupHeight - margin);
+    wizard.dataset.popSide = side;
+    wizard.style.setProperty('--wizard-popup-x', (x - left) + 'px');
+    wizard.style.setProperty('--wizard-popup-y', (y - top) + 'px');
+    wizard.style.setProperty('--wizard-tail-x', bounded(left + handleWidth / 2 - x, 12, popupWidth - 12) + 'px');
+    wizard.style.setProperty('--wizard-tail-y', bounded(top + handleHeight / 2 - y, 10, popupHeight - 10) + 'px');
   }
   function renderPosition(box = dimensions()) {
     if (!desktop.matches) return;
@@ -174,13 +186,17 @@
     if (position) {
       left = margin + position[0] * Math.max(0, box.width - box.handleWidth - 2 * margin);
       top = margin + position[1] * Math.max(0, box.height - box.handleHeight - 2 * margin);
-      wizard.style.setProperty('--wizard-x', left + 'px');
-      wizard.style.setProperty('--wizard-y', top + 'px');
     } else {
-      const rect = figureButton.getBoundingClientRect();
-      left = rect.left;
-      top = rect.top;
+      const nav = navigation.getBoundingClientRect();
+      const gap = bounded(box.width * .012, 10, 24);
+      const beside = nav.right + gap;
+      const fits = beside + box.handleWidth <= box.width - margin;
+      left = fits ? beside : bounded(nav.right - box.handleWidth, margin, box.width - box.handleWidth - margin);
+      top = fits ? nav.top + (nav.height - box.handleHeight) / 2 : nav.bottom + margin;
+      top = bounded(top, margin, box.height - box.handleHeight - margin);
     }
+    wizard.style.setProperty('--wizard-x', left + 'px');
+    wizard.style.setProperty('--wizard-y', top + 'px');
     center = undefined;
     placePopups(left, top, box);
   }
@@ -247,7 +263,7 @@
   desktop.addEventListener('change', () => { endDrag(false); renderPosition(); });
   if (window.ResizeObserver) {
     const observer = new ResizeObserver(() => renderPosition());
-    for (const element of [figureButton, invitation, dock]) observer.observe(element);
+    for (const element of [navigation, figureButton, invitation, dock]) observer.observe(element);
   }
   renderPosition();
 
