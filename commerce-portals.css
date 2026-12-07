@@ -25,8 +25,8 @@
     padding:var(--portfolio-nav-clearance) clamp(12px,2.8vw,72px) clamp(12px,3svh,38px);
     overflow:hidden;
     background:
-      radial-gradient(ellipse 20% 4% at 28% 91%,#fc8d471a,transparent 90%),
-      radial-gradient(ellipse 20% 4% at 72% 91%,#a38afa1a,transparent 90%),
+      radial-gradient(ellipse 20% 4% at 28% 91%,#967bd81a,transparent 90%),
+      radial-gradient(ellipse 20% 4% at 72% 91%,#c69c761a,transparent 90%),
       linear-gradient(to bottom,transparent,#09091428 8%,#090914d4 24%,#080a14e0 68%,#070b14a6 93%,#090c1599);
   }
   /* The smoke crosses the section boundary; the links and snap area keep their positions. */
@@ -36,11 +36,16 @@
     clip-path:inset(calc(-1 * var(--portal-overlap)) 0 0);
   }
   .commerce-portal {
-    --gate-accent:#ffd49b;
-    --gate-ink:#fff3dc;
+    --gate-accent:#dcd9f2;
+    --gate-ink:#f7f5fc;
     --gate-art:url("assets/2d/portal-ring-domestic.webp");
-    --gate-current:#ffd269;
-    --gate-secondary:#ee4a36;
+    --gate-current:#a5d7ec;
+    --gate-secondary:#ac8cde;
+    --facet-shadow:#39365b;
+    --facet-left:#64b5d8;
+    --facet-lower:#6956b9;
+    --facet-right:#b9689d;
+    --facet-glint:#eec18c;
     --gate-size:min(100%,calc(100svh - var(--portfolio-nav-clearance) - clamp(12px,3svh,38px)),64rem);
     --ring-period:7.4s;
     --current-period:9s;
@@ -52,11 +57,16 @@
     color:var(--gate-ink);
   }
   .commerce-portal[data-market="crossborder"] {
-    --gate-accent:#b9c6ff;
-    --gate-ink:#eff3ff;
+    --gate-accent:#ede0d1;
+    --gate-ink:#f9f7f3;
     --gate-art:url("assets/2d/portal-ring-crossborder.webp");
-    --gate-current:#85caff;
-    --gate-secondary:#b28bff;
+    --gate-current:#eac5a6;
+    --gate-secondary:#82bdb8;
+    --facet-shadow:#2e3a45;
+    --facet-left:#dd997b;
+    --facet-lower:#c39d6a;
+    --facet-right:#51ac9e;
+    --facet-glint:#74a7dc;
     --ring-period:8.8s;
     --current-period:10.6s;
   }
@@ -87,7 +97,15 @@
     inset:0;
   }
   .portal-art::before {
-    background:var(--gate-art) center / contain no-repeat;
+    /* The texture supplies the relief, while the same facets carry paired hues in each gate. */
+    background-image:var(--gate-art),
+      conic-gradient(var(--facet-shadow),color-mix(in srgb,var(--facet-shadow),var(--facet-glint) 25%) 8%,
+        var(--facet-glint) 16%,color-mix(in srgb,var(--facet-glint),var(--facet-right) 70%) 22%,var(--facet-right) 32%,
+        var(--facet-lower) 50% 60%,var(--facet-left) 82%,var(--facet-shadow));
+    background-size:contain;
+    background-position:center;
+    background-repeat:no-repeat;
+    background-blend-mode:luminosity;
     mask:var(--gate-art) center / contain no-repeat;
     mask-mode:luminance;
   }
