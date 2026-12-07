@@ -51,6 +51,8 @@
     width:min(102%,66svh,60rem);
     aspect-ratio:3 / 4;
     background:var(--gate-art) center / 94% 94% no-repeat;
+    mask:var(--gate-art) center / 94% 94% no-repeat;
+    mask-mode:luminance;
     pointer-events:none;
     mix-blend-mode:screen;
   }

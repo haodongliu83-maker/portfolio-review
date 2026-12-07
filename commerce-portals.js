@@ -59,7 +59,9 @@
       float sheen = .5+.5*sin(phase*2.-angle*5.+3.*uv.y);
       vec3 colour = mix(moving,detail,.25)*(.85+.28*sheen+.25*crest+.18*emphasis);
       colour += moving*detail*crest*(.42+.25*emphasis);
-      gl_FragColor = vec4(colour,1.);
+      // Premultiplied light leaves the portfolio background visible in the hollow and at the texture edges.
+      float alpha = clamp(max(colour.r,max(colour.g,colour.b)),0.,1.);
+      gl_FragColor = vec4(colour,alpha);
     }`;
 
   function compile(type, source) {
