@@ -272,9 +272,8 @@
     if (viewer.open) viewer.close();
     document.title = scene.title.textContent + ' · ' + initialTitle;
     if (hash === portraitRoute && firstPortrait) {
-      // Keep the caption visible, including when the portrait is taller than the viewport.
-      firstPortrait.scrollIntoView({block:'end', behavior:'instant'});
-      firstPortrait.querySelector('.domestic-caption').focus({preventScroll:true});
+      firstPortrait.scrollIntoView({block:'start', behavior:'instant'});
+      firstPortrait.focus({preventScroll:true});
     } else {
       window.scrollTo({top:0, behavior:'instant'});
       scene.title.focus({preventScroll:true});
