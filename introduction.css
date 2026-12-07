@@ -70,7 +70,7 @@
   .overview-copy {
     --mineral-size:min(clamp(88vw,calc(66vw + 240px),96vw),163svh,138rem);
     --mineral-inset:0;
-    --crystal-image:url("assets/overview-cleft.webp");
+    --crystal-image:url("assets/overview-cleft-prism.webp");
     --crystal-transmission:linear-gradient(145deg,#000 16%,#000e 30%,#000a 47%,#000a 57%,#000e 74%,#000 87%);
     position:relative;
     isolation:isolate;

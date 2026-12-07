@@ -89,6 +89,13 @@
       // The faint interior return is restricted to the crystal shoulders.
       colour+=vec3(.62,.77,1.)*facets*band(inset-.26,.028)*
         (.1+.53*ridge)*facetLamp*broad*.85;
+      // The broad return travels through coloured glass. Only the sharp
+      // specular crest reflects the softbox directly.
+      float peak=max(cut.r,max(cut.g,cut.b));
+      float chroma=peak-min(cut.r,min(cut.g,cut.b));
+      float glint=smoothstep(.47,.92,hot*max(rim,ridge*ridge));
+      float throughGlass=.68*inside*smoothstep(.055,.38,chroma)*(1.-glint);
+      colour*=mix(vec3(1.),cut.rgb/max(.12,peak),throughGlass);
       colour=(1.-exp(-colour*1.5))*lock;
       float alpha=max(colour.r,max(colour.g,colour.b));
       gl_FragColor=vec4(colour/max(.0001,alpha),alpha);
@@ -243,10 +250,10 @@
       const lights=[[key,.91],[2.18+t*.198,.82*smooth(.40,.76,p)],
         ...contacts.map(c=>[c.angle,c.strength]),[Math.atan2(ly,lx),strength*1.4]];
       paint.save();paint.translate(width/2,height/2);paint.lineCap='round';
-      for(const [a,level] of lights) {
-        if(level<.015) continue;
-        for(const [dy,line,col,opacity] of [[.008,.024,'255,218,165',.28],[.003,.0048,'255,249,234',1],[.040,.007,'213,221,255',.52]]) {
-          paint.lineWidth=half*line;
+      function stroke(dy,line,col,opacity) {
+        paint.lineWidth=half*line;
+        for(const [a,level] of lights) {
+          if(level<.015) continue;
           for(let i=-12;i<12;i++) {
             const theta=a+i*.032, to=theta+.032;
             const dist=(contour.distance(theta-rotation)-dy)*half;
@@ -257,6 +264,17 @@
           }
         }
       }
+      stroke(.008,.024,'255,218,165',.28);
+      stroke(.040,.007,'213,221,255',.52);
+      if(contour.image) {
+        paint.save();
+        paint.globalCompositeOperation='source-atop';
+        paint.globalAlpha=.42;
+        paint.rotate(rotation);
+        paint.drawImage(contour.image,-width/2.08,-half,width/1.04,half*2);
+        paint.restore();
+      }
+      stroke(.003,.0048,'255,249,234',1);
       paint.restore();
     }
     function draw(t,p,angle=0,contacts=[]) {
