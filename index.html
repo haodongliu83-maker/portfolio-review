@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="style.css?v=31">
   <link rel="stylesheet" href="music-wizard.css?v=42">
   <link rel="stylesheet" href="projects.css?v=13">
-  <link rel="stylesheet" href="commerce-gallery.css?v=34">
+  <link rel="stylesheet" href="commerce-gallery.css?v=47">
   <link rel="stylesheet" href="greeting.css?v=4">
   <link rel="stylesheet" href="hero-shards.css?v=23">
   <link rel="stylesheet" href="magic-cursor.css?v=21">
@@ -19,9 +19,11 @@
   <link rel="stylesheet" href="overview-motion.css?v=46">
   <link rel="stylesheet" href="overview-atmosphere.css?v=44" media="(min-width:701px)">
   <link rel="stylesheet" href="section-scroll.css?v=26">
+  <link rel="stylesheet" href="commerce-portals.css?v=47">
   <script defer src="soundtrack.js?v=33"></script>
   <script defer src="music-wizard.js?v=42"></script>
-  <script defer src="app.js?v=34"></script>
+  <script defer src="app.js?v=47"></script>
+  <script defer src="commerce-portals.js?v=47"></script>
   <script defer src="refraction.js?v=22"></script>
   <script defer src="overview-inflow.js?v=40"></script>
   <script defer src="overview-radiance.js?v=41"></script>
@@ -184,6 +186,87 @@
     </section>
     <section id="work" aria-labelledby="work-title">
       <div class="work-projection" aria-hidden="true"><canvas id="work-refraction"></canvas></div>
+      <nav class="commerce-portals" aria-label="选择平面作品方向" hidden>
+        <a class="commerce-portal" data-market="domestic" href="#/work/2d/domestic" aria-label="进入国内电商作品">
+          <span class="portal-art" aria-hidden="true"></span>
+          <span class="portal-label"><span class="portal-en" lang="en">Domestic</span><strong class="portal-title">国内电商</strong></span>
+          <span class="portal-arrow" aria-hidden="true">↖</span>
+        </a>
+        <a class="commerce-portal" data-market="crossborder" href="#/work/2d/crossborder" aria-label="进入跨境电商作品">
+          <span class="portal-art" aria-hidden="true"></span>
+          <span class="portal-label"><span class="portal-en" lang="en">Cross-border</span><strong class="portal-title">跨境电商</strong></span>
+          <span class="portal-arrow" aria-hidden="true">↗</span>
+        </a>
+      </nav>
+      <div class="commerce-gallery" hidden>
+        <header class="gallery-header">
+          <a class="gallery-back" href="#/work/2d"><span aria-hidden="true">←</span> 选择方向</a>
+          <h2 tabindex="-1" id="gallery-title">2D 平面</h2>
+          <span id="gallery-count" role="status"></span>
+        </header>
+        <div class="gallery-grid">
+          <article class="gallery-card" data-market="crossborder">
+            <a class="gallery-link" href="#/2d/ep1221" data-images="5" aria-label="飞利浦 EP1221 咖啡机，Ozon，查看套图">
+              <div class="gallery-frame"><img class="gallery-art" src="assets/2d/ep1221-cover.webp" alt="" loading="lazy"><span class="gallery-plus" aria-hidden="true">+</span><img class="gallery-flag" src="assets/2d/flag-ozon.webp" alt="Ozon" width="200" height="58" loading="lazy"></div>
+              <div class="gallery-caption"><h3>飞利浦 EP1221 咖啡机</h3><p>俄语主图与卖点套图</p></div>
+            </a>
+          </article>
+          <article class="gallery-card" data-market="domestic">
+            <a class="gallery-link" href="#/2d/diamond9" data-images="4" aria-label="飞利浦 Sonicare 钻9，京东，查看套图">
+              <div class="gallery-frame"><img class="gallery-art" src="assets/2d/diamond9-cover.webp" alt="" loading="lazy"><span class="gallery-plus" aria-hidden="true">+</span><img class="gallery-flag" src="assets/2d/flag-jd.webp" alt="京东" width="200" height="58" loading="lazy"></div>
+              <div class="gallery-caption"><h3>飞利浦 Sonicare 钻9</h3><p>商品主图与卖点编排</p></div>
+            </a>
+          </article>
+          <article class="gallery-card" data-market="crossborder">
+            <a class="gallery-link" href="#/2d/na555" data-images="5" aria-label="飞利浦 NA555 双仓空气炸锅，Ozon，查看套图">
+              <div class="gallery-frame"><img class="gallery-art" src="assets/2d/na555-cover.webp" alt="" loading="lazy"><span class="gallery-plus" aria-hidden="true">+</span><img class="gallery-flag" src="assets/2d/flag-ozon.webp" alt="Ozon" width="200" height="58" loading="lazy"></div>
+              <div class="gallery-caption"><h3>飞利浦 NA555 双仓空气炸锅</h3><p>俄语商品套图</p></div>
+            </a>
+          </article>
+          <article class="gallery-card" data-market="domestic">
+            <a class="gallery-link" href="#/2d/usmile-white" data-images="5" aria-label="usmile 光感酵素白，淘宝，查看套图">
+              <div class="gallery-frame"><img class="gallery-art" src="assets/2d/usmile-white-cover.webp" alt="" loading="lazy"><span class="gallery-plus" aria-hidden="true">+</span><img class="gallery-flag" src="assets/2d/flag-taobao.webp" alt="淘宝" width="200" height="58" loading="lazy"></div>
+              <div class="gallery-caption"><h3>usmile 光感酵素白</h3><p>主图与多规格 SKU</p></div>
+            </a>
+          </article>
+          <article class="gallery-card" data-market="domestic">
+            <a class="gallery-link" href="#/2d/s5277" data-images="4" aria-label="飞利浦 S5277 剃须刀，拼多多，查看套图">
+              <div class="gallery-frame"><img class="gallery-art" src="assets/2d/s5277-cover.webp" alt="" loading="lazy"><span class="gallery-plus" aria-hidden="true">+</span><img class="gallery-flag" src="assets/2d/flag-pdd.webp" alt="拼多多" width="200" height="58" loading="lazy"></div>
+              <div class="gallery-caption"><h3>飞利浦 S5277 剃须刀</h3><p>规格与礼赠组合</p></div>
+            </a>
+          </article>
+          <article class="gallery-card" data-market="domestic">
+            <a class="gallery-link" href="#/2d/x5001" data-images="6" aria-label="飞利浦 X5001 剃须刀，拼多多，查看套图">
+              <div class="gallery-frame"><img class="gallery-art" src="assets/2d/x5001-cover.webp" alt="" loading="lazy"><span class="gallery-plus" aria-hidden="true">+</span><img class="gallery-flag" src="assets/2d/flag-pdd.webp" alt="拼多多" width="200" height="58" loading="lazy"></div>
+              <div class="gallery-caption"><h3>飞利浦 X5001 剃须刀</h3><p>礼盒与配件 SKU</p></div>
+            </a>
+          </article>
+          <article class="gallery-card" data-market="domestic">
+            <a class="gallery-link" href="#/2d/bhd321" data-images="1" aria-label="飞利浦 BHD321 吹风机，京东，放大作品">
+              <div class="gallery-frame"><img class="gallery-art" src="assets/2d/bhd321-cover.webp" alt="" loading="lazy"><img class="gallery-flag" src="assets/2d/flag-jd.webp" alt="京东" width="200" height="58" loading="lazy"></div>
+              <div class="gallery-caption"><h3>飞利浦 BHD321 吹风机</h3><p>单张主图</p></div>
+            </a>
+          </article>
+          <article class="gallery-card" data-market="domestic">
+            <a class="gallery-link" href="#/2d/usmile-floss" data-images="1" aria-label="usmile 薄荷与防蛀牙线，淘宝，放大作品">
+              <div class="gallery-frame"><img class="gallery-art" src="assets/2d/usmile-floss-cover.webp" alt="" loading="lazy"><img class="gallery-flag" src="assets/2d/flag-taobao.webp" alt="淘宝" width="200" height="58" loading="lazy"></div>
+              <div class="gallery-caption"><h3>usmile 薄荷与防蛀牙线</h3><p>组合 SKU</p></div>
+            </a>
+          </article>
+          <article class="gallery-card" data-market="crossborder">
+            <a class="gallery-link" href="#/2d/bt529" data-images="5" aria-label="BT529 汽车电池检测仪，Ozon，查看套图">
+              <div class="gallery-frame"><img class="gallery-art" src="assets/2d/bt529-cover.webp" alt="" loading="lazy"><span class="gallery-plus" aria-hidden="true">+</span><img class="gallery-flag" src="assets/2d/flag-ozon.webp" alt="Ozon" width="200" height="58" loading="lazy"></div>
+              <div class="gallery-caption"><h3>BT529 汽车电池检测仪</h3><p>俄语商品套图</p></div>
+            </a>
+          </article>
+          <article class="gallery-card" data-market="crossborder">
+            <a class="gallery-link" href="#/2d/clutch" data-images="4" aria-label="摩托车离合器，Ozon，查看套图">
+              <div class="gallery-frame"><img class="gallery-art" src="assets/2d/clutch-cover.webp" alt="" loading="lazy"><span class="gallery-plus" aria-hidden="true">+</span><img class="gallery-flag" src="assets/2d/flag-ozon.webp" alt="Ozon" width="200" height="58" loading="lazy"></div>
+              <div class="gallery-caption"><h3>摩托车离合器</h3><p>俄语结构卖点</p></div>
+            </a>
+          </article>
+        </div>
+      </div>
       <div class="work-toolbar">
         <h2 id="work-title" tabindex="-1">精选作品</h2>
         <div class="work-filters" role="group" aria-label="按设计类别筛选作品">

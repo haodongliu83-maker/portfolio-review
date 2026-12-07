@@ -1,0 +1,155 @@
+.commerce-portals,
+.commerce-portals[hidden] {
+  display:none;
+}
+
+@media (min-width:701px) {
+  #work[data-collection="commerce"]:has(.commerce-portals:not([hidden])) {
+    padding:0;
+  }
+  .commerce-portals:not([hidden]) {
+    position:relative;
+    isolation:isolate;
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    min-height:100svh;
+    padding:var(--portfolio-nav-clearance) clamp(14px,5.2vw,112px) clamp(12px,3svh,38px);
+    overflow:hidden;
+    background:
+      radial-gradient(ellipse 20% 4% at 28% 91%,#efb29a16,transparent 90%),
+      radial-gradient(ellipse 20% 4% at 72% 91%,#a38afa1a,transparent 90%),
+      linear-gradient(to bottom,#06091230,#090914d4 18%,#080a14e0 68%,#070b14a6 93%,#090c1599);
+  }
+  .commerce-portal {
+    --gate-accent:#f2cdb7;
+    --gate-ink:#fff2e8;
+    --gate-art:url("assets/2d/portal-domestic.webp");
+    position:relative;
+    display:grid;
+    place-items:center;
+    min-width:0;
+    min-height:0;
+    color:var(--gate-ink);
+  }
+  .commerce-portal[data-market="crossborder"] {
+    --gate-accent:#b9c6ff;
+    --gate-ink:#eff3ff;
+    --gate-art:url("assets/2d/portal-crossborder.webp");
+  }
+  .commerce-portal::before {
+    content:"";
+    position:absolute;
+    pointer-events:none;
+    inset:0 -1%;
+    background:radial-gradient(ellipse 52% 56% at center,#07080ee8 24%,#090912bf 50%,transparent 91%);
+  }
+  .portal-art {
+    position:absolute;
+    left:50%;
+    top:50%;
+    translate:-50% -50%;
+    width:min(102%,66svh,60rem);
+    aspect-ratio:3 / 4;
+    background:var(--gate-art) center / 94% 94% no-repeat;
+    pointer-events:none;
+    mix-blend-mode:screen;
+  }
+  .portal-flow {
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    pointer-events:none;
+    mix-blend-mode:screen;
+    z-index:1;
+  }
+  .commerce-portals.portal-live .portal-art { opacity:0; }
+  .portal-label {
+    position:relative;
+    z-index:2;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:clamp(10px,1.8svh,24px);
+    padding-bottom:clamp(9px,1.6svh,24px);
+    text-shadow:0 2px 16px #03050a;
+  }
+  .portal-en {
+    font-family:"Segoe UI",Arial,sans-serif;
+    font-size:clamp(.70rem,.87vw,1.1rem);
+    font-weight:500;
+    letter-spacing:.26em;
+    text-transform:uppercase;
+    padding-inline-start:.26em;
+    color:var(--gate-accent);
+  }
+  .portal-title {
+    font-family:"Microsoft YaHei","PingFang SC",sans-serif;
+    font-size:clamp(1.75rem,min(3.5vw,7.6svh),5.15rem);
+    line-height:1.16;
+    letter-spacing:.025em;
+    font-weight:700;
+    white-space:nowrap;
+  }
+  .portal-arrow {
+    position:absolute;
+    top:calc(50% + clamp(43px,7.2svh,92px));
+    left:50%;
+    translate:-50% 0;
+    z-index:2;
+    display:grid;
+    place-items:center;
+    width:clamp(33px,3vw,52px);
+    aspect-ratio:1;
+    border:1px solid color-mix(in srgb,var(--gate-accent) 53%,transparent);
+    border-radius:50%;
+    color:var(--gate-accent);
+    font:400 clamp(16px,1.4vw,27px)/1 "Segoe UI Symbol","Segoe UI",sans-serif;
+    transition:color .3s,background-color .3s,transform .3s,border-color .3s;
+  }
+  .commerce-portal:is(:hover,:focus-visible) .portal-arrow {
+    color:#101019;
+    background:var(--gate-accent);
+    border-color:var(--gate-accent);
+    transform:translateY(-2px);
+  }
+  .commerce-portal:focus-visible {
+    outline:none;
+  }
+  .commerce-portal:focus-visible .portal-arrow {
+    outline:2px solid var(--gate-ink);
+    outline-offset:5px;
+  }
+}
+@media (min-width:701px) and (prefers-reduced-motion:no-preference) {
+  /* A pair of continuously crossing light exposures also runs when WebGL
+     is unavailable. Both the first and last poses are the same. */
+  .portal-awake:not(.portal-live) .portal-art {
+    animation:portal-breathe 6.8s ease-in-out infinite;
+  }
+  .portal-awake:not(.portal-live) .portal-art::after {
+    content:"";
+    position:absolute;
+    inset:0;
+    background:inherit;
+    mix-blend-mode:screen;
+    mask-image:linear-gradient(145deg,transparent 13%,#000 49%,transparent 81%);
+    animation:portal-veil 4.2s ease-in-out infinite;
+  }
+  .portal-awake:not(.portal-live) [data-market="crossborder"] .portal-art,
+  .portal-awake:not(.portal-live) [data-market="crossborder"] .portal-art::after {
+    animation-direction:reverse;
+    animation-delay:-2.1s;
+  }
+  @keyframes portal-breathe {
+    0%,100% { transform:scale(.993,1.005) skewX(-.5deg); filter:brightness(.93); }
+    50% { transform:scale(1.015,.995) skewX(.7deg); filter:brightness(1.14); }
+  }
+  @keyframes portal-veil {
+    0%,100% { opacity:.13; transform:translateY(.7%) scaleX(.99); }
+    50% { opacity:.34; transform:translateY(-1.3%) scaleX(1.018); }
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .portal-arrow { transition:none; }
+}
