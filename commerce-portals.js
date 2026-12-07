@@ -16,6 +16,7 @@
   let gl, program, buffer, uniforms, visible = false, loading = false, failed = false;
   let frame = 0, previous = 0, time = 0;
   let renderQuality = 1, sampleTime = 0, sampleFrames = 0;
+  let smoke, smokeRequested = false;
   for (const gate of gates) {
     function follow(event) {
       if (event.pointerType === 'touch') return;
@@ -110,6 +111,278 @@
       gl_FragColor = vec4(colour,alpha);
     }`;
 
+  // A sheet of the overview's woven smoke is sampled along each spiral.
+  // Working in radii lets off-screen tributaries meet the actual lip at any size.
+  function smokeRibbons() {
+    // Contact angle, clockwise sweep, starting radius, half-width, density.
+    const inlets = [
+      [.21,1.31,1.90,.102,.97], [.96,.82,1.67,.048,.59],
+      [1.74,1.49,2.12,.128,.92], [2.61,.92,1.77,.052,.64],
+      [3.43,1.16,2.26,.088,.82], [4.22,1.38,1.80,.046,.53],
+      [4.72,.82,2.05,.105,.94], [5.72,1.15,1.72,.058,.63]
+    ];
+    const ribbons = [];
+    inlets.forEach(([angle,sweep,reach,width,density], i) => {
+      function add(depth, side, rim = false) {
+        const count = [24,18,14][depth];
+        const start = depth ? .015 + .04 * (i % 4) : 0;
+        const join = depth ? .58 + .065 * ((i + depth) % 5) : 1;
+        function point(u) {
+          const s = start + (join - start) * u, tail = 1 - s;
+          // Branch displacement vanishes with zero slope at the junction.
+          const branch = side * (1-u)**2;
+          const a = rim ? angle + u * (1.08 + .11*(i%4)) :
+            angle - sweep * (1 - (.66*s + .34*s*s)) +
+            .048*Math.sin(Math.PI*s)*Math.sin(7*s+i) + branch*(.14+.36*u);
+          const radius = rim ? 1.003 + .072*(1-u)**2 :
+            .998 + (reach-1)*(.12*tail + .88*tail**1.72) + .18*branch;
+          return [Math.cos(a)*radius, Math.sin(a)*radius];
+        }
+        const points = Array.from({length:count+1},(_,j) => point(j/count));
+        const stations = points.map(([x,y],j) => {
+          const a=points[Math.max(0,j-1)], b=points[Math.min(count,j+1)];
+          const length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+          const u=j/count;
+          const body = rim ? .65*Math.sin(Math.PI*u)**.7 :
+            (.49+.55*Math.sin(Math.PI*u)) * (1-.48*u**3);
+          return { x,y,u, dx:(b[0]-a[0])/length,dy:(b[1]-a[1])/length,
+            width:width * [1,.48,.22][depth] * body,
+            halfLength:length*(j===0 || j===count ? .96 : .55),
+            alpha:Math.min(1, (j+.25)/2, (count-j+.25)/(depth ? 3 : 1.6)) };
+        });
+        ribbons.push({ stations, rim, seed:i*.79+depth*.31, gain:density*[1,.62,.40][depth] });
+      }
+      add(0,0);
+      add(1,i%2 ? -1 : 1);
+      if (width>.07) { add(2,i%2 ? 1 : -1); add(0,0,true); }
+    });
+    return ribbons;
+  }
+
+  function smokeAtlas(material, cool) {
+    const tileWidth=72,tileHeight=80,columns=12,tiles=96;
+    const sheet=document.createElement('canvas');
+    sheet.width=material.width*3; sheet.height=material.height;
+    const brush=sheet.getContext('2d');
+    for (let i=0;i<3;i++) {
+      brush.setTransform(i===1 ? -1 : 1,0,0,1,(i+Number(i===1))*material.width,0);
+      brush.drawImage(material,0,0);
+    }
+    const atlas=document.createElement('canvas');
+    atlas.width=tileWidth*columns; atlas.height=tileHeight*(tiles/columns);
+    const ink=atlas.getContext('2d',{willReadFrequently:true});
+    for (let i=0;i<tiles;i++) {
+      const span=material.width*.155;
+      const left=material.width*(.5+2*i/tiles)-span/2;
+      ink.drawImage(sheet,left,0,span,sheet.height,(i%columns)*tileWidth,Math.floor(i/columns)*tileHeight,tileWidth,tileHeight);
+    }
+    const pixels=ink.getImageData(0,0,atlas.width,atlas.height),data=pixels.data;
+    const falloff=Array.from({length:tileWidth},(_,x)=>Math.sin(Math.PI*(x+.5)/tileWidth)**2);
+    for (let i=0;i<data.length;i+=4) {
+      const l=(.31*data[i]+.48*data[i+1]+.21*data[i+2])/255;
+      const glow=Math.min(1,l*1.45);
+      const red=cool ? .40+.36*glow : 1;
+      const green=cool ? .39+.54*glow : .23+.66*glow;
+      const blue=cool ? 1 : .13+.45*glow;
+      data[i]=255*red;data[i+1]=255*green;data[i+2]=255*blue;
+      data[i+3]=255*Math.min(1,l*1.46)*falloff[(i/4)%tileWidth];
+    }
+    ink.putImageData(pixels,0,0);
+    return { atlas,tiles,columns,tileWidth,tileHeight };
+  }
+
+  function smokeMesh(ribbons,material) {
+    const vs=compile(gl.VERTEX_SHADER,`
+      attribute vec4 station, edge;
+      attribute vec3 dye;
+      uniform vec4 gate;
+      uniform float clock;
+      uniform lowp float cool;
+      varying vec4 ribbon;
+      varying vec2 world;
+      void main() {
+        float seed=dye.y, u=station.z;
+        float turn=cool*1.18+mix(.034*sin(clock*.19+seed),clock*(.078+.007*seed),station.w);
+        float cs=cos(turn),sn=sin(turn);
+        float sway=.019*sin(8.*u-clock*.38+seed)*sin(3.14159*u);
+        vec2 p=station.xy+edge.xy+vec2(-edge.w,edge.z)*sway;
+        world=vec2(cs*p.x-sn*p.y,sn*p.x+cs*p.y);
+        gl_Position=vec4(gate.xy+world*gate.zw,0.,1.);
+        ribbon=vec4(u,dye);
+      }`);
+    const fs=compile(gl.FRAGMENT_SHADER,`
+      #ifdef GL_FRAGMENT_PRECISION_HIGH
+      precision highp float;
+      #else
+      precision mediump float;
+      #endif
+      uniform sampler2D weave;
+      uniform vec3 other;
+      uniform float yarnTime;
+      uniform lowp float cool;
+      varying vec4 ribbon;
+      varying vec2 world;
+      void main() {
+        float u=ribbon.x,v=ribbon.y,seed=ribbon.z;
+        float along=u*(1.28-.28*u)*(.88+.15*cos(seed))-yarnTime*(.092+.012*sin(seed))+seed;
+        float fold=.026*sin(8.*u-yarnTime*.57+seed)*sin(3.14159*v);
+        vec3 silk=texture2D(weave,vec2(along,clamp(v+fold,0.,1.))).rgb;
+        float density=dot(silk,vec3(.31,.48,.21));
+        float crest=smoothstep(.14,.78,density);
+        vec3 warm=mix(vec3(.99,.23,.105),vec3(1.,.88,.57),crest);
+        vec3 ice=mix(vec3(.45,.32,.98),vec3(.69,.92,1.),crest);
+        float breathe=.93+.12*sin(5.*u-yarnTime*.49+seed);
+        float aperture=smoothstep(.984,1.001,length(world));
+        float otherLip=smoothstep(.985,1.21,length(world-other.xy)/other.z);
+        float alpha=density*ribbon.w*1.48*breathe*aperture*otherLip;
+        gl_FragColor=vec4(mix(warm,ice,cool)*alpha,alpha);
+      }`);
+    const mesh=gl.createProgram();
+    gl.attachShader(mesh,vs);gl.attachShader(mesh,fs);
+    ['station','edge','dye'].forEach((name,i)=>gl.bindAttribLocation(mesh,i,name));
+    gl.linkProgram(mesh);
+    gl.deleteShader(vs);gl.deleteShader(fs);
+    if (!gl.getProgramParameter(mesh,gl.LINK_STATUS)) {
+      gl.deleteProgram(mesh);
+      return null;
+    }
+    const values=[],indices=[];
+    for (const {stations,seed,gain,rim} of ribbons) {
+      stations.forEach((s,j)=>{
+        const k=values.length/11;
+        for(const side of [-1,1]) values.push(s.x,s.y,s.u,Number(rim),-s.dy*s.width*side,
+          s.dx*s.width*side,s.dx,s.dy,(side+1)/2,seed,gain*s.alpha);
+        if(j+1<stations.length) indices.push(k,k+1,k+2,k+2,k+1,k+3);
+      });
+    }
+    const vertices=gl.createBuffer(),faces=gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER,vertices);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(values),gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,faces);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.STATIC_DRAW);
+    gl.activeTexture(gl.TEXTURE2);
+    const texture=gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D,texture);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,material);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.MIRRORED_REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.activeTexture(gl.TEXTURE0);
+    const params=Object.fromEntries(['gate','clock','yarnTime','cool','other','weave'].map(name=>[name,gl.getUniformLocation(mesh,name)]));
+    gl.useProgram(mesh);gl.uniform1i(params.weave,2);
+    const shellPoint=gl.getAttribLocation(program,'point');
+    return (positions,w,h,t)=>{
+      gl.useProgram(mesh);
+      gl.viewport(0,0,canvas.width,canvas.height);
+      gl.bindBuffer(gl.ARRAY_BUFFER,vertices);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,faces);
+      for (let i=0;i<3;i++) {
+        gl.enableVertexAttribArray(i);
+        gl.vertexAttribPointer(i,i===2 ? 3 : 4,gl.FLOAT,false,44,i*16);
+      }
+      gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
+      positions.forEach(({x,y,radius},i)=>{
+        const peer=positions[1-i];
+        gl.uniform4f(params.gate,2*x/w-1,1-2*y/h,2*radius/w,-2*radius/h);
+        gl.uniform3f(params.other,(peer.x-x)/radius,(peer.y-y)/radius,peer.radius/radius);
+        gl.uniform1f(params.clock,t+i*2.8);gl.uniform1f(params.yarnTime,t+i*2.8);gl.uniform1f(params.cool,i);
+        gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);
+      });
+      gl.disable(gl.BLEND);
+      gl.disableVertexAttribArray(1);gl.disableVertexAttribArray(2);
+      gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+      gl.enableVertexAttribArray(shellPoint);gl.vertexAttribPointer(shellPoint,2,gl.FLOAT,false,0,0);
+    };
+  }
+
+  function makeSmoke(material) {
+    const layer=document.createElement('canvas');
+    const brush=layer.getContext('2d',{alpha:true});
+    if (!brush) return null;
+    layer.className='portal-smoke';
+    layer.setAttribute('aria-hidden','true');
+    stage.prepend(layer);
+    const ribbons=smokeRibbons();
+    let positions=[],lastPaint=-1,paintInterval=1/60,inks,mesh;
+    function resize(area,rects) {
+      const scale=Math.min(1,1480/area.width,Math.sqrt(1050000/(area.width*area.height)));
+      layer.width=Math.round(area.width*scale); layer.height=Math.round(area.height*scale);
+      positions=rects.map(r=>({x:(r.left-area.left+r.width/2)*scale,
+        y:(r.top-area.top+r.height/2)*scale, radius:r.width*.44*scale}));
+      lastPaint=-1;
+    }
+    function draw(t) {
+      if (!positions.length) return;
+      if (program && !failed && mesh===undefined) mesh=smokeMesh(ribbons,material);
+      if (program && !failed && mesh) {
+        layer.hidden=true;
+        mesh(positions,layer.width,layer.height,t);
+        return;
+      }
+      layer.hidden=false;
+      if (t-lastPaint+.001<paintInterval) return;
+      lastPaint=t;
+      inks??=gates.map(gate=>smokeAtlas(material,gate.cool));
+      const started=performance.now();
+      brush.setTransform(1,0,0,1,0,0);
+      brush.clearRect(0,0,layer.width,layer.height);
+      brush.globalCompositeOperation='lighter';
+      positions.forEach(({x,y,radius},g) => {
+        const {atlas,tiles,columns,tileWidth,tileHeight}=inks[g], other=positions[1-g];
+        const clock=t+g*2.8;
+        brush.save();
+        brush.beginPath();brush.rect(0,0,layer.width,layer.height);
+        brush.moveTo(x+radius*.986,y);brush.arc(x,y,radius*.986,0,Math.PI*2);
+        brush.moveTo(other.x+other.radius*.986,other.y);brush.arc(other.x,other.y,other.radius*.986,0,Math.PI*2);
+        brush.clip('evenodd');
+        for (const {stations,seed,gain,rim} of ribbons) {
+          const rotation=g*1.18 + (rim ? clock*(.078+.007*seed) : .034*Math.sin(clock*.19+seed));
+          const cs=Math.cos(rotation),sn=Math.sin(rotation);
+          for (const s of stations) {
+            const dx=cs*s.dx-sn*s.dy,dy=sn*s.dx+cs*s.dy;
+            const sway=.019*Math.sin(8*s.u-clock*.38+seed)*Math.sin(Math.PI*s.u);
+            const px=x+radius*(cs*s.x-sn*s.y-dy*sway), py=y+radius*(sn*s.x+cs*s.y+dx*sway);
+            const length=radius*s.halfLength, width=radius*s.width;
+            const margin=length+width;
+            if (px < -margin || px > layer.width+margin || py < -margin || py > layer.height+margin) continue;
+            const distance=Math.hypot(px-other.x,py-other.y)/other.radius;
+            const opacity=gain*s.alpha*Math.min(1,Math.max(0,(distance-.99)*4.5));
+            if (opacity<.012 || width<.3) continue;
+            // Perturbations ride downstream along a stationary catchment. Mirrored
+            // texture phases and overlapping stamps give it a seamless woven surface.
+            const u=s.u*(1.28-.28*s.u)*(.88+.15*Math.cos(seed))-clock*(.092+.012*Math.sin(seed))+seed;
+            const frame=((u%2+2)%2)*tiles/2, i=Math.floor(frame), w=frame-i;
+            brush.setTransform(dx,dy,-dy,dx,px,py);
+            for(let k=0;k<2;k++) {
+              const idx=(i+k)%tiles;
+              brush.globalAlpha=opacity*(k ? w : 1-w);
+              brush.drawImage(atlas,(idx%columns)*tileWidth,Math.floor(idx/columns)*tileHeight,
+                tileWidth,tileHeight,-length,-width,2*length,2*width);
+            }
+          }
+        }
+        brush.restore();
+      });
+      const cost=(performance.now()-started)/1000;
+      paintInterval+=.12*(Math.max(1/60,Math.min(1/25,cost*2.7))-paintInterval);
+    }
+    return {resize,draw,resetMesh:()=>{mesh=undefined;}};
+  }
+
+  async function loadSmoke() {
+    smokeRequested=true;
+    const material=new Image();
+    material.src='assets/overview-inflow-weave.webp';
+    try {
+      await material.decode();
+      smoke=makeSmoke(material);
+      resize();
+      sync();
+    } catch { /* The underlying portal shells remain fully interactive. */ }
+  }
+
   // A small periodic noise tile supplies independent, smoothly interpolated currents.
   // Baking the octaves once keeps each display frame to a few texture lookups.
   function makeCurrentTexture() {
@@ -156,24 +429,28 @@
     return shader;
   }
   function resize() {
-    if (!program || !visible) return;
+    if ((!program && !smoke) || !visible) return;
     const area = stage.getBoundingClientRect();
     if (!area.width || !area.height) return;
+    const rects=gates.map(gate=>gate.art.getBoundingClientRect());
+    smoke?.resize(area,rects);
+    if (!program) return;
     const scale = renderQuality*Math.min(devicePixelRatio || 1, 1.35, 2280/area.width, Math.sqrt(2100000/(area.width*area.height)));
     const w = Math.round(area.width*scale), h = Math.round(area.height*scale);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    for (const gate of gates) {
-      const rect = gate.art.getBoundingClientRect();
+    gates.forEach((gate,index) => {
+      const rect = rects[index];
       gate.viewport = [
         Math.round((rect.left-area.left)*w/area.width), Math.round((area.bottom-rect.bottom)*h/area.height),
         Math.round(rect.width*w/area.width), Math.round(rect.height*h/area.height)
       ];
-    }
+    });
   }
   function draw(now) {
     frame = requestAnimationFrame(draw);
     const delta = previous ? Math.min((now-previous)/1000,.1) : 0;
     time += delta; previous = now;
+    if (!program || failed) { smoke?.draw(time); return; }
     // Favour fluid motion on integrated GPUs. Only the artwork resolution changes.
     sampleTime += delta; sampleFrames++;
     if (sampleTime >= 1.5) {
@@ -209,6 +486,7 @@
       gl.uniform2f(uniforms.lightDirection,gate.lightX,gate.lightY);
       gl.drawArrays(gl.TRIANGLES,0,3);
     }
+    smoke?.draw(time);
     if (!stage.classList.contains('portal-live')) stage.classList.add('portal-live');
   }
 
@@ -264,16 +542,19 @@
   function sync() {
     const active = motion.matches && visible && !document.hidden;
     stage.classList.toggle('portal-awake',active);
-    if (!active || failed) {
+    if (!active) {
       cancelAnimationFrame(frame); frame = 0; previous = 0; sampleTime = 0; sampleFrames = 0;
       stage.classList.remove('portal-live');
       return;
     }
-    if (!program) { if (!loading) initialize(); return; }
+    if (!smokeRequested) loadSmoke();
+    if (!program && !failed && !loading) initialize();
+    if (!program) stage.classList.remove('portal-live');
+    if (!program && !smoke) return;
     if (!frame) { resize(); frame = requestAnimationFrame(draw); }
   }
   canvas.addEventListener('webglcontextlost',event => {
-    event.preventDefault(); failed = true; program = null; sync();
+    event.preventDefault(); failed = true; program = null; smoke?.resetMesh(); sync();
   });
   canvas.addEventListener('webglcontextrestored',() => { failed = false; sync(); });
   const observer = new IntersectionObserver(entries => { visible = entries.at(-1).isIntersecting; sync(); });

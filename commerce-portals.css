@@ -84,6 +84,7 @@
     mix-blend-mode:screen;
     opacity:.75;
   }
+  .portal-smoke,
   .portal-flow {
     position:absolute;
     visibility:hidden;
@@ -94,6 +95,7 @@
     mix-blend-mode:screen;
     z-index:1;
   }
+  .commerce-portals.portal-awake .portal-smoke { visibility:visible; }
   .commerce-portals.portal-live .portal-flow { visibility:visible; }
   .commerce-portals.portal-live .portal-art { opacity:0; }
   .portal-label {
@@ -207,4 +209,5 @@
 }
 @media (prefers-reduced-motion:reduce) {
   .portal-arrow { transition:none; }
+  .commerce-portals .portal-smoke { display:none; }
 }
