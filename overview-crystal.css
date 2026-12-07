@@ -5,13 +5,15 @@
     --crystal-image:url("assets/overview-cut-crystal.webp");
     display:block;
     position:absolute;
-    inset:0;
+    inset:-7% -4.2%;
     z-index:1;
     pointer-events:none;
   }
 
   #overview :is(.overview-glass, .overview-edge),
-  #overview :is(.overview-glass, .overview-edge)::after {
+  #overview .overview-glass::after,
+  #overview .overview-edge::before,
+  #overview .overview-edge::after {
     position:absolute;
     inset:0;
   }
@@ -20,7 +22,21 @@
     background:var(--crystal-image) center / 100% 100% no-repeat;
     /* The stone stays dense at the cut edges and lets the moving foil show through at the centre. */
     mask-image:radial-gradient(ellipse 49% 47% at 50% 50%,
-      rgb(0 0 0 / .56) 8%, rgb(0 0 0 / .58) 49%, rgb(0 0 0 / .72) 75%, #000 100%);
+      rgb(0 0 0 / .31) 8%, rgb(0 0 0 / .35) 49%, rgb(0 0 0 / .58) 76%, #000 98%);
+  }
+
+  /* Light blooms beyond the cut edge at the same points as the photographed reflections. */
+  #overview .overview-edge::before {
+    content:"";
+    background:
+      radial-gradient(ellipse 8% 16% at 18% 16%, #f7d7ffad, #a486f05a 26%, transparent 78%),
+      radial-gradient(ellipse 10% 16% at 19% 85%, #e3faff9e, #5f9dff5f 28%, transparent 76%),
+      radial-gradient(ellipse 9% 21% at 90% 31%, #ffe7b999, #e9a46054 23%, transparent 74%),
+      radial-gradient(ellipse 14% 14% at 84% 82%, #eed9ffa1, #ac68ef4e 31%, transparent 76%),
+      radial-gradient(ellipse 6% 20% at 5% 52%, #a5effbb2, #619bcc43 30%, transparent 77%);
+    filter:blur(clamp(6px, .85vw, 16px));
+    mix-blend-mode:screen;
+    opacity:.55;
   }
 
   #overview .overview-edge::after {
@@ -47,12 +63,15 @@
 }
 
 @media (min-width:701px) and (prefers-reduced-motion:no-preference) {
+  #overview.overview-revealing .overview-edge::before,
   #overview.overview-revealing .overview-edge::after {
     animation:overview-crystal-first-sheen 1.14s 1.62s ease-out both paused;
   }
+  #overview.overview-revealed .overview-edge::before,
   #overview.overview-revealed .overview-edge::after {
     animation:overview-crystal-reflection 6.8s ease-in-out infinite paused;
   }
+  #overview.overview-on-screen .overview-edge::before,
   #overview.overview-on-screen .overview-edge::after {
     animation-play-state:running;
   }

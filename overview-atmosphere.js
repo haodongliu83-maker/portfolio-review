@@ -120,7 +120,9 @@
     return layer;
   }
 
-  window.createOverviewAtmosphere = (scene, panel) => {
+  window.createOverviewAtmosphere = (scene, copy) => {
+    const profile = scene.closest('#overview');
+    const crystal = copy.querySelector('.overview-panel');
     const rear = makeVeil('overview-smoke--rear');
     const front = makeVeil('overview-smoke--front');
     const wisps = document.createElement('span');
@@ -132,19 +134,25 @@
     let lastFrame = [0, 0, 0], disposed = false, ready = false;
     rear.append(canvas, wisps);
     scene.append(rear);
-    panel.querySelector('.overview-content').before(front);
+    copy.querySelector('.overview-content').before(front);
 
     function resize() {
       const sceneFrame = scene.getBoundingClientRect();
-      const panelFrame = panel.getBoundingClientRect();
       sceneWidth = sceneFrame.width;
       sceneHeight = sceneFrame.height;
       if (!sceneWidth || !sceneHeight) return;
+      const copyFrame = copy.getBoundingClientRect();
+      // The glass can extend beyond the text. Use its layout box so bobbing
+      // never shifts the refraction zone when a resize happens mid-animation.
+      const x = copyFrame.left - sceneFrame.left + crystal.offsetLeft;
+      const y = copyFrame.top - sceneFrame.top + crystal.offsetTop;
+      const width = crystal.offsetWidth;
+      const height = crystal.offsetHeight;
       bounds = [
-        (panelFrame.left + panelFrame.width / 2 - sceneFrame.left) / sceneWidth,
-        (panelFrame.top + panelFrame.height / 2 - sceneFrame.top) / sceneHeight,
-        panelFrame.width / sceneWidth,
-        panelFrame.height / sceneHeight,
+        (x + width / 2) / sceneWidth,
+        (y + height / 2) / sceneHeight,
+        width / sceneWidth,
+        height / sceneHeight,
       ];
       const scale = Math.min(1, 1170 / sceneWidth, Math.sqrt(750000 / (sceneWidth * sceneHeight)));
       const w = Math.round(sceneWidth * scale), h = Math.round(sceneHeight * scale);
@@ -154,6 +162,11 @@
         if (ready) gl.viewport(0, 0, w, h);
       }
     }
+    const crystalSize = window.ResizeObserver && new ResizeObserver(() => {
+      resize();
+      if (profile.classList.contains('overview-on-screen')) paint();
+    });
+    crystalSize?.observe(crystal);
 
     function paint() {
       if (!ready || !bounds || document.hidden) return;
@@ -227,6 +240,7 @@
       },
       destroy() {
         disposed = true;
+        crystalSize?.disconnect();
         textureImage.onload = null;
         canvas.removeEventListener('webglcontextlost', contextLost);
         canvas.removeEventListener('webglcontextrestored', setup);
