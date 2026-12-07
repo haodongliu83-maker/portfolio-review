@@ -5,7 +5,7 @@
 
   const gates = links.map(link => ({
     link, art: link.querySelector('.portal-art'), emphasis: 0, selected: false,
-    variant: link.dataset.market === 'crossborder', image: null, texture: null, viewport: null,
+    cool: link.dataset.market === 'crossborder', image: null, texture: null, viewport: null,
     pointer: null, lightX: 0, lightY: -1, targetX: 0, targetY: -1
   }));
   if (gates.some(gate => !gate.art)) return;
@@ -35,22 +35,6 @@
     gate.link.addEventListener('blur',() => { gate.selected = gate.link.matches(':hover'); });
   }
 
-  // Reflections sampled from the overview crystal. Each gate sees this same
-  // environment from a slightly different angle.
-  const mineral = {
-    indigo: [77,78,146], violet: [119,108,222], ice: [103,178,226],
-    rose: [197,125,170], champagne: [239,198,146]
-  };
-  const rgb = key => 'vec3('+mineral[key].map(v=>(v/255).toFixed(4)).join(',')+')';
-  const mineralShader = `
-    vec3 mineralReflection(vec2 direction,float variant) {
-      vec2 d=direction+variant*.085*vec2(-direction.y,direction.x);
-      vec3 tone=mix(${rgb('indigo')},${rgb('violet')},smoothstep(-.68,.52,d.y));
-      tone=mix(tone,${rgb('ice')},smoothstep(.02,.93,dot(d,vec2(-.82,-.5))));
-      tone=mix(tone,${rgb('rose')},smoothstep(.40,.95,dot(d,vec2(.83,.46))));
-      return mix(tone,${rgb('champagne')},.83*smoothstep(.80,.985,dot(d,vec2(.85,-.53))));
-    }`;
-
   const vertex = `
     attribute vec2 point;
     varying vec2 uv;
@@ -66,10 +50,14 @@
     #endif
     varying vec2 uv;
     uniform sampler2D plate, currents;
-    uniform float phase, variant, emphasis;
+    uniform float phase, cool, emphasis;
     uniform vec2 lightDirection;
     const float tau = 6.2831853;
-    ${mineralShader}
+    vec3 plasma(float heat) {
+      vec3 low = mix(vec3(.86,.065,.012),vec3(.26,.055,.87),cool);
+      vec3 high = mix(vec3(1.,.83,.18),vec3(.26,.72,1.),cool);
+      return mix(low,high,smoothstep(.16,.83,heat));
+    }
     void main() {
       vec2 p = (uv-.5)/.44;
       float radius = length(p);
@@ -84,7 +72,7 @@
       // Tiled flow maps translate by whole periods so the seam is continuous.
       vec2 surface = p*vec2(.31,.235)+vec2(.35*z,-.17*z);
       vec2 wake = texture2D(currents,surface*.84+vec2(.29,2.*turn)).rg-.5;
-      vec2 front = texture2D(currents,surface+wake*.23+vec2(variant*.31,4.*turn)).rg;
+      vec2 front = texture2D(currents,surface+wake*.23+vec2(cool*.31,4.*turn)).rg;
       vec2 back = texture2D(currents,p*vec2(.22,.30)-vec2(.26*z,.11*z)+vec2(-turn,-2.*turn)+wake*.12).gb;
       float bend = (.042+.016*emphasis)*(front.x-.5)+.012*(back.x-.5);
       vec2 q = uv + radial*(bend-.012*focus) + tangent*(front.y-.5)*(.032+.025*focus);
@@ -95,10 +83,13 @@
       vec3 skin = mix(texture2D(plate,q-lift*(fract(travel+.5)-.5)).rgb,
                       texture2D(plate,q-lift*(travel-.5)).rgb,blend);
       float peak = max(skin.r,max(skin.g,skin.b));
-      vec3 facet = mineralReflection(radial,variant);
-      float detail=.80*peak+.20*dot(skin,vec3(.3333));
-      float glimmer=smoothstep(.44,.94,min(skin.r,min(skin.g,skin.b)));
-      vec3 material=mix(facet,vec3(.99,.98,1.),.10+.48*glimmer)*detail;
+      vec3 copper = mix(vec3(.80,.095,.018),vec3(1.,.85,.32),smoothstep(.16,.82,peak));
+      vec3 indigo = mix(vec3(.27,.08,.79),vec3(.35,.78,1.),smoothstep(.10,.80,peak));
+      vec3 material = mix(mix(copper,indigo,cool)*peak,skin,.39+.44*smoothstep(.67,.98,peak));
+      // Preserve the yellow-white cores while separated pockets of the warm shell cool to ember red.
+      float ember = (1.-cool)*(1.-smoothstep(.68,.98,peak))*
+                    (.23+.77*smoothstep(-.65,.65,sin(p.y*4.-p.x*3.+1.4*back.x)));
+      material *= vec3(1.+.12*ember,1.-.66*ember,1.-.49*ember);
       float ridge = 1.-smoothstep(.014,.105,abs(front.x-.49-.12*(front.y-.5)));
       float pocket = smoothstep(.43,.69,front.y);
       float dome = (1.-smoothstep(.94,1.04,radius))*smoothstep(.22,.82,radius);
@@ -108,12 +99,12 @@
       float corona = exp(-rimDist*rimDist*420.)*(.24+.76*back.x);
       float glint = smoothstep(.42,.72,front.x)*smoothstep(.32,.72,back.y);
       vec3 colour = material*(.81+.47*front.y+.46*glint+.19*emphasis)
-        + mix(facet*.78,facet,back.x)*(.095*rear+.19*corona)
-        + mix(facet,vec3(.97,.95,1.),front.y*.29)*flame*(.46+.23*emphasis);
+        + plasma(back.x)*(.095*rear+.19*corona)
+        + plasma(front.y)*flame*(.46+.23*emphasis);
       // Grazing light rides over the moving shell on the side closest to the pointer.
       float lip = radius-1.024-.018*(front.y-.5);
       float outerGlow = exp(-lip*lip*340.)*(.61+.55*glint);
-      vec3 highlight=mix(facet,vec3(.98,.97,1.),.34);
+      vec3 highlight = mix(vec3(1.,.59,.15),vec3(.48,.69,1.),cool);
       colour *= 1.-.11*emphasis+.55*focus;
       colour += highlight*focus*(outerGlow+.55*flame+.18*peak);
       float alpha = clamp(max(colour.r,max(colour.g,colour.b)),0.,1.);
@@ -172,7 +163,7 @@
     return ribbons;
   }
 
-  function smokeAtlas(material) {
+  function smokeAtlas(material, cool) {
     const tileWidth=72,tileHeight=80,columns=12,tiles=96;
     const sheet=document.createElement('canvas');
     sheet.width=material.width*3; sheet.height=material.height;
@@ -193,33 +184,15 @@
     const falloff=Array.from({length:tileWidth},(_,x)=>Math.sin(Math.PI*(x+.5)/tileWidth)**2);
     for (let i=0;i<data.length;i+=4) {
       const l=(.31*data[i]+.48*data[i+1]+.21*data[i+2])/255;
-      data[i]=data[i+1]=data[i+2]=255;
+      const glow=Math.min(1,l*1.45);
+      const red=cool ? .40+.36*glow : 1;
+      const green=cool ? .39+.54*glow : .23+.66*glow;
+      const blue=cool ? 1 : .13+.45*glow;
+      data[i]=255*red;data[i+1]=255*green;data[i+2]=255*blue;
       data[i+3]=255*Math.min(1,l*1.46)*falloff[(i/4)%tileWidth];
     }
     ink.putImageData(pixels,0,0);
     return { atlas,tiles,columns,tileWidth,tileHeight };
-  }
-
-  function smokeWash(brush,position,variant) {
-    const wash=brush.createConicGradient(-variant*.085,position.x,position.y);
-    function smooth(a,b,x) {
-      const t=Math.max(0,Math.min(1,(x-a)/(b-a)));
-      return t*t*(3-2*t);
-    }
-    for (let i=0;i<=64;i++) {
-      const a=i*Math.PI/32,x=Math.cos(a),y=Math.sin(a);
-      const tone=mineral.indigo.slice();
-      function mix(colour,amount) {
-        for (let c=0;c<3;c++) tone[c]+=(colour[c]-tone[c])*amount;
-      }
-      mix(mineral.violet,smooth(-.68,.52,y));
-      mix(mineral.ice,smooth(.02,.93,-.82*x-.5*y));
-      mix(mineral.rose,smooth(.40,.95,.83*x+.46*y));
-      mix(mineral.champagne,.83*smooth(.80,.985,.85*x-.53*y));
-      mix([248,245,255],.15);
-      wash.addColorStop(i/64,'rgb('+tone.map(Math.round).join(',')+')');
-    }
-    return wash;
   }
 
   function smokeMesh(ribbons,material) {
@@ -228,12 +201,12 @@
       attribute vec3 dye;
       uniform vec4 gate;
       uniform float clock;
-      uniform lowp float variant;
+      uniform lowp float cool;
       varying vec4 ribbon;
       varying vec2 world;
       void main() {
         float seed=dye.y, u=station.z;
-        float turn=variant*1.18+mix(.034*sin(clock*.19+seed),clock*(.078+.007*seed),station.w);
+        float turn=cool*1.18+mix(.034*sin(clock*.19+seed),clock*(.078+.007*seed),station.w);
         float cs=cos(turn),sn=sin(turn);
         float sway=.019*sin(8.*u-clock*.38+seed)*sin(3.14159*u);
         vec2 p=station.xy+edge.xy+vec2(-edge.w,edge.z)*sway;
@@ -250,10 +223,9 @@
       uniform sampler2D weave;
       uniform vec3 other;
       uniform float yarnTime;
-      uniform lowp float variant;
+      uniform lowp float cool;
       varying vec4 ribbon;
       varying vec2 world;
-      ${mineralShader}
       void main() {
         float u=ribbon.x,v=ribbon.y,seed=ribbon.z;
         float along=u*(1.28-.28*u)*(.88+.15*cos(seed))-yarnTime*(.092+.012*sin(seed))+seed;
@@ -261,12 +233,13 @@
         vec3 silk=texture2D(weave,vec2(along,clamp(v+fold,0.,1.))).rgb;
         float density=dot(silk,vec3(.31,.48,.21));
         float crest=smoothstep(.14,.78,density);
-        vec3 tone=mix(mineralReflection(normalize(world),variant),vec3(.974,.961,1.),.10+.15*crest);
+        vec3 warm=mix(vec3(.99,.23,.105),vec3(1.,.88,.57),crest);
+        vec3 ice=mix(vec3(.45,.32,.98),vec3(.69,.92,1.),crest);
         float breathe=.93+.12*sin(5.*u-yarnTime*.49+seed);
         float aperture=smoothstep(.984,1.001,length(world));
         float otherLip=smoothstep(.985,1.21,length(world-other.xy)/other.z);
         float alpha=density*ribbon.w*1.48*breathe*aperture*otherLip;
-        gl_FragColor=vec4(tone*alpha,alpha);
+        gl_FragColor=vec4(mix(warm,ice,cool)*alpha,alpha);
       }`);
     const mesh=gl.createProgram();
     gl.attachShader(mesh,vs);gl.attachShader(mesh,fs);
@@ -301,7 +274,7 @@
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.activeTexture(gl.TEXTURE0);
-    const params=Object.fromEntries(['gate','clock','yarnTime','variant','other','weave'].map(name=>[name,gl.getUniformLocation(mesh,name)]));
+    const params=Object.fromEntries(['gate','clock','yarnTime','cool','other','weave'].map(name=>[name,gl.getUniformLocation(mesh,name)]));
     gl.useProgram(mesh);gl.uniform1i(params.weave,2);
     const shellPoint=gl.getAttribLocation(program,'point');
     return (positions,w,h,t)=>{
@@ -318,7 +291,7 @@
         const peer=positions[1-i];
         gl.uniform4f(params.gate,2*x/w-1,1-2*y/h,2*radius/w,-2*radius/h);
         gl.uniform3f(params.other,(peer.x-x)/radius,(peer.y-y)/radius,peer.radius/radius);
-        gl.uniform1f(params.clock,t+i*2.8);gl.uniform1f(params.yarnTime,t+i*2.8);gl.uniform1f(params.variant,i);
+        gl.uniform1f(params.clock,t+i*2.8);gl.uniform1f(params.yarnTime,t+i*2.8);gl.uniform1f(params.cool,i);
         gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);
       });
       gl.disable(gl.BLEND);
@@ -330,19 +303,18 @@
 
   function makeSmoke(material) {
     const layer=document.createElement('canvas');
-    const output=layer.getContext('2d',{alpha:true});
-    if (!output) return null;
+    const brush=layer.getContext('2d',{alpha:true});
+    if (!brush) return null;
     layer.className='portal-smoke';
     layer.setAttribute('aria-hidden','true');
     stage.prepend(layer);
     const ribbons=smokeRibbons();
-    let positions=[],lastPaint=-1,paintInterval=1/60,ink,mesh,strokes,brush,washes;
+    let positions=[],lastPaint=-1,paintInterval=1/60,inks,mesh;
     function resize(area,rects) {
       const scale=Math.min(1,1480/area.width,Math.sqrt(1050000/(area.width*area.height)));
       layer.width=Math.round(area.width*scale); layer.height=Math.round(area.height*scale);
       positions=rects.map(r=>({x:(r.left-area.left+r.width/2)*scale,
         y:(r.top-area.top+r.height/2)*scale, radius:r.width*.44*scale}));
-      washes=null;
       lastPaint=-1;
     }
     function draw(t) {
@@ -356,23 +328,14 @@
       layer.hidden=false;
       if (t-lastPaint+.001<paintInterval) return;
       lastPaint=t;
-      if (!strokes) {
-        strokes=document.createElement('canvas');
-        brush=strokes.getContext('2d',{alpha:true});
-        ink=smokeAtlas(material);
-      }
-      if (!washes) {
-        strokes.width=layer.width;strokes.height=layer.height;
-        washes=positions.map((p,i)=>smokeWash(brush,p,i));
-      }
+      inks??=gates.map(gate=>smokeAtlas(material,gate.cool));
       const started=performance.now();
-      output.clearRect(0,0,layer.width,layer.height);
-      output.globalCompositeOperation='lighter';
+      brush.setTransform(1,0,0,1,0,0);
+      brush.clearRect(0,0,layer.width,layer.height);
+      brush.globalCompositeOperation='lighter';
       positions.forEach(({x,y,radius},g) => {
-        const {atlas,tiles,columns,tileWidth,tileHeight}=ink, other=positions[1-g];
+        const {atlas,tiles,columns,tileWidth,tileHeight}=inks[g], other=positions[1-g];
         const clock=t+g*2.8;
-        brush.clearRect(0,0,layer.width,layer.height);
-        brush.globalCompositeOperation='lighter';
         brush.save();
         brush.beginPath();brush.rect(0,0,layer.width,layer.height);
         brush.moveTo(x+radius*.986,y);brush.arc(x,y,radius*.986,0,Math.PI*2);
@@ -405,10 +368,6 @@
           }
         }
         brush.restore();
-        brush.globalCompositeOperation='source-in';
-        brush.fillStyle=washes[g];
-        brush.fillRect(0,0,strokes.width,strokes.height);
-        output.drawImage(strokes,0,0);
       });
       const cost=(performance.now()-started)/1000;
       paintInterval+=.12*(Math.max(1/60,Math.min(1/25,cost*2.7))-paintInterval);
@@ -507,7 +466,7 @@
     gl.clear(gl.COLOR_BUFFER_BIT);
     for (const gate of gates) {
       if (!gate.viewport) continue;
-      const variant = gate.variant;
+      const cool = gate.cool;
       if (gate.pointer) {
         const rect = gate.art.getBoundingClientRect();
         const x = gate.pointer.clientX-(rect.left+rect.width/2);
@@ -522,11 +481,11 @@
       gate.lightX += (gate.targetX-gate.lightX)*follow;
       gate.lightY += (gate.targetY-gate.lightY)*follow;
       gate.emphasis += (Number(gate.selected)-gate.emphasis)*(1-Math.exp(-delta*8));
-      const duration = variant ? 18 : 21;
+      const duration = cool ? 18 : 21;
       gl.viewport(...gate.viewport);
       gl.bindTexture(gl.TEXTURE_2D,gate.texture);
-      gl.uniform1f(uniforms.phase,((time/duration+(variant ? .28 : 0))%1)*Math.PI*2);
-      gl.uniform1f(uniforms.variant,variant ? 1 : 0);
+      gl.uniform1f(uniforms.phase,((time/duration+(cool ? .28 : 0))%1)*Math.PI*2);
+      gl.uniform1f(uniforms.cool,cool ? 1 : 0);
       gl.uniform1f(uniforms.emphasis,gate.emphasis);
       gl.uniform2f(uniforms.lightDirection,gate.lightX,gate.lightY);
       gl.drawArrays(gl.TRIANGLES,0,3);
@@ -547,7 +506,7 @@
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
     const position = gl.getAttribLocation(program,'point');
     gl.enableVertexAttribArray(position); gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
-    uniforms = Object.fromEntries(['phase','variant','emphasis','lightDirection'].map(name => [name,gl.getUniformLocation(program,name)]));
+    uniforms = Object.fromEntries(['phase','cool','emphasis','lightDirection'].map(name => [name,gl.getUniformLocation(program,name)]));
     gl.uniform1i(gl.getUniformLocation(program,'plate'),0);
     gl.uniform1i(gl.getUniformLocation(program,'currents'),1);
     gl.activeTexture(gl.TEXTURE1);
