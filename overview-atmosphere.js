@@ -187,35 +187,45 @@
     canvas.setAttribute('aria-hidden','true');
     gem.append(canvas);
 
-    // Trace the lower cut of the actual crystal so the sparkle bed follows its slope.
+    // Read the upper and lower facets. Sample in crystal space so even the
+    // sloped shoulder and the narrow tips contain inclusions.
     const scan=document.createElement('canvas');
     scan.width=160;
     scan.height=Math.max(1,Math.round(scan.width*image.naturalHeight/image.naturalWidth));
     const sample=scan.getContext('2d');
     sample.drawImage(image,0,0,scan.width,scan.height);
     const pixels=sample.getImageData(0,0,scan.width,scan.height).data;
-    const floor=Array.from({length:scan.width},(_,x)=>{
-      let y=scan.height-1;
-      while(y>=0 && pixels[(y*scan.width+x)*4+3]<128) y--;
-      return (y+.5)/scan.height;
-    });
-    function floorAt(x) {
-      const p=x*(floor.length-1), i=Math.floor(p);
-      return floor[i]+(floor[Math.min(i+1,floor.length-1)]-floor[i])*(p-i);
+    const columns=[];
+    const top=new Float32Array(scan.width), bottom=new Float32Array(scan.width);
+    for(let x=0;x<scan.width;x++) {
+      let first=0,last=scan.height-1;
+      while(first<=last && pixels[(first*scan.width+x)*4+3]<128) first++;
+      while(last>=first && pixels[(last*scan.width+x)*4+3]<128) last--;
+      if(last<first) continue;
+      top[x]=first/scan.height;
+      bottom[x]=(last+1)/scan.height;
+      // Weight columns by their visible area, so the points at the ends of
+      // the cut have the same density as points in the wide central face.
+      for(let y=first;y<=last;y++) columns.push(x);
     }
+    if(!columns.length) { canvas.remove(); return; }
     const tints=['140,210,255','179,156,255','225,175,249','255,205,152'];
     function tintAt(x) {
       const local=x+(Math.random()-.5)*.28;
       return local<.28 ? 0 : local<.62 ? 1 : local<.83 ? 2 : 3;
     }
-    function scatter() {
-      const x=.026+Math.random()*.948;
-      // A low bank of closely spaced inclusions, a few well above it, and
-      // irregular pockets of fine dust near the bevel.
-      const spread=Math.random()<.10 ? .76 : .27+.09*Math.cos(x*13);
-      const lift=.024+Math.pow(Math.random(),1.55)*spread;
-      const y=floorAt(x)-lift;
-      return {x,y,tint:tintAt(x),light:y<.62 ? .30 : .95};
+    function scatter(zone=-1) {
+      const column=columns[Math.floor(Math.random()*columns.length)];
+      const x=(column+Math.random())/scan.width;
+      let depth=Math.random();
+      if(zone>=0) depth=(zone+depth)/3;
+      else if(Math.random()<.20) depth=.50+.15*Math.sin(8*x+.4)+.27*(depth-.5);
+      const y=top[column]+(.012+.976*depth)*(bottom[column]-top[column]);
+      // The lettering sits on two slightly quieter pools of glass. Light is
+      // still visible through both instead of leaving a blank text-shaped box.
+      const left=((x-.32)/.19)**2+((y-.56)/.23)**2;
+      const right=((x-.67)/.23)**2+((y-.45)/.26)**2;
+      return {x,y,tint:tintAt(x),light:1-.36*Math.exp(-Math.min(left,right))};
     }
     const stars=tints.map(rgb=>{
       const sprite=document.createElement('canvas');
@@ -230,7 +240,7 @@
       pen.quadraticCurveTo(1,-3,18,0); pen.quadraticCurveTo(2,2,0,30);
       pen.quadraticCurveTo(-1,3,-18,0); pen.quadraticCurveTo(-2,-2,0,-30);
       pen.fillStyle='rgba('+rgb+',.94)'; pen.fill();
-      pen.beginPath(); pen.arc(0,0,2.5,0,Math.PI*2); pen.fillStyle='#fffaf4'; pen.fill();
+      pen.beginPath(); pen.arc(0,0,3.2,0,Math.PI*2); pen.fillStyle='#fffaf4'; pen.fill();
       return sprite;
     });
     const bed=document.createElement('canvas');
@@ -238,10 +248,10 @@
     const sparks=[];
     let w=0,h=0,unit=1;
     function place(glint,t,alreadyGlowing) {
-      const period=glint.flare ? 1.15+Math.random()*1.9 : .45+Math.random()*1.05;
-      Object.assign(glint,scatter(),{
+      const period=glint.flare ? 1.45+Math.random()*2.1 : .68+Math.random()*1.1;
+      Object.assign(glint,scatter(glint.zone),{
         period,start:t-(alreadyGlowing ? Math.random()*period : 0),
-        size:glint.flare ? 6+Math.random()**2*14 : .65+Math.random()**2*1.65,
+        size:glint.flare ? 16+Math.random()**1.6*23 : 1.05+Math.random()**2*2.2,
         angle:(Math.random()-.5)*.85
       });
     }
@@ -256,7 +266,7 @@
 
       // Coloured haze and the smallest shards are drawn once at each resolution.
       for(let i=0;i<12;i++) {
-        const x=.07+i*.079, y=floorAt(x)-.053-.022*Math.sin(i*2.4);
+        const x=.07+i*.079, y=bottom[Math.floor(x*scan.width)]-.053-.022*Math.sin(i*2.4);
         const rgb=tints[tintAt(x)];
         still.save(); still.translate(x*w,y*h); still.scale(w*(.09+.035*Math.sin(i)),h*(.065+.025*Math.cos(i)));
         const veil=still.createRadialGradient(0,0,0,0,0,1);
@@ -264,15 +274,16 @@
         veil.addColorStop(1,'rgba('+rgb+',0)');
         still.fillStyle=veil; still.fillRect(-1,-1,2,2); still.restore();
       }
-      const grains=Math.round(w/unit*1.25);
+      const grains=Math.round(w/unit*1.6);
       for(let i=0;i<grains;i++) {
-        const p=scatter(), r=(.3+Math.random()**3*.96)*unit;
-        still.fillStyle='rgba('+tints[p.tint]+','+((.19+Math.random()*.56)*p.light)+')';
+        const p=scatter(), r=(.47+Math.random()**3*1.55)*unit;
+        still.fillStyle='rgba('+tints[p.tint]+','+((.28+Math.random()*.58)*p.light)+')';
         still.beginPath();still.ellipse(p.x*w,p.y*h,r,r*(.64+Math.random()*.44),-.4,0,2*Math.PI);still.fill();
       }
       sparks.length=0;
-      for(let i=0;i<Math.round(grains*.115);i++) {
-        const glint={flare:i%11===0};
+      for(let i=0;i<Math.round(grains*.13);i++) {
+        const flare=i%7===0;
+        const glint={flare,zone:flare ? (i/7)%3 : -1};
         place(glint,t,true); sparks.push(glint);
       }
     }
@@ -283,7 +294,7 @@
       for(const glint of sparks) {
         if(t>=glint.start+glint.period || t<glint.start) place(glint,t,t===0);
         const phase=(t-glint.start)/glint.period;
-        const flash=Math.sin(Math.PI*phase)**(glint.flare ? 5 : 2);
+        const flash=Math.sin(Math.PI*phase)**(glint.flare ? 3 : 2);
         const intensity=flash*glint.light;
         if(intensity<.012) continue;
         const x=glint.x*w,y=glint.y*h;
