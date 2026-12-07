@@ -1,4 +1,4 @@
-/* The domestic collection is a separate document view with ordinary vertical scrolling. */
+/* Both collection pages use the document's native vertical scrolling. */
 html[data-domestic-page],
 html[data-domestic-transition] {
   scroll-snap-type: none;
@@ -11,8 +11,14 @@ html[data-domestic-transition] #cursor-effects { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   html[data-domestic-transition] {
     --domestic-slide: 480ms cubic-bezier(.28,.71,.21,1);
+    --collection-offset: 100%;
+    --portal-offset: -100%;
   }
-  #domestic-page.domestic-enter-fallback {
+  html[data-domestic-transition][data-collection-side="left"] {
+    --collection-offset: -100%;
+    --portal-offset: 100%;
+  }
+  .domestic-page.domestic-enter-fallback {
     position: relative;
     z-index: 2;
     animation: domestic-arrive var(--domestic-slide) both;
@@ -28,7 +34,7 @@ html[data-domestic-transition] #cursor-effects { visibility: hidden; }
     animation: domestic-push-left var(--domestic-slide) both;
   }
   .domestic-departure .portal-art::before { mask: none; }
-  #domestic-page.domestic-leaving {
+  .domestic-page.domestic-leaving {
     position: fixed;
     z-index: 2;
     inset: var(--domestic-exit-y,0px) 0 auto;
@@ -40,19 +46,19 @@ html[data-domestic-transition] #cursor-effects { visibility: hidden; }
   }
 
   @keyframes domestic-arrive {
-    from { transform: translate3d(100%,0,0); }
+    from { transform: translate3d(var(--collection-offset),0,0); }
     to   { transform: translate3d(0,0,0); }
   }
   @keyframes domestic-push-left {
     from { transform: translate3d(0,0,0); }
-    to   { transform: translate3d(-100%,0,0); }
+    to   { transform: translate3d(var(--portal-offset),0,0); }
   }
   @keyframes domestic-exit {
     from { transform: translate3d(0,0,0); }
-    to   { transform: translate3d(100%,0,0); }
+    to   { transform: translate3d(var(--collection-offset),0,0); }
   }
   @keyframes domestic-return-from-left {
-    from { transform: translate3d(-100%,0,0); }
+    from { transform: translate3d(var(--portal-offset),0,0); }
     to   { transform: translate3d(0,0,0); }
   }
 }
