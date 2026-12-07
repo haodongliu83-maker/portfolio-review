@@ -35,6 +35,11 @@
     font-size: 1.22em;
   }
 
+  .domestic-heading .domestic-return > span {
+    font-size: 2em;
+    line-height: 1;
+  }
+
   .domestic-return:is(:hover, :focus-visible) {
     color: #fffaf2;
     text-decoration: underline;
@@ -56,8 +61,7 @@
 
   .domestic-works {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, .48fr) minmax(0, 1fr);
-    align-items: end;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: clamp(2.8rem, 6.8svh, 6.8rem) clamp(1.25rem, 2vw, 3.25rem);
     list-style: none;
     padding: 0;
@@ -66,22 +70,10 @@
 
   .domestic-work { min-width: 0; }
 
-  .domestic-work:nth-child(4n + 1),
-  .domestic-work:nth-child(4n) {
-    grid-column: span 2;
-  }
-
   .domestic-frame {
     width: 100%;
-    aspect-ratio: 3 / 2;
-    max-height: 39svh;
+    aspect-ratio: 1 / 1;
     background: #232322;
-  }
-
-  .domestic-work:nth-child(4n + 1) .domestic-frame,
-  .domestic-work:nth-child(4n) .domestic-frame {
-    aspect-ratio: 1.88;
-    max-height: 48svh;
   }
 
   .domestic-caption {
