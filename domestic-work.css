@@ -61,20 +61,27 @@
 
   .domestic-works {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: clamp(2.8rem, 6.8svh, 6.8rem) clamp(1.25rem, 2vw, 3.25rem);
     list-style: none;
     padding: 0;
     margin: 0;
   }
 
-  .domestic-work { min-width: 0; }
+  .domestic-work {
+    min-width: 0;
+    grid-column: span 2;
+  }
+
+  .domestic-work--portrait { grid-column: span 3; }
 
   .domestic-frame {
     width: 100%;
     aspect-ratio: 1 / 1;
     background: #232322;
   }
+
+  .domestic-work--portrait .domestic-frame { aspect-ratio: 3 / 4; }
 
   .domestic-caption {
     padding: 0;
