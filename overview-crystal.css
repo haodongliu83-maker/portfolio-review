@@ -1,0 +1,72 @@
+.overview-panel { display:none; }
+
+@media (min-width:701px) {
+  #overview .overview-panel {
+    --crystal-image:url("assets/overview-cut-crystal.webp");
+    display:block;
+    position:absolute;
+    inset:0;
+    z-index:1;
+    pointer-events:none;
+  }
+
+  #overview :is(.overview-glass, .overview-edge),
+  #overview :is(.overview-glass, .overview-edge)::after {
+    position:absolute;
+    inset:0;
+  }
+
+  #overview .overview-glass {
+    background:var(--crystal-image) center / 100% 100% no-repeat;
+    /* The stone stays dense at the cut edges and lets the moving foil show through at the centre. */
+    mask-image:radial-gradient(ellipse 49% 47% at 50% 50%,
+      rgb(0 0 0 / .56) 8%, rgb(0 0 0 / .58) 49%, rgb(0 0 0 / .72) 75%, #000 100%);
+  }
+
+  #overview .overview-edge::after {
+    content:"";
+    background:
+      radial-gradient(ellipse 13% 16% at 18% 16%, #fefaff20, #97c4fd17 38%, transparent 78%),
+      radial-gradient(ellipse 18% 13% at 23% 85%, #a8eefe1e, #91b8f516 38%, transparent 78%),
+      radial-gradient(ellipse 12% 16% at 90% 31%, #ffecbc2b, #fdc57c15 38%, transparent 81%),
+      radial-gradient(ellipse 17% 12% at 76% 86%, #e8c8fb24, #e1aaff14 37%, transparent 78%);
+    mask:var(--crystal-image) center / 100% 100% no-repeat;
+    opacity:.55;
+    mix-blend-mode:screen;
+  }
+}
+
+@media (701px <= width <= 900px) {
+  #overview .overview-glass::after {
+    content:"";
+    background:
+      radial-gradient(ellipse 18% 18% at 89% 30%, #10112697, transparent 78%),
+      radial-gradient(ellipse 22% 12% at 82% 82%, #120f2b9c, transparent 78%);
+    mask:var(--crystal-image) center / 100% 100% no-repeat;
+  }
+}
+
+@media (min-width:701px) and (prefers-reduced-motion:no-preference) {
+  #overview.overview-revealing .overview-edge::after {
+    animation:overview-crystal-first-sheen 1.14s 1.62s ease-out both paused;
+  }
+  #overview.overview-revealed .overview-edge::after {
+    animation:overview-crystal-reflection 6.8s ease-in-out infinite paused;
+  }
+  #overview.overview-on-screen .overview-edge::after {
+    animation-play-state:running;
+  }
+}
+
+@keyframes overview-crystal-first-sheen {
+  0% { opacity:0; }
+  48% { opacity:1; }
+  100% { opacity:.29; }
+}
+
+@keyframes overview-crystal-reflection {
+  0%, 100% { opacity:.29; }
+  27% { opacity:.38; }
+  57% { opacity:.88; }
+  77% { opacity:.31; }
+}
