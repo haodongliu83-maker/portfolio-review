@@ -83,18 +83,26 @@
   }
 
   .domestic-platform-mark {
-    display: grid;
-    place-items: center;
-    width: clamp(7rem, 32%, 9.5rem);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 5%;
+    width: clamp(10rem, 54%, 17rem);
     max-width: 100%;
-    aspect-ratio: 5 / 2;
+    aspect-ratio: 3.15;
     margin: clamp(.75rem, 1.6svh, 1.2rem) auto 0;
     background: url("assets/2d/pinduoduo-crystal.webp") center / 100% 100% no-repeat;
+    color: #faf7ff;
+    font-size: clamp(1.125rem, 1.6vw, 1.75rem);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: .045em;
+    white-space: nowrap;
   }
 
   .domestic-platform-mark img {
     display: block;
-    width: 33%;
+    width: 23%;
     height: auto;
   }
 
