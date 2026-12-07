@@ -1,121 +1,34 @@
-.overview-smoke { display: none; }
+.overview-smoke-field { display:none; }
 
 @media (min-width:701px) {
-  #overview .overview-smoke {
-    display: block;
-    position: absolute;
-    pointer-events: none;
-    mix-blend-mode: screen;
+  .overview-inflow {
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    z-index:3;
+    pointer-events:none;
+    mix-blend-mode:screen;
+    mask-image:linear-gradient(to bottom,transparent,#000 4%,#000 97%,transparent);
   }
-  #overview .overview-smoke--rear {
-    z-index: 0;
-    inset: 0;
-    overflow: hidden;
-    mask-image: linear-gradient(transparent,#000 14%,#000 88%,transparent);
+  .overview-smoke-field {
+    display:block;
+    position:absolute;
+    inset:0;
+    z-index:3;
+    overflow:hidden;
+    pointer-events:none;
+    mix-blend-mode:screen;
+    /* The smoke is in the atmosphere of the second screen and fades in at its boundary. */
+    mask-image:linear-gradient(to bottom,transparent,#000 6%,#000 97%,transparent);
   }
-  #overview .overview-smoke--rear canvas {
-    display: none;
-    width: 100%;
-    height: 100%;
+  .overview-smoke-field canvas { display:block; width:100%; height:100%; }
+  .overview-smoke-field canvas[hidden] { display:none; }
+  .overview-smoke-field--still {
+    background:url("assets/overview-veil.webp") center / 100% 100% no-repeat;
+    mask-image:radial-gradient(ellipse 31% 36% at center,transparent 80%,#000 100%),
+      linear-gradient(to bottom,transparent,#000 6%,#000 97%,transparent);
+    mask-composite:intersect;
+    opacity:.8;
   }
-  #overview .overview-smoke--drawn canvas { display: block; }
-  #overview .overview-smoke--rear::before {
-    content: "";
-    position: absolute;
-    inset: -4% -6%;
-    background: url("assets/overview-vapor.webp") center / 100% 100% no-repeat;
-    opacity: .54;
-    mask-image: radial-gradient(ellipse at center,transparent 25%,#000 77%);
-    animation: overview-mist-depth 10.6s ease-in-out infinite;
-  }
-  #overview .overview-smoke--rear::after,
-  #overview .overview-smoke--front::before {
-    content: "";
-    position: absolute;
-    inset: 50% auto auto 50%;
-    translate: -50% -50%;
-    width: calc(var(--overview-orb-size, 90svh) * 1.19);
-    aspect-ratio: 1;
-    background: url("assets/overview-veil.webp") center / 100% 100% no-repeat;
-  }
-  #overview .overview-smoke--rear::after {
-    opacity: .75;
-    animation: overview-mist-circulate 26s linear infinite;
-  }
-  #overview.overview-revealing .overview-smoke--rear::after {
-    animation: overview-mist-gather 1.74s cubic-bezier(.2,.6,.25,1) both;
-  }
-  #overview .overview-smoke--drawn::after,
-  #overview .overview-smoke--drawn::before { content: none; }
-  #overview .overview-smoke-wisps {
-    position: absolute;
-    inset: 0;
-    opacity: 0;
-  }
-  #overview .overview-smoke-wisps::before,
-  #overview .overview-smoke-wisps::after {
-    content: "";
-    position: absolute;
-    background: url("assets/overview-inflow-weave.webp") center / 100% 100% no-repeat;
-    mask-image: radial-gradient(ellipse 49% 49% at center,#000 18%,#0009 65%,transparent);
-  }
-  #overview .overview-smoke-wisps::before {
-    width: 44%;
-    height: 11%;
-    top: 17%;
-    left: -2%;
-    opacity: .28;
-    filter: grayscale(.65) hue-rotate(141deg);
-    animation: overview-wisp-deep 11.2s ease-in-out infinite;
-  }
-  #overview .overview-smoke-wisps::after {
-    width: 40%;
-    height: 12%;
-    right: -4%;
-    bottom: 16%;
-    opacity: .24;
-    filter: grayscale(.52) hue-rotate(198deg);
-    animation: overview-wisp-near 9.2s ease-in-out infinite;
-  }
-  #overview .overview-smoke--front {
-    z-index: 2;
-    inset: 0;
-    opacity: var(--front-mist, 0);
-  }
-  #overview .overview-smoke--front::before {
-    width: calc(var(--overview-orb-size, 90svh) * 1.08);
-    opacity: .48;
-    mask-image: radial-gradient(circle closest-side,transparent 69%,#000 88% 95%,transparent);
-    animation: overview-mist-circulate 27s linear infinite;
-  }
-  #overview:not(.overview-on-screen) .overview-smoke::before,
-  #overview:not(.overview-on-screen) .overview-smoke::after,
-  #overview:not(.overview-on-screen) .overview-smoke-wisps::before,
-  #overview:not(.overview-on-screen) .overview-smoke-wisps::after { animation-play-state: paused; }
-}
-
-@keyframes overview-mist-depth {
-  0%, 100% { transform: translate(-1%,3%) scale(1.02); }
-  49% { transform: translate(3%,-3%) scale(1.12,1.09); }
-  76% { transform: translate(0%,2%) scale(1.08,1.03); }
-}
-@keyframes overview-mist-gather {
-  0% { scale: 1.66; rotate: -23deg; opacity: .13; }
-  18% { scale: 1.56; opacity: .25; }
-  62% { scale: .51; rotate: -14deg; opacity: .68; }
-  100% { scale: 1; rotate: 0deg; opacity: .75; }
-}
-@keyframes overview-mist-circulate { to { rotate: 360deg; } }
-@keyframes overview-wisp-deep {
-  0%, 100% { transform: translate(1%, -3%) rotate(15deg) scaleX(1.11); }
-  52% { transform: translate(-6%, 4%) rotate(22deg) scaleX(1); }
-}
-@keyframes overview-wisp-near {
-  0%, 100% { transform: translate(-4%, 6%) rotate(-18deg) scaleX(1.01); }
-  54% { transform: translate(6%, -5%) rotate(-22deg) scaleX(1.15); }
-}
-
-@media (prefers-reduced-motion:reduce) {
-  #overview .overview-smoke::before, #overview .overview-smoke::after,
-  #overview .overview-smoke-wisps::before, #overview .overview-smoke-wisps::after { animation: none; }
 }

@@ -1,70 +1,20 @@
-.overview-scroll-light { display:none; }
-
 @media (min-width:701px) and (prefers-reduced-motion:no-preference) {
-  .overview-crossing #home .greet-composition {
-    translate:0 calc(var(--overview-travel) * 12svh);
-    scale:calc(1 - var(--overview-travel) * .10);
-    opacity:clamp(0, calc(1.1 - var(--overview-travel) * 1.95), 1);
-  }
+  #overview .overview-copy { z-index:1; }
 
-  .overview-crossing #home .hero-shards {
-    scale:calc(1 - var(--overview-travel) * .09);
-    opacity:clamp(0, calc(1.18 - var(--overview-travel) * 1.65), 1);
-  }
+  .overview-awaiting .overview-copy::before,
+  .overview-awaiting .overview-copy::after,
+  .overview-awaiting .overview-radiance,
+  .overview-awaiting .overview-content { opacity:0; }
 
-  .overview-crossing .overview-scroll-light {
-    display:block;
-    position:fixed;
-    z-index:5;
-    inset-inline:0;
-    width:100%;
-    height:clamp(118px, 34svh, 315px);
-    translate:0 -45%;
-    pointer-events:none;
-    opacity:var(--overview-glancing-light);
-    mix-blend-mode:screen;
-  }
+  /* Keep the layout box fixed for the smoke and its contour lookup. Only
+     the visible mineral surfaces grow out of the gathering point. */
+  .overview-entering .overview-copy::before,
+  .overview-entering .overview-copy::after,
+  .overview-entering .overview-core,
+  .overview-entering .overview-radiance { scale:var(--overview-growth,0); }
 
-  .overview-awaiting :is(.overview-glass, .overview-edge, .overview-identity, .overview-experience, .overview-story) {
-    opacity:0;
-  }
-
-  .overview-revealing .overview-glass {
-    animation:overview-expose-glass .7s 1s cubic-bezier(.22,.53,.29,1) both;
-  }
-
-  .overview-revealing .overview-edge {
-    animation:overview-expose-glass .5s 1.68s ease-out both;
-  }
-
-  .overview-revealing :is(.overview-identity, .overview-experience, .overview-story) {
-    animation:overview-expose-type .3s var(--overview-type-delay) cubic-bezier(.18,.59,.3,1) both;
-  }
-
-  .overview-identity { --overview-type-delay:2.19s; }
-  .overview-experience { --overview-type-delay:2.35s; }
-  .overview-story { --overview-type-delay:2.50s; }
-
-  .overview-revealed .overview-panel {
-    animation:overview-hover 6.4s ease-in-out infinite;
-    animation-play-state:paused;
-  }
-
-  .overview-revealed.overview-on-screen .overview-panel { animation-play-state:running; }
-
-  @keyframes overview-expose-glass {
-    from { opacity:0; }
-    to { opacity:1; }
-  }
-
-  @keyframes overview-expose-type {
-    from { opacity:0; translate:0 11px; }
-    to { opacity:1; translate:0 0; }
-  }
-
-  @keyframes overview-hover {
-    0%,100% { translate:0 0; }
-    28% { translate:0 -3px; }
-    74% { translate:0 2px; }
+  .overview-entering .overview-content {
+    opacity:var(--overview-writing,0);
+    scale:calc(.94 + .06 * var(--overview-writing,0));
   }
 }
