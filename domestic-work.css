@@ -106,6 +106,13 @@
     height: auto;
   }
 
+  .domestic-taobao-logo {
+    width: 18%;
+    aspect-ratio: 1;
+    border-radius: 25%;
+    background: url("assets/2d/flag-taobao.webp") 35.1% 51.7% / 833% 274% no-repeat;
+  }
+
   .domestic-work--portrait .domestic-frame { aspect-ratio: 3 / 4; }
   #crossborder-page .domestic-frame { aspect-ratio: 3 / 4; }
   #crossborder-page .crossborder-work--landscape .domestic-frame { aspect-ratio: 4 / 3; }
