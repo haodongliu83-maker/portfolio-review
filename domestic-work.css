@@ -116,23 +116,9 @@
     object-view-box: inset(1.6%);
   }
 
-  #domestic-page .domestic-work--on-hold { display: none; }
-
-  #domestic-page .domestic-work--feature {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: subgrid;
-    row-gap: 0;
-    justify-items: center;
-  }
-
-  #domestic-page .domestic-work--feature > :is(.deck-stage, .domestic-platform-mark) {
-    grid-column: 3 / span 2;
-    width: min(87%, 39rem);
-  }
-
   #domestic-page .deck-stage {
     --deck-radius: clamp(9px, 1.2vw, 23px);
+    width: min(87%, 39rem);
     container-type: inline-size;
     position: relative;
     isolation: isolate;
@@ -149,6 +135,8 @@
     border-radius: var(--deck-radius);
     background: transparent;
     color: inherit;
+    /* Keep the exposed spines visible while a dragged front card stays in its column. */
+    clip-path: inset(-14px -5% -14px calc(-18.75% - 12px));
   }
 
   #domestic-page :is(.deck-sheet, .domestic-deck > .deck-cover) {
@@ -162,7 +150,7 @@
   #domestic-page .deck-sheet {
     --depth: 0;
     /* A progressively shorter step at the back gives the stack its fan of exposed spines. */
-    --sheet-x: calc(var(--depth) * (var(--depth) * .68% - 11.4%));
+    --sheet-x: calc(var(--depth) * (var(--depth) * .29% - 5.2%));
     --sheet-scale: calc(1 - var(--depth) * .057);
     z-index: calc(10 - var(--depth));
     overflow: hidden;
@@ -209,13 +197,10 @@
   }
 
   #domestic-page .deck-switch {
+    --arrow-center: calc(clamp(2px, 1.2cqi, 8px) + clamp(17px, 5.5cqi, 22px));
     position: absolute;
     z-index: 1;
-    inset: 50% clamp(2px, 1.2cqi, 8px) auto;
-    transform: translateY(-50%);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    inset: 0;
     pointer-events: none;
     opacity: 0;
   }
@@ -226,43 +211,35 @@
   #domestic-page .deck-stage:is(:hover, :has(:focus-visible)) .deck-switch button { pointer-events: auto; }
 
   #domestic-page .deck-switch button {
-    position: relative;
-    isolation: isolate;
+    position: absolute;
+    top: 50%;
     display: grid;
     place-items: center;
-    width: clamp(34px, 11cqi, 44px);
+    width: clamp(36px, 20cqi, 100px);
     aspect-ratio: 1;
     padding: 0;
-    border: 0;
+    border: 1px solid #f3f5ffd9;
     border-radius: 50%;
-    background: transparent;
+    background: linear-gradient(120deg, #cedfeeeb, #f2f0f8f5 52%, #c8bfdde8);
+    box-shadow: inset 0 1px 0 #ffffff8c, 0 2px 8px #15172c52;
     color: #24263c;
     pointer-events: none;
   }
 
-  #domestic-page .deck-switch button::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    width: clamp(23px, 7.3cqi, 29px);
-    aspect-ratio: 1;
-    border: 1px solid #f3f5ffd9;
-    border-radius: 50%;
-    background: linear-gradient(120deg, #cedfee, #f2f0f8 52%, #c8bfdd);
-    box-shadow: 0 1px 5px #15172c66;
-  }
+  #domestic-page .deck-prev { left: var(--arrow-center); transform: translate(-50%, -50%); }
+  #domestic-page .deck-next { right: var(--arrow-center); transform: translate(50%, -50%); }
 
   #domestic-page .deck-switch button::after {
     content: "";
-    width: 7px;
-    height: 7px;
+    width: clamp(9px, 3.2cqi, 16px);
+    aspect-ratio: 1;
     border: solid currentColor;
-    border-width: 1.5px 1.5px 0 0;
+    border-width: 2px 2px 0 0;
     transform: translateX(-1px) rotate(45deg);
   }
 
   #domestic-page .deck-switch .deck-prev::after { transform: translateX(1px) rotate(-135deg); }
-  #domestic-page .deck-switch button:enabled:is(:hover, :focus-visible)::before { background: #f6f5ff; }
+  #domestic-page .deck-switch button:enabled:is(:hover, :focus-visible) { background: #f6f5ff; }
   #domestic-page .deck-switch button:disabled { opacity: .46; }
 
   #domestic-page .deck-index {
@@ -293,7 +270,7 @@
     }
 
     #domestic-page .domestic-deck[data-pull="next"] .deck-sheet[data-neighbor="next"] {
-      transform: translateX(calc(-10.72% * (1 - var(--drag-progress)))) scale(calc(.943 + .057 * var(--drag-progress)));
+      transform: translateX(calc(var(--sheet-x) * (1 - var(--drag-progress)))) scale(calc(.943 + .057 * var(--drag-progress)));
       filter: brightness(calc(.915 + .085 * var(--drag-progress)));
     }
 
@@ -337,6 +314,8 @@
     letter-spacing: .045em;
     white-space: nowrap;
   }
+
+  #domestic-page .domestic-work--feature .domestic-platform-mark { margin-inline: 0; }
 
   .domestic-platform-mark::before {
     content: "";

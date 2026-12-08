@@ -296,6 +296,7 @@
       sheet.append(img);
       return sheet;
     });
+    stage.append(document.getElementById('domestic-deck-controls').content.cloneNode(true));
     const prev = stage.querySelector('.deck-prev');
     const next = stage.querySelector('.deck-next');
     const position = stage.querySelector('.deck-index');
