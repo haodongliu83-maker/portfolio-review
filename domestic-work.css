@@ -112,111 +112,143 @@
     border-radius: var(--print-corner);
   }
 
-  #domestic-page .domestic-work:not(.domestic-work--portrait) img.domestic-frame {
+  #domestic-page .domestic-work:not(.domestic-work--portrait, .domestic-work--feature) img.domestic-frame {
     object-view-box: inset(1.6%);
+  }
+
+  #domestic-page .deck-stage {
+    --deck-radius: clamp(9px, 1.2vw, 23px);
+    position: relative;
+    isolation: isolate;
+    width: 100%;
+    aspect-ratio: 1;
+    overflow: clip;
+    overflow-clip-margin: 7px;
   }
 
   #domestic-page .domestic-deck {
     position: relative;
     display: block;
-    width: 100%;
-    margin: 0;
-    border: 0;
-    padding: 0;
-    border-radius: var(--print-corner);
-    background: transparent;
     isolation: isolate;
+    width: 100%;
+    aspect-ratio: 1.4;
+    padding: 0;
+    border: 0;
+    border-radius: var(--deck-radius);
+    background: transparent;
+    color: inherit;
   }
 
-  #domestic-page .deck-back {
+  #domestic-page :is(.deck-sheet, .domestic-deck > .deck-cover) {
     position: absolute;
-    inset: 0;
-    pointer-events: none;
-    border-radius: inherit;
-    background: linear-gradient(128deg, #aebcc9, #65728b 26%, #352f46 72%, #776c7b) center / cover;
-    box-shadow: 0 2px 5px #08091391;
-    transform: translate(var(--stack-x), var(--stack-y)) rotate(var(--stack-angle));
-    transform-origin: 58% 66%;
+    inset: 0 0 auto auto;
+    width: 71.428571%;
+    aspect-ratio: 1;
+    border-radius: var(--deck-radius);
   }
 
-  #domestic-page .deck-back::after {
+  #domestic-page .deck-sheet {
+    --depth: 0;
+    /* A progressively shorter step at the back gives the stack its fan of exposed spines. */
+    --sheet-x: calc(var(--depth) * (var(--depth) * .68% - 11.4%));
+    --sheet-scale: calc(1 - var(--depth) * .057);
+    z-index: calc(10 - var(--depth));
+    overflow: hidden;
+    pointer-events: none;
+    background: #131827;
+    opacity: 1;
+    transform-origin: left center;
+    transform: translateX(var(--sheet-x)) scale(var(--sheet-scale));
+    filter: brightness(calc(1 - var(--depth) * .085)) saturate(calc(1 - var(--depth) * .045));
+    box-shadow: -5px 5px 12px #03050d73, 0 1px 2px #080a1480;
+  }
+
+  #domestic-page .deck-sheet img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: inherit;
+  }
+
+  #domestic-page .deck-sheet:is([data-state="front"], [data-state="back"]) {
+    pointer-events: auto;
+  }
+
+  #domestic-page .deck-sheet::after {
     content: "";
     position: absolute;
+    pointer-events: none;
     inset: 0;
     border-radius: inherit;
-    background: linear-gradient(135deg, #e2edfc35, #1421364a 22%, #16172877 72%, #b6b1ce20);
-    box-shadow: inset 1px 1px 0 #edf0f7a6, inset -1px -1px 0 #151624b3;
+    box-shadow: inset 1px 1px 0 #e4ebff70, inset -1px -1px 0 #b2b6ce42;
   }
 
-  #domestic-page .deck-back--far {
-    --stack-x: -9px;
-    --stack-y: -8px;
-    --stack-angle: -.48deg;
-    z-index: 0;
-    filter: brightness(.78) saturate(.83);
+  #domestic-page .deck-sheet[data-state="past"] {
+    z-index: 11;
+    transform: translateX(11%) scale(1.035);
+    opacity: 0;
   }
 
-  #domestic-page .deck-back--near {
-    --stack-x: -4px;
-    --stack-y: -4px;
-    --stack-angle: -.23deg;
+  #domestic-page .deck-sheet[data-state="far"] {
     z-index: 1;
+    transform: translateX(-43%) scale(.69);
+    opacity: 0;
   }
 
-  #domestic-page .deck-cover {
-    position: relative;
-    z-index: 2;
-    box-shadow: -1px -1px 1px #e1e4f257, 0 4px 11px #06081380;
-    transform-origin: 70% 78%;
+  #domestic-page .deck-switch {
+    position: absolute;
+    inset: 73% 0 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(.4rem, .65vw, .75rem);
+    color: #e4e9f5;
   }
 
-  #domestic-page .domestic-deck:focus-visible {
-    outline: 3px solid #e1eaff;
+  #domestic-page .deck-switch[hidden] { display: none; }
+
+  #domestic-page .deck-switch button {
+    display: grid;
+    place-content: center;
+    width: clamp(1.75rem, 2.1vw, 2.25rem);
+    height: clamp(1.75rem, 2.1vw, 2.25rem);
+    padding: 0 0 .09em;
+    border-radius: 50%;
+    border: 1px solid #b8bad768;
+    background: #141928aa;
+    color: inherit;
+    font: 300 1.4rem/1 Arial, sans-serif;
+  }
+
+  #domestic-page .deck-switch button:is(:hover, :focus-visible) {
+    border-color: #dce4f8;
+    background: #353b50;
+  }
+
+  #domestic-page .deck-switch button:disabled { opacity: .32; cursor: default; }
+
+  #domestic-page .deck-index {
+    min-width: 4.6em;
+    color: #d5daea;
+    text-align: center;
+    font: 500 .75rem/1 "Segoe UI", sans-serif;
+    letter-spacing: .08em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #domestic-page :is(.domestic-deck, .deck-switch button):focus-visible {
+    outline: 2px solid #dce7ff;
     outline-offset: 5px;
   }
 
-  #domestic-page .domestic-deck::after {
-    content: "查看大图";
-    position: absolute;
-    right: 0;
-    bottom: calc(100% + 5px);
-    padding: .22em .64em;
-    border: 1px solid #a5b6d251;
-    border-radius: 1rem;
-    background: #171b2ff2;
-    color: #e7ebf7;
-    font: 500 12px/1.35 "Microsoft YaHei", sans-serif;
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  #domestic-page .domestic-deck:focus-visible::after { opacity: 1; }
-
-  @media (hover: hover) {
-    #domestic-page .domestic-deck:hover::after { opacity: 1; }
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    #domestic-page .domestic-deck[data-count]:not([data-count="1"]):hover::after {
-      content: "滚轮翻图 · 点击放大";
+  @media (prefers-reduced-motion: no-preference) {
+    #domestic-page .deck-sheet {
+      transition: transform .5s cubic-bezier(.22,.75,.25,1), opacity .32s ease, filter .45s ease;
     }
-  }
 
-  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    #domestic-page .domestic-deck :is(.deck-cover, .deck-back) {
-      transition: transform .34s cubic-bezier(.2,.75,.25,1);
-    }
-    #domestic-page .domestic-deck:is(:hover, :focus-visible) .deck-cover {
-      transform: perspective(950px) translate(2px,-2px) rotateY(-1.1deg) rotate(.3deg);
-    }
-    #domestic-page .domestic-deck:is(:hover, :focus-visible) .deck-back--near {
-      --stack-y: -5px;
-      --stack-angle: -.38deg;
-    }
-    #domestic-page .domestic-deck:is(:hover, :focus-visible) .deck-back--far {
-      --stack-x: -11px;
-      --stack-y: -9px;
-      --stack-angle: -.63deg;
+    #domestic-page .deck-switch button {
+      transition: background-color .18s, border-color .18s;
     }
   }
 

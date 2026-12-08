@@ -201,30 +201,52 @@
 
   function setupDomesticDeck(deck) {
     const cover = deck.querySelector('.deck-cover');
-    const template = deck.nextElementSibling;
+    const stage = deck.parentElement;
+    const template = stage.nextElementSibling;
     if (!cover || !template?.matches('template.deck-slides')) return;
-    const slides = [cover, ...template.content.querySelectorAll('img[src]')]
-      .filter(img => img.getAttribute('src')?.trim())
-      .map(img => ({src:img.getAttribute('src'), alt:img.alt}));
-    const layers = [deck.querySelector('.deck-back--near'), deck.querySelector('.deck-back--far')];
-    if (!slides.length) return;
+    const images = [cover, ...Array.from(template.content.querySelectorAll('img[src]'), img => img.cloneNode())];
+    const slides = images.map(img => ({src:img.getAttribute('src'), alt:img.alt}));
+    const sheets = images.map((img, i) => {
+      const sheet = document.createElement('span');
+      sheet.className = 'deck-sheet';
+      sheet.dataset.slide = String(i);
+      img.draggable = false;
+      img.decoding = 'async';
+      sheet.append(img);
+      return sheet;
+    });
+    const prev = stage.querySelector('.deck-prev');
+    const next = stage.querySelector('.deck-next');
+    const position = stage.querySelector('.deck-index');
+    const total = slides.length;
+    deck.replaceChildren(...sheets);
     let index = 0;
 
     function select(at) {
       index = at;
-      const slide = slides[index];
-      if (cover.getAttribute('src') !== slide.src) cover.src = slide.src;
-      cover.alt = slide.alt;
-      deck.dataset.current = String(index + 1);
-      const neighbors = [index + 1, index - 1, index + 2, index - 2].filter(i => slides[i]);
-      layers.forEach((layer, i) => {
-        if (!layer) return;
-        const neighbor = slides[neighbors[i]];
-        layer.style.backgroundImage = neighbor ? 'url(' + JSON.stringify(neighbor.src) + ')' : '';
+      sheets.forEach((sheet, i) => {
+        const rank = (i - index + total) % total;
+        const state = rank === 0 ? 'front' : rank <= 5 ? 'back' : rank === total - 1 ? 'past' : 'far';
+        sheet.style.setProperty('--depth', Math.min(rank, 6));
+        sheet.dataset.state = state;
+        sheet.setAttribute('aria-hidden', String(i !== index));
       });
+      deck.dataset.current = String(index + 1);
+      deck.setAttribute('aria-label', '查看大图：' + slides[index].alt);
+      position.textContent = String(index + 1).padStart(2, '0') + ' / ' + String(total).padStart(2, '0');
+      prev.disabled = index === 0;
+      next.disabled = index === total - 1;
     }
-    deck.dataset.count = String(slides.length);
+    deck.dataset.count = String(total);
     select(0);
+    stage.querySelector('.deck-switch').hidden = total < 2;
+    prev.addEventListener('click', () => select(index - 1));
+    next.addEventListener('click', () => select(index + 1));
+    deck.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      select(Math.max(0, Math.min(total - 1, index + (event.key === 'ArrowRight' ? 1 : -1))));
+    });
 
     let lastWheel = -Infinity, lastFlip = -Infinity, lastDirection = 0, distance = 0;
     deck.addEventListener('wheel', event => {
@@ -232,42 +254,37 @@
           event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
       const direction = Math.sign(event.deltaY);
       const next = index + direction;
-      if (next < 0 || next >= slides.length) { distance = 0; return; }
-      event.preventDefault();
       const now = performance.now();
-      if (direction !== lastDirection || now - lastWheel > 160) distance = 0;
+      const reversed = direction !== lastDirection;
+      if (next < 0 || next >= total) {
+        // Let the final card settle before the tail of a trackpad gesture scrolls the page.
+        if (!reversed && now - lastWheel < 100 && now - lastFlip < 320) event.preventDefault();
+        lastWheel = now;
+        distance = 0;
+        return;
+      }
+      event.preventDefault();
+      if (reversed || now - lastWheel > 160) distance = 0;
       lastWheel = now;
       lastDirection = direction;
-      if (now - lastFlip < 260) return;
+      if (!reversed && now - lastFlip < 260) return;
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1;
       distance += Math.abs(event.deltaY) * unit;
       if (distance >= 14) {
         select(next);
-        if (!reducedMotion.matches && cover.animate) {
-          cover.animate([
-            {translate:(direction * 7) + 'px 0', opacity:.78},
-            {translate:'0 0', opacity:1}
-          ], {duration:190, easing:'cubic-bezier(.2,.75,.25,1)'});
-        }
         lastFlip = now;
         distance = 0;
       }
     }, {passive:false});
-    deck.addEventListener('click', () => {
+    deck.addEventListener('click', event => {
       if (!desktop.matches || activeScene !== domesticScene || viewer.open) return;
+      const picked = event.target.closest('.deck-sheet');
+      const start = picked ? Number(picked.dataset.slide) : index;
       returnFocus = deck;
       deckVisit = {hash:location.hash, scroll:window.scrollY};
-      showGallery(deck.dataset.title, 'domestic', slides, index, select);
+      showGallery(deck.dataset.title, 'domestic', slides, start, select);
     });
   }
-  function enableDomesticDecks() {
-    if (!desktop.matches) return;
-    domesticScene?.page.querySelectorAll('.domestic-deck').forEach(setupDomesticDeck);
-    desktop.removeEventListener('change', enableDomesticDecks);
-  }
-  if (desktop.matches) enableDomesticDecks();
-  else desktop.addEventListener('change', enableDomesticDecks);
-
   function setMarket(portal, isCommerce) {
     portals.hidden = !isCommerce || Boolean(portal);
     gallery.hidden = !isCommerce || !portal;
@@ -411,6 +428,9 @@
     scene.portal.classList.remove('portal-opening');
     if ('scrollRestoration' in history) history.scrollRestoration = enter ? 'manual' : 'auto';
     if (enter) {
+      if (scene === domesticScene) {
+        scene.page.querySelectorAll('.domestic-deck:not([data-count])').forEach(setupDomesticDeck);
+      }
       setCurrentLink(defaultCollection.hash);
       previousHash = hash;
       if (detail) window.scrollTo({top:0, behavior:'instant'});
