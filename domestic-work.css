@@ -82,7 +82,7 @@
     height: auto;
   }
 
-  .domestic-work:not(.domestic-work--portrait) > img.domestic-frame {
+  #domestic-page .domestic-work:not(.domestic-work--portrait) > img.domestic-frame {
     object-view-box: inset(1.6%);
   }
 
@@ -158,7 +158,8 @@
 
   .domestic-work--portrait .domestic-frame { aspect-ratio: 3 / 4; }
   #crossborder-page .domestic-frame { aspect-ratio: 3 / 4; }
-  #crossborder-page .crossborder-work--landscape .domestic-frame { aspect-ratio: 4 / 3; }
+  .crossborder-work--wide { grid-column: 1 / -1; }
+  #crossborder-page .crossborder-work--wide .domestic-frame { aspect-ratio: 16 / 9; }
 
   #domestic-work-07 { scroll-margin-top: calc(var(--portfolio-nav-clearance) + 1.25rem); }
 
