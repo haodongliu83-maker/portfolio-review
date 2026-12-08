@@ -157,6 +157,8 @@
   }
 
   .domestic-work--portrait .domestic-frame { aspect-ratio: 3 / 4; }
+  .crossborder-mark--ozon { --crystal: url("assets/2d/flag-ozon.webp"); }
+  .crossborder-mark--amazon { --crystal: url("assets/2d/flag-amazon.webp"); }
   #crossborder-page .domestic-frame { aspect-ratio: 3 / 4; }
   .crossborder-work--wide { grid-column: 1 / -1; }
   #crossborder-page .crossborder-work--wide .domestic-frame { aspect-ratio: 16 / 9; }
