@@ -145,6 +145,82 @@
     showGallery(name, link.closest('.gallery-card').dataset.market, slides);
   }
 
+  // Keep native image clicks (including the exposed cards) until the pointer actually drags.
+  function enableSlideDrag(surface, canStep, step) {
+    let suppressClick = false;
+    surface.addEventListener('click', event => {
+      if (!suppressClick || !event.detail) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      suppressClick = false;
+    }, true);
+
+    surface.addEventListener('pointerdown', down => {
+      if (down.pointerType !== 'mouse' || down.button !== 0 || !down.isPrimary || !desktop.matches) return;
+      if (down.ctrlKey || down.metaKey || down.altKey || down.shiftKey) return;
+      suppressClick = false;
+      const pan = surface.classList.contains('is-zoomed');
+      const capture = down.target;
+      const width = surface.clientWidth;
+      const threshold = Math.max(32, Math.min(64, width * .12));
+      const scrollX = surface.scrollLeft, scrollY = surface.scrollTop;
+      const listeners = new AbortController();
+      const options = {signal:listeners.signal};
+      let dragging = false;
+      // Capture the hit sheet itself so a short click on an exposed spine keeps its target.
+      if (down.isTrusted) capture.setPointerCapture(down.pointerId);
+
+      function finish(event, cancelled) {
+        if (event.pointerId != null && event.pointerId !== down.pointerId) return;
+        const dx = (event.clientX ?? down.clientX) - down.clientX;
+        const dy = (event.clientY ?? down.clientY) - down.clientY;
+        const moved = Math.max(Math.abs(dx), Math.abs(dy)) >= 7;
+        const direction = dx < 0 ? 1 : -1;
+        const elapsed = Math.max(1, event.timeStamp - down.timeStamp);
+        const flick = Math.abs(dx) >= 22 && Math.abs(dx) / elapsed >= .65;
+        suppressClick = cancelled || dragging || moved;
+        listeners.abort();
+        if (capture.hasPointerCapture(down.pointerId)) capture.releasePointerCapture(down.pointerId);
+        delete surface.dataset.pull;
+        surface.style.removeProperty('--drag-x');
+        surface.style.removeProperty('--drag-progress');
+        if (!cancelled && !pan && (dragging || moved) && Math.abs(dx) > Math.abs(dy) &&
+            (Math.abs(dx) >= threshold || flick) && canStep(direction)) step(direction);
+      }
+
+      function move(event) {
+        if (event.pointerId !== down.pointerId) return;
+        if (!(event.buttons & 1)) return finish(event, true);
+        const dx = event.clientX - down.clientX, dy = event.clientY - down.clientY;
+        if (!dragging) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < 7) return;
+          if (!pan && Math.abs(dy) > Math.abs(dx)) return finish(event, true);
+          dragging = true;
+        }
+        if (pan) {
+          surface.scrollLeft = scrollX - dx;
+          surface.scrollTop = scrollY - dy;
+          return;
+        }
+        const valid = canStep(dx < 0 ? 1 : -1);
+        surface.dataset.pull = valid ? (dx < 0 ? 'next' : 'prev') : 'edge';
+        const limit = valid ? width * .46 : 14;
+        const offset = limit * Math.tanh(dx / limit * (valid ? .9 : .3));
+        surface.style.setProperty('--drag-x', offset + 'px');
+        surface.style.setProperty('--drag-progress', String(Math.min(1, Math.abs(dx) / (threshold * 1.65))));
+      }
+      const cancel = event => finish(event, true);
+      window.addEventListener('pointermove', move, options);
+      window.addEventListener('pointerup', event => finish(event, false), options);
+      window.addEventListener('pointercancel', cancel, options);
+      capture.addEventListener('lostpointercapture', cancel, options);
+      window.addEventListener('blur', cancel, options);
+      window.addEventListener('hashchange', cancel, options);
+      viewer.addEventListener('close', cancel, options);
+      window.addEventListener('keydown', event => { if (event.key === 'Escape') cancel(event); }, options);
+    });
+  }
+
   function showGallery(name, market, slides, start = 0, onSlide) {
     const total = slides.length;
     const title = makeTitle(name);
@@ -183,6 +259,11 @@
     controls.append(...(total > 1 ? [prev, position, next, zoom] : [zoom]));
     stage.tabIndex = 0;
     stage.append(artwork);
+    if (onSlide && total > 1) {
+      stage.classList.add('deck-preview');
+      enableSlideDrag(stage, direction => current + direction >= 0 && current + direction < total,
+        direction => display(current + direction));
+    }
     const header = node('div', '', 'gallery-view-title');
     header.append(title, controls);
     content.replaceChildren(header, stage);
@@ -224,11 +305,13 @@
 
     function select(at) {
       index = at;
+      delete deck.dataset.exitLeft;
       sheets.forEach((sheet, i) => {
         const rank = (i - index + total) % total;
         const state = rank === 0 ? 'front' : rank <= 5 ? 'back' : rank === total - 1 ? 'past' : 'far';
         sheet.style.setProperty('--depth', Math.min(rank, 6));
         sheet.dataset.state = state;
+        sheet.dataset.neighbor = i === index + 1 ? 'next' : i === index - 1 ? 'prev' : '';
         sheet.setAttribute('aria-hidden', String(i !== index));
       });
       deck.dataset.current = String(index + 1);
@@ -248,34 +331,12 @@
       select(Math.max(0, Math.min(total - 1, index + (event.key === 'ArrowRight' ? 1 : -1))));
     });
 
-    let lastWheel = -Infinity, lastFlip = -Infinity, lastDirection = 0, distance = 0;
-    deck.addEventListener('wheel', event => {
-      if (!finePointer.matches || viewer.open || slides.length === 1 || !event.cancelable || event.defaultPrevented ||
-          event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
-      const direction = Math.sign(event.deltaY);
-      const next = index + direction;
-      const now = performance.now();
-      const reversed = direction !== lastDirection;
-      if (next < 0 || next >= total) {
-        // Let the final card settle before the tail of a trackpad gesture scrolls the page.
-        if (!reversed && now - lastWheel < 100 && now - lastFlip < 320) event.preventDefault();
-        lastWheel = now;
-        distance = 0;
-        return;
-      }
-      event.preventDefault();
-      if (reversed || now - lastWheel > 160) distance = 0;
-      lastWheel = now;
-      lastDirection = direction;
-      if (!reversed && now - lastFlip < 260) return;
-      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1;
-      distance += Math.abs(event.deltaY) * unit;
-      if (distance >= 14) {
-        select(next);
-        lastFlip = now;
-        distance = 0;
-      }
-    }, {passive:false});
+    if (total > 1) {
+      enableSlideDrag(deck, direction => index + direction >= 0 && index + direction < total, direction => {
+        select(index + direction);
+        if (direction > 0) deck.dataset.exitLeft = '';
+      });
+    }
     deck.addEventListener('click', event => {
       if (!desktop.matches || activeScene !== domesticScene || viewer.open) return;
       const picked = event.target.closest('.deck-sheet');
