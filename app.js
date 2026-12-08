@@ -282,7 +282,7 @@
     if (deckVisit) back.hidden = true;
   }
 
-  function setupDomesticDeck(deck) {
+  function setupDeck(deck, scene) {
     const cover = deck.querySelector('.deck-cover');
     const stage = deck.parentElement;
     const template = stage.nextElementSibling;
@@ -311,7 +311,7 @@
       delete deck.dataset.exitLeft;
       sheets.forEach((sheet, i) => {
         const rank = (i - index + total) % total;
-        const state = rank === 0 ? 'front' : rank <= 5 ? 'back' : rank === total - 1 ? 'past' : 'far';
+        const state = rank === 0 ? 'front' : rank === total - 1 && total > 2 ? 'past' : rank <= 5 ? 'back' : 'far';
         sheet.style.setProperty('--depth', Math.min(rank, 6));
         sheet.dataset.state = state;
         sheet.toggleAttribute('data-next', rank === 1);
@@ -341,12 +341,12 @@
 
     if (total > 1) enableSlideDrag(deck, step);
     deck.addEventListener('click', event => {
-      if (!desktop.matches || activeScene !== domesticScene || viewer.open) return;
+      if (!desktop.matches || activeScene !== scene || viewer.open) return;
       const picked = event.target.closest('.deck-sheet');
       const start = picked ? Number(picked.dataset.slide) : index;
       returnFocus = deck;
       deckVisit = {hash:location.hash, scroll:window.scrollY};
-      showGallery(deck.dataset.title, 'domestic', slides, start, select);
+      showGallery(deck.dataset.title, scene.market, slides, start, select);
     });
   }
   function setMarket(portal, isCommerce) {
@@ -492,9 +492,7 @@
     scene.portal.classList.remove('portal-opening');
     if ('scrollRestoration' in history) history.scrollRestoration = enter ? 'manual' : 'auto';
     if (enter) {
-      if (scene === domesticScene) {
-        scene.page.querySelectorAll('.domestic-deck:not([data-count])').forEach(setupDomesticDeck);
-      }
+      scene.page.querySelectorAll('.domestic-deck:not([data-count])').forEach(deck => setupDeck(deck, scene));
       setCurrentLink(defaultCollection.hash);
       previousHash = hash;
       if (detail) window.scrollTo({top:0, behavior:'instant'});
@@ -739,7 +737,7 @@
     content.onkeydown = null;
     document.title = activeScene ? activeScene.title.textContent + ' · ' + initialTitle : initialTitle;
     if (focus?.getClientRects().length) focus.focus({ preventScroll: true });
-    if (deckVisit && deckVisit.hash === location.hash && activeScene === domesticScene && window.scrollY !== deckVisit.scroll) {
+    if (deckVisit && deckVisit.hash === location.hash && activeScene && window.scrollY !== deckVisit.scroll) {
       window.scrollTo({top:deckVisit.scroll, behavior:'instant'});
     }
     deckVisit = null;
