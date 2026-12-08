@@ -484,7 +484,7 @@
   }
   function resize() {
     if ((!program && !smoke) || !visible) return;
-    // Both surfaces can extend into the preceding section. The gate links stay
+    // Both surfaces can extend into the adjoining sections. The gate links stay
     // in the grid, so use the rendered canvas as the origin for both pipelines.
     let area = canvas.isConnected && canvas.getBoundingClientRect();
     if ((!area || !area.width || !area.height) && smoke) {
@@ -617,11 +617,14 @@
     event.preventDefault(); failed = true; program = null; smoke?.resetMesh(); sync();
   });
   canvas.addEventListener('webglcontextrestored',() => { failed = false; sync(); });
+  // The scroll-linked tail is fully transparent when the 3D section settles.
+  // A browser using only the spatial feather needs the full spill to scroll out.
+  const exitMargin = CSS.supports('animation-timeline: view()') ? '-2px' : '180px';
   const observer = new IntersectionObserver(entries => {
     const entry=entries.at(-1);
     visible=entry.isIntersecting && entry.boundingClientRect.width>0;
     sync();
-  }, {rootMargin:'90px 0px'});
+  }, {rootMargin:exitMargin + ' 0px 90px'});
   observer.observe(stage);
   const layout = new ResizeObserver(resize);
   layout.observe(stage);

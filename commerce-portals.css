@@ -32,8 +32,43 @@
   /* The smoke crosses the section boundary; the links and snap area keep their positions. */
   #work > .commerce-portals:not([hidden]) {
     --portal-overlap:clamp(38px,8svh,82px);
+    --portal-spill:0px;
     overflow:visible;
-    clip-path:inset(calc(-1 * var(--portal-overlap)) 0 0);
+    clip-path:inset(calc(-1 * var(--portal-overlap)) 0 calc(-1 * var(--portal-spill)));
+  }
+  #work[data-render-sequence] > .commerce-portals:not([hidden]) {
+    --portal-spill:clamp(86px,16svh,180px);
+    background:transparent;
+    view-timeline:--portal-departure block;
+  }
+  #work[data-render-sequence] > .commerce-portals::before {
+    content:"";
+    position:absolute;
+    inset:0;
+    z-index:-1;
+    pointer-events:none;
+    background:
+      radial-gradient(ellipse 20% 4% at 28% 91%,#967bd81a,transparent 90%),
+      radial-gradient(ellipse 20% 4% at 72% 91%,#c69c761a,transparent 90%),
+      linear-gradient(to bottom,transparent,#09091428 8%,#090914d4 24%,#080a14e0 68%,#070b1480 86%,#090c1526 96%,transparent);
+  }
+  #work[data-render-sequence] .commerce-portal::before {
+    mask-image:linear-gradient(#000 0 76%,transparent);
+  }
+  /* Colour from each ring catches the foil on the far side of the seam. */
+  #work[data-render-sequence] > .commerce-portals::after {
+    content:"";
+    position:absolute;
+    pointer-events:none;
+    inset-inline:2%;
+    bottom:calc(-.84 * var(--portal-spill));
+    height:calc(2.6 * var(--portal-spill));
+    background:
+      radial-gradient(ellipse 37% 55% at 22% 44%,#a38cda31, #766ca114 48%,transparent 88%),
+      radial-gradient(ellipse 31% 61% at 69% 50%,#edb77d26, #ac9c8a11 54%,transparent 94%),
+      radial-gradient(ellipse 19% 38% at 88% 25%,#94d3d81c,transparent);
+    mix-blend-mode:screen;
+    opacity:.66;
   }
   .commerce-portal {
     --gate-accent:#dcd9f2;
@@ -138,6 +173,21 @@
       rgb(0 0 0 / .72) calc(var(--portal-overlap) + .38 * var(--portfolio-nav-clearance)),
       #000 calc(var(--portal-overlap) + .85 * var(--portfolio-nav-clearance)));
   }
+  #work[data-render-sequence] > .commerce-portals :is(.portal-flow,.portal-smoke) {
+    height:calc(100% + var(--portal-overlap) + var(--portal-spill));
+    /* Keep the upper fade into the overview, then feather the live ribbons
+       through the bottom boundary in the same canvas that draws the rings. */
+    mask-image:linear-gradient(to bottom,transparent,
+      #0000000d calc(.5 * var(--portal-overlap)),#0000004d var(--portal-overlap),
+      #000000b8 calc(var(--portal-overlap) + .38 * var(--portfolio-nav-clearance)),
+      #000 calc(var(--portal-overlap) + .85 * var(--portfolio-nav-clearance)),
+      #000 calc(100% - 1.62 * var(--portal-spill)),
+      #000000eb calc(100% - 1.25 * var(--portal-spill)),
+      #000000b8 calc(100% - var(--portal-spill)),
+      #0000006b calc(100% - .70 * var(--portal-spill)),
+      #00000029 calc(100% - .42 * var(--portal-spill)),
+      #00000008 calc(100% - .19 * var(--portal-spill)), transparent);
+  }
   .commerce-portals.portal-live .portal-art { opacity:0; }
   .portal-label {
     position:relative;
@@ -197,6 +247,29 @@
   }
 }
 @media (min-width:701px) and (prefers-reduced-motion:no-preference) {
+  @supports (animation-timeline: view()) {
+    #work[data-render-sequence] > .commerce-portals::after {
+      animation:portal-light-transfer 1s linear both;
+      animation-timeline:--portal-departure;
+      animation-range:exit 0% exit 100%;
+    }
+    @keyframes portal-light-transfer {
+      0% { opacity:0; transform:translateY(-5%); }
+      46% { opacity:.9; }
+      75% { opacity:.57; }
+      100% { opacity:0; transform:translateY(8%); }
+    }
+    #work[data-render-sequence] > .commerce-portals :is(.portal-flow,.portal-smoke) {
+      animation:portal-tail-settle 1s linear both;
+      animation-timeline:--portal-departure;
+      animation-range:exit 77% exit 100%;
+    }
+    @keyframes portal-tail-settle {
+      0% { opacity:1; }
+      58% { opacity:.82; }
+      100% { opacity:0; }
+    }
+  }
   .portal-art {
     transition:filter .2s ease-out;
   }

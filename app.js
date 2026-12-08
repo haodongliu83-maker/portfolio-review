@@ -389,18 +389,15 @@
       step(event.key === 'ArrowRight' ? 1 : -1);
     });
     const model = slot.querySelector('template').content.firstElementChild.cloneNode(true);
-    const poster = slides[0].src;
-    model.setAttribute('poster', poster);
     function showPoster() {
       model.remove();
-      const image = new Image();
-      image.src = poster;
-      image.alt = title;
-      image.className = 'render-model-fallback';
-      frame.prepend(image);
+      frame.classList.remove('is-interactive');
+      frame.setAttribute('role','img');
+      frame.setAttribute('aria-label',title);
       hint.textContent = '当前显示模型静帧';
     }
     model.addEventListener('load', () => {
+      frame.classList.add('is-interactive');
       hint.textContent = '按住拖动';
       hint.append(node('b', '旋转模型'));
     }, {once:true});
@@ -417,8 +414,9 @@
     if (!desktop.matches || renderStage.hidden || !entries.some(entry => entry.isIntersecting)) return;
     studioObserver.disconnect();
     mountRenderStudio();
-  }, {rootMargin:'300px 0px'});
+  }, {threshold:.12});
   studioObserver.observe(renderStage);
+  if (!navigator.connection?.saveData) studioObserver.observe(portals);
 
   function setMarket(portal, isCommerce) {
     portals.hidden = !isCommerce || Boolean(portal);
