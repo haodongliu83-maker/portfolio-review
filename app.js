@@ -24,6 +24,8 @@
   const navLinks = [...document.querySelectorAll('.portfolio-nav a')];
   const collections = navLinks.filter(link => link.dataset.collection);
   const defaultCollection = collections.find(link => link.dataset.collection === 'commerce');
+  const renderCollection = collections.find(link => link.dataset.collection === 'render');
+  const renderStage = document.getElementById('render-stage');
   const home = document.querySelector('#home');
   const overview = document.querySelector('#overview');
   const tail = document.querySelector('#portfolio-end');
@@ -349,6 +351,72 @@
       showGallery(deck.dataset.title, scene.market, slides, start, select);
     });
   }
+  function mountRenderStudio() {
+    const slot = renderStage.querySelector('.render-model-slot');
+    const hint = slot.querySelector('.render-model-hint');
+    const gallery = renderStage.querySelector('.render-gallery');
+    const surface = gallery.querySelector('.render-enlarge');
+    const photo = surface.querySelector('.render-photo');
+    const status = gallery.querySelector('.render-position');
+    const thumbnails = [...gallery.querySelectorAll('.render-thumbnails button')];
+    const slides = thumbnails.map(button => ({src:button.dataset.src, alt:button.getAttribute('aria-label')}));
+    const title = renderStage.querySelector('#render-name').textContent;
+    let index = 0;
+
+    function select(at) {
+      index = wrapSlide(at, slides.length);
+      photo.src = slides[index].src;
+      photo.alt = slides[index].alt;
+      surface.setAttribute('aria-label', '查看大图：' + slides[index].alt);
+      status.textContent = (index + 1) + ' / ' + slides.length;
+      thumbnails.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
+    }
+    thumbnails.forEach((button, i) => {
+      button.querySelector('img').src = slides[i].src;
+      button.addEventListener('click', () => select(i));
+    });
+    const step = direction => select(index + direction);
+    gallery.querySelector('.render-prev').addEventListener('click', () => step(-1));
+    gallery.querySelector('.render-next').addEventListener('click', () => step(1));
+    gallery.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      step(event.key === 'ArrowRight' ? 1 : -1);
+    });
+    select(0);
+    enableSlideDrag(surface, step);
+    surface.addEventListener('click', () => {
+      returnFocus = surface;
+      deckVisit = {hash:location.hash, scroll:window.scrollY};
+      showGallery(title, 'render', slides, index, select);
+    });
+
+    const model = slot.querySelector('template').content.firstElementChild.cloneNode(true);
+    const poster = slides[0].src;
+    model.setAttribute('poster', poster);
+    function showPoster() {
+      model.remove();
+      const image = new Image();
+      image.src = poster;
+      image.alt = title;
+      image.className = 'render-model-fallback';
+      slot.prepend(image);
+      hint.textContent = '当前显示模型静帧';
+    }
+    model.addEventListener('load', () => { hint.textContent = '按住拖动，旋转模型'; }, {once:true});
+    model.addEventListener('error', showPoster, {once:true});
+    import('./vendor/model-viewer-4.1.0/model-viewer.min.js')
+      .then(() => slot.prepend(model))
+      .catch(showPoster);
+  }
+
+  const studioObserver = new IntersectionObserver(entries => {
+    if (!desktop.matches || renderStage.hidden || !entries.some(entry => entry.isIntersecting)) return;
+    studioObserver.disconnect();
+    mountRenderStudio();
+  }, {rootMargin:'300px 0px'});
+  studioObserver.observe(renderStage);
+
   function setMarket(portal, isCommerce) {
     portals.hidden = !isCommerce || Boolean(portal);
     gallery.hidden = !isCommerce || !portal;
@@ -531,23 +599,27 @@
       delete work.dataset.collection;
       workTitle.textContent = '精选作品';
     }
-    const filter = collection?.dataset.collection || history.state?.sivanFilter;
-    if (filter || desktop.matches || hadCollection) applyFilter(filter || 'all');
     const lastMarket = work.dataset.market;
     const market = marketRoute || (galleryLink && portalLinks.find(link =>
       link.dataset.market === galleryLink.closest('.gallery-card').dataset.market)) ||
       (hash === '#portfolio-end' && portalLinks.find(link => !marketScenes.some(scene => scene.portal === link) &&
         link.dataset.market === history.state?.sivanMarket));
-    setMarket(market, collection === defaultCollection);
+    const sequence = desktop.matches && !market && !galleryLink &&
+      (collection === defaultCollection || collection === renderCollection);
+    work.toggleAttribute('data-render-sequence', sequence);
+    renderStage.hidden = !sequence;
+    const filter = collection?.dataset.collection || history.state?.sivanFilter;
+    if (filter || desktop.matches || hadCollection) applyFilter(filter || 'all');
+    setMarket(market, collection === defaultCollection || sequence);
     work.setAttribute('aria-labelledby', !gallery.hidden ? 'gallery-title' :
-      collection === defaultCollection ? 'commerce-nav' : 'work-title');
+      sequence || collection === defaultCollection ? 'commerce-nav' : 'work-title');
     const isWork = collectionRoute || marketRoute || galleryLink || chapter || hash === '#work';
     setCurrentLink(isWork && collection ? collection.hash : hash);
 
     if ((collectionRoute || marketRoute) && hash !== previousHash &&
         !previousHash?.startsWith('#/project/') && !previousHash?.startsWith('#/2d/')) {
       destination = null;
-      work.scrollIntoView({ behavior: 'instant' });
+      collectionSurface(collectionRoute).scrollIntoView({ behavior: 'instant' });
       if (marketRoute) galleryTitle.focus({ preventScroll: true });
       else if (collectionRoute === defaultCollection && lastMarket)
         portalLinks.find(link => link.dataset.market === lastMarket)?.focus({ preventScroll: true });
@@ -564,10 +636,17 @@
       if (!viewer.open && !history.state?.sivanProject) work.scrollIntoView({ behavior: 'instant' });
       showGalleryProject(galleryLink);
     } else if (chapter) {
+      if (sequence && chapter.dataset.group === 'render' && !history.state?.sivanProject) {
+        renderStage.scrollIntoView({behavior:'instant'});
+      }
       showProject(chapter);
     } else if (viewer.open && openProject) {
       viewer.close();
     }
+  }
+
+  function collectionSurface(collection) {
+    return collection === renderCollection && work.hasAttribute('data-render-sequence') ? renderStage : work;
   }
 
   function leaveView() {
@@ -585,12 +664,13 @@
       returnFocus = activeScene.title;
       syncProjectRoute();
     } else {
+      const projectGroup = chapters.find(chapter => chapter.dataset.project === openProject)?.dataset.group;
       const fallback = portalLinks.find(link => link.dataset.market === work.dataset.market) ||
-        collections.find(link => link.dataset.collection === work.dataset.collection);
+        collections.find(link => link.dataset.collection === (projectGroup || work.dataset.collection));
       history.replaceState(null, '', fallback?.hash || '#work');
       returnFocus = !gallery.hidden ? galleryTitle : fallback === defaultCollection ? defaultCollection : workTitle;
       syncProjectRoute();
-      work.scrollIntoView({ behavior: 'instant' });
+      collectionSurface(fallback).scrollIntoView({ behavior: 'instant' });
     }
   }
 
@@ -678,7 +758,7 @@
       if (collection.hash !== location.hash || event.button !== 0 ||
           event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      work.scrollIntoView({ behavior: 'instant' });
+      collectionSurface(collection).scrollIntoView({ behavior: 'instant' });
     });
   }
 
@@ -696,7 +776,8 @@
       event.preventDefault();
       returnFocus = link;
       const id = link.hash.split('/').at(-1);
-      const collection = collections.find(item => item.dataset.collection === work.dataset.collection);
+      const group = link.closest('.work-chapter')?.dataset.group || work.dataset.collection;
+      const collection = collections.find(item => item.dataset.collection === group);
       history.pushState({ ...history.state, sivanProject: id, sivanCollection: collection?.hash,
         sivanMarket: work.dataset.market }, '', link.hash);
       syncProjectRoute();
@@ -748,7 +829,6 @@
   syncProjectRoute();
 
   if (overview) {
-    const pages = [home, overview, work];
     const tolerance = 3;
     const pageTop = page => page.getBoundingClientRect().top + window.scrollY;
     let turnTimeout;
@@ -756,6 +836,7 @@
     // Only a full-page boundary can start a turn. Oversized pages keep their
     // entire middle available for native reading, including at browser zoom.
     function nextBoundary(direction) {
+      const pages = work.hasAttribute('data-render-sequence') ? [home, overview, work, renderStage] : [home, overview, work];
       const y = window.scrollY;
       for (let index = 1; index < pages.length; index++) {
         const top = pageTop(pages[index]);
@@ -787,7 +868,9 @@
       destination = null;
       const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - tolerance;
       const halfway = window.innerHeight * .5;
-      const collection = collections.find(link => link.dataset.collection === work.dataset.collection);
+      const collection = work.hasAttribute('data-render-sequence') ?
+        (renderStage.getBoundingClientRect().top < halfway ? renderCollection : defaultCollection) :
+        collections.find(link => link.dataset.collection === work.dataset.collection);
       const market = portalLinks.find(link => link.dataset.market === work.dataset.market);
       let hash = '#home';
       if (atBottom) hash = '#portfolio-end';

@@ -10,7 +10,7 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const surface = createRefraction(document.querySelector('#refraction'));
   const continuation = new Map(
-    Array.from(document.querySelectorAll('#overview-refraction, #work-refraction'), canvas => [
+    Array.from(document.querySelectorAll('#overview-refraction, #work-refraction, #render-refraction'), canvas => [
       canvas.parentElement, {canvas, surface: null, visible: false},
     ]),
   );
