@@ -36,6 +36,7 @@
   const close = document.querySelector('#close');
   const initialTitle = document.title;
   let returnFocus = null;
+  let deckVisit = null;
   let openProject = null;
   let leaving = false;
   let previousHash = null;
@@ -136,8 +137,17 @@
     if (viewer.open && openProject === id) return;
     openProject = id;
     const name = link.querySelector('h3').textContent;
-    const title = makeTitle(name);
     const total = Number(link.dataset.images);
+    const slides = Array.from({length:total}, (_, index) => ({
+      src:'assets/2d/' + id + '-' + (index + 1) + '.webp',
+      alt:name + (total > 1 ? ' · 第 ' + (index + 1) + ' 张' : '')
+    }));
+    showGallery(name, link.closest('.gallery-card').dataset.market, slides);
+  }
+
+  function showGallery(name, market, slides, start = 0, onSlide) {
+    const total = slides.length;
+    const title = makeTitle(name);
     const stage = node('div', '', 'gallery-stage');
     const artwork = node('img');
     artwork.draggable = false;
@@ -150,7 +160,7 @@
     const prev = node('button', '上一张');
     const next = node('button', '下一张');
     prev.type = next.type = 'button';
-    let current = 1;
+    let current = start;
     function toggleZoom(enabled) {
       stage.classList.toggle('is-zoomed', enabled);
       zoom.textContent = enabled ? '适应窗口' : '放大';
@@ -158,13 +168,14 @@
       if (!enabled) stage.scrollTo(0, 0);
     }
     function display(index) {
-      current = Math.max(1, Math.min(total, index));
+      current = Math.max(0, Math.min(total - 1, index));
       toggleZoom(false);
-      artwork.src = 'assets/2d/' + id + '-' + current + '.webp';
-      artwork.alt = name + (total > 1 ? ' · 第 ' + current + ' 张' : '');
-      position.textContent = current + ' / ' + total;
-      prev.disabled = current === 1;
-      next.disabled = current === total;
+      artwork.src = slides[current].src;
+      artwork.alt = slides[current].alt;
+      position.textContent = (current + 1) + ' / ' + total;
+      prev.disabled = current === 0;
+      next.disabled = current === total - 1;
+      onSlide?.(current);
     }
     prev.onclick = () => display(current - 1);
     next.onclick = () => display(current + 1);
@@ -181,11 +192,81 @@
       event.preventDefault();
       display(current + (event.key === 'ArrowRight' ? 1 : -1));
     };
-    display(1);
+    display(start);
     document.title = name + ' · ' + initialTitle;
-    viewer.dataset.market = link.closest('.gallery-card').dataset.market;
+    viewer.dataset.market = market;
     present('gallery', title);
+    if (deckVisit) back.hidden = true;
   }
+
+  function setupDomesticDeck(deck) {
+    const cover = deck.querySelector('.deck-cover');
+    const template = deck.nextElementSibling;
+    if (!cover || !template?.matches('template.deck-slides')) return;
+    const slides = [cover, ...template.content.querySelectorAll('img[src]')]
+      .filter(img => img.getAttribute('src')?.trim())
+      .map(img => ({src:img.getAttribute('src'), alt:img.alt}));
+    const layers = [deck.querySelector('.deck-back--near'), deck.querySelector('.deck-back--far')];
+    if (!slides.length) return;
+    let index = 0;
+
+    function select(at) {
+      index = at;
+      const slide = slides[index];
+      if (cover.getAttribute('src') !== slide.src) cover.src = slide.src;
+      cover.alt = slide.alt;
+      deck.dataset.current = String(index + 1);
+      const neighbors = [index + 1, index - 1, index + 2, index - 2].filter(i => slides[i]);
+      layers.forEach((layer, i) => {
+        if (!layer) return;
+        const neighbor = slides[neighbors[i]];
+        layer.style.backgroundImage = neighbor ? 'url(' + JSON.stringify(neighbor.src) + ')' : '';
+      });
+    }
+    deck.dataset.count = String(slides.length);
+    select(0);
+
+    let lastWheel = -Infinity, lastFlip = -Infinity, lastDirection = 0, distance = 0;
+    deck.addEventListener('wheel', event => {
+      if (!finePointer.matches || viewer.open || slides.length === 1 || !event.cancelable || event.defaultPrevented ||
+          event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+      const direction = Math.sign(event.deltaY);
+      const next = index + direction;
+      if (next < 0 || next >= slides.length) { distance = 0; return; }
+      event.preventDefault();
+      const now = performance.now();
+      if (direction !== lastDirection || now - lastWheel > 160) distance = 0;
+      lastWheel = now;
+      lastDirection = direction;
+      if (now - lastFlip < 260) return;
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1;
+      distance += Math.abs(event.deltaY) * unit;
+      if (distance >= 14) {
+        select(next);
+        if (!reducedMotion.matches && cover.animate) {
+          cover.animate([
+            {translate:(direction * 7) + 'px 0', opacity:.78},
+            {translate:'0 0', opacity:1}
+          ], {duration:190, easing:'cubic-bezier(.2,.75,.25,1)'});
+        }
+        lastFlip = now;
+        distance = 0;
+      }
+    }, {passive:false});
+    deck.addEventListener('click', () => {
+      if (!desktop.matches || activeScene !== domesticScene || viewer.open) return;
+      returnFocus = deck;
+      deckVisit = {hash:location.hash, scroll:window.scrollY};
+      showGallery(deck.dataset.title, 'domestic', slides, index, select);
+    });
+  }
+  function enableDomesticDecks() {
+    if (!desktop.matches) return;
+    domesticScene?.page.querySelectorAll('.domestic-deck').forEach(setupDomesticDeck);
+    desktop.removeEventListener('change', enableDomesticDecks);
+  }
+  if (desktop.matches) enableDomesticDecks();
+  else desktop.addEventListener('change', enableDomesticDecks);
 
   function setMarket(portal, isCommerce) {
     portals.hidden = !isCommerce || Boolean(portal);
@@ -284,6 +365,11 @@
     cancelPortalEntry();
     returningFromMarket = false;
     let hash = location.hash || '#home';
+    if (deckVisit && (!desktop.matches || deckVisit.hash !== hash)) {
+      deckVisit = null;
+      returnFocus = null;
+      if (viewer.open) viewer.close();
+    }
     // Cached editions use the market gallery until their HTML is refreshed.
     if (!marketScenes.length) { renderPortfolioRoute(hash); return; }
     if (desktop.matches && domesticScene && hash.startsWith('#/2d/') && formerDomesticCases.has(hash.slice(5))) {
@@ -569,6 +655,10 @@
     content.onkeydown = null;
     document.title = activeScene ? activeScene.title.textContent + ' · ' + initialTitle : initialTitle;
     if (focus?.getClientRects().length) focus.focus({ preventScroll: true });
+    if (deckVisit && deckVisit.hash === location.hash && activeScene === domesticScene && window.scrollY !== deckVisit.scroll) {
+      window.scrollTo({top:deckVisit.scroll, behavior:'instant'});
+    }
+    deckVisit = null;
   });
   window.addEventListener('popstate', syncProjectRoute);
   window.addEventListener('hashchange', syncProjectRoute);

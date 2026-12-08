@@ -101,8 +101,123 @@
     height: auto;
   }
 
-  #domestic-page .domestic-work:not(.domestic-work--portrait) > img.domestic-frame {
+  #domestic-page :is(.print-heading, .domestic-works, .print-end) {
+    width: min(100%, max(83%, 50rem), 112rem);
+    margin-inline: auto;
+  }
+
+  #domestic-page .domestic-works { --print-corner: clamp(6px, .57vw, 11px); }
+
+  #domestic-page .domestic-frame {
+    border-radius: var(--print-corner);
+  }
+
+  #domestic-page .domestic-work:not(.domestic-work--portrait) img.domestic-frame {
     object-view-box: inset(1.6%);
+  }
+
+  #domestic-page .domestic-deck {
+    position: relative;
+    display: block;
+    width: 100%;
+    margin: 0;
+    border: 0;
+    padding: 0;
+    border-radius: var(--print-corner);
+    background: transparent;
+    isolation: isolate;
+  }
+
+  #domestic-page .deck-back {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    background: linear-gradient(128deg, #aebcc9, #65728b 26%, #352f46 72%, #776c7b) center / cover;
+    box-shadow: 0 2px 5px #08091391;
+    transform: translate(var(--stack-x), var(--stack-y)) rotate(var(--stack-angle));
+    transform-origin: 58% 66%;
+  }
+
+  #domestic-page .deck-back::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(135deg, #e2edfc35, #1421364a 22%, #16172877 72%, #b6b1ce20);
+    box-shadow: inset 1px 1px 0 #edf0f7a6, inset -1px -1px 0 #151624b3;
+  }
+
+  #domestic-page .deck-back--far {
+    --stack-x: -9px;
+    --stack-y: -8px;
+    --stack-angle: -.48deg;
+    z-index: 0;
+    filter: brightness(.78) saturate(.83);
+  }
+
+  #domestic-page .deck-back--near {
+    --stack-x: -4px;
+    --stack-y: -4px;
+    --stack-angle: -.23deg;
+    z-index: 1;
+  }
+
+  #domestic-page .deck-cover {
+    position: relative;
+    z-index: 2;
+    box-shadow: -1px -1px 1px #e1e4f257, 0 4px 11px #06081380;
+    transform-origin: 70% 78%;
+  }
+
+  #domestic-page .domestic-deck:focus-visible {
+    outline: 3px solid #e1eaff;
+    outline-offset: 5px;
+  }
+
+  #domestic-page .domestic-deck::after {
+    content: "查看大图";
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 5px);
+    padding: .22em .64em;
+    border: 1px solid #a5b6d251;
+    border-radius: 1rem;
+    background: #171b2ff2;
+    color: #e7ebf7;
+    font: 500 12px/1.35 "Microsoft YaHei", sans-serif;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  #domestic-page .domestic-deck:focus-visible::after { opacity: 1; }
+
+  @media (hover: hover) {
+    #domestic-page .domestic-deck:hover::after { opacity: 1; }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    #domestic-page .domestic-deck[data-count]:not([data-count="1"]):hover::after {
+      content: "滚轮翻图 · 点击放大";
+    }
+  }
+
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    #domestic-page .domestic-deck :is(.deck-cover, .deck-back) {
+      transition: transform .34s cubic-bezier(.2,.75,.25,1);
+    }
+    #domestic-page .domestic-deck:is(:hover, :focus-visible) .deck-cover {
+      transform: perspective(950px) translate(2px,-2px) rotateY(-1.1deg) rotate(.3deg);
+    }
+    #domestic-page .domestic-deck:is(:hover, :focus-visible) .deck-back--near {
+      --stack-y: -5px;
+      --stack-angle: -.38deg;
+    }
+    #domestic-page .domestic-deck:is(:hover, :focus-visible) .deck-back--far {
+      --stack-x: -11px;
+      --stack-y: -9px;
+      --stack-angle: -.63deg;
+    }
   }
 
   .domestic-platform-mark {
