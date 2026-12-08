@@ -146,7 +146,7 @@
   }
 
   // Keep native image clicks (including the exposed cards) until the pointer actually drags.
-  function enableSlideDrag(surface, canStep, step) {
+  function enableSlideDrag(surface, step) {
     let suppressClick = false;
     surface.addEventListener('click', event => {
       if (!suppressClick || !event.detail) return;
@@ -185,7 +185,7 @@
         surface.style.removeProperty('--drag-x');
         surface.style.removeProperty('--drag-progress');
         if (!cancelled && !pan && (dragging || moved) && Math.abs(dx) > Math.abs(dy) &&
-            (Math.abs(dx) >= threshold || flick) && canStep(direction)) step(direction);
+            (Math.abs(dx) >= threshold || flick)) step(direction);
       }
 
       function move(event) {
@@ -202,10 +202,9 @@
           surface.scrollTop = scrollY - dy;
           return;
         }
-        const valid = canStep(dx < 0 ? 1 : -1);
-        surface.dataset.pull = valid ? (dx < 0 ? 'next' : 'prev') : 'edge';
-        const limit = valid ? width * .46 : 14;
-        const offset = limit * Math.tanh(dx / limit * (valid ? .9 : .3));
+        surface.dataset.pull = dx < 0 ? 'next' : 'prev';
+        const limit = width * .46;
+        const offset = limit * Math.tanh(dx * .9 / limit);
         surface.style.setProperty('--drag-x', offset + 'px');
         surface.style.setProperty('--drag-progress', String(Math.min(1, Math.abs(dx) / (threshold * 1.65))));
       }
@@ -219,6 +218,10 @@
       viewer.addEventListener('close', cancel, options);
       window.addEventListener('keydown', event => { if (event.key === 'Escape') cancel(event); }, options);
     });
+  }
+
+  function wrapSlide(index, total) {
+    return ((index % total) + total) % total;
   }
 
   function showGallery(name, market, slides, start = 0, onSlide) {
@@ -244,13 +247,13 @@
       if (!enabled) stage.scrollTo(0, 0);
     }
     function display(index) {
-      current = Math.max(0, Math.min(total - 1, index));
+      current = onSlide ? wrapSlide(index, total) : Math.max(0, Math.min(total - 1, index));
       toggleZoom(false);
       artwork.src = slides[current].src;
       artwork.alt = slides[current].alt;
       position.textContent = (current + 1) + ' / ' + total;
-      prev.disabled = current === 0;
-      next.disabled = current === total - 1;
+      prev.disabled = !onSlide && current === 0;
+      next.disabled = !onSlide && current === total - 1;
       onSlide?.(current);
     }
     prev.onclick = () => display(current - 1);
@@ -261,8 +264,7 @@
     stage.append(artwork);
     if (onSlide && total > 1) {
       stage.classList.add('deck-preview');
-      enableSlideDrag(stage, direction => current + direction >= 0 && current + direction < total,
-        direction => display(current + direction));
+      enableSlideDrag(stage, direction => display(current + direction));
     }
     const header = node('div', '', 'gallery-view-title');
     header.append(title, controls);
@@ -305,41 +307,39 @@
     let index = 0;
 
     function select(at) {
-      index = at;
+      index = wrapSlide(at, total);
       delete deck.dataset.exitLeft;
       sheets.forEach((sheet, i) => {
         const rank = (i - index + total) % total;
         const state = rank === 0 ? 'front' : rank <= 5 ? 'back' : rank === total - 1 ? 'past' : 'far';
         sheet.style.setProperty('--depth', Math.min(rank, 6));
         sheet.dataset.state = state;
-        sheet.dataset.neighbor = i === index + 1 ? 'next' : i === index - 1 ? 'prev' : '';
+        sheet.toggleAttribute('data-next', rank === 1);
+        sheet.toggleAttribute('data-prev', rank === total - 1);
         sheet.setAttribute('aria-hidden', String(i !== index));
       });
       deck.dataset.current = String(index + 1);
       deck.setAttribute('aria-label', '查看大图：' + slides[index].alt);
       position.textContent = String(index + 1).padStart(2, '0') + ' / ' + String(total).padStart(2, '0');
-      prev.disabled = index === 0;
-      next.disabled = index === total - 1;
     }
+
+    function step(direction) {
+      select(index + direction);
+      deck.toggleAttribute('data-exit-left', direction > 0);
+    }
+
     deck.dataset.count = String(total);
     select(0);
     stage.querySelector('.deck-switch').hidden = total < 2;
-    prev.addEventListener('click', () => select(index - 1));
-    next.addEventListener('click', () => select(index + 1));
-    deck.addEventListener('keydown', event => {
+    prev.addEventListener('click', () => step(-1));
+    next.addEventListener('click', () => step(1));
+    stage.addEventListener('keydown', event => {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
       event.preventDefault();
-      select(Math.max(0, Math.min(total - 1, index + (event.key === 'ArrowRight' ? 1 : -1))));
+      step(event.key === 'ArrowRight' ? 1 : -1);
     });
 
-    if (total > 1) {
-      const canStep = direction => index + direction >= 0 && index + direction < total;
-      const step = direction => {
-        select(index + direction);
-        if (direction > 0) deck.dataset.exitLeft = '';
-      };
-      enableSlideDrag(deck, canStep, step);
-    }
+    if (total > 1) enableSlideDrag(deck, step);
     deck.addEventListener('click', event => {
       if (!desktop.matches || activeScene !== domesticScene || viewer.open) return;
       const picked = event.target.closest('.deck-sheet');

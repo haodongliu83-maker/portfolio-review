@@ -240,7 +240,6 @@
 
   #domestic-page .deck-switch .deck-prev::after { transform: translateX(1px) rotate(-135deg); }
   #domestic-page .deck-switch button:enabled:is(:hover, :focus-visible) { background: #f6f5ff; }
-  #domestic-page .deck-switch button:disabled { opacity: .46; }
 
   #domestic-page .deck-index {
     position: absolute;
@@ -269,7 +268,7 @@
       transform: translateX(var(--drag-x, 0px));
     }
 
-    #domestic-page .domestic-deck[data-pull="next"] .deck-sheet[data-neighbor="next"] {
+    #domestic-page .domestic-deck[data-pull="next"] .deck-sheet[data-next] {
       transform: translateX(calc(var(--sheet-x) * (1 - var(--drag-progress)))) scale(calc(.943 + .057 * var(--drag-progress)));
       filter: brightness(calc(.915 + .085 * var(--drag-progress)));
     }
@@ -278,7 +277,7 @@
       transform: translateX(-45%) scale(.98);
     }
 
-    #domestic-page .domestic-deck[data-pull="prev"] .deck-sheet[data-neighbor="prev"] {
+    #domestic-page .domestic-deck[data-pull="prev"] .deck-sheet[data-prev] {
       z-index: 11;
       transform: translateX(calc(-25% * (1 - var(--drag-progress)))) scale(calc(.98 + .02 * var(--drag-progress)));
       opacity: var(--drag-progress);
