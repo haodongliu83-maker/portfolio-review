@@ -5,9 +5,8 @@
     background: #121211;
     color: #f4f1eb;
     min-height: 100svh;
+    isolation: isolate;
   }
-
-  #domestic-page { isolation: isolate; }
 
   .domestic-sky {
     position: fixed;

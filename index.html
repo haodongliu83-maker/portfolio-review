@@ -20,14 +20,14 @@
   <link rel="stylesheet" href="overview-atmosphere.css?v=62" media="(min-width:701px)">
   <link rel="stylesheet" href="section-scroll.css?v=26">
   <link rel="stylesheet" href="commerce-portals.css?v=63">
-  <link rel="stylesheet" href="domestic-work.css?v=83" media="(min-width:701px)">
+  <link rel="stylesheet" href="domestic-work.css?v=84" media="(min-width:701px)">
   <link rel="stylesheet" href="domestic-transition.css?v=63" media="(min-width:701px)">
   <script defer src="soundtrack.js?v=75"></script>
   <script defer src="music-wizard.js?v=52"></script>
   <script defer src="app.js?v=70"></script>
   <script defer src="domestic-folds.js?v=82"></script>
   <script defer src="domestic-prism.js?v=82"></script>
-  <script defer src="domestic-sky.js?v=82"></script>
+  <script defer src="domestic-sky.js?v=84"></script>
   <script defer src="commerce-portals.js?v=63"></script>
   <script defer src="refraction.js?v=22"></script>
   <script defer src="overview-inflow.js?v=40"></script>
@@ -391,10 +391,17 @@
     </div>
   </main>
   <main id="crossborder-page" class="domestic-page" aria-labelledby="crossborder-title" hidden>
+    <canvas class="domestic-sky" aria-hidden="true"></canvas>
     <div class="domestic-wrap">
-      <header class="domestic-heading">
-        <a class="domestic-return" data-domestic-return href="#/work/2d"><span aria-hidden="true">←</span> 查看其他作品</a>
-        <h1 id="crossborder-title" tabindex="-1">跨境电商作品</h1>
+      <header class="domestic-heading print-heading">
+        <div class="print-lockup">
+          <span class="print-monogram" aria-hidden="true">2D</span>
+          <div class="print-titles">
+            <h1 id="crossborder-title" tabindex="-1"><b>跨境电商</b>作品</h1>
+            <p lang="en">Cross-border e-commerce</p>
+          </div>
+        </div>
+        <a class="print-return" data-domestic-return href="#/work/2d"><span class="print-return-arrow" aria-hidden="true"></span>查看其他作品</a>
       </header>
       <ol class="domestic-works" aria-label="跨境作品">
         <li class="domestic-work">
@@ -434,8 +441,8 @@
           <div class="domestic-platform-mark crossborder-mark--amazon" role="img" aria-label="亚马逊"></div>
         </li>
       </ol>
-      <footer class="domestic-end">
-        <a class="domestic-return" data-domestic-return href="#/work/2d"><span aria-hidden="true">←</span> 查看其他作品</a>
+      <footer class="domestic-end print-end">
+        <a class="print-return" data-domestic-return href="#/work/2d"><span class="print-return-arrow" aria-hidden="true"></span>查看其他作品</a>
       </footer>
     </div>
   </main>

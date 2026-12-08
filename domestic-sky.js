@@ -1,6 +1,5 @@
 (() => {
-  const page = document.getElementById('domestic-page');
-  const canvas = page.querySelector('.domestic-sky');
+  const canvases = Array.from(document.querySelectorAll('.domestic-page > .domestic-sky'));
   const desktop = matchMedia('(min-width: 701px)');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const colors = ['147,197,238', '191,163,233', '236,200,156'];
@@ -132,28 +131,34 @@
   function sync() {
     cancelAnimationFrame(frame);
     lastPaint = null;
-    if (page.hidden || !desktop.matches || document.hidden) return;
-    ctx = ctx || canvas.getContext('2d');
-    if (!ctx) return;
+    if (!desktop.matches || document.hidden) return;
+    const canvas = canvases.find(node => !node.parentElement.hidden && !node.parentElement.inert);
+    if (!canvas) return;
 
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (!w || !h) return;
+    ctx = canvas.getContext('2d');
+    if (!ctx) return;
     const scale = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(2800000 / (w * h)));
-    if (w !== width || h !== height || canvas.width !== Math.round(w * scale) ||
-        canvas.height !== Math.round(h * scale)) {
+    const bitmapWidth = Math.round(w * scale);
+    const bitmapHeight = Math.round(h * scale);
+    if (canvas.width !== bitmapWidth) canvas.width = bitmapWidth;
+    if (canvas.height !== bitmapHeight) canvas.height = bitmapHeight;
+    ctx.setTransform(bitmapWidth / w, 0, 0, bitmapHeight / h, 0, 0);
+    if (w !== width || h !== height) {
       width = w;
       height = h;
-      canvas.width = Math.round(w * scale);
-      canvas.height = Math.round(h * scale);
-      ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
       prepare();
     }
     paint();
     if (!reducedMotion.matches) frame = requestAnimationFrame(tick);
   }
 
-  new MutationObserver(sync).observe(page, {attributes: true, attributeFilter: ['hidden']});
+  const observer = new MutationObserver(sync);
+  for (const canvas of canvases) {
+    observer.observe(canvas.parentElement, {attributes: true, attributeFilter: ['hidden', 'inert']});
+  }
   window.addEventListener('resize', sync);
   document.addEventListener('visibilitychange', sync);
   desktop.addEventListener('change', sync);
