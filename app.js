@@ -353,29 +353,34 @@
   }
   function mountRenderStudio() {
     const slot = renderStage.querySelector('.render-model-slot');
-    const hint = slot.querySelector('.render-model-hint');
+    const frame = slot.querySelector('.render-turntable');
+    const hint = slot.querySelector('.render-model-hint span');
     const gallery = renderStage.querySelector('.render-gallery');
-    const surface = gallery.querySelector('.render-enlarge');
-    const photo = surface.querySelector('.render-photo');
     const status = gallery.querySelector('.render-position');
-    const thumbnails = [...gallery.querySelectorAll('.render-thumbnails button')];
-    const slides = thumbnails.map(button => ({src:button.dataset.src, alt:button.getAttribute('aria-label')}));
+    const tiles = [...gallery.querySelectorAll('.render-tile')];
+    const slides = tiles.map(tile => ({src:tile.dataset.src, alt:tile.getAttribute('aria-label')}));
     const title = renderStage.querySelector('#render-name').textContent;
-    let index = 0;
+    let first = 0;
 
-    function select(at) {
-      index = wrapSlide(at, slides.length);
-      photo.src = slides[index].src;
-      photo.alt = slides[index].alt;
-      surface.setAttribute('aria-label', '查看大图：' + slides[index].alt);
-      status.textContent = (index + 1) + ' / ' + slides.length;
-      thumbnails.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
+    function step(direction) {
+      first = wrapSlide(first + direction, slides.length);
+      tiles.forEach((tile, position) => {
+        const slide = slides[wrapSlide(first + position, slides.length)];
+        tile.firstElementChild.src = slide.src;
+        tile.setAttribute('aria-label', '查看大图：' + slide.alt);
+      });
+      status.textContent = '当前首图：' + slides[first].alt;
     }
-    thumbnails.forEach((button, i) => {
-      button.querySelector('img').src = slides[i].src;
-      button.addEventListener('click', () => select(i));
+    step(0);
+    tiles.forEach((tile, position) => {
+      enableSlideDrag(tile, step);
+      tile.addEventListener('click', () => {
+        deckVisit = {hash:location.hash, scroll:window.scrollY};
+        showGallery(title, 'render', slides, wrapSlide(first + position, slides.length), current => {
+          returnFocus = tiles[wrapSlide(current - first, tiles.length)];
+        });
+      });
     });
-    const step = direction => select(index + direction);
     gallery.querySelector('.render-prev').addEventListener('click', () => step(-1));
     gallery.querySelector('.render-next').addEventListener('click', () => step(1));
     gallery.addEventListener('keydown', event => {
@@ -383,14 +388,6 @@
       event.preventDefault();
       step(event.key === 'ArrowRight' ? 1 : -1);
     });
-    select(0);
-    enableSlideDrag(surface, step);
-    surface.addEventListener('click', () => {
-      returnFocus = surface;
-      deckVisit = {hash:location.hash, scroll:window.scrollY};
-      showGallery(title, 'render', slides, index, select);
-    });
-
     const model = slot.querySelector('template').content.firstElementChild.cloneNode(true);
     const poster = slides[0].src;
     model.setAttribute('poster', poster);
@@ -400,13 +397,19 @@
       image.src = poster;
       image.alt = title;
       image.className = 'render-model-fallback';
-      slot.prepend(image);
+      frame.prepend(image);
       hint.textContent = '当前显示模型静帧';
     }
-    model.addEventListener('load', () => { hint.textContent = '按住拖动，旋转模型'; }, {once:true});
+    model.addEventListener('load', () => {
+      hint.textContent = '按住拖动';
+      hint.append(node('b', '旋转模型'));
+    }, {once:true});
     model.addEventListener('error', showPoster, {once:true});
-    import('./vendor/model-viewer-4.1.0/model-viewer.min.js')
-      .then(() => slot.prepend(model))
+    Promise.all([import('./vendor/model-viewer-4.1.0/model-viewer.min.js'), import('./render-framing.js')])
+      .then(([, framing]) => {
+        frame.prepend(model);
+        framing.fitRenderModel(model, frame);
+      })
       .catch(showPoster);
   }
 

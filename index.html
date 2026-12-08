@@ -20,12 +20,12 @@
   <link rel="stylesheet" href="overview-atmosphere.css?v=62" media="(min-width:701px)">
   <link rel="stylesheet" href="section-scroll.css?v=26">
   <link rel="stylesheet" href="commerce-portals.css?v=63">
-  <link rel="stylesheet" href="render-showcase.css?v=studio1" media="(min-width:701px)">
+  <link rel="stylesheet" href="render-showcase.css?v=studio-grid2" media="(min-width:701px)">
   <link rel="stylesheet" href="domestic-work.css?v=amazon-wide1" media="(min-width:701px)">
   <link rel="stylesheet" href="domestic-transition.css?v=85" media="(min-width:701px)">
   <script defer src="soundtrack.js?v=75"></script>
   <script defer src="music-wizard.js?v=52"></script>
-  <script defer src="app.js?v=render-studio1"></script>
+  <script defer src="app.js?v=studio-grid2"></script>
   <script defer src="domestic-folds.js?v=82"></script>
   <script defer src="domestic-prism.js?v=82"></script>
   <script defer src="domestic-sky.js?v=84"></script>
@@ -288,32 +288,30 @@
     <section id="render-stage" class="render-studio" aria-labelledby="render-title" hidden>
       <div class="work-projection render-foil" aria-hidden="true"><canvas id="render-refraction"></canvas></div>
       <header class="render-heading">
-        <h2 id="render-title" tabindex="-1"><span lang="en">3D</span> 产品渲染</h2>
-        <h3 id="render-name">联想 AM220 显示器支架</h3>
+        <h2 id="render-title" tabindex="-1"><span class="print-monogram" lang="en">3D</span> <strong>产品建模&amp;渲染</strong></h2>
+        <h3 id="render-name">电脑显示屏支架</h3>
       </header>
       <div class="render-bench">
         <div class="render-model-slot">
-          <template id="render-model-template">
-            <model-viewer src="assets/render/model.glb" alt="联想 AM220 显示器支架三维模型，可按住拖动旋转" camera-controls disable-zoom disable-pan
-              interaction-prompt="none" touch-action="pan-y" environment-image="neutral" shadow-intensity=".55"
-              shadow-softness=".95" exposure="1.12" camera-orbit="-50deg 80deg 91%" field-of-view="26deg">
-            </model-viewer>
-          </template>
-          <p class="render-model-hint" role="status">正在加载模型…</p>
+          <div class="render-turntable">
+            <template id="render-model-template">
+              <model-viewer src="assets/render/model.glb" alt="电脑显示屏支架三维模型，可按住拖动旋转" camera-controls disable-zoom disable-pan
+                interaction-prompt="none" touch-action="pan-y" environment-image="neutral" shadow-intensity=".55"
+                shadow-softness=".95" exposure="1.12" camera-orbit="-50deg 80deg 104%" field-of-view="26deg">
+                <span slot="progress-bar" hidden></span>
+              </model-viewer>
+            </template>
+          </div>
+          <p class="render-model-hint" role="status"><i class="render-orbit-mark" aria-hidden="true"></i><span>正在加载模型…</span></p>
         </div>
         <div class="render-gallery" role="region" aria-label="四张产品渲染图">
-          <div class="render-image-stage">
-            <button type="button" class="render-enlarge" aria-label="查看当前渲染大图" aria-haspopup="dialog" aria-controls="viewer">
-              <img class="render-photo" alt="" decoding="async" draggable="false">
-            </button>
+          <div class="render-grid">
+            <button type="button" class="render-tile" data-src="assets/render/view-01.webp" aria-label="双臂全貌与桌夹" aria-haspopup="dialog" aria-controls="viewer"><img alt="" draggable="false"></button>
+            <button type="button" class="render-tile" data-src="assets/render/view-02.webp" aria-label="双屏安装背视图" aria-haspopup="dialog" aria-controls="viewer"><img alt="" draggable="false"></button>
+            <button type="button" class="render-tile" data-src="assets/render/view-03.webp" aria-label="气弹簧结构剖视" aria-haspopup="dialog" aria-controls="viewer"><img alt="" draggable="false"></button>
+            <button type="button" class="render-tile" data-src="assets/render/view-04.webp" aria-label="内六角阻尼调节" aria-haspopup="dialog" aria-controls="viewer"><img alt="" draggable="false"></button>
             <button type="button" class="render-arrow render-prev" aria-label="上一张渲染图"></button>
             <button type="button" class="render-arrow render-next" aria-label="下一张渲染图"></button>
-          </div>
-          <div class="render-thumbnails" role="group" aria-label="选择渲染视图">
-            <button type="button" data-src="assets/render/view-01.webp" aria-label="双臂全貌与桌夹"><img alt="" draggable="false"></button>
-            <button type="button" data-src="assets/render/view-02.webp" aria-label="双屏安装背视图"><img alt="" draggable="false"></button>
-            <button type="button" data-src="assets/render/view-03.webp" aria-label="气弹簧结构剖视"><img alt="" draggable="false"></button>
-            <button type="button" data-src="assets/render/view-04.webp" aria-label="内六角阻尼调节"><img alt="" draggable="false"></button>
           </div>
           <span class="work-sr render-position" role="status"></span>
         </div>
