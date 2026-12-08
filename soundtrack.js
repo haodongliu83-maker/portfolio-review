@@ -21,8 +21,7 @@ const portfolioSoundtrack = (() => {
   let dismissed = false;
   let viewingPortals = false;
   let portalHintDismissed = false;
-  let wantsMusic = true;
-  try { wantsMusic = sessionStorage.getItem('sivan-sound-disabled') !== '1'; } catch {}
+  let wantsMusic = false;
   let playing = false;
   let playAttempt = 0;
   let features;
@@ -46,7 +45,7 @@ const portfolioSoundtrack = (() => {
     button.setAttribute('aria-label', description);
     button.title = description;
     label.textContent = text;
-    const hideTip = !blocked || !wantsMusic || on || dismissed || Boolean(audio.error);
+    const hideTip = dismissed || Boolean(audio.error) || (wantsMusic && !blocked);
     const canSpeak = desktop.matches && panel.hidden;
     const inviting = canSpeak && !viewingPortals && !hideTip;
     const guiding = canSpeak && viewingPortals && !portalHintDismissed;
@@ -82,21 +81,7 @@ const portfolioSoundtrack = (() => {
       renderControl();
     });
   }
-  function unlock(event) {
-    if (desktop.matches || !wantsMusic || !audio.paused || !event.isTrusted) return;
-    if (event.type === 'keydown') {
-      if (event.metaKey || event.ctrlKey || event.altKey || event.repeat ||
-          ['Tab', 'Escape', 'Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return;
-      if (['Enter', ' '].includes(event.key) && (button.contains(event.target) || tip.contains(event.target))) return;
-    } else if (button.contains(event.target) || tip.contains(event.target)) return;
-    if (event.type === 'pointerdown' && event.pointerType !== 'mouse') return;
-    requestPlay();
-  }
-  // Execute play() inside the trusted event itself for mobile WebKit.
-  for (const event of ['pointerdown','pointerup','touchend','keydown','click']) {
-    document.addEventListener(event, unlock, {capture:true, passive:true});
-  }
-  tip.querySelector('#sound-tip-play').addEventListener('click', requestPlay);
+  tip.querySelector('#sound-tip-play').addEventListener('click', () => setMusic(true));
   function dismissTip() {
     if (desktop.matches && viewingPortals) portalHintDismissed = true;
     else dismissed = true;
@@ -133,14 +118,12 @@ const portfolioSoundtrack = (() => {
   document.addEventListener('focusin', closeOutside);
   function setMusic(enabled) {
     wantsMusic = enabled;
-    try {
-      if (wantsMusic) sessionStorage.removeItem('sivan-sound-disabled');
-      else sessionStorage.setItem('sivan-sound-disabled','1');
-    } catch {}
     if (wantsMusic) {
       if (audio.error) audio.load();
       requestPlay();
     } else {
+      dismissed = true;
+      blocked = false;
       ++playAttempt;
       playing = false;
       audio.pause();
@@ -190,7 +173,6 @@ const portfolioSoundtrack = (() => {
     });
   }
   renderControl();
-  if (wantsMusic) requestPlay();
 
   void fetch('assets/girls-like-us-features.json').then(response => {
     if (!response.ok) throw Error('Music analysis unavailable');

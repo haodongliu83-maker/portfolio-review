@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="commerce-portals.css?v=63">
   <link rel="stylesheet" href="domestic-work.css?v=70" media="(min-width:701px)">
   <link rel="stylesheet" href="domestic-transition.css?v=63" media="(min-width:701px)">
-  <script defer src="soundtrack.js?v=51"></script>
+  <script defer src="soundtrack.js?v=75"></script>
   <script defer src="music-wizard.js?v=52"></script>
   <script defer src="app.js?v=70"></script>
   <script defer src="commerce-portals.js?v=63"></script>
@@ -80,11 +80,11 @@
       <div class="wizard-card" role="group" aria-labelledby="wizard-panel-title">
         <div class="wizard-panel-heading">
           <strong id="wizard-panel-title">音乐控制</strong>
-          <span id="wizard-playback-status" role="status">待开启</span>
+          <span id="wizard-playback-status" role="status">已关闭</span>
         </div>
         <div class="wizard-control-row">
           <button type="button" id="header-sound-play" aria-controls="soundtrack" aria-pressed="false">开启音乐</button>
-          <button type="button" id="header-sound-stop" aria-controls="soundtrack" aria-pressed="false">关闭音乐</button>
+          <button type="button" id="header-sound-stop" aria-controls="soundtrack" aria-pressed="true">关闭音乐</button>
         </div>
         <div class="wizard-volume-row">
           <label for="wizard-volume">音量</label>
@@ -161,7 +161,7 @@
             <button type="button" id="sound-tip-dismiss" aria-label="关闭音乐提示">×</button>
           </div>
           <button type="button" id="transport" aria-label="暂停动效"><span class="transport-glyph" aria-hidden="true">Ⅱ</span><span id="transport-text">暂停动效</span></button>
-          <button type="button" id="sound" aria-label="音乐待播放，点击关闭" aria-controls="soundtrack"><span class="sound-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="sound-text">待播 · 关闭</span></button>
+          <button type="button" id="sound" aria-label="开启音乐" aria-controls="soundtrack"><span class="sound-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="sound-text">开启音乐</span></button>
         </div>
       </div>
       <audio id="soundtrack" preload="none" loop src="assets/girls-like-us.mp3"></audio>
