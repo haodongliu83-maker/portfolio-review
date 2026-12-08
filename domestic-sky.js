@@ -1,9 +1,13 @@
 (() => {
   const page = document.getElementById('domestic-page');
   const canvas = page.querySelector('.domestic-sky');
+  const crystal = page.querySelector('.domestic-crystal-field');
+  const atmosphere = crystal.parentElement;
   const desktop = matchMedia('(min-width: 701px)');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const colors = ['235,196,143', '249,221,175', '127,155,226'];
+  const loopSeconds = 16;
+  let renderCrystal;
   let ctx;
   let width = 0;
   let height = 0;
@@ -22,20 +26,18 @@
 
   function prepare() {
     const rand = randomSequence(79123);
-    const count = Math.min(1400, Math.ceil(width * height / 2300));
+    const count = Math.min(600, Math.ceil(width * height / 4200));
     stars = Array.from({length: count}, () => ({
       x: rand() * width, y: rand() * height,
       radius: .4 + rand() * .72, tint: rand() < .14 ? colors[2] : colors[Math.floor(rand() * 2)],
-      phase: rand() * Math.PI * 2, rate: .52 + rand() * .84,
-      strength: .12 + rand() * .23, glint: rand() < .055,
+      phase: rand() * Math.PI * 2, oscillations: 1 + Math.floor(rand() * 3),
+      strength: .12 + rand() * .23, glint: rand() < .04,
     }));
 
     // Each path has its own stagger and a few permanent dust motes in its wake.
     trails = [
-      {x: -.03, y: .86, delay: 0, period: 14.2},
-      {x: .894, y: .51, delay: 5.2, period: 15.9},
-      {x: .41, y: .23, delay: 9.6, period: 17.3},
-      {x: .63, y: .84, delay: 13, period: 20.7},
+      {x: -.03, y: .86, delay: 0},
+      {x: .81, y: .49, delay: 8.6},
     ].map(trail => ({
       ...trail, length: Math.min(width * .23, height * .47, 395) * (.85 + rand() * .3),
       life: 3.5 + rand() * .85,
@@ -62,21 +64,19 @@
   }
 
   function paintTrail(trail) {
-    const time = clock + 1.25 - trail.delay;
-    if (time < 0) return;
-    const progress = (time % trail.period) / trail.life;
+    const time = (clock + loopSeconds + 1.25 - trail.delay) % loopSeconds;
+    const progress = time / trail.life;
     if (progress >= 1) return;
 
-    const cycle = Math.floor(time / trail.period);
-    const startX = width * (trail.x + .023 * Math.sin(cycle * 2.3));
-    const startY = height * (trail.y + .063 * Math.sin(cycle * 1.7));
+    const startX = width * trail.x;
+    const startY = height * trail.y;
     const length = trail.length;
     const pathX = p => startX + length * p;
     const pathY = p => startY - length * (.73 * p - .18 * p * p);
     const x = pathX(progress);
     const y = pathY(progress);
     const tail = Math.max(0, progress - .34);
-    const opacity = Math.sin(Math.PI * progress) ** .85;
+    const opacity = Math.sin(Math.PI * progress) ** 2;
     const stroke = ctx.createLinearGradient(pathX(tail), pathY(tail), x, y);
     stroke.addColorStop(0, 'rgba(189,146,92,0)');
     stroke.addColorStop(.7, 'rgba(224,180,118,' + opacity * .17 + ')');
@@ -101,11 +101,12 @@
   }
 
   function paint() {
+    renderCrystal?.(width, height, clock);
+    if (!ctx) return;
     ctx.clearRect(0, 0, width, height);
-    window.drawDomesticPrism?.(ctx, width, height, clock);
-    ctx.globalAlpha = .66;
+    ctx.globalAlpha = .38;
     for (const star of stars) {
-      const pulse = .5 + .5 * Math.sin(clock * star.rate + star.phase);
+      const pulse = .5 + .5 * Math.sin(clock * Math.PI * 2 / loopSeconds * star.oscillations + star.phase);
       const alpha = star.strength * (.25 + .75 * pulse * pulse);
       if (star.glint && pulse > .48) {
         glint(star.x, star.y, .8 + 2.9 * pulse * pulse, star.tint, alpha * 1.55);
@@ -115,30 +116,45 @@
       ctx.arc(star.x, star.y, star.radius * (.8 + .2 * pulse), 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.globalAlpha = .55;
+    ctx.globalAlpha = .39;
     trails.forEach(paintTrail);
     ctx.globalAlpha = 1;
   }
 
   function tick(now) {
     if (lastPaint === null || now - lastPaint >= 1000 / 30 - 1) {
-      if (lastPaint !== null) clock += Math.min(now - lastPaint, 100) / 1000;
+      if (lastPaint !== null) clock = (clock + Math.min(now - lastPaint, 100) / 1000) % loopSeconds;
       paint();
       lastPaint = now;
     }
     frame = requestAnimationFrame(tick);
   }
 
+  function active() {
+    return !page.hidden && desktop.matches && !document.hidden;
+  }
+
+  function onCrystalReady() {
+    // A cached texture may finish during creation. Draw once after the renderer is assigned.
+    queueMicrotask(() => {
+      if (!renderCrystal) return;
+      if (active()) paint();
+      atmosphere.classList.add('is-ready');
+    });
+  }
+
   function sync() {
     cancelAnimationFrame(frame);
     lastPaint = null;
-    if (page.hidden || !desktop.matches || document.hidden) return;
-    ctx = ctx || canvas.getContext('2d');
-    if (!ctx) return;
+    if (!active()) return;
 
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (!w || !h) return;
+    if (renderCrystal === undefined) {
+      renderCrystal = window.createDomesticCrystalRenderer?.(crystal, onCrystalReady) ?? null;
+    }
+    ctx = ctx || canvas.getContext('2d');
     const scale = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(2800000 / (w * h)));
     if (w !== width || h !== height || canvas.width !== Math.round(w * scale) ||
         canvas.height !== Math.round(h * scale)) {
@@ -146,13 +162,14 @@
       height = h;
       canvas.width = Math.round(w * scale);
       canvas.height = Math.round(h * scale);
-      ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+      ctx?.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
       prepare();
     }
     paint();
     if (!reducedMotion.matches) frame = requestAnimationFrame(tick);
   }
 
+  crystal.addEventListener('webglcontextlost', () => atmosphere.classList.remove('is-ready'));
   new MutationObserver(sync).observe(page, {attributes: true, attributeFilter: ['hidden']});
   window.addEventListener('resize', sync);
   document.addEventListener('visibilitychange', sync);
