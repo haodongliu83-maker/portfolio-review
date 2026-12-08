@@ -116,15 +116,26 @@
     object-view-box: inset(1.6%);
   }
 
+  #domestic-page .domestic-work--on-hold { display: none; }
+
+  #domestic-page .domestic-work--feature {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    row-gap: 0;
+    justify-items: center;
+  }
+
+  #domestic-page .domestic-work--feature > :is(.deck-stage, .domestic-platform-mark) {
+    grid-column: 3 / span 2;
+    width: min(87%, 39rem);
+  }
+
   #domestic-page .deck-stage {
     --deck-radius: clamp(9px, 1.2vw, 23px);
     container-type: inline-size;
     position: relative;
     isolation: isolate;
-    width: 100%;
-    aspect-ratio: 1;
-    overflow: clip;
-    overflow-clip-margin: 7px;
   }
 
   #domestic-page .domestic-deck {
@@ -132,7 +143,7 @@
     display: block;
     isolation: isolate;
     width: 100%;
-    aspect-ratio: 1.4;
+    aspect-ratio: 1;
     padding: 0;
     border: 0;
     border-radius: var(--deck-radius);
@@ -143,7 +154,7 @@
   #domestic-page :is(.deck-sheet, .domestic-deck > .deck-cover) {
     position: absolute;
     inset: 0 0 auto auto;
-    width: 71.428571%;
+    width: 100%;
     aspect-ratio: 1;
     border-radius: var(--deck-radius);
   }
@@ -198,82 +209,69 @@
   }
 
   #domestic-page .deck-switch {
-    --cut: clamp(5px, 1.6cqi, 9px);
     position: absolute;
-    isolation: isolate;
-    inset-inline: 6.5%;
-    top: 85.714%;
+    z-index: 1;
+    inset: 50% clamp(2px, 1.2cqi, 8px) auto;
     transform: translateY(-50%);
-    display: grid;
-    grid-template-columns: auto 1fr auto;
+    display: flex;
     align-items: center;
-    height: clamp(42px, 16%, 78px);
-    padding-inline: clamp(4px, 2cqi, 12px);
-    color: #1c1c37;
-    filter: drop-shadow(0 3px 6px #070a1b66);
+    justify-content: space-between;
+    pointer-events: none;
+    opacity: 0;
   }
 
   #domestic-page .deck-switch[hidden] { display: none; }
+
+  #domestic-page .deck-stage:is(:hover, :has(:focus-visible)) .deck-switch { opacity: 1; }
+  #domestic-page .deck-stage:is(:hover, :has(:focus-visible)) .deck-switch button { pointer-events: auto; }
 
   #domestic-page .deck-switch button {
     position: relative;
     isolation: isolate;
     display: grid;
-    place-content: center;
-    width: clamp(36px, 10cqi, 44px);
+    place-items: center;
+    width: clamp(34px, 11cqi, 44px);
     aspect-ratio: 1;
-    padding: 0 0 .08em;
+    padding: 0;
     border: 0;
     border-radius: 50%;
     background: transparent;
-    color: inherit;
-    font: 400 clamp(17px, 4.5cqi, 22px)/1 Arial, sans-serif;
+    color: #24263c;
+    pointer-events: none;
   }
 
   #domestic-page .deck-switch button::before {
     content: "";
     position: absolute;
     z-index: -1;
-    inset: 50% auto auto 50%;
-    transform: translate(-50%, -50%);
-    width: clamp(23px, 6.1cqi, 28px);
+    width: clamp(23px, 7.3cqi, 29px);
     aspect-ratio: 1;
+    border: 1px solid #f3f5ffd9;
     border-radius: 50%;
-    border: 1px solid #42456685;
-    background: #f4f4ff52;
-    box-shadow: inset 0 1px 0 #ffffffa6;
+    background: linear-gradient(120deg, #cedfee, #f2f0f8 52%, #c8bfdd);
+    box-shadow: 0 1px 5px #15172c66;
   }
 
-  #domestic-page .deck-switch button:enabled:is(:hover, :focus-visible)::before {
-    border-color: #414160;
-    background: #ffffffb5;
+  #domestic-page .deck-switch button::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border: solid currentColor;
+    border-width: 1.5px 1.5px 0 0;
+    transform: translateX(-1px) rotate(45deg);
   }
 
-  #domestic-page .deck-switch button:disabled { opacity: .42; cursor: default; }
-
-  #domestic-page .deck-drag-hint {
-    align-self: stretch;
-    display: grid;
-    align-content: center;
-    justify-items: center;
-    row-gap: clamp(2px, 1cqi, 5px);
-    font-size: clamp(12px, 4.1cqi, 21px);
-    font-weight: 650;
-    letter-spacing: .08em;
-    line-height: 1.15;
-    white-space: nowrap;
-    user-select: none;
-    cursor: grab;
-  }
-
-  #domestic-page .deck-drag-hint:active { cursor: grabbing; }
+  #domestic-page .deck-switch .deck-prev::after { transform: translateX(1px) rotate(-135deg); }
+  #domestic-page .deck-switch button:enabled:is(:hover, :focus-visible)::before { background: #f6f5ff; }
+  #domestic-page .deck-switch button:disabled { opacity: .46; }
 
   #domestic-page .deck-index {
-    color: #45465f;
-    text-align: center;
-    font: 600 clamp(10px, 2.6cqi, 13px)/1 "Segoe UI", sans-serif;
-    letter-spacing: .12em;
-    font-variant-numeric: tabular-nums;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   #domestic-page :is(.domestic-deck, .deck-switch button):focus-visible {
@@ -316,9 +314,7 @@
       transition: none;
     }
 
-    #domestic-page .deck-switch button::before {
-      transition: background-color .18s, border-color .18s;
-    }
+    #domestic-page .deck-switch { transition: opacity .16s ease-out; }
   }
 
   .domestic-platform-mark {
@@ -515,7 +511,7 @@
     filter: drop-shadow(0 4px 9px #070a1b70);
   }
 
-  :is(.print-return, .deck-switch)::before, :is(.print-return, .deck-switch)::after {
+  .print-return::before, .print-return::after {
     content: "";
     position: absolute;
     z-index: -2;
@@ -524,7 +520,7 @@
     background: linear-gradient(145deg, #f2fbff, #9cb9da 18%, #fffaff 46%, #9388ad 78%, #e3d9fa);
   }
 
-  :is(.print-return, .deck-switch)::after {
+  .print-return::after {
     z-index: -1;
     inset: 2px;
     background:

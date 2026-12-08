@@ -20,11 +20,11 @@
   <link rel="stylesheet" href="overview-atmosphere.css?v=62" media="(min-width:701px)">
   <link rel="stylesheet" href="section-scroll.css?v=26">
   <link rel="stylesheet" href="commerce-portals.css?v=63">
-  <link rel="stylesheet" href="domestic-work.css?v=91" media="(min-width:701px)">
+  <link rel="stylesheet" href="domestic-work.css?v=92" media="(min-width:701px)">
   <link rel="stylesheet" href="domestic-transition.css?v=85" media="(min-width:701px)">
   <script defer src="soundtrack.js?v=75"></script>
   <script defer src="music-wizard.js?v=52"></script>
-  <script defer src="app.js?v=91"></script>
+  <script defer src="app.js?v=92"></script>
   <script defer src="domestic-folds.js?v=82"></script>
   <script defer src="domestic-prism.js?v=82"></script>
   <script defer src="domestic-sky.js?v=84"></script>
@@ -302,17 +302,14 @@
       <ol class="domestic-works" aria-label="国内作品">
         <li class="domestic-work domestic-work--feature">
           <div class="deck-stage" role="group" aria-label="飞利浦 HX9996 系列作品">
-            <button type="button" class="domestic-deck" data-title="飞利浦 HX9996 · 肖战" aria-label="放大肖战主视觉，可左右拖动或用方向键翻图" aria-describedby="hx9996-drag-hint" aria-haspopup="dialog" aria-controls="viewer">
+            <button type="button" class="domestic-deck" data-title="飞利浦 HX9996 · 肖战" aria-label="放大肖战主视觉，可左右拖动或用方向键翻图" aria-keyshortcuts="ArrowLeft ArrowRight" aria-haspopup="dialog" aria-controls="viewer">
               <img class="domestic-frame deck-cover" src="assets/2d/philips-hx9996-xiao-zhan.webp?v=90" width="2508" height="2508" decoding="async" alt="飞利浦 HX9996 钻石 AI 刷主视觉，左侧是午夜蓝牙刷，右侧是肖战人像和银白细线手写姓名字标">
             </button>
             <div class="deck-switch" hidden>
-              <button type="button" class="deck-prev" aria-label="上一张系列作品">&#x2039;</button>
-              <div class="deck-drag-hint">
-                <span id="hx9996-drag-hint">按住左右拖动</span>
-                <span class="deck-index" role="status" aria-atomic="true">01 / 08</span>
-              </div>
-              <button type="button" class="deck-next" aria-label="下一张系列作品">&#x203A;</button>
+              <button type="button" class="deck-prev" aria-label="上一张系列作品"></button>
+              <button type="button" class="deck-next" aria-label="下一张系列作品"></button>
             </div>
+            <span class="deck-index" role="status" aria-atomic="true">01 / 08</span>
           </div>
           <template class="deck-slides">
             <img src="assets/2d/hx9996-control.webp" alt="一体式触控：午夜蓝机身与无缝控制区的近景">
@@ -328,14 +325,14 @@
             <img src="assets/2d/pinduoduo-heart.png" width="209" height="185" loading="lazy" decoding="async" alt="">
           </div>
         </li>
-        <li class="domestic-work">
+        <li class="domestic-work domestic-work--on-hold">
           <img class="domestic-frame" src="assets/2d/philips-s716-jay-chou.webp" width="850" height="850" loading="lazy" decoding="async" alt="飞利浦 S716 剃须刀主视觉，周杰伦手持红黑配色的便携剃须刀">
           <div class="domestic-platform-mark">
             <span>淘宝</span>
             <span class="domestic-taobao-logo" aria-hidden="true"></span>
           </div>
         </li>
-        <li class="domestic-work">
+        <li class="domestic-work domestic-work--on-hold">
           <img class="domestic-frame" src="assets/2d/philips-hx5681-bi-wenjun.webp" width="1148" height="1148" loading="lazy" decoding="async" alt="飞利浦 HX5681 电动牙刷主视觉，毕雯珺与浅金色牙刷同框">
           <div class="domestic-platform-mark">
             <span>拼多多</span>

@@ -146,7 +146,7 @@
   }
 
   // Keep native image clicks (including the exposed cards) until the pointer actually drags.
-  function enableSlideDrag(surface, canStep, step, visual = surface) {
+  function enableSlideDrag(surface, canStep, step) {
     let suppressClick = false;
     surface.addEventListener('click', event => {
       if (!suppressClick || !event.detail) return;
@@ -161,7 +161,7 @@
       suppressClick = false;
       const pan = surface.classList.contains('is-zoomed');
       const capture = down.target;
-      const width = visual.clientWidth;
+      const width = surface.clientWidth;
       const threshold = Math.max(32, Math.min(64, width * .12));
       const scrollX = surface.scrollLeft, scrollY = surface.scrollTop;
       const listeners = new AbortController();
@@ -181,9 +181,9 @@
         suppressClick = cancelled || dragging || moved;
         listeners.abort();
         if (capture.hasPointerCapture(down.pointerId)) capture.releasePointerCapture(down.pointerId);
-        delete visual.dataset.pull;
-        visual.style.removeProperty('--drag-x');
-        visual.style.removeProperty('--drag-progress');
+        delete surface.dataset.pull;
+        surface.style.removeProperty('--drag-x');
+        surface.style.removeProperty('--drag-progress');
         if (!cancelled && !pan && (dragging || moved) && Math.abs(dx) > Math.abs(dy) &&
             (Math.abs(dx) >= threshold || flick) && canStep(direction)) step(direction);
       }
@@ -203,11 +203,11 @@
           return;
         }
         const valid = canStep(dx < 0 ? 1 : -1);
-        visual.dataset.pull = valid ? (dx < 0 ? 'next' : 'prev') : 'edge';
+        surface.dataset.pull = valid ? (dx < 0 ? 'next' : 'prev') : 'edge';
         const limit = valid ? width * .46 : 14;
         const offset = limit * Math.tanh(dx / limit * (valid ? .9 : .3));
-        visual.style.setProperty('--drag-x', offset + 'px');
-        visual.style.setProperty('--drag-progress', String(Math.min(1, Math.abs(dx) / (threshold * 1.65))));
+        surface.style.setProperty('--drag-x', offset + 'px');
+        surface.style.setProperty('--drag-progress', String(Math.min(1, Math.abs(dx) / (threshold * 1.65))));
       }
       const cancel = event => finish(event, true);
       window.addEventListener('pointermove', move, options);
@@ -338,7 +338,6 @@
         if (direction > 0) deck.dataset.exitLeft = '';
       };
       enableSlideDrag(deck, canStep, step);
-      enableSlideDrag(stage.querySelector('.deck-drag-hint'), canStep, step, deck);
     }
     deck.addEventListener('click', event => {
       if (!desktop.matches || activeScene !== domesticScene || viewer.open) return;
