@@ -1,13 +1,10 @@
 (() => {
   const page = document.getElementById('domestic-page');
   const canvas = page.querySelector('.domestic-sky');
-  const crystal = page.querySelector('.domestic-crystal-field');
-  const atmosphere = crystal.parentElement;
   const desktop = matchMedia('(min-width: 701px)');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const colors = ['235,196,143', '249,221,175', '127,155,226'];
-  const loopSeconds = 16;
-  let renderCrystal;
+  const colors = ['147,197,238', '191,163,233', '236,200,156'];
+  const loopSeconds = 14;
   let ctx;
   let width = 0;
   let height = 0;
@@ -26,18 +23,20 @@
 
   function prepare() {
     const rand = randomSequence(79123);
-    const count = Math.min(600, Math.ceil(width * height / 4200));
+    const count = Math.min(1400, Math.ceil(width * height / 2300));
     stars = Array.from({length: count}, () => ({
       x: rand() * width, y: rand() * height,
       radius: .4 + rand() * .72, tint: rand() < .14 ? colors[2] : colors[Math.floor(rand() * 2)],
-      phase: rand() * Math.PI * 2, oscillations: 1 + Math.floor(rand() * 3),
-      strength: .12 + rand() * .23, glint: rand() < .04,
+      phase: rand() * Math.PI * 2, cycles: 1 + Math.floor(rand() * 3),
+      strength: .12 + rand() * .23, glint: rand() < .055,
     }));
 
     // Each path has its own stagger and a few permanent dust motes in its wake.
     trails = [
-      {x: -.03, y: .86, delay: 0},
-      {x: .81, y: .49, delay: 8.6},
+      {x: -.03, y: .86, delay: 0, tint: colors[0]},
+      {x: .894, y: .51, delay: 4.7, tint: colors[2]},
+      {x: .41, y: .23, delay: 8.2, tint: colors[0]},
+      {x: .63, y: .84, delay: 11.2, tint: colors[1]},
     ].map(trail => ({
       ...trail, length: Math.min(width * .23, height * .47, 395) * (.85 + rand() * .3),
       life: 3.5 + rand() * .85,
@@ -64,7 +63,7 @@
   }
 
   function paintTrail(trail) {
-    const time = (clock + loopSeconds + 1.25 - trail.delay) % loopSeconds;
+    const time = (clock + 1.25 - trail.delay + loopSeconds) % loopSeconds;
     const progress = time / trail.life;
     if (progress >= 1) return;
 
@@ -78,9 +77,9 @@
     const tail = Math.max(0, progress - .34);
     const opacity = Math.sin(Math.PI * progress) ** 2;
     const stroke = ctx.createLinearGradient(pathX(tail), pathY(tail), x, y);
-    stroke.addColorStop(0, 'rgba(189,146,92,0)');
-    stroke.addColorStop(.7, 'rgba(224,180,118,' + opacity * .17 + ')');
-    stroke.addColorStop(1, 'rgba(250,221,174,' + opacity * .48 + ')');
+    stroke.addColorStop(0, 'rgba(' + trail.tint + ',0)');
+    stroke.addColorStop(.7, 'rgba(' + trail.tint + ',' + opacity * .17 + ')');
+    stroke.addColorStop(1, 'rgba(' + trail.tint + ',' + opacity * .48 + ')');
     ctx.strokeStyle = stroke;
     ctx.lineWidth = .85;
     ctx.beginPath();
@@ -94,19 +93,19 @@
       if (p < 0) continue;
       const scatter = mote.scatter * (.7 + mote.behind * 14);
       const alpha = opacity * (1 - mote.behind / .4) * .4;
-      ctx.fillStyle = 'rgba(235,196,143,' + alpha + ')';
+      ctx.fillStyle = 'rgba(' + trail.tint + ',' + alpha + ')';
       ctx.fillRect(pathX(p), pathY(p) + scatter, mote.size, mote.size);
     }
-    glint(x, y, 1.3 + 3.1 * opacity, colors[1], .72 * opacity);
+    glint(x, y, 1.3 + 3.1 * opacity, trail.tint, .72 * opacity);
   }
 
   function paint() {
-    renderCrystal?.(width, height, clock);
-    if (!ctx) return;
     ctx.clearRect(0, 0, width, height);
-    ctx.globalAlpha = .38;
+    window.drawDomesticFolds?.(ctx, width, height, clock);
+    window.drawDomesticPrism?.(ctx, width, height, clock);
+    ctx.globalAlpha = .52;
     for (const star of stars) {
-      const pulse = .5 + .5 * Math.sin(clock * Math.PI * 2 / loopSeconds * star.oscillations + star.phase);
+      const pulse = .5 + .5 * Math.sin(clock * Math.PI * 2 / loopSeconds * star.cycles + star.phase);
       const alpha = star.strength * (.25 + .75 * pulse * pulse);
       if (star.glint && pulse > .48) {
         glint(star.x, star.y, .8 + 2.9 * pulse * pulse, star.tint, alpha * 1.55);
@@ -116,7 +115,7 @@
       ctx.arc(star.x, star.y, star.radius * (.8 + .2 * pulse), 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.globalAlpha = .39;
+    ctx.globalAlpha = .45;
     trails.forEach(paintTrail);
     ctx.globalAlpha = 1;
   }
@@ -130,31 +129,16 @@
     frame = requestAnimationFrame(tick);
   }
 
-  function active() {
-    return !page.hidden && desktop.matches && !document.hidden;
-  }
-
-  function onCrystalReady() {
-    // A cached texture may finish during creation. Draw once after the renderer is assigned.
-    queueMicrotask(() => {
-      if (!renderCrystal) return;
-      if (active()) paint();
-      atmosphere.classList.add('is-ready');
-    });
-  }
-
   function sync() {
     cancelAnimationFrame(frame);
     lastPaint = null;
-    if (!active()) return;
+    if (page.hidden || !desktop.matches || document.hidden) return;
+    ctx = ctx || canvas.getContext('2d');
+    if (!ctx) return;
 
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (!w || !h) return;
-    if (renderCrystal === undefined) {
-      renderCrystal = window.createDomesticCrystalRenderer?.(crystal, onCrystalReady) ?? null;
-    }
-    ctx = ctx || canvas.getContext('2d');
     const scale = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(2800000 / (w * h)));
     if (w !== width || h !== height || canvas.width !== Math.round(w * scale) ||
         canvas.height !== Math.round(h * scale)) {
@@ -162,14 +146,13 @@
       height = h;
       canvas.width = Math.round(w * scale);
       canvas.height = Math.round(h * scale);
-      ctx?.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+      ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
       prepare();
     }
     paint();
     if (!reducedMotion.matches) frame = requestAnimationFrame(tick);
   }
 
-  crystal.addEventListener('webglcontextlost', () => atmosphere.classList.remove('is-ready'));
   new MutationObserver(sync).observe(page, {attributes: true, attributeFilter: ['hidden']});
   window.addEventListener('resize', sync);
   document.addEventListener('visibilitychange', sync);
