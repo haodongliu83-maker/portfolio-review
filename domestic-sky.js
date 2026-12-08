@@ -102,6 +102,8 @@
 
   function paint() {
     ctx.clearRect(0, 0, width, height);
+    window.drawDomesticPrism?.(ctx, width, height, clock);
+    ctx.globalAlpha = .66;
     for (const star of stars) {
       const pulse = .5 + .5 * Math.sin(clock * star.rate + star.phase);
       const alpha = star.strength * (.25 + .75 * pulse * pulse);
@@ -113,7 +115,9 @@
       ctx.arc(star.x, star.y, star.radius * (.8 + .2 * pulse), 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.globalAlpha = .55;
     trails.forEach(paintTrail);
+    ctx.globalAlpha = 1;
   }
 
   function tick(now) {

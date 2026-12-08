@@ -18,9 +18,9 @@
     height: 100svh;
     pointer-events: none;
     background:
-      radial-gradient(ellipse at 0% 76%, #51372842, transparent 48%),
-      radial-gradient(ellipse at 96% 22%, #34365140, transparent 44%),
-      linear-gradient(125deg, #131213, #161415 48%, #111216);
+      radial-gradient(ellipse at 3% 82%, #52413238, transparent 50%),
+      radial-gradient(ellipse at 98% 40%, #31344b45, transparent 48%),
+      linear-gradient(125deg, #111113, #111014 48%, #101115);
   }
 
   /* During the return slide the whole page moves up by its previous scroll offset. */
