@@ -88,18 +88,19 @@
 
   .domestic-platform-mark {
     --crystal: url("assets/2d/pinduoduo-crystal.webp");
+    --crystal-size: 100% 100%;
+    --crystal-position: center;
     position: relative;
+    container-type: inline-size;
     display: flex;
     justify-content: center;
     align-items: center;
     gap: 5%;
-    width: clamp(10rem, 54%, 17rem);
-    max-width: 100%;
-    aspect-ratio: 3.15;
+    width: min(87%, 39rem);
+    aspect-ratio: 4.8;
     margin: clamp(.75rem, 1.6svh, 1.2rem) auto 0;
-    background: var(--crystal) center / 100% 100% no-repeat;
+    background: var(--crystal) var(--crystal-position) / var(--crystal-size) no-repeat;
     color: #faf7ff;
-    font-size: clamp(1.125rem, 1.6vw, 1.75rem);
     font-weight: 700;
     line-height: 1;
     letter-spacing: .045em;
@@ -110,7 +111,7 @@
     content: "";
     position: absolute;
     inset: 0;
-    mask: var(--crystal) center / 100% 100% no-repeat;
+    mask: var(--crystal) var(--crystal-position) / var(--crystal-size) no-repeat;
     background: linear-gradient(112deg, transparent 43%, #b6d8ff44 47%, #fcf4ffb3 50%, #b294fa55 53%, transparent 58%) no-repeat;
     background-size: 250% 100%;
     animation: domestic-crystal-sweep 5.6s ease-in-out infinite;
@@ -120,6 +121,7 @@
   .domestic-work:nth-child(3n + 2) .domestic-platform-mark::before { animation-delay: -1.3s; }
   .domestic-work:nth-child(3n) .domestic-platform-mark::before { animation-delay: -2.6s; }
   .domestic-platform-mark > * { position: relative; }
+  .domestic-platform-mark > span { font-size: 9cqi; }
 
   @keyframes domestic-crystal-sweep {
     0%, 14% { background-position: 125% center; }
@@ -132,13 +134,13 @@
 
   .domestic-platform-mark img {
     display: block;
-    width: 23%;
+    width: 17%;
     height: auto;
   }
 
   .domestic-taobao-logo,
   .domestic-jd-logo {
-    width: 18%;
+    width: 14%;
     aspect-ratio: 1;
     border-radius: 25%;
   }
@@ -152,12 +154,17 @@
   }
 
   .domestic-platform-mark .domestic-tmall-logo {
-    width: 18%;
+    width: 14%;
     border-radius: 25%;
   }
 
   .domestic-work--portrait .domestic-frame { aspect-ratio: 3 / 4; }
-  .crossborder-mark--ozon { --crystal: url("assets/2d/flag-ozon.webp"); }
+  /* The wordmark artwork includes transparent space above and below the crystal. */
+  .crossborder-mark--ozon, .crossborder-mark--amazon { --crystal-size: 100% auto; }
+  .crossborder-mark--ozon {
+    --crystal: url("assets/2d/flag-ozon.webp");
+    --crystal-position: center 56%;
+  }
   .crossborder-mark--amazon { --crystal: url("assets/2d/flag-amazon.webp"); }
   #crossborder-page .domestic-frame { aspect-ratio: 3 / 4; }
   .crossborder-work--wide { grid-column: 1 / -1; }
