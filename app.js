@@ -405,6 +405,8 @@
     Promise.all([import('./vendor/model-viewer-4.1.0/model-viewer.min.js'), import('./render-framing.js')])
       .then(([, framing]) => {
         frame.prepend(model);
+        // Expose the orbit surface so our cursor overrides the viewer's inline grab/grabbing styles.
+        model.shadowRoot?.querySelector('.userInput')?.part.add('orbit-surface');
         framing.fitRenderModel(model, frame);
       })
       .catch(showPoster);

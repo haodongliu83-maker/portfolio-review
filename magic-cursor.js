@@ -20,6 +20,7 @@
 
   let loading = false, ready = false, keyboardMode = false;
   let position = null, lastMousePosition = null, gesture = null;
+  let orbitPointer = null;
   let swallowDragClick = false, checkedTarget = null, hasSpecialCursor = false;
   let host = document.body, effects = null;
   let sampleTime = 0, sampleX = NaN, sampleY = NaN;
@@ -27,6 +28,12 @@
   const allowed = () => desktop.matches && !highContrast.matches;
   const motionAllowed = () => !reduced.matches && !hero.classList.contains('motion-paused');
   const nativeTarget = el => el instanceof Element && !el.closest(actions) && !!el.closest(nativeControls);
+
+  function endOrbitGrip(event) {
+    if (orbitPointer === null || (event?.pointerId != null && event.pointerId !== orbitPointer)) return;
+    orbitPointer = null;
+    page.classList.remove('turntable-gripping');
+  }
 
   function endPath(time = performance.now()) {
     sampleTime = time;
@@ -81,7 +88,7 @@
   }
 
   function loadArt() {
-    if (!allowed()) { reset(); return; }
+    if (!allowed()) { endOrbitGrip(); reset(); return; }
     if (loading) return;
     loading = true;
     arrow.src = 'assets/cursor-arrow.webp';
@@ -96,6 +103,7 @@
   }
 
   function updateHost() {
+    endOrbitGrip();
     const dialogs = document.querySelectorAll('dialog[open]');
     const next = dialogs[dialogs.length - 1] || document.body;
     if (next !== host) {
@@ -176,6 +184,11 @@
     if (event.pointerType !== 'mouse' || !allowed()) { reset(); return; }
     if (event.button !== 0) return;
     track(event);
+    if (event.target instanceof Element && event.target.closest('.render-turntable.is-interactive model-viewer')) {
+      orbitPointer = event.pointerId;
+      page.classList.add('turntable-gripping');
+      return;
+    }
     if (!(event.target instanceof Element) || nativeTarget(event.target) || hasSpecialCursor ||
         !coordinateIsOnPage(event.clientX, event.clientY)) return;
     gesture = {x: event.clientX, y: event.clientY, dragging: false};
@@ -186,6 +199,7 @@
   }
 
   function move(event) {
+    if (!(event.buttons & 1)) endOrbitGrip(event);
     track(event);
     if (!cursor.hidden && motionAllowed()) sampleMovement(event);
     if (!gesture) return;
@@ -199,6 +213,7 @@
 
   function release(event) {
     if (event.button !== 0) return;
+    endOrbitGrip(event);
     swallowDragClick = !!gesture?.dragging;
     gesture = null;
     track(event);
@@ -222,11 +237,13 @@
   document.addEventListener('pointerover', enter, {capture: true, passive: true});
   document.addEventListener('pointerup', release, true);
   document.addEventListener('pointerout', event => { if (!event.relatedTarget) reset(); }, true);
-  document.addEventListener('pointercancel', reset, true);
+  document.addEventListener('lostpointercapture', endOrbitGrip, true);
+  document.addEventListener('pointercancel', event => { endOrbitGrip(event); reset(); }, true);
   document.addEventListener('keydown', () => { keyboardMode = true; reset(); }, true);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
-  window.addEventListener('blur', reset);
-  window.addEventListener('pagehide', reset);
+  function leavePage() { endOrbitGrip(); reset(); }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) leavePage(); });
+  window.addEventListener('blur', leavePage);
+  window.addEventListener('pagehide', leavePage);
   window.addEventListener('scroll', refresh, {passive: true, capture: true});
   window.addEventListener('resize', refresh, {passive: true});
   window.addEventListener('hashchange', updateHost);

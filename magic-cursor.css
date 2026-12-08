@@ -22,6 +22,23 @@
   html.magic-cursor-visible :where(body, a[href], button:enabled, input:is([type=button],[type=submit],[type=reset]):enabled, summary, [role="button"], dialog),
   html.magic-cursor-visible dialog::backdrop { cursor:none; }
 
+  .render-turntable.is-interactive {
+    --orbit-cursor: url("assets/cursor-crystal-open.png") 24 27, url("assets/cursor-arrow-entry.png") 1 1, default;
+  }
+  .render-turntable.is-interactive,
+  .render-turntable.is-interactive model-viewer,
+  .render-turntable.is-interactive model-viewer::part(orbit-surface) {
+    cursor:var(--orbit-cursor) !important;
+  }
+  html.turntable-gripping {
+    --orbit-grip: url("assets/cursor-crystal-grip.png") 24 27, url("assets/cursor-arrow-entry.png") 1 1, default;
+  }
+  html.turntable-gripping .render-turntable { --orbit-cursor:var(--orbit-grip); }
+  html.turntable-gripping,
+  html.turntable-gripping body * { cursor:var(--orbit-grip) !important; }
+  html.turntable-gripping #magic-cursor,
+  body:has(.render-turntable.is-interactive:hover) #magic-cursor { visibility:hidden; }
+
   #cursor-effects {
     display:block;
     position:fixed;
