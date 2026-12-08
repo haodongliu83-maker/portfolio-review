@@ -75,9 +75,11 @@
   }
 
   .domestic-works {
+    --deck-radius: clamp(9px, 1.2vw, 23px);
+    --column-gap: clamp(1.25rem, 2vw, 3.25rem);
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: clamp(2.8rem, 6.8svh, 6.8rem) clamp(1.25rem, 2vw, 3.25rem);
+    gap: clamp(2.8rem, 6.8svh, 6.8rem) var(--column-gap);
     list-style: none;
     padding: 0;
     margin: 0;
@@ -106,18 +108,13 @@
     margin-inline: auto;
   }
 
-  #domestic-page .domestic-works { --print-corner: clamp(6px, .57vw, 11px); }
-
-  #domestic-page .domestic-frame {
-    border-radius: var(--print-corner);
-  }
+  .domestic-works .domestic-frame { border-radius: var(--deck-radius); }
 
   #domestic-page .domestic-work:not(.domestic-work--portrait, .domestic-work--feature) img.domestic-frame {
     object-view-box: inset(1.6%);
   }
 
   .domestic-page .deck-stage {
-    --deck-radius: clamp(9px, 1.2vw, 23px);
     width: min(87%, 39rem);
     container-type: inline-size;
     position: relative;
@@ -377,7 +374,17 @@
   .crossborder-mark--amazon { --crystal: url("assets/2d/flag-amazon.webp"); }
   #crossborder-page .deck-stage { --deck-ratio: 3 / 4; }
   #crossborder-page .domestic-frame { aspect-ratio: 3 / 4; }
-  .crossborder-work--wide { grid-column: 1 / -1; }
+  .crossborder-work--wide {
+    grid-column: 1 / -1;
+    /* Match the outside edges of the three portrait covers above. */
+    --portrait-column: calc((100% - 2 * var(--column-gap)) / 3);
+    width: calc(100% - var(--portrait-column) + min(.87 * var(--portrait-column), 39rem));
+  }
+  #crossborder-page .crossborder-work--wide .deck-stage {
+    width: 100%;
+    --deck-ratio: 16 / 9;
+  }
+  .crossborder-work--wide .deck-sheet { --sheet-x: calc(var(--depth) * -1.5%); }
   #crossborder-page .crossborder-work--wide .domestic-frame { aspect-ratio: 16 / 9; }
 
   #domestic-work-07 { scroll-margin-top: calc(var(--portfolio-nav-clearance) + 1.25rem); }
