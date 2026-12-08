@@ -118,6 +118,7 @@
 
   #domestic-page .deck-stage {
     --deck-radius: clamp(9px, 1.2vw, 23px);
+    container-type: inline-size;
     position: relative;
     isolation: isolate;
     width: 100%;
@@ -197,43 +198,81 @@
   }
 
   #domestic-page .deck-switch {
+    --cut: clamp(5px, 1.6cqi, 9px);
     position: absolute;
-    inset: 73% 0 0;
-    display: inline-flex;
+    isolation: isolate;
+    inset-inline: 6.5%;
+    top: 85.714%;
+    transform: translateY(-50%);
+    display: grid;
+    grid-template-columns: auto 1fr auto;
     align-items: center;
-    justify-content: center;
-    gap: clamp(.4rem, .65vw, .75rem);
-    color: #e4e9f5;
+    height: clamp(42px, 16%, 78px);
+    padding-inline: clamp(4px, 2cqi, 12px);
+    color: #1c1c37;
+    filter: drop-shadow(0 3px 6px #070a1b66);
   }
 
   #domestic-page .deck-switch[hidden] { display: none; }
 
   #domestic-page .deck-switch button {
+    position: relative;
+    isolation: isolate;
     display: grid;
     place-content: center;
-    width: clamp(1.75rem, 2.1vw, 2.25rem);
-    height: clamp(1.75rem, 2.1vw, 2.25rem);
-    padding: 0 0 .09em;
+    width: clamp(36px, 10cqi, 44px);
+    aspect-ratio: 1;
+    padding: 0 0 .08em;
+    border: 0;
     border-radius: 50%;
-    border: 1px solid #b8bad768;
-    background: #141928aa;
+    background: transparent;
     color: inherit;
-    font: 300 1.4rem/1 Arial, sans-serif;
+    font: 400 clamp(17px, 4.5cqi, 22px)/1 Arial, sans-serif;
   }
 
-  #domestic-page .deck-switch button:is(:hover, :focus-visible) {
-    border-color: #dce4f8;
-    background: #353b50;
+  #domestic-page .deck-switch button::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    width: clamp(23px, 6.1cqi, 28px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 1px solid #42456685;
+    background: #f4f4ff52;
+    box-shadow: inset 0 1px 0 #ffffffa6;
   }
 
-  #domestic-page .deck-switch button:disabled { opacity: .32; cursor: default; }
+  #domestic-page .deck-switch button:enabled:is(:hover, :focus-visible)::before {
+    border-color: #414160;
+    background: #ffffffb5;
+  }
+
+  #domestic-page .deck-switch button:disabled { opacity: .42; cursor: default; }
+
+  #domestic-page .deck-drag-hint {
+    align-self: stretch;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    row-gap: clamp(2px, 1cqi, 5px);
+    font-size: clamp(12px, 4.1cqi, 21px);
+    font-weight: 650;
+    letter-spacing: .08em;
+    line-height: 1.15;
+    white-space: nowrap;
+    user-select: none;
+    cursor: grab;
+  }
+
+  #domestic-page .deck-drag-hint:active { cursor: grabbing; }
 
   #domestic-page .deck-index {
-    min-width: 4.6em;
-    color: #d5daea;
+    color: #45465f;
     text-align: center;
-    font: 500 .75rem/1 "Segoe UI", sans-serif;
-    letter-spacing: .08em;
+    font: 600 clamp(10px, 2.6cqi, 13px)/1 "Segoe UI", sans-serif;
+    letter-spacing: .12em;
     font-variant-numeric: tabular-nums;
   }
 
@@ -277,7 +316,7 @@
       transition: none;
     }
 
-    #domestic-page .deck-switch button {
+    #domestic-page .deck-switch button::before {
       transition: background-color .18s, border-color .18s;
     }
   }
@@ -476,7 +515,7 @@
     filter: drop-shadow(0 4px 9px #070a1b70);
   }
 
-  .print-return::before, .print-return::after {
+  :is(.print-return, .deck-switch)::before, :is(.print-return, .deck-switch)::after {
     content: "";
     position: absolute;
     z-index: -2;
@@ -485,7 +524,7 @@
     background: linear-gradient(145deg, #f2fbff, #9cb9da 18%, #fffaff 46%, #9388ad 78%, #e3d9fa);
   }
 
-  .print-return::after {
+  :is(.print-return, .deck-switch)::after {
     z-index: -1;
     inset: 2px;
     background:
