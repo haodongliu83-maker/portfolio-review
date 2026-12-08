@@ -5,9 +5,6 @@ html[data-domestic-transition] {
   scroll-behavior: auto;
   overflow-x: clip;
 }
-html[data-domestic-page] #cursor-effects,
-html[data-domestic-transition] #cursor-effects { visibility: hidden; }
-
 @media (prefers-reduced-motion: no-preference) {
   html[data-domestic-transition] {
     --domestic-slide: 480ms cubic-bezier(.28,.71,.21,1);

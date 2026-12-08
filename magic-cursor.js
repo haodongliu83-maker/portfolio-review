@@ -22,21 +22,29 @@
   let position = null, lastMousePosition = null, gesture = null;
   let swallowDragClick = false, checkedTarget = null, hasSpecialCursor = false;
   let host = document.body, effects = null;
+  let sampleTime = 0, sampleX = NaN, sampleY = NaN;
 
   const allowed = () => desktop.matches && !highContrast.matches;
   const motionAllowed = () => !reduced.matches && !hero.classList.contains('motion-paused');
   const nativeTarget = el => el instanceof Element && !el.closest(actions) && !!el.closest(nativeControls);
 
+  function endPath(time = performance.now()) {
+    sampleTime = time;
+    sampleX = sampleY = NaN;
+    effects?.endDrift();
+  }
+
   function hideCursor() {
     cursor.hidden = true;
     page.classList.remove('magic-cursor-visible');
-    effects?.endDrift();
+    endPath();
   }
 
   function reset() {
     hideCursor();
     page.classList.remove('magic-cursor-ready');
     position = null;
+    checkedTarget = null;
     gesture = null;
     swallowDragClick = false;
     effects?.clear();
@@ -82,14 +90,19 @@
       if (allowed() && !keyboardMode && !document.hidden && document.hasFocus()) {
         page.classList.add('magic-cursor-ready');
         refresh();
+        if (!cursor.hidden && motionAllowed()) sample(position.x, position.y, performance.now());
       }
     }).catch(reset);
   }
 
   function updateHost() {
     const dialogs = document.querySelectorAll('dialog[open]');
-    host = dialogs[dialogs.length - 1] || document.body;
-    effects?.setHost(host);
+    const next = dialogs[dialogs.length - 1] || document.body;
+    if (next !== host) {
+      endPath();
+      host = next;
+      effects?.setHost(host);
+    }
     checkedTarget = null;
     refresh();
   }
@@ -103,7 +116,7 @@
   }
 
   function track(event) {
-    if (event.pointerType !== 'mouse' || !allowed()) { reset(); return; }
+    if (event.pointerType !== 'mouse' || document.hidden || !allowed()) { reset(); return; }
     const next = {x: event.clientX, y: event.clientY};
     if (keyboardMode) {
       // A keyboard scroll can send pointerover under a stationary mouse.
@@ -115,6 +128,47 @@
     lastMousePosition = position = next;
     if (ready) page.classList.add('magic-cursor-ready');
     paint(event.target);
+  }
+
+  // Older event implementations sometimes use epoch milliseconds rather than the rAF clock.
+  function eventTime(event, now) {
+    const time = event.timeStamp > 1e12 ? event.timeStamp - performance.timeOrigin : event.timeStamp;
+    return Number.isFinite(time) && time > 0 ? Math.min(time, now) : now;
+  }
+
+  function sample(x, y, time) {
+    if ((x === sampleX && y === sampleY) || time < sampleTime) return;
+    getEffects().drift(x, y, time);
+    sampleX = x;
+    sampleY = y;
+    sampleTime = time;
+  }
+
+  function enter(event) {
+    const fromOutside = !event.relatedTarget && !position;
+    track(event);
+    if (fromOutside && !cursor.hidden && motionAllowed()) {
+      sample(event.clientX, event.clientY, Math.max(sampleTime, eventTime(event, performance.now())));
+    }
+  }
+
+  function sampleMovement(event) {
+    const now = performance.now(), end = eventTime(event, now);
+    const points = event.getCoalescedEvents?.();
+    if (points?.length) {
+      const width = page.clientWidth, height = innerHeight;
+      for (const point of points) {
+        const time = eventTime(point, end);
+        if (time < sampleTime) continue;
+        if (point.clientX >= 0 && point.clientX < width && point.clientY >= 0 && point.clientY < height) {
+          sample(point.clientX, point.clientY, time);
+        } else {
+          // A captured pointer can briefly leave the viewport between two dispatched moves.
+          endPath(time);
+        }
+      }
+    }
+    sample(event.clientX, event.clientY, Number.isNaN(sampleX) ? Math.max(sampleTime, end) : end);
   }
 
   function press(event) {
@@ -133,7 +187,7 @@
 
   function move(event) {
     track(event);
-    if (!cursor.hidden && motionAllowed()) getEffects().drift(event.clientX, event.clientY);
+    if (!cursor.hidden && motionAllowed()) sampleMovement(event);
     if (!gesture) return;
     if (!(event.buttons & 1)) {
       gesture = null;
@@ -165,13 +219,14 @@
   }, true);
   document.addEventListener('pointerdown', press, {capture: true, passive: true});
   document.addEventListener('pointermove', move, {capture: true, passive: true});
-  document.addEventListener('pointerover', track, {capture: true, passive: true});
+  document.addEventListener('pointerover', enter, {capture: true, passive: true});
   document.addEventListener('pointerup', release, true);
   document.addEventListener('pointerout', event => { if (!event.relatedTarget) reset(); }, true);
   document.addEventListener('pointercancel', reset, true);
   document.addEventListener('keydown', () => { keyboardMode = true; reset(); }, true);
   document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
   window.addEventListener('blur', reset);
+  window.addEventListener('pagehide', reset);
   window.addEventListener('scroll', refresh, {passive: true, capture: true});
   window.addEventListener('resize', refresh, {passive: true});
   window.addEventListener('hashchange', updateHost);
@@ -179,8 +234,9 @@
   document.querySelectorAll('dialog').forEach(dialog =>
     dialogChanges.observe(dialog, {attributes: true, attributeFilter: ['open']}));
   new MutationObserver(() => {
-    if (!motionAllowed()) effects?.clear();
+    if (!motionAllowed()) { endPath(); effects?.clear(); }
   }).observe(hero, {attributes: true, attributeFilter: ['class']});
+  reduced.addEventListener('change', () => endPath());
   desktop.addEventListener('change', loadArt);
   highContrast.addEventListener('change', loadArt);
   updateHost();

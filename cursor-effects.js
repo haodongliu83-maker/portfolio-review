@@ -10,6 +10,8 @@
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const bursts = [], motes = [];
     const driftShapes = [4,2,1,3,4,2,0,3];
+    const moteLimit = 320;
+    const segmentLimit = 160;
     let host = document.body, frame = 0, lastBox = null;
     let lastInput = null, untilNext = 5, emission = 0;
     let metrics = null, atlas = null;
@@ -118,16 +120,18 @@
       bursts.push({x,y,time:performance.now(),bits});
     }
     function endDrift() { lastInput=null; untilNext=5; }
-    function drift(x,y) {
+    function drift(x,y,time=performance.now()) {
       if (!Number.isFinite(x+y) || !ctx || reduced.matches || document.hidden) { endDrift(); return; }
-      const now=performance.now(), last=lastInput;
+      const last=lastInput;
+      const now=Math.max(last?.time ?? 0,time);
       lastInput={x,y,time:now};
       if (!last) return;
       const dx=x-last.x, dy=y-last.y, distance=Math.hypot(dx,dy);
-      // Re-entry, a teleport, or the first motion after an idle interval starts a new cluster.
-      if (now-last.time>125 || distance>190) { untilNext=5; return; }
       if (distance<.01) return;
       const ux=dx/distance, uy=dy/distance;
+      // An idle mouse sends no events. The next sweep is fresh even if the anchor is old.
+      const since=Math.max(last.time,now-64);
+      const minSpacing=distance/segmentLimit;
       let at=untilNext;
       while (at<=distance) {
         const t=at/distance, n=emission++, kind=driftShapes[n%driftShapes.length], principal=kind===4;
@@ -136,14 +140,23 @@
         motes.push({
           x:last.x+dx*t-ux*lag-uy*scatter, y:last.y+dy*t-uy*lag+ux*scatter,
           vx:-ux*reverse-uy*side, vy:-uy*reverse+ux*side-rnd(14,25),
-          time:last.time+(now-last.time)*t, p:n%3, kind, rot:rnd(-2,2), spin:rnd(-3.4,3.4),
+          time:since+(now-since)*t, p:n%3, kind, rot:rnd(-2,2), spin:rnd(-3.4,3.4),
           size:principal ? rnd(16,22) : kind===3 ? rnd(8,13) : rnd(8.5,14.5),
           life:principal ? rnd(.43,.57) : rnd(.30,.48)
         });
-        at+=principal ? rnd(16,24) : rnd(10,18);
+        at+=Math.max(minSpacing,principal ? rnd(16,24) : rnd(10,18));
       }
       untilNext=at-distance;
-      if (motes.length>48) motes.splice(0,motes.length-48);
+      if (motes.length>moteLimit) {
+        // Thin the older part evenly so a fast turn keeps both arms of the trail.
+        const older=Math.ceil(motes.length*2/3);
+        let kept=0;
+        for (let i=0;i<motes.length;i++) {
+          if (i<older && i%2===0) continue;
+          motes[kept++]=motes[i];
+        }
+        motes.length=kept;
+      }
       if (motes.length && !frame) start();
     }
     function sprite(x,y,size,rotation,p,kind,opacity) {
@@ -161,13 +174,16 @@
       if (!metrics || metrics.dpr!==devicePixelRatio) measure();
       if (lastBox) ctx.clearRect(lastBox.l,lastBox.t,lastBox.r-lastBox.l,lastBox.b-lastBox.t);
       const box={l:Infinity,r:-Infinity,t:Infinity,b:-Infinity};
-      for (let i=motes.length-1;i>=0;i--) {
-        const q=motes[i], t=Math.max(0,(now-q.time)/1000);
-        if (t>=q.life) { motes.splice(i,1); continue; }
+      let alive=0;
+      for (const q of motes) {
+        const t=Math.max(0,(now-q.time)/1000);
+        if (t>=q.life) continue;
+        motes[alive++]=q;
         const age=t/q.life, x=q.x+q.vx*t, y=q.y+q.vy*t+74*t*t;
         const size=q.size*(1-.37*age), opacity=Math.min(1,(1-age)*1.85);
         sprite(x,y,size,q.rot+q.spin*t,q.p,q.kind,opacity);inside(box,x,y,size);
       }
+      motes.length=alive;
       for (let i=bursts.length-1;i>=0;i--) {
         const b=bursts[i], age=Math.max(0,(now-b.time)/1000);
         if (age>1.1) { bursts.splice(i,1); continue; }
