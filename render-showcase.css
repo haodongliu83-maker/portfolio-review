@@ -56,7 +56,6 @@
   column-gap: var(--studio-gap);
   align-items: center;
   container-type: size;
-  margin-bottom: clamp(54px, 7.8svh, 84px);
 }
 .render-heading {
   display: flex;
@@ -85,12 +84,22 @@
 }
 .render-model-slot {
   position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  row-gap: clamp(12px, 1.7svh, 23px);
+  align-self: stretch;
   min-width: 0;
-  /* Mirror the combined height of both 4:3 image rows and their gutter. */
-  height: min(100cqh, calc((100cqw - var(--studio-gap)) / 2.16 * .75 + var(--tile-gap) * .25));
+  min-height: 0;
+}
+.render-turntable {
+  position: relative;
+  width: 100%;
+  /* Grow beyond the adjacent contact sheet while reserving a full caption row. */
+  height: min(100%, calc((100cqw - var(--studio-gap)) / 2.16 * .87 + var(--tile-gap) * .25));
+  align-self: end;
+  overflow: clip;
   background: radial-gradient(ellipse 48% 45% at 50% 49%, #c7d8f120, transparent);
 }
-.render-turntable { position: relative; width: 100%; height: 100%; overflow: clip; }
 .render-turntable::before {
   content: "";
   position: absolute;
@@ -121,13 +130,10 @@
 }
 .render-turntable.is-interactive model-viewer { opacity: 1; }
 .render-model-caption {
-  position: absolute;
-  top: 100%;
   width: 100%;
   display: grid;
   justify-items: center;
   gap: clamp(4px, .65svh, 9px);
-  padding-top: 7px;
   text-align: center;
   pointer-events: none;
 }
@@ -137,12 +143,12 @@
   justify-content: center;
   gap: clamp(8px, .75vw, 18px);
   margin: 0;
-  font: 400 clamp(13px, 1vw, 20px)/1.5 "Microsoft YaHei", "PingFang SC", sans-serif;
+  font: 400 clamp(16px, min(1.23vw, 2.8svh), 25px)/1.4 "Microsoft YaHei", "PingFang SC", sans-serif;
   letter-spacing: .14em;
 }
 .render-model-note {
   margin: 0;
-  font: 600 clamp(17px, 1.28vw, 26px)/1.35 "Microsoft YaHei", "PingFang SC", sans-serif;
+  font: 600 clamp(21px, min(1.58vw, 3.65svh), 32px)/1.35 "Microsoft YaHei", "PingFang SC", sans-serif;
   letter-spacing: .065em;
 }
 .render-model-hint::before, .render-model-hint::after {
@@ -178,8 +184,19 @@
   justify-items: start;
   container-type: size;
   align-self: stretch;
+  margin-bottom: clamp(54px, 7.8svh, 84px);
   min-height: 0;
   min-width: 0;
+}
+@media (min-aspect-ratio: 2/1) and (max-height: 850px) {
+  .render-studio {
+    padding-top: var(--portfolio-nav-clearance);
+    padding-bottom: 4px;
+    row-gap: 6px;
+  }
+  .render-heading { padding-block: 0; }
+  .render-model-slot { row-gap: 10px; }
+  .render-model-hint, .render-model-note { line-height: 1.22; }
 }
 .render-grid {
   position: relative;
