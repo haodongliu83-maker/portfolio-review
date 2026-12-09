@@ -363,7 +363,8 @@
     const products = [
       {name:title.textContent, folder:'', poster:'turntable-poster.webp', orbit:'-50deg 80deg 104%',
         views:tiles.map(tile => tile.getAttribute('aria-label'))},
-      {name:'航拍无人机', folder:'drone/', orbit:'32deg 65deg 100%',
+      {name:'航拍无人机', folder:'drone/', model:'model.glb?v=obsidian1', poster:'poster.webp?v=obsidian1',
+        orbit:'32deg 65deg 100%', animation:'PropellerLoop',
         views:['机身与展开的旋翼', '半透明材质展示', '云台镜头特写', '正面姿态']},
       {name:'旅行自行车', folder:'bicycle/', orbit:'22deg 76deg 104%',
         views:['旅行自行车整车', '后座行李系统', '弯把与上管包', '车架包织物与固定带']},
@@ -376,6 +377,14 @@
     let releaseFit;
     let slides;
     let transitions = [];
+
+    function syncPlayback() {
+      if (!products[current].animation || !activeModel?.loaded) return;
+      if (reducedMotion.matches || document.hidden) activeModel.pause();
+      else activeModel.play();
+    }
+    reducedMotion.addEventListener('change', syncPlayback);
+    document.addEventListener('visibilitychange', syncPlayback);
 
     function displayProduct(index, direction = 0) {
       current = wrapSlide(index, products.length);
@@ -403,11 +412,13 @@
       frame.removeAttribute('aria-label');
       frame.style.setProperty('--render-poster', 'url("' + base + (product.poster || 'poster.webp') + '")');
       hint.textContent = '正在加载模型…';
-      model.setAttribute('src', base + 'model.glb');
+      model.setAttribute('src', base + (product.model || 'model.glb'));
       model.setAttribute('alt', product.name + '三维模型，可按住拖动旋转');
       model.setAttribute('camera-orbit', product.orbit);
+      if (product.animation) model.setAttribute('animation-name', product.animation);
       function showPoster() {
         if (activeModel !== model) return;
+        activeModel = null;
         releaseFit?.();
         releaseFit = null;
         model.remove();
@@ -421,6 +432,7 @@
         frame.classList.add('is-interactive');
         hint.textContent = '按住拖动';
         hint.append(node('b', '旋转模型'));
+        syncPlayback();
       }, {once:true});
       model.addEventListener('error', showPoster, {once:true});
       modules.then(([, framing]) => {
