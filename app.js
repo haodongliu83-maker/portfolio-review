@@ -148,7 +148,7 @@
   }
 
   // Keep native image clicks (including the exposed cards) until the pointer actually drags.
-  function enableSlideDrag(surface, step) {
+  function enableSlideDrag(surface, step, {ignore, touch = false} = {}) {
     let suppressClick = false;
     surface.addEventListener('click', event => {
       if (!suppressClick || !event.detail) return;
@@ -158,9 +158,11 @@
     }, true);
 
     surface.addEventListener('pointerdown', down => {
-      if (down.pointerType !== 'mouse' || down.button !== 0 || !down.isPrimary || !desktop.matches) return;
-      if (down.ctrlKey || down.metaKey || down.altKey || down.shiftKey) return;
+      if (down.pointerType !== 'mouse' && !touch) return;
+      if (down.button !== 0 || !down.isPrimary || !desktop.matches) return;
       suppressClick = false;
+      if (ignore && down.target.closest(ignore)) return;
+      if (down.ctrlKey || down.metaKey || down.altKey || down.shiftKey) return;
       const pan = surface.classList.contains('is-zoomed');
       const capture = down.target;
       const width = surface.clientWidth;
@@ -352,64 +354,104 @@
     });
   }
   function mountRenderStudio() {
-    const slot = renderStage.querySelector('.render-model-slot');
-    const frame = slot.querySelector('.render-turntable');
-    const hint = slot.querySelector('.render-model-hint span');
-    const gallery = renderStage.querySelector('.render-gallery');
-    const status = gallery.querySelector('.render-position');
-    const tiles = [...gallery.querySelectorAll('.render-tile')];
-    const slides = tiles.map(tile => ({src:tile.dataset.src, alt:tile.getAttribute('aria-label')}));
-    const title = renderStage.querySelector('#render-name').textContent;
-    let first = 0;
+    const frame = renderStage.querySelector('.render-turntable');
+    const template = frame.querySelector('template');
+    const hint = renderStage.querySelector('.render-model-hint span');
+    const title = renderStage.querySelector('#render-name');
+    const grid = renderStage.querySelector('.render-grid');
+    const tiles = [...grid.querySelectorAll('.render-tile')];
+    const products = [
+      {name:title.textContent, folder:'', poster:'turntable-poster.webp', orbit:'-50deg 80deg 104%',
+        views:tiles.map(tile => tile.getAttribute('aria-label'))},
+      {name:'航拍无人机', folder:'drone/', orbit:'32deg 65deg 100%',
+        views:['机身与展开的旋翼', '半透明材质展示', '云台镜头特写', '正面姿态']},
+      {name:'旅行自行车', folder:'bicycle/', orbit:'22deg 76deg 104%',
+        views:['旅行自行车整车', '后座行李系统', '弯把与上管包', '车架包织物与固定带']},
+      {name:'耐克运动鞋', folder:'sneaker/', orbit:'-68deg 73deg 105%',
+        views:['双鞋组合', '鞋身外侧', '鞋底与气垫', '鞋面俯视']}
+    ];
+    const modules = Promise.all([import('./vendor/model-viewer-4.1.0/model-viewer.min.js'), import('./render-framing.js?v=products1')]);
+    let current = 0;
+    let activeModel;
+    let releaseFit;
+    let slides;
+    let transitions = [];
 
-    function step(direction) {
-      first = wrapSlide(first + direction, slides.length);
-      tiles.forEach((tile, position) => {
-        const slide = slides[wrapSlide(first + position, slides.length)];
-        tile.firstElementChild.src = slide.src;
-        tile.setAttribute('aria-label', '查看大图：' + slide.alt);
+    function displayProduct(index, direction = 0) {
+      current = wrapSlide(index, products.length);
+      const product = products[current];
+      const base = 'assets/render/' + product.folder;
+      title.textContent = product.name;
+      slides = product.views.map((alt, i) => ({alt, src:base + 'view-0' + (i + 1) + '.webp'}));
+      tiles.forEach((tile, i) => {
+        const img = new Image();
+        img.alt = '';
+        img.draggable = false;
+        img.src = slides[i].src;
+        tile.replaceChildren(img);
+        tile.setAttribute('aria-label', '查看大图：' + slides[i].alt);
       });
-      status.textContent = '当前首图：' + slides[first].alt;
+
+      releaseFit?.();
+      releaseFit = null;
+      activeModel?.remove();
+      const model = template.content.firstElementChild.cloneNode(true);
+      activeModel = model;
+      const isStand = current === 0;
+      frame.classList.remove('is-interactive');
+      frame.removeAttribute('role');
+      frame.removeAttribute('aria-label');
+      frame.style.setProperty('--render-poster', 'url("' + base + (product.poster || 'poster.webp') + '")');
+      hint.textContent = '正在加载模型…';
+      model.setAttribute('src', base + 'model.glb');
+      model.setAttribute('alt', product.name + '三维模型，可按住拖动旋转');
+      model.setAttribute('camera-orbit', product.orbit);
+      function showPoster() {
+        if (activeModel !== model) return;
+        releaseFit?.();
+        releaseFit = null;
+        model.remove();
+        frame.classList.remove('is-interactive');
+        frame.setAttribute('role', 'img');
+        frame.setAttribute('aria-label', product.name);
+        hint.textContent = '当前显示模型静帧';
+      }
+      model.addEventListener('load', () => {
+        if (activeModel !== model) return;
+        frame.classList.add('is-interactive');
+        hint.textContent = '按住拖动';
+        hint.append(node('b', '旋转模型'));
+      }, {once:true});
+      model.addEventListener('error', showPoster, {once:true});
+      modules.then(([, framing]) => {
+        if (activeModel !== model) return;
+        frame.prepend(model);
+        model.shadowRoot?.querySelector('.userInput')?.part.add('orbit-surface');
+        releaseFit = framing.fitRenderModel(model, frame, isStand);
+      }).catch(showPoster);
+
+      transitions.forEach(effect => effect.cancel());
+      if (direction && !reducedMotion.matches) {
+        transitions = [title, frame, grid].map(element => element.animate([
+          {transform:'translateX(' + direction * 35 + 'px)', opacity:.45},
+          {transform:'translateX(0)', opacity:1}
+        ], {duration:280, easing:'cubic-bezier(.2,.72,.28,1)'}));
+      }
     }
-    step(0);
-    tiles.forEach((tile, position) => {
-      enableSlideDrag(tile, step);
-      tile.addEventListener('click', () => {
-        deckVisit = {hash:location.hash, scroll:window.scrollY};
-        showGallery(title, 'render', slides, wrapSlide(first + position, slides.length), current => {
-          returnFocus = tiles[wrapSlide(current - first, tiles.length)];
-        });
-      });
-    });
-    gallery.querySelector('.render-prev').addEventListener('click', () => step(-1));
-    gallery.querySelector('.render-next').addEventListener('click', () => step(1));
-    gallery.addEventListener('keydown', event => {
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const step = direction => displayProduct(current + direction, direction);
+    displayProduct(0);
+    renderStage.querySelector('.render-prev').addEventListener('click', () => step(-1));
+    renderStage.querySelector('.render-next').addEventListener('click', () => step(1));
+    enableSlideDrag(renderStage, step, {ignore:'.render-turntable, .render-arrow', touch:true});
+    renderStage.addEventListener('keydown', event => {
+      if (event.target.closest('.render-turntable') || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
       event.preventDefault();
       step(event.key === 'ArrowRight' ? 1 : -1);
     });
-    const model = slot.querySelector('template').content.firstElementChild.cloneNode(true);
-    function showPoster() {
-      model.remove();
-      frame.classList.remove('is-interactive');
-      frame.setAttribute('role','img');
-      frame.setAttribute('aria-label',title);
-      hint.textContent = '当前显示模型静帧';
-    }
-    model.addEventListener('load', () => {
-      frame.classList.add('is-interactive');
-      hint.textContent = '按住拖动';
-      hint.append(node('b', '旋转模型'));
-    }, {once:true});
-    model.addEventListener('error', showPoster, {once:true});
-    Promise.all([import('./vendor/model-viewer-4.1.0/model-viewer.min.js'), import('./render-framing.js')])
-      .then(([, framing]) => {
-        frame.prepend(model);
-        // Expose the orbit surface so our cursor overrides the viewer's inline grab/grabbing styles.
-        model.shadowRoot?.querySelector('.userInput')?.part.add('orbit-surface');
-        framing.fitRenderModel(model, frame);
-      })
-      .catch(showPoster);
+    tiles.forEach((tile, index) => tile.addEventListener('click', () => {
+      deckVisit = {hash:location.hash, scroll:window.scrollY};
+      showGallery(title.textContent, 'render', slides, index, at => { returnFocus = tiles[at]; });
+    }));
   }
 
   const studioObserver = new IntersectionObserver(entries => {

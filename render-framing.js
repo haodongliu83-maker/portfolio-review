@@ -49,16 +49,32 @@ const outline = new Int16Array([
   2604, 8411, 3978,  2612, 8469, 3948,  2616, 8410, 3954,
 ]);
 
+const standOutline = Float32Array.from(outline, value => value / 10000);
+
+// Other products use their own GLB bounds, including transforms and accessories.
+function boxCorners(model) {
+  const center = model.getBoundingBoxCenter(), size = model.getDimensions();
+  const corners = [];
+  for (const dx of [-.5, .5]) {
+    for (const dy of [-.5, .5]) {
+      for (const dz of [-.5, .5]) {
+        corners.push(center.x + dx * size.x, center.y + dy * size.y, center.z + dz * size.z);
+      }
+    }
+  }
+  return corners;
+}
+
 // Project the hull in CSS pixels relative to the optical centre. The viewer's
 // orbit is spherical, measured clockwise from +Z, with polar angle from +Y.
-function projectedBounds(theta, phi, radius, target, focal) {
+function projectedBounds(vertices, theta, phi, radius, target, focal) {
   const sx = Math.sin(theta), cx = Math.cos(theta);
   const sy = Math.sin(phi), cy = Math.cos(phi);
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-  for (let i = 0; i < outline.length; i += 3) {
-    const x = outline[i] / 10000 - target.x;
-    const y = outline[i + 1] / 10000 - target.y;
-    const z = outline[i + 2] / 10000 - target.z;
+  for (let i = 0; i < vertices.length; i += 3) {
+    const x = vertices[i] - target.x;
+    const y = vertices[i + 1] - target.y;
+    const z = vertices[i + 2] - target.z;
     const radial = sx * x + cx * z;
     const stretch = focal / (radius - sy * radial - cy * y);
     const u = (cx * x - sx * z) * stretch;
@@ -71,8 +87,8 @@ function projectedBounds(theta, phi, radius, target, focal) {
   return {width:right - left, height:bottom - top, x:(left + right) / 2, y:(top + bottom) / 2};
 }
 
-export function fitRenderModel(model, frame) {
-  let openingOrbit;
+export function fitRenderModel(model, frame, isStand = true) {
+  let openingOrbit, vertices;
   function fit() {
     if (!model.loaded) return;
     const width = frame.clientWidth, height = frame.clientHeight;
@@ -81,11 +97,12 @@ export function fitRenderModel(model, frame) {
     openingOrbit ??= {theta, phi};
     const target = model.getCameraTarget();
     const focal = model.clientHeight / (2 * Math.tan(model.getFieldOfView() * Math.PI / 360));
-    const bounds = projectedBounds(theta, phi, radius, target, focal);
-    const opening = projectedBounds(openingOrbit.theta, openingOrbit.phi, radius, target, focal);
+    vertices ??= isStand ? standOutline : boxCorners(model);
+    const bounds = projectedBounds(vertices, theta, phi, radius, target, focal);
+    const opening = projectedBounds(vertices, openingOrbit.theta, openingOrbit.phi, radius, target, focal);
     // Keep the opening shot's magnification while rotating. Pull back only
     // where a more widely spread silhouette would otherwise leave the frame.
-    const scale = Math.min(
+    const scale = (isStand ? 1 : .96) * Math.min(
       (width - 2) / Math.max(opening.width, bounds.width),
       (height - 2) / Math.max(opening.height, bounds.height)
     );
