@@ -437,6 +437,9 @@
     font: 800 clamp(5.4rem, 8.4vw, 11rem)/.84 Barlow, "Arial Narrow", sans-serif;
     letter-spacing: -.055em;
     transform: skewX(-8deg);
+  }
+
+  .print-monogram, .print-foil-type {
     color: #c8c9f4;
     background: linear-gradient(162deg, #e9faff 8%, #dce6fc 35%, #94aed6 54%, #ab9bd0 72%, #eae3fb 90%);
     background-clip: text;
@@ -574,7 +577,7 @@
   }
 
   @media (forced-colors: active) {
-    .print-monogram { -webkit-text-fill-color: CanvasText; }
+    .print-monogram, .print-foil-type { -webkit-text-fill-color: CanvasText; }
     .print-return { border: 2px solid LinkText; color: LinkText; }
     .print-return-arrow::before { background: LinkText; }
   }

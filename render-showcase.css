@@ -56,7 +56,7 @@
   column-gap: var(--studio-gap);
   align-items: center;
   container-type: size;
-  margin-bottom: clamp(32px, 4.6svh, 52px);
+  margin-bottom: clamp(54px, 7.8svh, 84px);
 }
 .render-heading {
   display: flex;
@@ -120,21 +120,30 @@
   height: 145%;
 }
 .render-turntable.is-interactive model-viewer { opacity: 1; }
-.render-model-hint {
+.render-model-caption {
   position: absolute;
   top: 100%;
   width: 100%;
+  display: grid;
+  justify-items: center;
+  gap: clamp(4px, .65svh, 9px);
+  padding-top: 7px;
+  text-align: center;
+  pointer-events: none;
+}
+.render-model-hint {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: clamp(8px, .75vw, 18px);
   margin: 0;
-  padding-block: 7px 2px;
-  color: #e0e7f6;
-  text-shadow: 0 1px 5px #070c14;
-  font: 300 clamp(13px, 1vw, 20px)/1.5 "Microsoft YaHei Light", "Microsoft YaHei", sans-serif;
+  font: 400 clamp(13px, 1vw, 20px)/1.5 "Microsoft YaHei", "PingFang SC", sans-serif;
   letter-spacing: .14em;
-  pointer-events: none;
+}
+.render-model-note {
+  margin: 0;
+  font: 600 clamp(17px, 1.28vw, 26px)/1.35 "Microsoft YaHei", "PingFang SC", sans-serif;
+  letter-spacing: .065em;
 }
 .render-model-hint::before, .render-model-hint::after {
   content: "";
@@ -143,7 +152,7 @@
   background: linear-gradient(90deg, transparent, #aebfdec7);
 }
 .render-model-hint::after { transform: rotate(180deg); }
-.render-model-hint b { margin-left: .9em; font-weight: 400; color: #f3f5fc; }
+.render-model-hint b { margin-left: .9em; font-weight: inherit; }
 .render-orbit-mark {
   width: 1.8em;
   height: .87em;
