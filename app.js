@@ -361,7 +361,7 @@
     const grid = renderStage.querySelector('.render-grid');
     const tiles = [...grid.querySelectorAll('.render-tile')];
     const products = [
-      {name:title.textContent, folder:'', poster:'turntable-poster.webp', orbit:'-50deg 80deg 104%',
+      {name:title.textContent, folder:'', revision:'arm-topology1', poster:'turntable-poster.webp', orbit:'-50deg 80deg 104%',
         views:tiles.map(tile => tile.getAttribute('aria-label'))},
       {name:'航拍无人机', folder:'drone/',
         orbit:'32deg 65deg 100%', animation:'PropellerLoop',
@@ -390,6 +390,7 @@
       current = wrapSlide(index, products.length);
       const product = products[current];
       const base = 'assets/render/' + product.folder;
+      const revision = '?v=' + (product.revision || 'surface2');
       title.textContent = product.name;
       slides = product.views.map((alt, i) => ({alt, src:base + 'view-0' + (i + 1) + '.webp'}));
       tiles.forEach((tile, i) => {
@@ -410,9 +411,9 @@
       frame.classList.remove('is-interactive');
       frame.removeAttribute('role');
       frame.removeAttribute('aria-label');
-      frame.style.setProperty('--render-poster', 'url("' + base + (product.poster || 'poster.webp') + '?v=surface2")');
+      frame.style.setProperty('--render-poster', 'url("' + base + (product.poster || 'poster.webp') + revision + '")');
       hint.textContent = '正在加载模型…';
-      model.setAttribute('src', base + 'model.glb?v=surface2');
+      model.setAttribute('src', base + 'model.glb' + revision);
       model.setAttribute('alt', product.name + '三维模型，可按住拖动旋转');
       model.setAttribute('camera-orbit', product.orbit);
       if (product.animation) model.setAttribute('animation-name', product.animation);

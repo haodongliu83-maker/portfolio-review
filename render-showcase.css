@@ -108,7 +108,7 @@
   position: absolute;
   inset: 1px;
   pointer-events: none;
-  background: var(--render-poster, url("assets/render/turntable-poster.webp")) center / contain no-repeat;
+  background: var(--render-poster, url("assets/render/turntable-poster.webp?v=arm-topology1")) center / contain no-repeat;
 }
 .render-turntable.is-interactive::before { opacity: 0; }
 .render-model-slot model-viewer {
