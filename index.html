@@ -6,7 +6,22 @@
   <meta name="theme-color" content="#080b11">
   <meta name="description" content="刘浩东的产品视觉设计作品集。电商视觉、3D 产品渲染与产品叙事。">
   <title>Sivan 刘浩东 · 视觉设计作品集</title>
-  <link id="overview-material" rel="preload" as="image" media="(min-width:701px)" href="assets/overview-polished.webp">
+  <link id="overview-material" as="image" media="(min-width:701px)" href="assets/overview-polished.webp">
+  <script>
+    if (location.hash === '#/work/3d' && matchMedia('(min-width:701px)').matches) {
+      const poster = document.createElement('link');
+      poster.rel = 'preload';
+      poster.as = 'image';
+      poster.fetchPriority = 'high';
+      poster.href = 'assets/render/turntable-poster.webp?v=stand-surface2';
+      const viewer = document.createElement('link');
+      viewer.rel = 'modulepreload';
+      viewer.href = 'vendor/model-viewer-4.1.0/model-viewer.min.js';
+      document.head.append(poster, viewer);
+    } else {
+      document.getElementById('overview-material').rel = 'preload';
+    }
+  </script>
   <link rel="preload" as="image" media="(min-width:701px) and (any-hover:hover) and (any-pointer:fine) and (forced-colors:none)" href="assets/cursor-crystal-open.png">
   <link rel="preload" as="image" media="(min-width:701px) and (any-hover:hover) and (any-pointer:fine) and (forced-colors:none)" href="assets/cursor-crystal-grip.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%230b101b'/%3E%3Cpath d='M47 14H22l-8 17 25 5-5 10H14l-4 7h28l10-22-25-5 3-5h18z' fill='%23dce8fe'/%3E%3C/svg%3E">
@@ -22,12 +37,12 @@
   <link rel="stylesheet" href="overview-atmosphere.css?v=62" media="(min-width:701px)">
   <link rel="stylesheet" href="section-scroll.css?v=26">
   <link rel="stylesheet" href="commerce-portals.css?v=smoke-bridge3">
-  <link rel="stylesheet" href="render-showcase.css?v=arm-topology1" media="(min-width:701px)">
+  <link rel="stylesheet" href="render-showcase.css?v=stand-surface2" media="(min-width:701px)">
   <link rel="stylesheet" href="domestic-work.css?v=model-caption1" media="(min-width:701px)">
   <link rel="stylesheet" href="domestic-transition.css?v=85" media="(min-width:701px)">
   <script defer src="soundtrack.js?v=75"></script>
   <script defer src="music-wizard.js?v=52"></script>
-  <script defer src="app.js?v=arm-topology1"></script>
+  <script defer src="app.js?v=compact1"></script>
   <script defer src="domestic-folds.js?v=82"></script>
   <script defer src="domestic-prism.js?v=82"></script>
   <script defer src="domestic-sky.js?v=84"></script>
@@ -40,7 +55,7 @@
   <script defer src="splinter-light.js?v=19"></script>
   <script defer src="crystal-light.js?v=19"></script>
   <script defer src="hero-shards.js?v=31"></script>
-  <script defer src="cinema.js?v=studio1"></script>
+  <script defer src="cinema.js?v=visible1"></script>
   <script defer src="greeting.js"></script>
   <script defer src="cursor-effects.js?v=85"></script>
   <script defer src="magic-cursor.js?v=crystal-grip1"></script>
@@ -347,7 +362,7 @@
         <li class="domestic-work domestic-work--feature">
           <div class="deck-stage" role="group" aria-label="飞利浦 HX9996 系列作品">
             <button type="button" class="domestic-deck" data-title="飞利浦 HX9996 · 肖战" aria-label="放大肖战主视觉，可左右拖动或用方向键翻图" aria-keyshortcuts="ArrowLeft ArrowRight" aria-haspopup="dialog" aria-controls="viewer">
-              <img class="domestic-frame deck-cover" src="assets/2d/philips-hx9996-xiao-zhan.webp?v=90" width="2508" height="2508" decoding="async" alt="飞利浦 HX9996 钻石 AI 刷主视觉，左侧是午夜蓝牙刷，右侧是肖战人像和银白细线手写姓名字标">
+              <img class="domestic-frame deck-cover" src="assets/2d/philips-hx9996-xiao-zhan.webp?v=90" width="2508" height="2508" loading="lazy" decoding="async" alt="飞利浦 HX9996 钻石 AI 刷主视觉，左侧是午夜蓝牙刷，右侧是肖战人像和银白细线手写姓名字标">
             </button>
           </div>
           <template class="deck-slides">

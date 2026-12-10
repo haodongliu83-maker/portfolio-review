@@ -361,20 +361,27 @@
     const grid = renderStage.querySelector('.render-grid');
     const tiles = [...grid.querySelectorAll('.render-tile')];
     const products = [
-      {name:title.textContent, folder:'', revision:'arm-topology1', poster:'turntable-poster.webp', orbit:'-50deg 80deg 104%',
+      {name:title.textContent, folder:'', preview:true, poster:'turntable-poster.webp', posterRevision:'stand-surface2', orbit:'-50deg 80deg 104%',
         views:tiles.map(tile => tile.getAttribute('aria-label'))},
       {name:'航拍无人机', folder:'drone/',
         orbit:'32deg 65deg 100%', animation:'PropellerLoop',
         views:['机身与展开的旋翼', '半透明材质展示', '云台镜头特写', '正面姿态']},
-      {name:'旅行自行车', folder:'bicycle/', orbit:'22deg 76deg 104%',
+      {name:'旅行自行车', folder:'bicycle/', preview:true, orbit:'22deg 76deg 104%',
         views:['旅行自行车整车', '后座行李系统', '弯把与上管包', '车架包织物与固定带']},
       {name:'耐克运动鞋', folder:'sneaker/', orbit:'-68deg 73deg 105%',
         views:['双鞋组合', '鞋身外侧', '鞋底与气垫', '鞋面俯视']}
     ];
-    const modules = Promise.all([import('./vendor/model-viewer-4.1.0/model-viewer.min.js'), import('./render-framing.js?v=products1')]);
+    const modules = Promise.all([
+      import('./vendor/model-viewer-4.1.0/model-viewer.min.js').then(() => {
+        customElements.get('model-viewer').dracoDecoderLocation = new URL('vendor/draco-gltf/', document.baseURI).href;
+      }),
+      import('./render-framing.js?v=progressive1')
+    ]);
     let current = 0;
     let activeModel;
     let releaseFit;
+    let cancelUpgrade;
+    const loadedDetails = new Set();
     let slides;
     let transitions = [];
 
@@ -390,7 +397,7 @@
       current = wrapSlide(index, products.length);
       const product = products[current];
       const base = 'assets/render/' + product.folder;
-      const revision = '?v=' + (product.revision || 'surface2');
+      const posterRevision = '?v=' + (product.posterRevision || 'surface2');
       title.textContent = product.name;
       slides = product.views.map((alt, i) => ({alt, src:base + 'view-0' + (i + 1) + '.webp'}));
       tiles.forEach((tile, i) => {
@@ -402,6 +409,8 @@
         tile.setAttribute('aria-label', '查看大图：' + slides[i].alt);
       });
 
+      cancelUpgrade?.();
+      cancelUpgrade = null;
       releaseFit?.();
       releaseFit = null;
       activeModel?.remove();
@@ -411,9 +420,11 @@
       frame.classList.remove('is-interactive');
       frame.removeAttribute('role');
       frame.removeAttribute('aria-label');
-      frame.style.setProperty('--render-poster', 'url("' + base + (product.poster || 'poster.webp') + revision + '")');
+      frame.style.setProperty('--render-poster', 'url("' + base + (product.poster || 'poster.webp') + posterRevision + '")');
       hint.textContent = '正在加载模型…';
-      model.setAttribute('src', base + 'model.glb' + revision);
+      const detailURL = base + 'model.glb?v=compact1';
+      const usePreview = product.preview && !loadedDetails.has(detailURL);
+      model.setAttribute('src', usePreview ? base + 'preview.glb?v=compact1' : detailURL);
       model.setAttribute('alt', product.name + '三维模型，可按住拖动旋转');
       model.setAttribute('camera-orbit', product.orbit);
       if (product.animation) model.setAttribute('animation-name', product.animation);
@@ -434,8 +445,26 @@
         hint.textContent = '按住拖动';
         hint.append(node('b', '旋转模型'));
         syncPlayback();
+        if (model.getAttribute('src') === detailURL) {
+          loadedDetails.add(detailURL);
+        } else {
+          modules.then(([, framing]) => {
+            if (activeModel !== model) return;
+            cancelUpgrade = framing.upgradeRenderPreview(model, detailURL, frame, isStand, (detail, stopFit) => {
+              releaseFit?.();
+              activeModel = detail;
+              releaseFit = stopFit;
+              loadedDetails.add(detailURL);
+              model.remove();
+            });
+          });
+        }
       }, {once:true});
-      model.addEventListener('error', showPoster, {once:true});
+      model.addEventListener('error', () => {
+        if (activeModel !== model) return;
+        if (model.getAttribute('src') !== detailURL) model.setAttribute('src', detailURL);
+        else showPoster();
+      });
       modules.then(([, framing]) => {
         if (activeModel !== model) return;
         frame.prepend(model);
@@ -473,7 +502,6 @@
     mountRenderStudio();
   }, {threshold:.12});
   studioObserver.observe(renderStage);
-  if (!navigator.connection?.saveData) studioObserver.observe(portals);
 
   function setMarket(portal, isCommerce) {
     portals.hidden = !isCommerce || Boolean(portal);

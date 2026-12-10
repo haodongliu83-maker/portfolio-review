@@ -8,13 +8,13 @@
   const desktop = matchMedia('(min-width: 701px)');
   const finePointer = matchMedia('(any-hover: hover) and (any-pointer: fine)');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  const surface = createRefraction(document.querySelector('#refraction'));
+  let surface;
   const continuation = new Map(
     Array.from(document.querySelectorAll('#overview-refraction, #work-refraction, #render-refraction'), canvas => [
       canvas.parentElement, {canvas, surface: null, visible: false},
     ]),
   );
-  const shards = mountHeroShards();
+  let shards;
   const crystalStage = hero.querySelector('.hero-shards');
   let depthX = 0, depthY = 0;
   function setDepth(x = 0, y = 0) {
@@ -28,7 +28,8 @@
   const frame = {time: 0, x: .5, y: .45, bass: 0, mid: 0, high: 0, attack: 0};
   const pointer = {x: frame.x, y: frame.y};
   let paused = reduce.matches || Boolean(navigator.connection?.saveData);
-  let visible = true;
+  const initialHero = hero.getBoundingClientRect();
+  let visible = initialHero.height > 0 && initialHero.bottom > 0 && initialHero.top < innerHeight;
   let nextFrame = 0;
   let lastDraw = 0;
   let lastBandUpdate = 0;
@@ -41,7 +42,10 @@
     return false;
   }
   function drawFoil() {
-    if (visible) surface.draw(frame);
+    if (visible) {
+      surface ??= createRefraction(document.querySelector('#refraction'));
+      surface.draw(frame);
+    }
     if (!desktop.matches) return;
     for (const pane of continuation.values()) {
       if (!pane.visible) continue;
@@ -81,8 +85,9 @@
     lastDraw = 0;
     const animating = visible && !document.hidden && !paused;
     if (!animating) setDepth();
-    shards.setActive(animating);
-    if (!animating) shards.light.clear();
+    if (visible) shards ??= mountHeroShards();
+    shards?.setActive(animating);
+    if (!animating) shards?.light.clear();
     if ((!visible && !continuationOnScreen()) || document.hidden) return;
     drawFoil();
     if (!paused) nextFrame = requestAnimationFrame(step);
@@ -117,9 +122,9 @@
         setDepth(Math.round(x * 7 * 10) / 10, Math.round(y * 4.5 * 10) / 10);
       }
       if (finePointer.matches && !reduce.matches && !event.target.closest('.greet-word,.overline,.manifesto,.hero-bottom,.masthead a,.masthead button')) {
-        shards.light.aim(event.clientX,event.clientY,performance.now());
+        shards?.light.aim(event.clientX,event.clientY,performance.now());
       } else {
-        shards.light.leave();
+        shards?.light.leave();
       }
       return;
     }
@@ -130,7 +135,7 @@
   function releasePointer() {
     setDepth();
     pointer.x=.5; pointer.y=.45;
-    shards.light.leave();
+    shards?.light.leave();
   }
   hero.addEventListener('pointerleave', releasePointer);
   hero.addEventListener('pointercancel', releasePointer);
@@ -153,7 +158,7 @@
   desktop.addEventListener('change', () => {
     releasePointer();
     frame.x=pointer.x; frame.y=pointer.y;
-    shards.light.clear();
+    shards?.light.clear();
     lastPoint=null;
     particles.length=0;
     if (context) context.clearRect(0,0,canvas.width,canvas.height);

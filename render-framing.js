@@ -122,3 +122,67 @@ export function fitRenderModel(model, frame, isStand = true) {
     model.removeEventListener('camera-change', fit);
   };
 }
+
+// Keep the interactive preview under the pointer until the detail model is ready
+// and the user's orbit gesture, including its easing, has settled.
+export function upgradeRenderPreview(preview, src, frame, isStand, replace) {
+  const controller = new AbortController();
+  const {signal} = controller;
+  const detail = frame.querySelector('template').content.firstElementChild.cloneNode(true);
+  detail.inert = true;
+  detail.style.opacity = '0';
+  detail.style.pointerEvents = 'none';
+  detail.setAttribute('alt', preview.alt);
+  detail.setAttribute('camera-orbit', preview.getAttribute('camera-orbit'));
+  let pressed = false;
+  let ready = false;
+  let timer;
+  let stopFit;
+
+  function cancel() {
+    controller.abort();
+    clearTimeout(timer);
+    stopFit?.();
+    detail.remove();
+  }
+  function queueSwap() {
+    clearTimeout(timer);
+    if (!ready || pressed || signal.aborted) return;
+    timer = setTimeout(async () => {
+      const orbit = preview.getCameraOrbit();
+      detail.cameraOrbit = `${orbit.theta}rad ${orbit.phi}rad ${orbit.radius}m`;
+      await detail.updateComplete;
+      if (pressed || signal.aborted) return;
+      detail.jumpCameraToGoal();
+      const focused = document.activeElement === preview;
+      controller.abort();
+      detail.inert = false;
+      detail.style.removeProperty('opacity');
+      detail.style.removeProperty('pointer-events');
+      replace(detail, stopFit);
+      if (focused) detail.focus({preventScroll:true});
+    }, 120);
+  }
+  preview.addEventListener('pointerdown', () => {
+    pressed = true;
+    clearTimeout(timer);
+  }, {signal});
+  function release() {
+    pressed = false;
+    queueSwap();
+  }
+  for (const type of ['pointerup', 'pointercancel', 'blur']) {
+    window.addEventListener(type, release, {signal, capture:true});
+  }
+  preview.addEventListener('camera-change', queueSwap, {signal});
+  detail.addEventListener('load', () => {
+    stopFit = fitRenderModel(detail, frame, isStand);
+    ready = true;
+    queueSwap();
+  }, {signal, once:true});
+  detail.addEventListener('error', cancel, {signal, once:true});
+  detail.setAttribute('src', src);
+  frame.append(detail);
+  detail.shadowRoot?.querySelector('.userInput')?.part.add('orbit-surface');
+  return () => { if (!signal.aborted) cancel(); };
+}
