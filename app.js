@@ -415,8 +415,8 @@
         views:['晨光山谷航拍', '湖畔起飞准备', '云台与镜片镀膜特写', '暮色桥畔悬停']},
       {name:'旅行自行车', folder:'bicycle/', preview:true, revision:'touring-uv1', posterRevision:'touring-uv1', viewsRevision:'touring-field1', orbit:'22deg 76deg 104%',
         views:['山口晨光下的旅行自行车', '湖畔公路骑行', '弯把、前叉与车架漆面', '三角车包的织纹与固定扣']},
-      {name:'耐克运动鞋', folder:'sneaker/', revision:'shoe-subd2', posterRevision:'shoe-subd2', orbit:'-68deg 73deg 105%',
-        views:['双鞋组合', '鞋身外侧', '鞋底与气垫', '鞋面俯视']}
+      {name:'耐克运动鞋', folder:'sneaker/', revision:'shoe-uv3', posterRevision:'shoe-uv3', viewsRevision:'shoe-court1', orbit:'-68deg 73deg 105%',
+        views:['蓝白网球鞋侧前视', '红土球场上脚实景', '鞋头蜂窝网面与编织鞋带', '后跟牛头标与气垫窗口']}
     ];
     // Each viewer reads this configuration when it is constructed, including
     // replacement viewers created when a visitor changes products.
