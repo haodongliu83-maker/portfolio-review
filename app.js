@@ -362,7 +362,7 @@
     const tiles = [...grid.querySelectorAll('.render-tile')];
     const products = [
       {name:title.textContent, folder:'', preview:true, poster:'turntable-poster.webp', posterRevision:'stand-surface2', orbit:'-50deg 80deg 104%',
-        views:tiles.map(tile => tile.getAttribute('aria-label'))},
+        viewsRevision:'arm-studio1', views:tiles.map(tile => tile.getAttribute('aria-label'))},
       {name:'航拍无人机', folder:'drone/',
         orbit:'32deg 65deg 100%', animation:'PropellerLoop',
         views:['机身与展开的旋翼', '半透明材质展示', '云台镜头特写', '正面姿态']},
@@ -401,12 +401,17 @@
       const base = 'assets/render/' + product.folder;
       const posterRevision = '?v=' + (product.posterRevision || 'surface2');
       title.textContent = product.name;
-      slides = product.views.map((alt, i) => ({alt, src:base + 'view-0' + (i + 1) + '.webp'}));
+      slides = product.views.map((alt, i) => {
+        const path = base + 'view-0' + (i + 1);
+        if (!product.viewsRevision) return {alt, src:path + '.webp'};
+        const version = '?v=' + product.viewsRevision;
+        return {alt, src:path + '.webp' + version, thumbnail:path + '-thumb.webp' + version};
+      });
       tiles.forEach((tile, i) => {
         const img = new Image();
         img.alt = '';
         img.draggable = false;
-        img.src = slides[i].src;
+        img.src = slides[i].thumbnail || slides[i].src;
         tile.replaceChildren(img);
         tile.setAttribute('aria-label', '查看大图：' + slides[i].alt);
       });
