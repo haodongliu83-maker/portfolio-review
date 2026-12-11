@@ -231,31 +231,76 @@
   function showGallery(name, market, slides, start = 0, onSlide) {
     const total = slides.length;
     const title = makeTitle(name);
+    const category = {domestic:'国内电商作品', crossborder:'跨境电商作品', render:'产品建模 & 渲染'}[market] || '平面作品';
+    const table = node('div', '', 'gallery-light-table');
     const stage = node('div', '', 'gallery-stage');
     const artwork = node('img');
     artwork.draggable = false;
-    const zoom = node('button', '放大', 'gallery-zoom');
+    const zoom = node('button', '放大细节', 'gallery-zoom');
     zoom.type = 'button';
     zoom.setAttribute('aria-pressed', 'false');
-    const controls = node('div', '', 'gallery-view-controls');
     const position = node('span', '', 'gallery-view-position');
     position.setAttribute('role', 'status');
-    const prev = node('button', '上一张');
-    const next = node('button', '下一张');
-    prev.type = next.type = 'button';
+    const currentNumber = node('strong');
+    position.append(currentNumber, node('span', ' / ' + String(total).padStart(2, '0')));
+    const caption = node('div', '', 'gallery-image-caption');
+    const rail = node('div', '', 'gallery-filmstrip');
+    rail.setAttribute('role', 'group');
+    rail.setAttribute('aria-label', '选择作品图片');
+    const thumbs = total > 1 ? slides.map((slide, i) => {
+      const button = node('button');
+      button.type = 'button';
+      button.setAttribute('aria-label', '查看第 ' + (i + 1) + ' 张：' + slide.alt);
+      const img = node('img');
+      img.alt = '';
+      img.draggable = false;
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.src = slide.thumbnail || slide.src;
+      button.append(img);
+      button.onclick = () => display(i);
+      rail.append(button);
+      return button;
+    }) : [];
+    function arrow(label, direction) {
+      const button = node('button', '', 'gallery-arrow gallery-' + direction);
+      button.type = 'button';
+      button.title = label;
+      button.setAttribute('aria-label', label);
+      button.hidden = total < 2;
+      return button;
+    }
+    const prev = arrow('上一张', 'previous');
+    const next = arrow('下一张', 'next');
     let current = start;
     function toggleZoom(enabled) {
       stage.classList.toggle('is-zoomed', enabled);
-      zoom.textContent = enabled ? '适应窗口' : '放大';
+      zoom.textContent = enabled ? '适应窗口' : '放大细节';
       zoom.setAttribute('aria-pressed', String(enabled));
-      if (!enabled) stage.scrollTo(0, 0);
+      stage.scrollTo(enabled ? (stage.scrollWidth - stage.clientWidth) / 2 : 0,
+        enabled ? (stage.scrollHeight - stage.clientHeight) / 2 : 0);
     }
+    artwork.onload = () => {
+      table.style.setProperty('--art-ratio', artwork.naturalWidth / artwork.naturalHeight);
+      if (!reducedMotion.matches) artwork.animate([{opacity:.68}, {opacity:1}], {duration:180});
+    };
     function display(index) {
       current = onSlide ? wrapSlide(index, total) : Math.max(0, Math.min(total - 1, index));
       toggleZoom(false);
       artwork.src = slides[current].src;
       artwork.alt = slides[current].alt;
-      position.textContent = (current + 1) + ' / ' + total;
+      currentNumber.textContent = String(current + 1).padStart(2, '0');
+      const description = slides[current].alt;
+      caption.textContent = description === name || description === name + ' · 第 ' + (current + 1) + ' 张'
+        ? '' : description;
+      for (const [i, button] of thumbs.entries()) {
+        if (i === current) button.setAttribute('aria-current', 'true');
+        else button.removeAttribute('aria-current');
+      }
+      const chosen = thumbs[current];
+      if (chosen && rail.scrollWidth > rail.clientWidth) {
+        rail.scrollLeft = chosen.offsetLeft - (rail.clientWidth - chosen.offsetWidth) / 2;
+      }
       prev.disabled = !onSlide && current === 0;
       next.disabled = !onSlide && current === total - 1;
       onSlide?.(current);
@@ -263,27 +308,29 @@
     prev.onclick = () => display(current - 1);
     next.onclick = () => display(current + 1);
     zoom.onclick = () => toggleZoom(!stage.classList.contains('is-zoomed'));
-    controls.append(...(total > 1 ? [prev, position, next, zoom] : [zoom]));
     stage.tabIndex = 0;
     stage.append(artwork);
-    if (onSlide && total > 1) {
-      stage.classList.add('deck-preview');
-      enableSlideDrag(stage, direction => display(current + direction));
-    }
+    enableSlideDrag(stage, direction => display(current + direction));
+    table.append(prev, stage, next);
     const header = node('div', '', 'gallery-view-title');
-    header.append(title, controls);
-    content.replaceChildren(header, stage);
+    const heading = node('div', '', 'gallery-heading');
+    heading.append(node('span', category, 'gallery-category'), title);
+    header.append(heading, zoom);
+    const foot = node('div', '', 'gallery-filmbar');
+    foot.append(caption, rail, position);
+    content.replaceChildren(header, table, foot);
     content.onkeydown = event => {
       if (total < 2 || stage.classList.contains('is-zoomed')) return;
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
       event.preventDefault();
       display(current + (event.key === 'ArrowRight' ? 1 : -1));
+      if (rail.contains(document.activeElement)) thumbs[current]?.focus({preventScroll:true});
     };
-    display(start);
     document.title = name + ' · ' + initialTitle;
     viewer.dataset.market = market;
     present('gallery', title);
     if (deckVisit) back.hidden = true;
+    display(start);
   }
 
   function setupDeck(deck, scene) {
