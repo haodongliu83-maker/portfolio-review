@@ -368,13 +368,15 @@
         views:['机身与展开的旋翼', '半透明材质展示', '云台镜头特写', '正面姿态']},
       {name:'旅行自行车', folder:'bicycle/', preview:true, orbit:'22deg 76deg 104%',
         views:['旅行自行车整车', '后座行李系统', '弯把与上管包', '车架包织物与固定带']},
-      {name:'耐克运动鞋', folder:'sneaker/', orbit:'-68deg 73deg 105%',
+      {name:'耐克运动鞋', folder:'sneaker/', revision:'shoe-subd2', posterRevision:'shoe-subd2', orbit:'-68deg 73deg 105%',
         views:['双鞋组合', '鞋身外侧', '鞋底与气垫', '鞋面俯视']}
     ];
+    // Each viewer reads this configuration when it is constructed, including
+    // replacement viewers created when a visitor changes products.
+    window.ModelViewerElement ??= {};
+    window.ModelViewerElement.dracoDecoderLocation = new URL('vendor/draco-gltf/', document.baseURI).href;
     const modules = Promise.all([
-      import('./vendor/model-viewer-4.1.0/model-viewer.min.js').then(() => {
-        customElements.get('model-viewer').dracoDecoderLocation = new URL('vendor/draco-gltf/', document.baseURI).href;
-      }),
+      import('./vendor/model-viewer-4.1.0/model-viewer.min.js'),
       import('./render-framing.js?v=progressive1')
     ]);
     let current = 0;
@@ -422,7 +424,7 @@
       frame.removeAttribute('aria-label');
       frame.style.setProperty('--render-poster', 'url("' + base + (product.poster || 'poster.webp') + posterRevision + '")');
       hint.textContent = '正在加载模型…';
-      const detailURL = base + 'model.glb?v=compact1';
+      const detailURL = base + 'model.glb?v=' + (product.revision || 'compact1');
       const usePreview = product.preview && !loadedDetails.has(detailURL);
       model.setAttribute('src', usePreview ? base + 'preview.glb?v=compact1' : detailURL);
       model.setAttribute('alt', product.name + '三维模型，可按住拖动旋转');
