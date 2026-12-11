@@ -61,7 +61,9 @@
       float farBreath=.5+.5*sin(t*.51+1.62);
       float arrive=smoothstep(.04,.93,progress);
       vec2 field=(uv-gemBox.xy-.5*gemBox.zw)*sceneSize;
-      float phase=fract(t*.16);
+      // Let adjacent regions hand their folds on at slightly different
+      // times, so the full veil never settles into a single pose at once.
+      float phase=fract(t*.16+dot(field/sceneSize,vec2(.37,.21)));
       float blend=.5+.5*cos(6.2831853*phase);
       vec2 p=upstream(field,phase-.5,closeup,arrive);
       vec2 q=upstream(field,fract(phase+.5)-.5,closeup,arrive);

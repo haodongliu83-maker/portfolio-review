@@ -70,7 +70,7 @@
   .overview-copy {
     --mineral-size:min(clamp(88vw,calc(66vw + 240px),96vw),163svh,138rem);
     --mineral-inset:0;
-    --crystal-image:url("assets/overview-polished.webp");
+    --crystal-image:url("assets/overview-twin-cut.webp");
     --crystal-transmission:linear-gradient(145deg,#000 16%,#000e 30%,#000a 47%,#000a 57%,#000e 74%,#000 87%);
     position:relative;
     isolation:isolate;
@@ -101,7 +101,7 @@
     inset:var(--mineral-inset);
     z-index:-2;
     pointer-events:none;
-    background:url("assets/overview-cleft-prism.webp") center / 100% 100% no-repeat;
+    background:url("assets/overview-twin-cut-facets.webp") center / 100% 100% no-repeat;
     mask-image:var(--crystal-image),linear-gradient(115deg,#000 5%,#0009 24%,transparent 49%),
       linear-gradient(0deg,#000 4%,#000a 15%,transparent 32%);
     mask-size:100% 100%;

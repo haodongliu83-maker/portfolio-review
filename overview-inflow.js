@@ -15,6 +15,14 @@
   const smooth=x=>x*x*(3-2*x);
   const clamp=x=>Math.max(0,Math.min(1,x));
   const seedValue=n=>{const x=Math.sin(n*39.17+11.31)*89437.12;return x-Math.floor(x)};
+  const envelopeAt=Float32Array.from({length:steps+1},(_,i)=>Math.sin(Math.PI*i/steps));
+
+  function endGain(r,u) {
+    // The parent carries the vapour onwards after a confluence. Fade the
+    // joining strands and the free rim tails before their final mesh edge.
+    if(r.depth) return .08+.92*smooth(clamp((1-u)/.15));
+    return r.rim ? smooth(clamp((1-u)/.13)) : 1;
+  }
 
   function makeRibbons() {
     const ribbons=[];
@@ -22,7 +30,8 @@
       const id=ribbons.length;
       ribbons.push({parent,group,start,join,bow,offset,width,gain,depth,id,
         points:new Float32Array((steps+1)*2),angles:new Float32Array(steps+1),
-        radii:new Float32Array(steps+1),halfWidths:new Float32Array(steps+1)});
+        radii:new Float32Array(steps+1),halfWidths:new Float32Array(steps+1),
+        arc:new Float32Array(steps+1)});
       return id;
     }
     groups.forEach((g,k)=>{
@@ -57,20 +66,22 @@
   }
 
   const vertex = `
-    attribute vec3 world;
+    attribute vec4 world;
     attribute vec2 coordinate;
     attribute vec4 ink;
     attribute vec2 motion;
     uniform vec2 size;
-    varying vec2 st, flow;
+    varying vec3 st;
+    varying vec2 flow;
     varying vec4 dye;
     void main(){
       gl_Position=vec4(2.*world.x/size.x-1.,1.-2.*world.y/size.y,0.,1.);
-      st=coordinate; dye=vec4(ink.rgb,ink.a*world.z); flow=motion;
+      st=vec3(coordinate,world.w); dye=vec4(ink.rgb,ink.a*world.z); flow=motion;
     }`;
   const fragment = `
     precision highp float;
-    varying vec2 st,flow;
+    varying vec3 st;
+    varying vec2 flow;
     varying vec4 dye;
     uniform sampler2D weave;
     uniform float clock,arrival,front;
@@ -78,7 +89,7 @@
       // The advancing texture transports actual folds and caustics along
       // the mesh, right into the contact point, even when the path rests.
       float t=clock;
-      float distanceAlong=st.x*(1.28-.28*st.x);
+      float distanceAlong=st.z;
       float x=distanceAlong*(.86+.34*flow.x)-t*(.097+.035*flow.x)+flow.y;
       float crossflow=sin(st.x*7.5-t*.64+flow.y*5.)*.033;
       float y=clamp(st.y+crossflow*sin(st.y*3.14159),0.,1.);
@@ -92,7 +103,7 @@
       // the pole. Once it arrives, the woven texture keeps flowing behind it.
       float behind=smoothstep(st.x-.065,st.x+.035,front);
       float ridge=1.-smoothstep(.0,.115,abs(front-st.x-.025));
-      gl_FragColor=vec4(tone*(.85+.65*pulse)*dye.a*arrival*softEnds*
+      gl_FragColor=vec4(tone*(.89+.51*pulse)*dye.a*arrival*softEnds*
         (.045+.955*behind)*(1.+.62*ridge),1.);
     }`;
 
@@ -119,7 +130,7 @@
     gl.generateMipmap(gl.TEXTURE_2D);
 
     const vertCount=ribbons.length*(steps+1)*2;
-    const xy=new Float32Array(vertCount*3), uvInk=new Float32Array(vertCount*8);
+    const xy=new Float32Array(vertCount*4), uvInk=new Float32Array(vertCount*8);
     const mesh=new Uint16Array(ribbons.length*steps*6);
     let vertexIndex=0,index=0;
     for(const r of ribbons) {
@@ -129,7 +140,7 @@
           const offset=vertexIndex*8;
           const u=j/steps;
           const emerging=smooth(Math.min(1,u/(r.depth ? .20 : .085)));
-          const mixing=r.depth ? .55+.45*smooth(Math.min(1,(1-u)/.14)) : 1;
+          const mixing=endGain(r,u);
           uvInk.set([u,side,...color,r.gain*emerging*mixing,phase,.15+seedValue(r.id*3)*1.75],offset);
           vertexIndex++;
         }
@@ -147,7 +158,7 @@
     const positions=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,positions);
     gl.bufferData(gl.ARRAY_BUFFER,xy.byteLength,gl.DYNAMIC_DRAW);
     const world=gl.getAttribLocation(program,'world');
-    gl.enableVertexAttribArray(world);gl.vertexAttribPointer(world,3,gl.FLOAT,false,0,0);
+    gl.enableVertexAttribArray(world);gl.vertexAttribPointer(world,4,gl.FLOAT,false,0,0);
     const elements=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,elements);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh,gl.STATIC_DRAW);
     const size=gl.getUniformLocation(program,'size'),clock=gl.getUniformLocation(program,'clock');
@@ -215,7 +226,7 @@
   function flatRenderer(canvas,image,ribbons) {
     const ctx=canvas.getContext('2d');
     if(!ctx)return null;
-    const xy=new Float32Array(ribbons.length*(steps+1)*6);
+    const xy=new Float32Array(ribbons.length*(steps+1)*8);
     const stamps=smokeStamps(image);
     return {
       xy,
@@ -237,8 +248,9 @@
             const behind=smooth(clamp((head-pos+.065)/.1));
             const ridge=1-smooth(clamp(Math.abs(head-pos-.025)/.115));
             const emerging=smooth(clamp(pos/(r.depth ? .20 : .085)));
-            const alpha=Math.min(1,r.opacity*r.gain*gain*emerging*(.045+.955*behind)*(1+.62*ridge));
-            const u=(pos*(1.28-.28*pos)*(.86+.34*phase)-
+            const alpha=Math.min(1,r.opacity*r.gain*gain*emerging*endGain(r,pos)*(.045+.955*behind)*(1+.62*ridge));
+            const distanceAlong=.42*pos*(1.28-.28*pos)+.58*r.arc[j]/Math.max(.001,r.arc[steps]);
+            const u=(distanceAlong*(.86+.34*phase)-
               time*(.097+.035*phase)+.15+seedValue(r.id*3)*1.75)%2;
             const index=((u+2)%2)*stamps.count/2,tile=Math.floor(index),fraction=index-tile;
             ctx.setTransform(rx*dx/length,ry*dy/length,-rx*dy/length,ry*dx/length,rx*x,ry*y);
@@ -293,7 +305,7 @@
       groups.forEach((g,k)=>{
         const f=field[k],smallSweep=f.fullSweep*.17;
         for(let j=0;j<=steps;j++){
-          const u=j/steps,remaining=1-u,envelope=Math.sin(Math.PI*u);
+          const u=j/steps,remaining=1-u,envelope=envelopeAt[j];
           // Angular momentum is transferred at the mineral first. The
           // upstream delay and slower response prevent the whole sheet from
           // turning at the end of the entrance. The critically damped ramp
@@ -341,7 +353,7 @@
         const f=field[r.group],endAngle=f.headings[steps],sourceAngle=f.headings[0];
         r.opacity=r.rim ? f.rimGain : f.breath;
         if(r.rim && !r.opacity){
-          const end=write+(steps+1)*6;
+          const end=write+(steps+1)*8;
           vertices.fill(0,write,end);write=end;continue;
         }
         const ca=Math.cos(sourceAngle),sa=Math.sin(sourceAngle);
@@ -354,7 +366,7 @@
         // station clockwise and closer than the previous one, including along
         // the short irregularities of a real cut instead of a nominal circle.
         for(let j=steps;j>=0;j--) {
-          const u=j/steps,remaining=1-u,envelope=Math.sin(Math.PI*u);
+          const u=j/steps,remaining=1-u,envelope=envelopeAt[j];
           let a,radius;
           const coupled=f.response[j];
           if(r.rim) {
@@ -402,30 +414,38 @@
           r.halfWidths[j]=scale*r.width*.5*spread*tip*inlet*pole;
           if(r.rim)r.halfWidths[j]*=envelope**.85;
         }
+        // Parameter-space sections bunch together near a tight bevel. Measure
+        // the bent sheet so its photographic folds continue past the turn.
+        for(let j=1;j<=steps;j++) {
+          const dx=points[2*j]-points[2*j-2],dy=points[2*j+1]-points[2*j-1];
+          r.arc[j]=r.arc[j-1]+Math.sqrt(dx*dx+dy*dy);
+        }
+        const arcScale=.58/Math.max(.001,r.arc[steps]);
         for(let j=0;j<=steps;j++) {
           const prev=Math.max(0,j-1)*2,next=Math.min(steps,j+1)*2;
           const dx=points[next]-points[prev],dy=points[next+1]-points[prev+1];
           if(j>0 && j<steps) {
             const ax=points[j*2]-points[prev],ay=points[j*2+1]-points[prev+1];
             const bx=points[next]-points[j*2],by=points[next+1]-points[j*2+1];
-            const la=Math.hypot(ax,ay), lb=Math.hypot(bx,by);
+            const la=r.arc[j]-r.arc[j-1], lb=r.arc[j+1]-r.arc[j];
             const dot=(ax*bx+ay*by)/Math.max(.0001,la*lb);
             const bend=Math.sqrt(Math.max(0,2-2*dot));
             // Offset curves fold back across themselves below this local
             // radius. Thin the narrow side-eddy naturally through the bend.
             r.halfWidths[j]=Math.min(r.halfWidths[j],.78*Math.min(la,lb)/Math.max(.001,bend));
           }
-          const m=r.halfWidths[j]/Math.max(.001,Math.hypot(dx,dy));
+          const m=r.halfWidths[j]/Math.max(.001,Math.sqrt(dx*dx+dy*dy));
+          const u=j/steps, distanceAlong=.42*u*(1.28-.28*u)+arcScale*r.arc[j];
           for(let side=-1;side<=1;side+=2){
             let x=points[j*2]-dy*m*side, y=points[j*2+1]+dx*m*side;
             // At the last bend, even the wide outside edge stops on the
             // irregular silhouette. It never becomes a band across the copy.
-            const vx=x-cx,vy=y-cy,rr=Math.hypot(vx,vy);
+            const vx=x-cx,vy=y-cy,rr=Math.sqrt(vx*vx+vy*vy);
             if(rr<surfaceRadius*contour.maximum+.01){
               const edge=surfaceRadius*contour.distance(Math.atan2(vy,vx)-rotation)-2;
               if(rr<edge){const s=edge/Math.max(1,rr);x=cx+vx*s;y=cy+vy*s;}
             }
-            vertices[write++]=x;vertices[write++]=y;vertices[write++]=r.opacity;
+            vertices[write++]=x;vertices[write++]=y;vertices[write++]=r.opacity;vertices[write++]=distanceAlong;
           }
         }
       }
