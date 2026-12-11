@@ -3,11 +3,11 @@
   // destinations on the mineral, not positions on an ellipse behind it.
   // [perimeter angle, clockwise sweep in degrees, outer reach, bend, width, light, color]
   const groups = [
-    [148,99,.19,.31,.130,.96,0], [219,78,.24,.81,.107,.87,1],
-    [249,110,.13,.58,.049,.51,2], [122,65,.12,.37,.064,.65,0],
-    [98,82,.16,.65,.028,.36,1], [172,121,.21,.46,.038,.46,2],
+    [162,41,.19,.31,.130,.96,0], [178,58,.24,.81,.107,.87,1],
+    [249,110,.13,.58,.049,.51,2], [111,65,.12,.37,.061,.60,0],
+    [85,82,.16,.65,.028,.36,1], [172,121,.21,.46,.038,.46,2],
     [324,95,.18,.91,.113,.91,2], [297,74,.16,.66,.068,.65,1],
-    [5,115,.24,.72,.083,.74,0], [45,101,.18,.39,.102,.84,1],
+    [5,115,.24,.72,.083,.74,0], [45,101,.18,.39,.074,.73,1],
     [68,78,.13,.85,.037,.43,2], [274,94,.18,.27,.032,.33,1],
   ];
   const palette = [[1.00,.77,.63],[.72,.69,1.00],[.52,.86,.94]];
@@ -276,6 +276,10 @@
     const ribbons=makeRibbons();
     const mains=ribbons.filter(r=>r.parent===-1);
     const ports=groups.map(g=>({angle:g[0]*Math.PI/180,strength:0,color:palette[g[6]]}));
+    // The two broad feeders leave a reflection on the shoulder where they
+    // arrive. The rest of their light continues clockwise with the rim wisps.
+    const shoulders=ports.slice(0,2).map(port=>({...port}));
+    ports.push(...shoulders);
     const field=groups.map((g,k)=>({
       inlet:g[0]*Math.PI/180,fullSweep:g[1]*Math.PI/180,
       variety:seedValue(k*23+7),seed:k*1.7,
@@ -336,11 +340,17 @@
         const feed=Math.exp(2.1*(Math.cos(ports[k].angle-f.headings[steps]-.34)-1));
         const breathe=.52+.26*Math.sin(age*(.39+.12*f.variety)+f.seed)+.19*Math.sin(age*.23-f.seed);
         const coupling=f.response[steps];
-        f.rimGain=coupling*(.25+.58*feed+.29*breathe);
+        const lowerLedge=Math.max(0,Math.cos(ports[k].angle-2.43))**6;
+        f.rimGain=coupling*(.25+.58*feed+.29*breathe)*(1-.32*lowerLedge);
         f.breath=1+coupling*(-.18+.26*Math.sin(age*(.22+.13*f.variety)+f.seed)+
           .11*Math.sin(age*.14-f.seed*.77));
         ports[k].strength=g[5]*(.38+.62*crest*crest*crest)*smooth(Math.min(1,p*1.25))*
-          (1+coupling*(-.46+.37*feed+.20*breathe));
+          (1+coupling*(-.46+.37*feed+.20*breathe))*(1-.23*lowerLedge);
+        if(k<shoulders.length) {
+          shoulders[k].angle=f.headings[steps];
+          shoulders[k].strength=ports[k].strength*.35;
+          ports[k].strength*=.65;
+        }
       });
     }
 

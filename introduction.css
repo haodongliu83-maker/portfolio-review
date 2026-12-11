@@ -68,9 +68,9 @@
     background:linear-gradient(180deg,#050812a3,transparent 28%,transparent 82%,#05081275);
   }
   .overview-copy {
-    --mineral-size:min(clamp(88vw,calc(66vw + 240px),96vw),163svh,138rem);
+    --mineral-size:min(clamp(77vw,calc(54vw + 245px),91vw),143svh,120rem);
     --mineral-inset:0;
-    --crystal-image:url("assets/overview-twin-cut.webp");
+    --crystal-image:url("assets/overview-natural-cleavage.webp");
     --crystal-transmission:linear-gradient(145deg,#000 16%,#000e 30%,#000a 47%,#000a 57%,#000e 74%,#000 87%);
     position:relative;
     isolation:isolate;
@@ -95,20 +95,20 @@
     inset:var(--mineral-inset);
   }
   .overview-core { display:none; }
-  /* Subsurface reflections from the previous cut, clipped to the new polish. */
+  /* Lift the transmission in the unpolished lip, following this stone's own cut. */
   .overview-underpolish {
     position:absolute;
     inset:var(--mineral-inset);
     z-index:-2;
     pointer-events:none;
-    background:url("assets/overview-twin-cut-facets.webp") center / 100% 100% no-repeat;
+    background:var(--crystal-image) center / 100% 100% no-repeat;
     mask-image:var(--crystal-image),linear-gradient(115deg,#000 5%,#0009 24%,transparent 49%),
       linear-gradient(0deg,#000 4%,#000a 15%,transparent 32%);
     mask-size:100% 100%;
     mask-repeat:no-repeat;
     mask-composite:intersect,add;
     mix-blend-mode:screen;
-    opacity:calc(.18 * var(--overview-face,1));
+    opacity:calc(.10 * var(--overview-face,1));
     transform:rotate(var(--crystal-angle,0rad));
   }
   .overview-awaiting .overview-underpolish { opacity:0; }

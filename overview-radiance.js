@@ -80,12 +80,14 @@
       float pearl=band(inset-.19,.071);
       float lip=band(depth-.024,.033);
       float facets=inside*airy;
-      float edgeWhite=hot*(rim*(.97+.34*polish)+etched*facets*1.82);
+      // A lapped face reflects a broad source. Only naturally broken edges
+      // catch a sharp crest; tracing the whole silhouette looks like a frame.
+      float edgeWhite=hot*(rim*(.18+.48*polish)+etched*facets*1.15);
       float narrowReturn=facets*echo*(.15+1.05*polish)*facetLamp;
       vec3 colour=vec3(1.,.978,.933)*edgeWhite;
       colour+=vec3(.88,.89,1.)*narrowReturn*(hot*.81+broad*.46);
       colour+=lightColour*(lip*.53+facets*(.15+.75*polish)*pearl*facetLamp*.64);
-      colour+=vec3(1.,.77,.46)*band(depth+.002,.025)*hot*.31;
+      colour+=vec3(1.,.77,.46)*band(depth+.002,.025)*hot*.15;
       // The faint interior return is restricted to the crystal shoulders.
       colour+=vec3(.62,.77,1.)*facets*band(inset-.26,.028)*
         (.1+.53*ridge)*facetLamp*broad*.85;
@@ -264,8 +266,8 @@
           }
         }
       }
-      stroke(.008,.024,'255,218,165',.28);
-      stroke(.040,.007,'213,221,255',.52);
+      stroke(.008,.024,'255,218,165',.18);
+      stroke(.040,.007,'213,221,255',.30);
       if(contour.image) {
         paint.save();
         paint.globalCompositeOperation='source-atop';
@@ -274,7 +276,7 @@
         paint.drawImage(contour.image,-width/2.08,-half,width/1.04,half*2);
         paint.restore();
       }
-      stroke(.003,.0048,'255,249,234',1);
+      stroke(.003,.0048,'255,249,234',.52);
       paint.restore();
     }
     function draw(t,p,angle=0,contacts=[]) {

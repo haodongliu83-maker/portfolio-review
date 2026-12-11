@@ -77,6 +77,10 @@
       float within=step(0.,texUV.x)*step(0.,texUV.y)*step(texUV.x,1.)*step(texUV.y,1.);
       vec4 surface=texture2D(mineral,clamp(texUV,0.,1.));
       float occlusion=1.-surface.a*within;
+      // Preserve separation between the terraced fracture and the veil just
+      // outside it. This soft pocket follows the photographed lower-left face.
+      float ledge=length((texUV-vec2(.14,.75))/vec2(.33,.32));
+      occlusion*=.64+.36*smoothstep(0.,1.,ledge);
       // Brighten the plume near the passing light while the mineral's alpha
       // keeps the smoke outside the photographed face.
       float crest=1.50+t*.23;
@@ -425,6 +429,12 @@
           flat.rotate(angle);
           const w=width*bounds[2],h=height*bounds[3];
           flat.drawImage(contour.image,-w/2,-h/2,w,h);
+          flat.translate(-.36*w,.25*h);flat.scale(.33*w,.32*h);
+          const clearance=flat.createRadialGradient(0,0,0,0,0,1);
+          clearance.addColorStop(0,'rgba(0,0,0,.36)');
+          clearance.addColorStop(.5,'rgba(0,0,0,.18)');
+          clearance.addColorStop(1,'transparent');
+          flat.fillStyle=clearance;flat.fillRect(-1,-1,2,2);
           flat.restore();
         }
       }
