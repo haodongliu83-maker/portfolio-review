@@ -1,5 +1,7 @@
 (() => {
   const canvases = Array.from(document.querySelectorAll('.domestic-page > .domestic-sky'));
+  const viewer = document.getElementById('viewer');
+  const projection = document.getElementById('gallery-projection');
   const desktop = matchMedia('(min-width: 701px)');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const colors = ['147,197,238', '191,163,233', '236,200,156'];
@@ -132,7 +134,14 @@
     cancelAnimationFrame(frame);
     lastPaint = null;
     if (!desktop.matches || document.hidden) return;
-    const canvas = canvases.find(node => !node.parentElement.hidden && !node.parentElement.inert);
+    // Hand the existing phase to the open gallery and back to its collection.
+    let canvas;
+    if (viewer.open) {
+      if (viewer.dataset.view !== 'gallery') return;
+      canvas = projection;
+    } else {
+      canvas = canvases.find(node => !node.parentElement.hidden && !node.parentElement.inert);
+    }
     if (!canvas) return;
 
     const w = canvas.clientWidth;
@@ -156,6 +165,7 @@
   }
 
   const observer = new MutationObserver(sync);
+  observer.observe(viewer, {attributes: true, attributeFilter: ['open', 'data-view']});
   for (const canvas of canvases) {
     observer.observe(canvas.parentElement, {attributes: true, attributeFilter: ['hidden', 'inert']});
   }

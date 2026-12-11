@@ -1,5 +1,6 @@
 (() => {
   const hero = document.querySelector('.hero');
+  const viewer = document.getElementById('viewer');
   const transport = document.querySelector('#transport');
   const transportText = document.querySelector('#transport-text');
   const transportGlyph = transport.querySelector('.transport-glyph');
@@ -83,12 +84,13 @@
     cancelAnimationFrame(nextFrame);
     nextFrame = 0;
     lastDraw = 0;
-    const animating = visible && !document.hidden && !paused;
+    const covered = desktop.matches && viewer.open && viewer.dataset.view === 'gallery';
+    const animating = visible && !document.hidden && !paused && !covered;
     if (!animating) setDepth();
     if (visible) shards ??= mountHeroShards();
     shards?.setActive(animating);
     if (!animating) shards?.light.clear();
-    if ((!visible && !continuationOnScreen()) || document.hidden) return;
+    if (covered || (!visible && !continuationOnScreen()) || document.hidden) return;
     drawFoil();
     if (!paused) nextFrame = requestAnimationFrame(step);
   }
@@ -165,9 +167,12 @@
     positionSound();
     syncMotion();
   });
-  const observeDialogs = new MutationObserver(positionSound);
+  const observeDialogs = new MutationObserver(records => {
+    positionSound();
+    if (records.some(record => record.target === viewer)) syncMotion();
+  });
   document.querySelectorAll('dialog').forEach(dialog => {
-    observeDialogs.observe(dialog, {attributes: true, attributeFilter: ['open']});
+    observeDialogs.observe(dialog, {attributes: true, attributeFilter: ['open', 'data-view']});
   });
   function syncSurfaceVisibility() {
     document.body.classList.toggle('beyond-hero', !visible);
