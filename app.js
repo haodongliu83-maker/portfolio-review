@@ -413,8 +413,8 @@
       {name:'航拍无人机', folder:'drone/', revision:'optics1', posterRevision:'optics1', environment:'studio.hdr', viewsRevision:'drone-field1',
         orbit:'27deg 70deg 100%', animation:'PropellerLoop',
         views:['晨光山谷航拍', '湖畔起飞准备', '云台与镜片镀膜特写', '暮色桥畔悬停']},
-      {name:'旅行自行车', folder:'bicycle/', preview:true, orbit:'22deg 76deg 104%',
-        views:['旅行自行车整车', '后座行李系统', '弯把与上管包', '车架包织物与固定带']},
+      {name:'旅行自行车', folder:'bicycle/', preview:true, revision:'touring-uv1', posterRevision:'touring-uv1', viewsRevision:'touring-field1', orbit:'22deg 76deg 104%',
+        views:['山口晨光下的旅行自行车', '湖畔公路骑行', '弯把、前叉与车架漆面', '三角车包的织纹与固定扣']},
       {name:'耐克运动鞋', folder:'sneaker/', revision:'shoe-subd2', posterRevision:'shoe-subd2', orbit:'-68deg 73deg 105%',
         views:['双鞋组合', '鞋身外侧', '鞋底与气垫', '鞋面俯视']}
     ];
@@ -478,7 +478,7 @@
       hint.textContent = '正在加载模型…';
       const detailURL = base + 'model.glb?v=' + (product.revision || 'compact1');
       const usePreview = product.preview && !loadedDetails.has(detailURL);
-      model.setAttribute('src', usePreview ? base + 'preview.glb?v=compact1' : detailURL);
+      model.setAttribute('src', usePreview ? base + 'preview.glb?v=' + (product.revision || 'compact1') : detailURL);
       model.setAttribute('alt', product.name + '三维模型，可按住拖动旋转');
       model.setAttribute('camera-orbit', product.orbit);
       if (product.environment) model.setAttribute('environment-image', base + product.environment);
