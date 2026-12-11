@@ -130,10 +130,47 @@
     width: 100%;
     height: 100%;
     padding: 0 var(--viewer-inset);
+    overflow: hidden;
     background:
-      linear-gradient(180deg, #0b0e198c, transparent 25%, transparent 75%, #090b14ac),
-      linear-gradient(100deg, #12162662, #11142399 55%, #12162850),
-      url("assets/gallery-optics.webp") center / 100% 100% no-repeat, #080a11;
+      radial-gradient(ellipse at 18% 12%, #1f343f, transparent 57%),
+      linear-gradient(120deg, #192531, #131929 52%, #2a263e);
+  }
+  #viewer[data-view="gallery"] .panel::before,
+  #viewer[data-view="gallery"] .panel::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+  }
+  /* Transmitted light moves inside the glass; the polished edges stay registered. */
+  #viewer[data-view="gallery"] .panel::before {
+    z-index: -3;
+    inset: -9%;
+    opacity: .74;
+    background: url("assets/gallery-smoked-glass.webp") center / cover no-repeat;
+  }
+  #viewer[data-view="gallery"] .panel::after {
+    z-index: -2;
+    inset: 0;
+    opacity: .73;
+    background: url("assets/gallery-optics.webp?v=cut-glass1") center / 100% 100% no-repeat;
+  }
+  #viewer[data-view="gallery"] .gallery-rim-light {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    mask: url("assets/gallery-optics.webp?v=cut-glass1") center / 100% 100% no-repeat alpha;
+  }
+  .gallery-rim-light::before {
+    content: "";
+    position: absolute;
+    inset: -20% -32%;
+    opacity: .72;
+    background: linear-gradient(116deg,
+      transparent 6%, #85bdff33 12%, #d9edffda 16%, #918ff144 19%, transparent 26%,
+      transparent 64%, #b0c7ff3d 70%, #fff1e2cf 75%, #c2a8ff59 78%, transparent 86%);
   }
   #viewer[data-view="gallery"] :is(.panel-head, #panel-content) { display: contents; }
   #viewer[data-view="gallery"] #back { display: none; }
@@ -376,7 +413,28 @@
     .gallery-stage[data-pull] img { transform: translateX(calc(var(--drag-x, 0px) * .32)); }
     .gallery-arrow, .gallery-filmstrip img { transition: border-color .16s, opacity .16s; }
   }
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    #viewer[open][data-view="gallery"] .panel::before {
+      animation: gallery-glass-drift 26s ease-in-out -4s infinite;
+    }
+    #viewer[open][data-view="gallery"] .gallery-rim-light::before {
+      animation: gallery-rim-sweep 17s ease-in-out -3s infinite;
+    }
+    @keyframes gallery-glass-drift {
+      0%, 100% { transform: translate3d(-4%, 2%, 0) scale(1.025); opacity: .67; }
+      38% { transform: translate3d(3.8%, -3.5%, 0) scale(1.08); opacity: .88; }
+      72% { transform: translate3d(1.6%, 3%, 0) scale(1.055); opacity: .76; }
+    }
+    @keyframes gallery-rim-sweep {
+      0%, 100% { transform: translate3d(-12%, -4%, 0); opacity: .56; }
+      46% { transform: translate3d(16%, 5%, 0); opacity: .88; }
+      78% { transform: translate3d(-2%, 3%, 0); opacity: .70; }
+    }
+  }
   @media (forced-colors: active) {
+    #viewer[data-view="gallery"] .panel::before,
+    #viewer[data-view="gallery"] .panel::after,
+    #viewer[data-view="gallery"] .gallery-rim-light { display: none; }
     #viewer[data-view="gallery"] .panel-sign { -webkit-text-fill-color: CanvasText; }
     .gallery-filmstrip button[aria-current="true"] { border-color: Highlight; }
   }
