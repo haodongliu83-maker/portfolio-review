@@ -66,17 +66,19 @@
   }
 
   const vertex = `
-    attribute vec4 world;
+    attribute vec4 previousWorld, targetWorld;
     attribute vec2 coordinate;
     attribute vec4 ink;
-    attribute vec2 motion;
+    attribute vec3 motion;
     uniform vec2 size;
+    uniform float blend[12];
     varying vec3 st;
     varying vec2 flow;
     varying vec4 dye;
     void main(){
+      vec4 world=mix(previousWorld,targetWorld,blend[int(motion.z)]);
       gl_Position=vec4(2.*world.x/size.x-1.,1.-2.*world.y/size.y,0.,1.);
-      st=vec3(coordinate,world.w); dye=vec4(ink.rgb,ink.a*world.z); flow=motion;
+      st=vec3(coordinate,world.w); dye=vec4(ink.rgb,ink.a*world.z); flow=motion.xy;
     }`;
   const fragment = `
     precision highp float;
@@ -90,20 +92,25 @@
       // the mesh, right into the contact point, even when the path rests.
       float t=clock;
       float distanceAlong=st.z;
-      float x=distanceAlong*(.86+.34*flow.x)-t*(.097+.035*flow.x)+flow.y;
+      // Separate, gently varying transport speeds keep the photographic
+      // folds moving forward through the bend as neighbouring currents pass.
+      float travel=t*(.097+.035*flow.x)+.072*sin(t*(.24+.13*flow.x)+flow.y*3.1)
+                   +.027*sin(t*.57-flow.y*4.7);
+      float x=distanceAlong*(.86+.34*flow.x)-travel+flow.y;
       float crossflow=sin(st.x*7.5-t*.64+flow.y*5.)*.033;
       float y=clamp(st.y+crossflow*sin(st.y*3.14159),0.,1.);
       vec3 silk=texture2D(weave,vec2(x,y)).rgb;
       float density=dot(silk,vec3(.31,.48,.21));
       float warm=max(0.,silk.r-silk.b*.77);
       vec3 tone=mix(silk,density*dye.rgb*1.19,.72)+vec3(.15,.085,.023)*warm;
-      float pulse=pow(.5+.5*cos(t*(.94+.17*flow.x)-distanceAlong*7.9+flow.y*6.),3.);
+      float light=.50+.28*sin(t*(.42+.12*flow.x)-distanceAlong*4.6+flow.y*3.1)
+                     +.21*sin(t*.73-distanceAlong*6.4-flow.y*4.2);
       float softEnds=mix(1.,.77,smoothstep(.95,1.,st.x));
       // During the first intake the brighter head travels all the way to
       // the pole. Once it arrives, the woven texture keeps flowing behind it.
       float behind=smoothstep(st.x-.065,st.x+.035,front);
       float ridge=1.-smoothstep(.0,.115,abs(front-st.x-.025));
-      gl_FragColor=vec4(tone*(.89+.51*pulse)*dye.a*arrival*softEnds*
+      gl_FragColor=vec4(tone*(.90+.29*light)*dye.a*arrival*softEnds*
         (.045+.955*behind)*(1.+.62*ridge),1.);
     }`;
 
@@ -130,18 +137,18 @@
     gl.generateMipmap(gl.TEXTURE_2D);
 
     const vertCount=ribbons.length*(steps+1)*2;
-    const xy=new Float32Array(vertCount*4), uvInk=new Float32Array(vertCount*8);
+    const xy=new Float32Array(vertCount*4), uvInk=new Float32Array(vertCount*9);
     const mesh=new Uint16Array(ribbons.length*steps*6);
     let vertexIndex=0,index=0;
     for(const r of ribbons) {
       const color=palette[groups[r.group][6]], phase=seedValue(r.id*11);
       for(let j=0;j<=steps;j++) {
         for(let side=0;side<=1;side++) {
-          const offset=vertexIndex*8;
+          const offset=vertexIndex*9;
           const u=j/steps;
           const emerging=smooth(Math.min(1,u/(r.depth ? .20 : .085)));
           const mixing=endGain(r,u);
-          uvInk.set([u,side,...color,r.gain*emerging*mixing,phase,.15+seedValue(r.id*3)*1.75],offset);
+          uvInk.set([u,side,...color,r.gain*emerging*mixing,phase,.15+seedValue(r.id*3)*1.75,r.group],offset);
           vertexIndex++;
         }
         if(j===steps) continue;
@@ -151,31 +158,48 @@
     }
     const attributes=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,attributes);
     gl.bufferData(gl.ARRAY_BUFFER,uvInk,gl.STATIC_DRAW);
-    for(const [name,n,offset] of [['coordinate',2,0],['ink',4,8],['motion',2,24]]) {
+    for(const [name,n,offset] of [['coordinate',2,0],['ink',4,8],['motion',3,24]]) {
       const location=gl.getAttribLocation(program,name);
-      gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,n,gl.FLOAT,false,32,offset);
+      gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,n,gl.FLOAT,false,36,offset);
     }
-    const positions=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,positions);
-    gl.bufferData(gl.ARRAY_BUFFER,xy.byteLength,gl.DYNAMIC_DRAW);
-    const world=gl.getAttribLocation(program,'world');
-    gl.enableVertexAttribArray(world);gl.vertexAttribPointer(world,4,gl.FLOAT,false,0,0);
+    const buffers=['previousWorld','targetWorld'].map(name=>{
+      const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+      gl.bufferData(gl.ARRAY_BUFFER,xy.byteLength,gl.DYNAMIC_DRAW);
+      const location=gl.getAttribLocation(program,name);
+      gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,4,gl.FLOAT,false,0,0);
+      return buffer;
+    });
+    // Each feeder and its children occupy one contiguous slice; its rim is
+    // a second slice. Keep these views for every upload over the scene's life.
+    const slices=groups.map(()=>[]);
+    const stride=(steps+1)*8;
+    for(let i=0;i<ribbons.length;){
+      const first=i,group=ribbons[i].group;
+      while(i<ribbons.length && ribbons[i].group===group)i++;
+      slices[group].push(xy.subarray(first*stride,i*stride));
+    }
+    function stage(group,target) {
+      gl.bindBuffer(gl.ARRAY_BUFFER,buffers[Number(target)]);
+      for(const view of slices[group])gl.bufferSubData(gl.ARRAY_BUFFER,view.byteOffset,view);
+    }
     const elements=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,elements);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh,gl.STATIC_DRAW);
     const size=gl.getUniformLocation(program,'size'),clock=gl.getUniformLocation(program,'clock');
+    const blend=gl.getUniformLocation(program,'blend[0]');
     const arrival=gl.getUniformLocation(program,'arrival'),front=gl.getUniformLocation(program,'front');
     gl.clearColor(0,0,0,1);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
     return {
-      xy,
-      paint(w,h,time,gain,head) {
+      xy,stage,
+      paint(w,h,time,gain,head,fractions) {
         gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);gl.clear(gl.COLOR_BUFFER_BIT);
         if(!gain)return;
         gl.uniform2f(size,w,h);gl.uniform1f(clock,time);gl.uniform1f(arrival,gain);gl.uniform1f(front,head);
-        gl.bindBuffer(gl.ARRAY_BUFFER,positions);gl.bufferSubData(gl.ARRAY_BUFFER,0,xy);
+        gl.uniform1fv(blend,fractions);
         gl.drawElements(gl.TRIANGLES,mesh.length,gl.UNSIGNED_SHORT,0);
       },
       destroy() {
         if(gl.isContextLost()) return;
-        gl.deleteBuffer(elements);gl.deleteBuffer(positions);gl.deleteBuffer(attributes);
+        gl.deleteBuffer(elements);buffers.forEach(buffer=>gl.deleteBuffer(buffer));gl.deleteBuffer(attributes);
         gl.deleteTexture(texture);gl.deleteProgram(program);
       }
     };
@@ -185,7 +209,7 @@
   // stamps overlap in a complementary taper, including through tight bends.
   // Hard rectangular texture slices are especially visible near the pole.
   function smokeStamps(image) {
-    const cols=12, rows=8, width=80, height=96, count=cols*rows;
+    const cols=12, rows=8, width=64, height=72, count=cols*rows;
     const source=document.createElement('canvas');
     source.width=image.width*4;source.height=image.height;
     const brush=source.getContext('2d',{willReadFrequently:true});
@@ -226,47 +250,87 @@
   function flatRenderer(canvas,image,ribbons) {
     const ctx=canvas.getContext('2d');
     if(!ctx)return null;
-    const xy=new Float32Array(ribbons.length*(steps+1)*8);
     const stamps=smokeStamps(image);
+    const branchCounts=groups.map(()=>0);
+    const paths=ribbons.filter(r=>r.depth<=1).map(r=>{
+      const floats=(steps+1)*4;
+      return {r,from:new Float32Array(floats),to:new Float32Array(floats),screen:new Float32Array(floats),
+        fromOpacity:0,toOpacity:0,branch:r.depth ? branchCounts[r.group]++ : -1,
+        phase:seedValue(r.id*11),offset:.15+seedValue(r.id*3)*1.75};
+    });
+    const byGroup=groups.map((_,k)=>paths.filter(path=>path.r.group===k));
+    let cost=5,detail=1,previousTime;
     return {
-      xy,
-      paint(w,h,time,gain,head) {
+      pixelBudget:430000,
+      // Keep only the centreline and width the photographic stamps need.
+      // These snapshots follow the same staggered sampling clock as WebGL.
+      stage(group,target) {
+        for(const path of byGroup[group]) {
+          if(!target){path.from.set(path.to);path.fromOpacity=path.toOpacity;continue;}
+          const {r,to}=path,arcScale=.58/Math.max(.001,r.arc[steps]);
+          path.toOpacity=r.opacity;
+          for(let j=0;j<=steps;j++) {
+            const i=j*4,u=j/steps;
+            to[i]=r.points[j*2];to[i+1]=r.points[j*2+1];to[i+2]=r.halfWidths[j];
+            to[i+3]=.42*u*(1.28-.28*u)+arcScale*r.arc[j];
+          }
+        }
+      },
+      paint(w,h,time,gain,head,fractions,quality) {
+        const start=performance.now();
+        const dt=previousTime==null ? 0 : clamp(time-previousTime);
+        previousTime=time;
+        const requested=Math.min(quality,Math.max(.52,7/Math.max(1,cost)));
+        detail+=(requested-detail)*(1-Math.exp(-dt*5));
         const rx=canvas.width/w,ry=canvas.height/h;
         ctx.setTransform(1,0,0,1,0,0);
         ctx.clearRect(0,0,canvas.width,canvas.height);ctx.globalCompositeOperation='lighter';
-        for(const r of ribbons) {
-          if(r.depth>1 || !gain || !r.opacity) continue;
-          const atlas=stamps.atlases[groups[r.group][6]],phase=seedValue(r.id*11);
-          for(let j=0;j<=steps;j+=2) {
-            const a=Math.max(0,j-2)*2,b=Math.min(steps,j+2)*2;
-            const x=r.points[j*2],y=r.points[j*2+1],radius=r.halfWidths[j];
-            const dx=r.points[b]-r.points[a],dy=r.points[b+1]-r.points[a+1],length=Math.hypot(dx,dy);
-            const left=Math.hypot(x-r.points[a],y-r.points[a+1]),right=Math.hypot(r.points[b]-x,r.points[b+1]-y);
+        for(const path of paths) {
+          const {r,phase,offset,from,to,screen,branch}=path;
+          // Under load the fine tributaries lose density gradually. Every main
+          // current, its contact, and its advancing texture retain the frame clock.
+          const tributary=branch<=0 ? 1 : smooth(clamp((detail-.39-.11*branch)/.20));
+          const mix=fractions[r.group];
+          const opacity=path.fromOpacity+(path.toOpacity-path.fromOpacity)*mix;
+          if(opacity*r.gain*gain*tributary<.008)continue;
+          const atlas=stamps.atlases[groups[r.group][6]];
+          const travel=time*(.097+.035*phase)+.072*Math.sin(time*(.24+.13*phase)+offset*3.1)
+            +.027*Math.sin(time*.57-offset*4.7);
+          const stride=r.rim || r.depth ? 6 : 3;
+          for(let j=0;j<=steps;j+=stride) {
+            const i=j*4;
+            for(let k=i;k<i+4;k++)screen[k]=from[k]+(to[k]-from[k])*mix;
+          }
+          for(let j=0;j<=steps;j+=stride) {
+            const i=j*4,a=Math.max(0,j-stride)*4,b=Math.min(steps,j+stride)*4;
+            const x=screen[i],y=screen[i+1],radius=screen[i+2];
+            const dx=screen[b]-screen[a],dy=screen[b+1]-screen[a+1],length=Math.sqrt(dx*dx+dy*dy);
+            const left=Math.hypot(x-screen[a],y-screen[a+1]),right=Math.hypot(screen[b]-x,screen[b+1]-y);
             const reach=Math.max(left,right)+radius;
             if(length<.1 || radius<.15 || x+reach<0 || x-reach>w || y+reach<0 || y-reach>h)continue;
             const pos=j/steps;
             const behind=smooth(clamp((head-pos+.065)/.1));
             const ridge=1-smooth(clamp(Math.abs(head-pos-.025)/.115));
             const emerging=smooth(clamp(pos/(r.depth ? .20 : .085)));
-            const alpha=Math.min(1,r.opacity*r.gain*gain*emerging*endGain(r,pos)*(.045+.955*behind)*(1+.62*ridge));
-            const distanceAlong=.42*pos*(1.28-.28*pos)+.58*r.arc[j]/Math.max(.001,r.arc[steps]);
-            const u=(distanceAlong*(.86+.34*phase)-
-              time*(.097+.035*phase)+.15+seedValue(r.id*3)*1.75)%2;
+            const alpha=Math.min(1,opacity*r.gain*gain*tributary*emerging*endGain(r,pos)*(.045+.955*behind)*(1+.62*ridge));
+            if(alpha<.008)continue;
+            const u=(screen[i+3]*(.86+.34*phase)-travel+offset)%2;
             const index=((u+2)%2)*stamps.count/2,tile=Math.floor(index),fraction=index-tile;
             ctx.setTransform(rx*dx/length,ry*dy/length,-rx*dy/length,ry*dx/length,rx*x,ry*y);
-            // At the exact contact use the leading half-stamp, so none of
-            // the soft fringe extends past the physical crystal face.
             const sampleWidth=j===steps ? stamps.width/2 : stamps.width;
             const sampleStart=j===0 ? stamps.width/2 : 0;
             for(let k=0;k<2;k++) {
               const id=(tile+k)%stamps.count;
-              ctx.globalAlpha=alpha*(k ? fraction : 1-fraction);
+              const weight=alpha*(k ? fraction : 1-fraction);
+              if(weight<.004)continue;
+              ctx.globalAlpha=weight;
               ctx.drawImage(atlas,(id%stamps.cols)*stamps.width+sampleStart,Math.floor(id/stamps.cols)*stamps.height,
                 sampleWidth-sampleStart,stamps.height,-left,-radius,left+right,radius*2);
             }
           }
         }
         ctx.globalAlpha=1;
+        cost+=(performance.now()-start-cost)*.10;
       },
       destroy(){}
     };
@@ -275,11 +339,13 @@
   window.createOverviewInflow=(scene,gem,contour)=>{
     const ribbons=makeRibbons();
     const mains=ribbons.filter(r=>r.parent===-1);
+    const byGroup=groups.map((_,k)=>ribbons.filter(r=>r.group===k));
     const ports=groups.map(g=>({angle:g[0]*Math.PI/180,strength:0,color:palette[g[6]]}));
     // The two broad feeders leave a reflection on the shoulder where they
     // arrive. The rest of their light continues clockwise with the rim wisps.
-    const shoulders=ports.slice(0,2).map(port=>({...port}));
-    ports.push(...shoulders);
+    ports.push(...ports.slice(0,2).map(port=>({...port})));
+    const previousLights=ports.map(port=>({...port}));
+    const targetLights=ports.map(port=>({...port}));
     const field=groups.map((g,k)=>({
       inlet:g[0]*Math.PI/180,fullSweep:g[1]*Math.PI/180,
       variety:seedValue(k*23+7),seed:k*1.7,
@@ -289,82 +355,86 @@
     let canvas,renderer,gl,loaded,disposed=false,frameWidth=0,frameHeight=0;
     let cx=0,cy=0,gemRadius=0,last=[0,1,0,1,1],orbitPhase=0;
 
-    function resize() {
+    const interval=.20;
+    const due=new Float64Array(groups.length);
+    const fractions=new Float32Array(groups.length);
+    let meshRevision=-1,lastPaint=-Infinity,quality=1,redraw=false;
+
+    function resize(ratio) {
+      if(Number.isFinite(ratio) && ratio>0)quality=Math.min(1,ratio);
       const stage=scene.getBoundingClientRect(),stone=gem.getBoundingClientRect();
-      frameWidth=stage.width;frameHeight=stage.height;gemRadius=stone.height/2;
-      cx=stone.left-stage.left+stone.width/2;cy=stone.top-stage.top+stone.height/2;
+      const x=stone.left-stage.left+stone.width/2,y=stone.top-stage.top+stone.height/2;
+      if(frameWidth!==stage.width || frameHeight!==stage.height || gemRadius!==stone.height/2 ||
+          cx!==x || cy!==y)meshRevision=-1;
+      frameWidth=stage.width;frameHeight=stage.height;gemRadius=stone.height/2;cx=x;cy=y;
       if(!canvas || !frameWidth || !frameHeight)return;
-      const scale=Math.min(1,1450/frameWidth,Math.sqrt(970000/(frameWidth*frameHeight)));
-      const width=Math.round(frameWidth*scale),height=Math.round(frameHeight*scale);
-      if(canvas.width!==width || canvas.height!==height){canvas.width=width;canvas.height=height;}
+      const budget=renderer?.pixelBudget ?? 970000;
+      const scale=quality*Math.min(1,1450/frameWidth,Math.sqrt(budget/(frameWidth*frameHeight)));
+      const width=Math.max(1,Math.round(frameWidth*scale)),height=Math.max(1,Math.round(frameHeight*scale));
+      if(canvas.width!==width || canvas.height!==height){canvas.width=width;canvas.height=height;redraw=true;}
     }
 
-    function updatePorts(t,p,orbit) {
-      // Integrate only the active orbit interval, so there is no rotation
-      // during growth, no angle jump on fusion and no restart at p=1.
-      if(!orbit || t<last[0]) orbitPhase=0;
-      else if(last[4]>0) orbitPhase+=Math.max(0,t-last[0])*(last[4]+orbit)*.5*(Math.PI*2/43);
-      const staticPose=t===0 && p===1 && orbit===1;
-      const age=staticPose ? 21 : orbitPhase*(43/(2*Math.PI));
-      groups.forEach((g,k)=>{
-        const f=field[k],smallSweep=f.fullSweep*.17;
-        for(let j=0;j<=steps;j++){
-          const u=j/steps,remaining=1-u,envelope=envelopeAt[j];
-          // Angular momentum is transferred at the mineral first. The
-          // upstream delay and slower response prevent the whole sheet from
-          // turning at the end of the entrance. The critically damped ramp
-          // starts with zero velocity and remains bounded for every cycle.
-          const lag=remaining*remaining*(3.6+1.5*f.variety);
-          const x=Math.max(0,age-lag)/(1.65+remaining*2.9+.48*f.variety);
-          const response=x>18 ? 1 : 1-(1+x)*Math.exp(-x);
-          f.response[j]=response;
-          const flutter=.047*Math.sin(u*5.6-t*.26+k)*envelope*envelope;
-          const phase=.74*u+.26*u*u+flutter;
-          const opening=(.17*Math.sin(u*5.7+k*1.3-t*.21)+.09*Math.cos(u*3.6-k))*envelope;
-          const outside=.032*Math.sin(age*(.105+.06*f.variety)+f.seed-u*2)+
-            .020*Math.sin(age*.071+u*5.1-f.seed*.7);
-          const fold=.10*envelope*Math.sin(6.4*u-age*(.30+.12*f.variety)+f.seed)+
-            .035*u*Math.sin(age*.18+3*u-f.seed);
-          f.headings[j]=f.inlet-smallSweep*(1-phase)+(1-response)*opening+
-            response*(outside+fold+f.fullSweep*(.57+.12*f.variety)*u*u*(.64+.36*u));
-        }
-        // Passing wisps at the rim have different velocities and densities.
-        // Their angles advance without modulo; the flow never jumps to a
-        // different inlet when a wisp crosses the angular origin.
-        const clock=staticPose ? .8 : orbitPhase;
-        const drift=.071*(Math.sin(clock*.83+f.seed)-Math.sin(f.seed))+
-          .032*(Math.sin(clock*1.62-f.seed)-Math.sin(-f.seed));
-        ports[k].angle=f.inlet+clock*(.76+.51*f.variety)+drift;
-        const phase=.15+seedValue(mains[k].id*3)*1.75;
-        const crest=.5+.5*Math.cos(t*(.94+.17*seedValue(mains[k].id*11))-7.9+phase*6.);
-        const feed=Math.exp(2.1*(Math.cos(ports[k].angle-f.headings[steps]-.34)-1));
-        const breathe=.52+.26*Math.sin(age*(.39+.12*f.variety)+f.seed)+.19*Math.sin(age*.23-f.seed);
-        const coupling=f.response[steps];
-        const lowerLedge=Math.max(0,Math.cos(ports[k].angle-2.43))**6;
-        f.rimGain=coupling*(.25+.58*feed+.29*breathe)*(1-.32*lowerLedge);
-        f.breath=1+coupling*(-.18+.26*Math.sin(age*(.22+.13*f.variety)+f.seed)+
-          .11*Math.sin(age*.14-f.seed*.77));
-        ports[k].strength=g[5]*(.38+.62*crest*crest*crest)*smooth(Math.min(1,p*1.25))*
-          (1+coupling*(-.46+.37*feed+.20*breathe))*(1-.23*lowerLedge);
-        if(k<shoulders.length) {
-          shoulders[k].angle=f.headings[steps];
-          shoulders[k].strength=ports[k].strength*.35;
-          ports[k].strength*=.65;
-        }
-      });
+    function updateField(k,t,p,age,clock) {
+      const g=groups[k],port=targetLights[k];
+      const f=field[k],smallSweep=f.fullSweep*.17;
+      for(let j=0;j<=steps;j++){
+        const u=j/steps,remaining=1-u,envelope=envelopeAt[j];
+        // Angular momentum is transferred at the mineral first. The
+        // upstream delay and slower response prevent the whole sheet from
+        // turning at the end of the entrance. The critically damped ramp
+        // starts with zero velocity and remains bounded for every cycle.
+        const lag=remaining*remaining*(3.6+1.5*f.variety);
+        const x=Math.max(0,age-lag)/(1.65+remaining*2.9+.48*f.variety);
+        const response=x>18 ? 1 : 1-(1+x)*Math.exp(-x);
+        f.response[j]=response;
+        const flutter=.047*Math.sin(u*5.6-t*.26+k)*envelope*envelope;
+        const phase=.74*u+.26*u*u+flutter;
+        const opening=(.17*Math.sin(u*5.7+k*1.3-t*.21)+.09*Math.cos(u*3.6-k))*envelope;
+        const outside=.032*Math.sin(age*(.105+.06*f.variety)+f.seed-u*2)+
+          .020*Math.sin(age*.071+u*5.1-f.seed*.7);
+        const fold=.10*envelope*Math.sin(6.4*u-age*(.30+.12*f.variety)+f.seed)+
+          .035*u*Math.sin(age*.18+3*u-f.seed);
+        f.headings[j]=f.inlet-smallSweep*(1-phase)+(1-response)*opening+
+          response*(outside+fold+f.fullSweep*(.57+.12*f.variety)*u*u*(.64+.36*u));
+      }
+      // Passing wisps at the rim have different velocities and densities.
+      // Their angles advance without modulo; the flow never jumps to a
+      // different inlet when a wisp crosses the angular origin.
+      const drift=(.20+.09*f.variety)*(Math.sin(clock*(.92+.24*f.variety)+f.seed)-Math.sin(f.seed))
+        +.072*(Math.sin(clock*1.83-f.seed)-Math.sin(-f.seed));
+      port.angle=f.inlet+clock*(.76+.51*f.variety)+drift;
+      const phase=.15+seedValue(mains[k].id*3)*1.75;
+      const crest=.50+.28*Math.sin(t*(.42+.12*seedValue(mains[k].id*11))-4.6+phase*3.1)
+        +.21*Math.sin(t*.73-6.4-phase*4.2);
+      const feed=Math.exp(2.1*(Math.cos(port.angle-f.headings[steps]-.34)-1));
+      const breathe=.52+.26*Math.sin(age*(.39+.12*f.variety)+f.seed)+.19*Math.sin(age*.23-f.seed);
+      const coupling=f.response[steps];
+      const lowerLedge=Math.max(0,Math.cos(port.angle-2.43))**6;
+      f.rimGain=coupling*(.25+.58*feed+.29*breathe)*(1-.32*lowerLedge);
+      f.breath=1+coupling*(-.18+.26*Math.sin(age*(.22+.13*f.variety)+f.seed)+
+        .11*Math.sin(age*.14-f.seed*.77));
+      port.strength=g[5]*(.42+.47*crest*crest)*smooth(Math.min(1,p*1.25))*
+        (1+coupling*(-.46+.37*feed+.20*breathe))*(1-.23*lowerLedge);
+      if(k<2) {
+        const shoulder=targetLights[groups.length+k];
+        shoulder.angle=f.headings[steps];
+        shoulder.strength=port.strength*.35;
+        port.strength*=.65;
+      }
     }
 
-    function geometry(time,rotation,growth,orbit) {
+    function geometry(k,time,rotation,growth) {
       const scale=Math.min(frameWidth,frameHeight), vertices=renderer.xy;
       const surfaceRadius=gemRadius*growth;
-      let write=0;
-      for(const r of ribbons) {
+      for(const r of byGroup[k]) {
+        if(!vertices && r.depth>1) continue;
+        let write=r.id*(steps+1)*8;
         const g=groups[r.group],points=r.points,parent=r.parent<0?null:ribbons[r.parent];
         const f=field[r.group],endAngle=f.headings[steps],sourceAngle=f.headings[0];
         r.opacity=r.rim ? f.rimGain : f.breath;
         if(r.rim && !r.opacity){
           const end=write+(steps+1)*8;
-          vertices.fill(0,write,end);write=end;continue;
+          vertices?.fill(0,write,end);continue;
         }
         const ca=Math.cos(sourceAngle),sa=Math.sin(sourceAngle);
         const xLimit=(ca>=0 ? frameWidth-cx : cx)/Math.max(.0001,Math.abs(ca));
@@ -381,7 +451,7 @@
           const coupled=f.response[j];
           if(r.rim) {
             const span=.75+.61*f.variety+.13*Math.sin(time*.24+f.seed);
-            a=ports[r.group].angle+(u-.80)*span;
+            a=targetLights[k].angle+(u-.80)*span;
             // The trailing fold sits further out, then settles onto the
             // bevel. It can pass an inlet with no pull on the distant source.
             const tail=remaining*remaining*(.048+.018*Math.sin(u*7.-time*.52+f.seed));
@@ -444,6 +514,7 @@
             // radius. Thin the narrow side-eddy naturally through the bend.
             r.halfWidths[j]=Math.min(r.halfWidths[j],.78*Math.min(la,lb)/Math.max(.001,bend));
           }
+          if(!vertices)continue;
           const m=r.halfWidths[j]/Math.max(.001,Math.sqrt(dx*dx+dy*dy));
           const u=j/steps, distanceAlong=.42*u*(1.28-.28*u)+arcScale*r.arc[j];
           for(let side=-1;side<=1;side+=2){
@@ -461,12 +532,45 @@
       }
     }
 
+    function interpolateLight(index,fraction) {
+      const from=previousLights[index],to=targetLights[index],visible=ports[index];
+      visible.angle=from.angle+(to.angle-from.angle)*fraction;
+      visible.strength=from.strength+(to.strength-from.strength)*fraction;
+    }
+    function saveLights(k) {
+      Object.assign(previousLights[k],targetLights[k]);
+      if(k<2)Object.assign(previousLights[groups.length+k],targetLights[groups.length+k]);
+    }
+
     function paint() {
       if(!renderer || disposed || !frameWidth || !gemRadius || !contour.revision || document.hidden)return;
       const [time,progress,rotation,growth,orbit]=last;
-      geometry(time,rotation,growth,orbit);
+      const reset=meshRevision!==contour.revision || time<lastPaint || time-lastPaint>.5;
+      if(!reset && !redraw && time===lastPaint)return;
+      const staticPose=time===0 && progress===1 && orbit===1;
+      const age=staticPose ? 21 : orbitPhase*(43/(2*Math.PI)),clock=staticPose ? .8 : orbitPhase;
+      // Sample each feeder together with its children and rim, spreading the
+      // twelve updates over 200 ms. In between, the GPU moves its entire sheet
+      // and the contact light in phase, while the weave advances every frame.
+      for(let k=0;k<groups.length;k++){
+        if(reset || time+.00001>=due[k]) {
+          if(!reset){renderer.stage(k,false);saveLights(k);}
+          updateField(k,time,progress,age,clock);
+          geometry(k,time,rotation,growth);
+          renderer.stage(k,true);
+          if(reset){renderer.stage(k,false);saveLights(k);}
+          if(reset)due[k]=time+interval*(k+1)/groups.length;
+          else due[k]+=interval*(1+Math.floor(Math.max(0,time-due[k])/interval));
+        }
+        const fraction=reset ? 1 : clamp(1+(time-due[k])/interval);
+        fractions[k]=fraction;
+        interpolateLight(k,fraction);
+        if(k<2)interpolateLight(groups.length+k,fraction);
+      }
+      redraw=false;
+      meshRevision=contour.revision;lastPaint=time;
       const head=.12+1.06*smooth(clamp(progress/.17));
-      renderer.paint(frameWidth,frameHeight,time,.57+.43*smooth(clamp(progress/.22)),head);
+      renderer.paint(frameWidth,frameHeight,time,.57+.43*smooth(clamp(progress/.22)),head,fractions,quality);
     }
     function newCanvas() {
       const el=document.createElement('canvas');
@@ -475,7 +579,7 @@
     }
     function releaseRenderer() {
       canvas?.removeEventListener('webglcontextlost',useFlatCanvas);
-      renderer?.destroy();renderer=null;
+      renderer?.destroy();renderer=null;meshRevision=-1;
       if(gl && !gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext();
       gl=null;
     }
@@ -511,7 +615,9 @@
       draw(t,p,angle=0,growth=1,orbit=1){
         growth=clamp(growth);
         orbit=growth===1 ? clamp(orbit) : 0;
-        updatePorts(t,p,orbit);
+        if(!orbit || t<last[0])orbitPhase=0;
+        else if(last[4]>0)orbitPhase+=Math.max(0,t-last[0])*(last[4]+orbit)*.5*(Math.PI*2/43);
+        if(t===last[0] && (p!==last[1] || angle!==last[2] || growth!==last[3] || orbit!==last[4]))meshRevision=-1;
         last=[t,p,angle,growth,orbit];
         paint();
       },

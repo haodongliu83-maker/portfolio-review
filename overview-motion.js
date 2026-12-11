@@ -8,9 +8,9 @@
   const motion = matchMedia('(min-width:701px) and (prefers-reduced-motion:no-preference)');
   const finePointer = matchMedia('(hover:hover) and (pointer:fine)');
   const duration = 3.6;
-  const frameInterval = 1000 / 30;
   let aura, assets, assetsReady = false, needsResize = true;
-  let elapsed = 0, previous = 0, nextPaint = 0, frame = 0;
+  let elapsed = 0, previous = null, frame = 0;
+  let quality = 1, slowFrames = 0, measuredFrames = 0, sampleTime = 0;
   let entered = false, inView = false, complete = false, depthActive = false;
 
   function resetLook() {
@@ -59,8 +59,9 @@
     const growth = 1;
     const orbit = ease(.85, 2.8, elapsed);
     const upright = ease(.42, 2.12, elapsed);
-    const angle = (upright - 1) * .045 + upright * .0075 * Math.sin(elapsed * .22);
-    panel.style.setProperty('--crystal-angle', angle + 'rad');
+    const drift = .0055 * Math.sin(elapsed * .19) + .002 * Math.sin(elapsed * .31);
+    const angle = (upright - 1) * .045 + upright * drift;
+    panel.style.setProperty('--crystal-angle', angle.toFixed(6) + 'rad');
     if (!complete) {
       panel.style.setProperty('--overview-face', .09 + .91 * ease(.78, 1.98, elapsed));
       scene.style.setProperty('--overview-plumes', .22 + .78 * ease(.15, 1.95, elapsed));
@@ -77,20 +78,31 @@
 
   function tick(now) {
     frame = requestAnimationFrame(tick);
-    if (now + .5 < nextPaint) return;
-    elapsed += (now - previous) / 1000;
+    const dt = previous === null ? 0 : Math.max(0, now - previous);
     previous = now;
-    // Keep the smoke on the same cadence through the end of the introduction.
-    // Advance by whole intervals so irregular display refreshes don't accumulate drift.
-    nextPaint += (1 + Math.floor((now + .5 - nextPaint) / frameInterval)) * frameInterval;
+    // Stay on the display clock. A blocked main thread must not teleport the
+    // next visible fold across the crystal or skip an entire entrance cue.
+    elapsed += Math.min(dt, 48) / 1000;
+    if (dt > 0 && dt < 180 && quality > .60) {
+      sampleTime += dt;
+      measuredFrames++;
+      if (dt > 24) slowFrames++;
+      if (sampleTime >= 1500) {
+        if (slowFrames > measuredFrames * .55) {
+          quality = quality === 1 ? .78 : .60;
+          aura?.resize(quality);
+        }
+        sampleTime = slowFrames = measuredFrames = 0;
+      }
+    }
     paint();
   }
 
   function prepare() {
     if (assets) return;
-    // Start the shared clock once the photograph and the flow texture can be drawn.
     const mineral = document.getElementById('overview-material').href;
-    const entranceTextures = [mineral, new URL('overview-inflow-weave.webp', mineral).href];
+    const entranceTextures = [mineral, new URL('overview-inflow-weave.webp', mineral).href,
+      new URL('overview-veil.webp', mineral).href];
     assets = Promise.allSettled(entranceTextures.map(url => {
       const image = new Image();
       image.src = url;
@@ -106,22 +118,27 @@
     assets.then(() => { clearTimeout(deadline); startClock(); });
   }
 
+  function prepareScene() {
+    if (!desktop.matches || document.hidden) return;
+    if (!aura) {
+      aura = window.createOverviewAtmosphere?.(scene, panel);
+      aura?.draw(0, 0, -.045, 1, 0);
+    }
+    if (motion.matches) prepare();
+  }
+
   function sync() {
     if (!desktop.matches) {
       aura?.destroy();
       aura = null;
       needsResize = true;
     } else if (inView && !document.hidden) {
-      if (!aura) {
-        aura = window.createOverviewAtmosphere?.(scene, panel);
-      }
+      prepareScene();
       if (needsResize && aura) {
-        aura.resize();
+        aura.resize(quality);
         needsResize = false;
       }
-      if (motion.matches) {
-        prepare();
-      } else {
+      if (!motion.matches) {
         entered = true;
         elapsed = Math.max(elapsed, duration);
         finish();
@@ -137,7 +154,6 @@
     if (!active || !assetsReady) {
       cancelAnimationFrame(frame);
       frame = 0;
-      if (active && !complete) aura?.draw(0, 0, -.045, 1, 0);
       return;
     }
     if (!entered) {
@@ -147,8 +163,8 @@
     }
     if (!frame) {
       paint();
-      previous = performance.now();
-      nextPaint = previous + frameInterval;
+      previous = null;
+      sampleTime = slowFrames = measuredFrames = 0;
       frame = requestAnimationFrame(tick);
     }
   }
@@ -157,18 +173,23 @@
     needsResize = true;
     if (!desktop.matches || !inView || document.hidden) return;
     if (aura) {
-      aura.resize();
+      aura.resize(quality);
       needsResize = false;
     }
     if (!motion.matches) aura?.draw(0, 1, 0, 1, 1);
   });
   resize.observe(scene);
   resize.observe(panel);
+  // Decode and initialize the still pose before an approaching section
+  // starts animating. The ongoing render loop only runs while it is visible.
+  new IntersectionObserver(entries => {
+    if (entries.at(-1).isIntersecting && motion.matches) prepareScene();
+  }, {rootMargin:'280px 0px'}).observe(section);
   new IntersectionObserver(entries => {
     // A direct #overview visit may queue both the pre-scroll and settled positions.
     const entry = entries[entries.length - 1];
     const height = Math.min(entry.rootBounds?.height || innerHeight, entry.boundingClientRect.height);
-    inView = entry.isIntersecting && entry.intersectionRect.height >= (entered ? 1 : height * .58);
+    inView = entry.isIntersecting && entry.intersectionRect.height >= (entered ? 1 : height * .16);
     sync();
   }, {threshold:[0,.0001,...Array.from({length:25}, (_, i) => (i+1)/25)]}).observe(section);
   motion.addEventListener('change', sync);

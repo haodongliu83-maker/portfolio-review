@@ -1,104 +1,87 @@
 (() => {
+  // The veil bends on a coarse mesh. Only the image lookup and the precise
+  // mineral silhouette need to run at the resolution of the smoke canvas.
   const vertexSource = `
     attribute vec2 position;
-    varying vec2 uv;
+    uniform vec4 gemBox;
+    uniform vec2 sceneSize;
+    uniform float clock, progress, gemAngle, intake;
+    varying vec4 veilCoords;
+    varying vec2 stoneUV;
+    varying vec2 light;
+
+    vec2 rotatePoint(vec2 p, float a) {
+      float c=cos(a), s=sin(a);
+      return vec2(c*p.x-s*p.y,s*p.x+c*p.y);
+    }
     void main() {
-      uv = vec2(position.x, -position.y)*.5+.5;
-      gl_Position = vec4(position,0.,1.);
+      vec2 uv=vec2(position.x,-position.y)*.5+.5;
+      vec2 origin=gemBox.xy+.5*gemBox.zw;
+      vec2 field=(uv-origin)*sceneSize;
+      vec2 stoneSize=gemBox.zw*sceneSize;
+      stoneUV=.5+rotatePoint(field,-gemAngle)/stoneSize;
+      vec2 radius=2.*field/stoneSize;
+      float feed=intake*exp(-dot(radius,radius)*.9);
+      float nearSide=smoothstep(.24,.86,uv.y+.2*(.48-uv.x));
+
+      // Local changes travel through the veil. Neighbouring folds meet the
+      // current at different times and the broad eddies evolve between passes.
+      float eddy=sin(dot(uv,vec2(5.8,3.7))-clock*.243
+                   +.68*sin(uv.y*4.1+clock*.097));
+      float crossflow=sin(dot(uv,vec2(-3.2,7.1))+clock*.193+.58*eddy);
+      float phase=fract(clock*.118+dot(uv,vec2(.38,-.25))+.12*eddy);
+      float a=phase-.5, b=fract(phase+.5)-.5;
+      vec2 drift=vec2(.011*crossflow,.013*eddy+.006*sin(uv.x*6.-clock*.131));
+      vec2 direction=field/max(length(field),3.);
+      vec2 source=field+direction*stoneSize.x*.52*feed;
+      vec2 pivot=rotatePoint(source,-.45*feed+.028*eddy);
+      vec2 travel=(vec2(-pivot.y,pivot.x)*(-.24-.09*nearSide-.45*feed)
+                   +pivot*.11+direction*stoneSize.x*.18*feed)/sceneSize;
+      vec2 base=origin+pivot/sceneSize+drift;
+      veilCoords=vec4(base+a*travel,base+b*travel);
+      light.x=.5+.5*cos(6.2831853*phase);
+      vec2 key=vec2(cos(1.5+clock*.23),sin(1.5+clock*.23));
+      float contact=pow(max(0.,dot(direction,key)),15.);
+      float density=1.13+.14*eddy+.10*crossflow+.31*contact;
+      light.y=density*(mix(.23,.57,smoothstep(.04,.93,progress))+.20*intake+.32*feed);
+      gl_Position=vec4(position,0.,1.);
     }`;
 
   const fragmentSource = `
     precision highp float;
-    varying vec2 uv;
-    uniform sampler2D veil;
-    uniform sampler2D mineral;
-    uniform vec4 gemBox;
-    uniform vec2 sceneSize;
-    uniform float clock, progress, gemAngle;
-    uniform vec2 formation; // physical radius, then the transition to orbit
+    uniform sampler2D veil, mineral;
+    varying vec4 veilCoords;
+    varying vec2 stoneUV;
+    varying vec2 light;
 
-    float noiseSeed(vec2 p) {
-      vec3 x=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
-      x+=dot(x,x.yzx+33.33);
-      return fract((x.x+x.y)*x.z);
-    }
-    vec2 rotatePoint(vec2 p, float a) {
-      return vec2(p.x*cos(a)-p.y*sin(a),p.x*sin(a)+p.y*cos(a));
-    }
-    vec3 smoke(vec2 pos) {
-      // The element deliberately extends through both horizontal edges. Its
-      // top and bottom taper, so the strip joins the section naturally.
-      return texture2D(veil,clamp(pos,.001,.999)).rgb*
-        smoothstep(-.02,.015,pos.y)*(1.-smoothstep(.985,1.02,pos.y));
-    }
-    vec2 upstream(vec2 field,float phase,float closeup,float arrive) {
-      // Backtrace in screen space: earlier fluid was farther out and
-      // counterclockwise of the pixel it is passing through now.
-      vec2 origin=gemBox.xy+.5*gemBox.zw;
-      float radial=length(field)/max(1.,.5*gemBox.z*sceneSize.x);
-      float feed=(1.-formation.y)*exp(-radial*radial*.94);
-      // Optical backtracking: incoming mist seen close to the axis came from a
-      // larger radius and from behind it. Curl and travel tail off at the walls,
-      // making a funnel instead of scaling an already-formed circular veil.
-      vec2 dir=field/max(length(field),3.);
-      vec2 source=field+dir*(.54+.23*phase)*gemBox.z*sceneSize.x*feed;
-      vec2 pos=rotatePoint(source,-phase*mix(.15,.24,closeup)-feed*(.41+.45*phase));
-      return origin+pos*(1.+phase*.11-.065*(1.-arrive))/sceneSize;
-    }
-    float grains(vec2 position, float t) {
-      vec2 cell=floor(position), local=fract(position);
-      float seed=noiseSeed(cell);
-      if(seed<.968) return 0.;
-      vec2 offset=vec2(noiseSeed(cell+.27),noiseSeed(cell+19.61))*.72+.14;
-      float d=length(local-offset)*18.;
-      float blink=.32+.68*pow(.5+.5*sin(t*(.54+seed)+seed*89.),2.);
-      return min(1.,exp(-d*d*1.7)+.21*exp(-d*d*.11))*blink;
+    vec3 smoke(vec2 p) {
+      float edge=smoothstep(-.02,.015,p.y)*(1.-smoothstep(.985,1.02,p.y));
+      return texture2D(veil,p).rgb*edge;
     }
     void main() {
-      float t=clock;
-      float closeup=smoothstep(.30,.84,uv.y+.22*(.48-uv.x));
-      float nearBreath=.5+.5*sin(t*.76-.88);
-      float farBreath=.5+.5*sin(t*.51+1.62);
-      float arrive=smoothstep(.04,.93,progress);
-      vec2 field=(uv-gemBox.xy-.5*gemBox.zw)*sceneSize;
-      // Let adjacent regions hand their folds on at slightly different
-      // times, so the full veil never settles into a single pose at once.
-      float phase=fract(t*.16+dot(field/sceneSize,vec2(.37,.21)));
-      float blend=.5+.5*cos(6.2831853*phase);
-      vec2 p=upstream(field,phase-.5,closeup,arrive);
-      vec2 q=upstream(field,fract(phase+.5)-.5,closeup,arrive);
-      vec3 silk=mix(smoke(p),smoke(q),blend);
-      vec3 scattered=mix(smoke(p+vec2(.004,.012)),smoke(q+vec2(.004,.012)),blend);
-
-      vec2 screenGem=((uv-gemBox.xy)/gemBox.zw-.5)*2.;
-      float fieldRadius=length(screenGem);
-      vec2 plateSize=gemBox.zw*sceneSize;
-      vec2 texUV=.5+rotatePoint(field,-gemAngle)/plateSize;
-      float within=step(0.,texUV.x)*step(0.,texUV.y)*step(texUV.x,1.)*step(texUV.y,1.);
-      vec4 surface=texture2D(mineral,clamp(texUV,0.,1.));
-      float occlusion=1.-surface.a*within;
-      // Preserve separation between the terraced fracture and the veil just
-      // outside it. This soft pocket follows the photographed lower-left face.
-      float ledge=length((texUV-vec2(.14,.75))/vec2(.33,.32));
-      occlusion*=.64+.36*smoothstep(0.,1.,ledge);
-      // Brighten the plume near the passing light while the mineral's alpha
-      // keeps the smoke outside the photographed face.
-      float crest=1.50+t*.23;
-      vec2 direction=field/max(length(field),.001);
-      vec2 key=vec2(cos(crest),sin(crest));
-      float contact=pow(max(0.,dot(direction,key)),15.);
-      float breathing=mix(farBreath,nearBreath,closeup);
-      float wave=.5+.5*sin(fieldRadius*12.-3.*atan(screenGem.y,screenGem.x+.00001)+t*.72);
-      vec3 volume=silk*(.76+.48*breathing+.19*wave+.33*contact)+scattered*.14;
-      volume*=occlusion;
-      float body=dot(silk,vec3(.24,.52,.24));
-      float specks=grains((uv*sceneSize+vec2(t*1.6,-t*.55))/18.,t);
-      volume+=mix(vec3(.46,.68,.71),vec3(.99,.78,.55),closeup)*specks*
-              smoothstep(.002,.16,body+.06*dot(scattered,vec3(.33)))*occlusion;
-
-      float suction=(1.-formation.y)*(.20+.32*exp(-fieldRadius*fieldRadius*2.));
-      gl_FragColor=vec4(volume*(mix(.23,.57,arrive)+suction),1.);
+      float clear=1.;
+      if(all(greaterThanEqual(stoneUV,vec2(0.))) && all(lessThanEqual(stoneUV,vec2(1.)))) {
+        clear-=texture2D(mineral,stoneUV).a;
+      }
+      vec2 ledge=(stoneUV-vec2(.14,.75))/vec2(.33,.32);
+      clear*=.64+.36*smoothstep(0.,1.,dot(ledge,ledge));
+      vec3 volume=mix(smoke(veilCoords.xy),smoke(veilCoords.zw),light.x);
+      gl_FragColor=vec4(volume*(light.y*clear),1.);
     }`;
+
+  function veilMesh() {
+    const columns=40, rows=24, vertices=[];
+    for(let y=0;y<rows;y++) {
+      const top=1-2*y/rows, bottom=1-2*(y+1)/rows;
+      if(y) vertices.push(-1,top);
+      for(let x=0;x<=columns;x++) {
+        const left=2*x/columns-1;
+        vertices.push(left,top,left,bottom);
+      }
+      if(y+1<rows) vertices.push(1,bottom);
+    }
+    return new Float32Array(vertices);
+  }
 
   function compile(gl, type, source) {
     const shader=gl.createShader(type);
@@ -186,12 +169,18 @@
   // Inclusions stay almost still inside the glass. Each bright grain catches
   // the light briefly, then another grain elsewhere in the same bed takes over.
   function createCrystalDust(gem,image) {
+    const layer=document.createElement('div');
+    const bed=document.createElement('canvas');
     const canvas=document.createElement('canvas');
+    const still=bed.getContext('2d');
     const ctx=canvas.getContext('2d');
-    if(!ctx) return;
-    canvas.className='overview-stardust';
-    canvas.setAttribute('aria-hidden','true');
-    gem.append(canvas);
+    if(!ctx || !still) return;
+    layer.className='overview-stardust';
+    layer.setAttribute('aria-hidden','true');
+    for(const surface of [bed,canvas]) {
+      Object.assign(surface.style,{position:'absolute',inset:'0',width:'100%',height:'100%'});
+      layer.append(surface);
+    }
 
     // Read the upper and lower facets. Sample in crystal space so even the
     // sloped shoulder and the narrow tips contain inclusions.
@@ -199,6 +188,7 @@
     scan.width=160;
     scan.height=Math.max(1,Math.round(scan.width*image.naturalHeight/image.naturalWidth));
     const sample=scan.getContext('2d');
+    if(!sample) return;
     sample.drawImage(image,0,0,scan.width,scan.height);
     const pixels=sample.getImageData(0,0,scan.width,scan.height).data;
     const columns=[];
@@ -214,7 +204,7 @@
       // the cut have the same density as points in the wide central face.
       for(let y=first;y<=last;y++) columns.push(x);
     }
-    if(!columns.length) { canvas.remove(); return; }
+    if(!columns.length) return;
     const tints=['140,210,255','179,156,255','225,175,249','255,205,152'];
     function tintAt(x) {
       const local=x+(Math.random()-.5)*.28;
@@ -249,14 +239,22 @@
       pen.beginPath(); pen.arc(0,0,3.2,0,Math.PI*2); pen.fillStyle='#fffaf4'; pen.fill();
       return sprite;
     });
-    const bed=document.createElement('canvas');
-    const still=bed.getContext('2d');
+    const dots=tints.map(rgb=>{
+      const sprite=document.createElement('canvas');
+      sprite.width=sprite.height=16;
+      const pen=sprite.getContext('2d');
+      pen.fillStyle='rgb('+rgb+')';
+      pen.beginPath(); pen.arc(8,8,7,0,Math.PI*2); pen.fill();
+      return sprite;
+    });
     const sparks=[];
-    let w=0,h=0,unit=1;
+    let w=0,h=0,unit=1,lastDraw=-1;
     function place(glint,t,alreadyGlowing) {
-      const period=glint.flare ? 1.45+Math.random()*2.1 : .68+Math.random()*1.1;
+      const period=glint.flare ? 1.6+Math.random()*2.8 : .72+Math.random()*1.4;
+      const wait=glint.flare ? .5+Math.random()*1.7 : .1+Math.random()*.8;
       Object.assign(glint,scatter(glint.zone),{
-        period,start:t-(alreadyGlowing ? Math.random()*period : 0),
+        period,start:t+(alreadyGlowing ? wait-Math.random()*(period+wait) : wait),
+        peak:.28+.32*Math.random(),
         size:glint.flare ? 16+Math.random()**1.6*23 : 1.05+Math.random()**2*2.2,
         angle:(Math.random()-.5)*.85
       });
@@ -296,11 +294,13 @@
     function draw(t) {
       if(!w || !h) return;
       ctx.clearRect(0,0,w,h);
-      ctx.drawImage(bed,0,0);
       for(const glint of sparks) {
-        if(t>=glint.start+glint.period || t<glint.start) place(glint,t,t===0);
+        if(t<lastDraw) place(glint,t,true);
+        else if(t>=glint.start+glint.period) place(glint,t,false);
+        if(t<=glint.start) continue;
         const phase=(t-glint.start)/glint.period;
-        const flash=Math.sin(Math.PI*phase)**(glint.flare ? 3 : 2);
+        const u=phase<glint.peak ? phase/glint.peak : (1-phase)/(1-glint.peak);
+        const flash=u*u*(3-2*u);
         const intensity=flash*glint.light;
         if(intensity<.012) continue;
         const x=glint.x*w,y=glint.y*h;
@@ -310,13 +310,14 @@
           ctx.save();ctx.translate(x,y);ctx.rotate(glint.angle);
           ctx.drawImage(stars[glint.tint],-size/2,-size/2,size,size);ctx.restore();
         } else {
-          ctx.fillStyle='rgb('+tints[glint.tint]+')';
-          ctx.beginPath();ctx.arc(x,y,size,0,Math.PI*2);ctx.fill();
+          ctx.drawImage(dots[glint.tint],x-size,y-size,2*size,2*size);
         }
       }
+      lastDraw=t;
       ctx.globalAlpha=1;
     }
-    return {draw,resize,destroy:()=>canvas.remove()};
+    gem.append(layer);
+    return {draw,resize,destroy:()=>layer.remove()};
   }
 
   window.createOverviewAtmosphere = (scene,gem) => {
@@ -326,13 +327,14 @@
     layer.setAttribute('aria-hidden','true');
     const canvas=document.createElement('canvas');
     const contour=createContour();
-    let inflow, radiance, stardust, flatCanvas, flat, flatArt, flatLoading;
-    let gl, program, buffer, locations;
+    let inflow, radiance, stardust, flatCanvas, flat, flatArt, flatMask, flatLoading;
+    let gl, program, buffer, locations, vertexCount;
     let textures=[], loaded, mounted=false, disposed=false, ready=false;
     let width=0, height=0, bounds=[0,0,1,1], last=[0,1,0,1,1];
-    let veilOrbit=1;
+    let veilOrbit=1, resolutionQuality=1;
 
-    function resize() {
+    function resize(quality=resolutionQuality) {
+      resolutionQuality=quality;
       const frame=scene.getBoundingClientRect(), stone=gem.getBoundingClientRect();
       width=frame.width;
       height=frame.height;
@@ -340,20 +342,25 @@
       contour.resize(stone.width,stone.height);
       bounds=[(stone.left-frame.left)/width,(stone.top-frame.top)/height,stone.width/width,stone.height/height];
       // Art is sampled at a bounded resolution. The copy stays native DOM.
-      const scale=Math.min(1,1500/width,Math.sqrt(1000000/(width*height)));
-      const w=Math.round(width*scale), h=Math.round(height*scale);
+      const scale=quality*Math.min(.8,1120/width,Math.sqrt(460800/(width*height)));
+      const w=Math.max(1,Math.round(width*scale)), h=Math.max(1,Math.round(height*scale));
       if(canvas.width!==w || canvas.height!==h) {
         canvas.width=w; canvas.height=h;
       }
-      if(gl) gl.viewport(0,0,w,h);
-      if(flat) {
-        const factor=Math.min(.8,960/width);
-        flatCanvas.width=Math.max(1,Math.round(width*factor));
-        flatCanvas.height=Math.max(1,Math.round(height*factor));
-        flat.setTransform(flatCanvas.width/width,0,0,flatCanvas.height/height,0,0);
+      if(ready) {
+        gl.viewport(0,0,w,h);
+        gl.uniform2f(locations.sceneSize,width,height);
+        gl.uniform4fv(locations.gemBox,bounds);
       }
-      inflow?.resize();
-      radiance?.resize();
+      if(flat) {
+        const factor=quality*Math.min(.72,960/width,Math.sqrt(400000/(width*height)));
+        const flatW=Math.max(1,Math.round(width*factor)), flatH=Math.max(1,Math.round(height*factor));
+        if(flatCanvas.width!==flatW) flatCanvas.width=flatW;
+        if(flatCanvas.height!==flatH) flatCanvas.height=flatH;
+        flat.setTransform(flatW/width,0,0,flatH/height,0,0);
+      }
+      inflow?.resize(quality);
+      radiance?.resize(quality);
       stardust?.resize(last[0]);
     }
 
@@ -367,13 +374,11 @@
         if(flat) paintFlat(t,progress,angle,veilOrbit);
         return;
       }
-      gl.uniform2f(locations.sceneSize,width,height);
-      gl.uniform4fv(locations.gemBox,bounds);
       gl.uniform1f(locations.clock,t);
       gl.uniform1f(locations.progress,progress);
       gl.uniform1f(locations.gemAngle,angle);
-      gl.uniform2f(locations.formation,growth,veilOrbit);
-      gl.drawArrays(gl.TRIANGLES,0,3);
+      gl.uniform1f(locations.intake,1-veilOrbit);
+      gl.drawArrays(gl.TRIANGLE_STRIP,0,vertexCount);
     }
 
     function setup() {
@@ -389,11 +394,13 @@
         gl.useProgram(program);
         buffer=gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-        gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+        const mesh=veilMesh();
+        vertexCount=mesh.length/2;
+        gl.bufferData(gl.ARRAY_BUFFER,mesh,gl.STATIC_DRAW);
         const pos=gl.getAttribLocation(program,'position');
         gl.enableVertexAttribArray(pos); gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0);
         locations={};
-        for(const key of ['gemBox','sceneSize','clock','progress','gemAngle','formation']) locations[key]=gl.getUniformLocation(program,key);
+        for(const key of ['gemBox','sceneSize','clock','progress','gemAngle','intake']) locations[key]=gl.getUniformLocation(program,key);
         for(const [i,name] of ['veil','mineral'].entries()) {
           textures.push(textureFrom(gl,loaded[i],i));
           gl.uniform1i(gl.getUniformLocation(program,name),i);
@@ -408,33 +415,49 @@
 
     function paintFlat(t,progress,angle,orbit) {
       const cx=width*(bounds[0]+bounds[2]*.5),cy=height*(bounds[1]+bounds[3]*.5);
-      const breath=.5+.5*Math.sin(t*.66);
+      const drift=Math.sin(t*.193+.58*Math.sin(t*.097));
+      const lift=Math.sin(t*.243+.68*Math.sin(t*.131));
+      const breath=.5+.25*drift+.25*lift;
       const intake=1-orbit;
       flat.clearRect(0,0,width,height);
       if(flatArt) {
         flat.globalCompositeOperation='screen';
-        const w=width*(1.03+.02*breath),h=height*(1.02+.04*breath);
-        const shift=w*.405*intake, x=(width-w)*(.5+.1*Math.sin(t*.29)), y=(height-h)*.5;
+        const w=width*(1.07+.016*lift),h=height*(1.06+.014*drift);
+        const shift=w*.405*intake, x=(width-w)*.5+.014*width*drift, y=(height-h)*.5+.012*height*lift;
         const transmission=(.42+.19*breath)*(.63+.37*progress);
         flat.globalAlpha=transmission*(1-.37*intake);
+        flat.save();
+        flat.transform(1,.009*drift,.013*lift,1,-.0065*lift*height,-.0045*drift*width);
         flat.drawImage(flatArt,x+shift,y,w,h);
         if(intake>.001) {
           flat.globalAlpha=transmission*.68*intake;
           flat.drawImage(flatArt,x-shift,y,w,h);
         }
+        flat.restore();
         flat.globalAlpha=1;flat.globalCompositeOperation='destination-out';
         if(contour.image) {
+          if(!flatMask) {
+            // Include the soft pocket outside the lower-left face in the same
+            // stamp as the stone. The extra margin preserves its feathered edge.
+            flatMask=document.createElement('canvas');
+            const sw=Math.min(800,contour.image.naturalWidth);
+            const sh=Math.max(1,Math.round(sw*contour.image.naturalHeight/contour.image.naturalWidth));
+            flatMask.width=Math.ceil(sw*1.25); flatMask.height=Math.ceil(sh*1.125);
+            const pen=flatMask.getContext('2d');
+            pen.setTransform(sw,0,0,sh,sw*.25,0);
+            pen.drawImage(contour.image,0,0,1,1);
+            pen.translate(.14,.75); pen.scale(.33,.32);
+            const clearance=pen.createRadialGradient(0,0,0,0,0,1);
+            clearance.addColorStop(0,'rgba(0,0,0,.36)');
+            clearance.addColorStop(.5,'rgba(0,0,0,.18)');
+            clearance.addColorStop(1,'transparent');
+            pen.fillStyle=clearance; pen.fillRect(-1,-1,2,2);
+          }
           flat.save();
           flat.translate(cx,cy);
           flat.rotate(angle);
           const w=width*bounds[2],h=height*bounds[3];
-          flat.drawImage(contour.image,-w/2,-h/2,w,h);
-          flat.translate(-.36*w,.25*h);flat.scale(.33*w,.32*h);
-          const clearance=flat.createRadialGradient(0,0,0,0,0,1);
-          clearance.addColorStop(0,'rgba(0,0,0,.36)');
-          clearance.addColorStop(.5,'rgba(0,0,0,.18)');
-          clearance.addColorStop(1,'transparent');
-          flat.fillStyle=clearance;flat.fillRect(-1,-1,2,2);
+          flat.drawImage(flatMask,-.75*w,-.5*h,1.25*w,1.125*h);
           flat.restore();
         }
       }

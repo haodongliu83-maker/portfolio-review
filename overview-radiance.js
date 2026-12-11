@@ -120,34 +120,36 @@
     const fine=matchMedia('(hover:hover) and (pointer:fine)');
     const reduced=matchMedia('(prefers-reduced-motion:reduce)');
     let gl,program,buffer,textures=[],loc={},fallback,paint,ready=false,disposed=false;
-    let width=0,height=0,lastTime,aim=null,strength=0,lx=1,ly=0;
+    let width=0,height=0,lastTime,aim=null,strength=0,lx=1,ly=0,quality=1;
     let state=[0,0,0,[]];
     const map=new Image();
     const contourSize=512;
     let contourRevision;
     const inletSize=128,inletPixels=new Uint8Array(inletSize*4);
+    const inletLight=new Float32Array(inletPixels.length);
     const inletDirections=Array.from({length:inletSize},(_,i)=>[
       Math.cos(tau*(i+.5)/inletSize),Math.sin(tau*(i+.5)/inletSize)]);
     function updateInlets(contacts) {
-      const ports=contacts.map(c=>[Math.cos(c.angle),Math.sin(c.angle),Math.min(1,Math.max(0,c.strength))**1.3,c.color||[1,.83,.66]]);
-      for(let i=0;i<inletSize;i++){
-        const [x,y]=inletDirections[i];
-        let red=0,green=0,blue=0,hot=0;
-        for(const [ax,ay,strength,color] of ports) {
-          const d=x*ax+y*ay;
-          if(d<.48 || strength<.002) continue;
-          const wide=d**10*strength;
-          hot+=d**27*strength;
-          red+=wide*(.58+color[0]*.42);
-          green+=wide*(.49+color[1]*.42);
-          blue+=wide*(.4+color[2]*.42);
+      inletLight.fill(0);
+      for(const contact of contacts) {
+        const strength=Math.min(1,Math.max(0,contact.strength))**1.3;
+        if(strength<.002) continue;
+        const ax=Math.cos(contact.angle), ay=Math.sin(contact.angle);
+        const red=.58+.42*(contact.color?.[0] ?? 1);
+        const green=.49+.42*(contact.color?.[1] ?? .83);
+        const blue=.4+.42*(contact.color?.[2] ?? .66);
+        for(let i=0;i<inletSize;i++){
+          const direction=inletDirections[i], d=direction[0]*ax+direction[1]*ay;
+          if(d<.48) continue;
+          const d2=d*d, d4=d2*d2, d8=d4*d4;
+          const wide=d8*d2*strength, j=i*4;
+          inletLight[j]+=wide*red;
+          inletLight[j+1]+=wide*green;
+          inletLight[j+2]+=wide*blue;
+          inletLight[j+3]+=wide*d8*d8*d;
         }
-        const j=i*4;
-        inletPixels[j]=255*Math.min(1,red);
-        inletPixels[j+1]=255*Math.min(1,green);
-        inletPixels[j+2]=255*Math.min(1,blue);
-        inletPixels[j+3]=255*Math.min(1,hot);
       }
+      for(let j=0;j<inletPixels.length;j++) inletPixels[j]=255*Math.min(1,inletLight[j]);
       gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,textures[2]);
       gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,inletSize,1,gl.RGBA,gl.UNSIGNED_BYTE,inletPixels);
     }
@@ -204,9 +206,10 @@
     function contextLost(event) {
       event.preventDefault(); textures=[]; program=buffer=null; useFallback();
     }
-    function resize() {
+    function resize(nextQuality=quality) {
+      quality=nextQuality;
       const bounds=gem.getBoundingClientRect();
-      const factor=Math.min(1350/Math.max(1,bounds.width),1.2,devicePixelRatio||1);
+      const factor=Math.min(1350/Math.max(1,bounds.width),1.2,devicePixelRatio||1)*quality;
       width=Math.max(2,Math.round(bounds.width*1.04*factor));
       height=Math.max(2,Math.round(bounds.height*1.04*factor));
       for(const layer of [canvas,fallback]) {
