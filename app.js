@@ -26,6 +26,12 @@
   const defaultCollection = collections.find(link => link.dataset.collection === 'commerce');
   const renderCollection = collections.find(link => link.dataset.collection === 'render');
   const renderStage = document.getElementById('render-stage');
+  const screening = document.getElementById('ai-screening');
+  const stageRoutes = [
+    {link:defaultCollection, page:work},
+    {link:renderCollection, page:renderStage},
+    {link:collections.find(link => link.dataset.collection === 'ai-video'), page:screening}
+  ].filter(stage => stage.link && stage.page);
   const home = document.querySelector('#home');
   const overview = document.querySelector('#overview');
   const tail = document.querySelector('#portfolio-end');
@@ -552,7 +558,7 @@
   }
 
   const studioObserver = new IntersectionObserver(entries => {
-    if (!desktop.matches || renderStage.hidden || !entries.some(entry => entry.isIntersecting)) return;
+    if (!desktop.matches || renderStage.hidden || !entries.some(entry => entry.intersectionRatio >= .12)) return;
     studioObserver.disconnect();
     mountRenderStudio();
   }, {threshold:.12});
@@ -727,11 +733,15 @@
     }
     const collectionRoute = collections.find(link => link.hash === hash);
     const marketRoute = desktop.matches && portalLinks.find(link => link.hash === hash);
-    const remembered = collections.find(link => link.hash === history.state?.sivanCollection);
+    const remembered = collections.find(link => link.hash === history.state?.sivanCollection) ||
+      collections.find(link => link.dataset.collection === work.dataset.collection);
     const projectCollection = marketRoute || galleryLink ? defaultCollection :
       chapter && collections.find(link => link.dataset.collection === chapter.dataset.group);
     const collection = desktop.matches ? collectionRoute || projectCollection ||
       (hash === '#portfolio-end' && remembered) || defaultCollection : null;
+    if (collection && hash === '#portfolio-end' && !history.state?.sivanCollection) {
+      history.replaceState({...history.state, sivanCollection:collection.hash}, '');
+    }
     const hadCollection = Boolean(work.dataset.collection);
     if (collection) {
       work.dataset.collection = collection.dataset.collection;
@@ -745,10 +755,11 @@
       link.dataset.market === galleryLink.closest('.gallery-card').dataset.market)) ||
       (hash === '#portfolio-end' && portalLinks.find(link => !marketScenes.some(scene => scene.portal === link) &&
         link.dataset.market === history.state?.sivanMarket));
-    const sequence = desktop.matches && !market && !galleryLink &&
-      (collection === defaultCollection || collection === renderCollection);
+    const sequence = desktop.matches && !market && !galleryLink && stageRoutes.some(stage => stage.link === collection);
     work.toggleAttribute('data-render-sequence', sequence);
-    renderStage.hidden = !sequence;
+    for (const {page} of stageRoutes) {
+      if (page !== work) page.hidden = !sequence;
+    }
     const filter = collection?.dataset.collection || history.state?.sivanFilter;
     if (filter || desktop.matches || hadCollection) applyFilter(filter || 'all');
     setMarket(market, collection === defaultCollection || sequence);
@@ -757,10 +768,11 @@
     const isWork = collectionRoute || marketRoute || galleryLink || chapter || hash === '#work';
     setCurrentLink(isWork && collection ? collection.hash : hash);
 
+    const surface = collectionSurface(collectionRoute);
     if ((collectionRoute || marketRoute) && hash !== previousHash &&
-        !previousHash?.startsWith('#/project/') && !previousHash?.startsWith('#/2d/')) {
+        (surface === screening || (!previousHash?.startsWith('#/project/') && !previousHash?.startsWith('#/2d/')))) {
       destination = null;
-      collectionSurface(collectionRoute).scrollIntoView({ behavior: 'instant' });
+      surface.scrollIntoView({ behavior: 'instant' });
       if (marketRoute) galleryTitle.focus({ preventScroll: true });
       else if (collectionRoute === defaultCollection && lastMarket)
         portalLinks.find(link => link.dataset.market === lastMarket)?.focus({ preventScroll: true });
@@ -787,7 +799,8 @@
   }
 
   function collectionSurface(collection) {
-    return collection === renderCollection && work.hasAttribute('data-render-sequence') ? renderStage : work;
+    if (!work.hasAttribute('data-render-sequence')) return work;
+    return stageRoutes.find(stage => stage.link === collection)?.page || work;
   }
 
   function leaveView() {
@@ -966,24 +979,34 @@
   });
   window.addEventListener('popstate', syncProjectRoute);
   window.addEventListener('hashchange', syncProjectRoute);
-  desktop.addEventListener('change', () => { finishSceneChange(); syncProjectRoute(); });
+  desktop.addEventListener('change', () => {
+    finishSceneChange();
+    // These routes have a dedicated desktop section and share the mobile index.
+    if (stageRoutes.some(stage => stage.page !== work && stage.link.hash === location.hash)) previousHash = null;
+    syncProjectRoute();
+  });
   syncProjectRoute();
 
   if (overview) {
     const tolerance = 3;
     const pageTop = page => page.getBoundingClientRect().top + window.scrollY;
+    const mainPages = [home, overview, work];
+    const sequencePages = [home, overview, ...stageRoutes.map(stage => stage.page), tail];
     let turnTimeout;
 
     // Only a full-page boundary can start a turn. Oversized pages keep their
     // entire middle available for native reading, including at browser zoom.
     function nextBoundary(direction) {
-      const pages = work.hasAttribute('data-render-sequence') ? [home, overview, work, renderStage] : [home, overview, work];
+      const pages = work.hasAttribute('data-render-sequence') ? sequencePages : mainPages;
       const y = window.scrollY;
+      const lastTop = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
       for (let index = 1; index < pages.length; index++) {
         const top = pageTop(pages[index]);
         const previousEnd = Math.max(pageTop(pages[index - 1]), top - window.innerHeight);
-        if (direction > 0 && Math.abs(y - previousEnd) <= tolerance) return top;
-        if (direction < 0 && Math.abs(y - top) <= tolerance) return previousEnd;
+        // A short footer can only align its bottom edge with the viewport.
+        const target = Math.min(top, lastTop);
+        if (direction > 0 && Math.abs(y - previousEnd) <= tolerance) return target;
+        if (direction < 0 && Math.abs(y - target) <= tolerance) return previousEnd;
       }
       return null;
     }
@@ -1010,7 +1033,7 @@
       const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - tolerance;
       const halfway = window.innerHeight * .5;
       const collection = work.hasAttribute('data-render-sequence') ?
-        (renderStage.getBoundingClientRect().top < halfway ? renderCollection : defaultCollection) :
+        (stageRoutes.findLast(stage => stage.page.getBoundingClientRect().top < halfway)?.link || defaultCollection) :
         collections.find(link => link.dataset.collection === work.dataset.collection);
       const market = portalLinks.find(link => link.dataset.market === work.dataset.market);
       let hash = '#home';
@@ -1068,9 +1091,10 @@
     }, { passive: false });
 
     window.addEventListener('keydown', event => {
-      if (!finePointer.matches || activeScene || sceneChange || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
+      if (!desktop.matches || activeScene || sceneChange || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
           (event.shiftKey && event.key !== ' ') || document.querySelector('dialog[open]') ||
-          event.target.closest?.('a, button, input, textarea, select, [contenteditable="true"], [data-free-scroll]')) return;
+          event.target.closest?.('button, input, textarea, select, video, audio, [role="slider"], [contenteditable="true"], [data-free-scroll]') ||
+          (event.target.closest?.('a') && !event.target.closest('.portfolio-nav'))) return;
       const up = event.key === 'ArrowUp' || event.key === 'PageUp' || (event.key === ' ' && event.shiftKey);
       const down = event.key === 'ArrowDown' || event.key === 'PageDown' || event.key === ' ';
       if (!up && !down) {

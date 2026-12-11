@@ -1,0 +1,52 @@
+@media (min-width: 701px) {
+  /* Match the 3D foil's overscan. Its lower edge and this first row sample
+     the same material in document space, even midway through a reverse scroll. */
+  .screening-room .screening-foil {
+    display: block;
+    inset-block: -2px;
+  }
+
+  #screening-refraction {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: scale(1.095);
+  }
+
+  .screening-foil::after {
+    background: linear-gradient(180deg,
+      #080c1470, #080c1474 4%, #080c1694 15%,
+      #080b13c4 33%, #070a11de 53%, #070a11e9 75%, #080b13f2);
+  }
+
+  /* Only the room catches this diffuse reflection. The artwork and type
+     remain at their authored contrast as the projection slips into shadow. */
+  .screening-foil::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse 55% 44% at 72% 55%,
+      rgb(143 167 201 / .09), rgb(138 158 189 / .035) 54%, transparent);
+  }
+}
+
+@media (min-width: 701px) and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .screening-room { view-timeline: --screening-entry block; }
+
+    .screening-foil::before {
+      animation: screening-reflection 1s ease-in-out both;
+      animation-timeline: --screening-entry;
+      animation-range: entry 5% entry 98%;
+    }
+
+    @keyframes screening-reflection {
+      from { opacity: .12; transform: translateY(3svh); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+  }
+}

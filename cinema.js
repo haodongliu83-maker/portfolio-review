@@ -1,6 +1,7 @@
 (() => {
   const hero = document.querySelector('.hero');
   const viewer = document.getElementById('viewer');
+  const screeningPlayer = document.getElementById('screening-player');
   const transport = document.querySelector('#transport');
   const transportText = document.querySelector('#transport-text');
   const transportGlyph = transport.querySelector('.transport-glyph');
@@ -11,10 +12,13 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   let surface;
   const continuation = new Map(
-    Array.from(document.querySelectorAll('#overview-refraction, #work-refraction, #render-refraction'), canvas => [
+    Array.from(document.querySelectorAll('#overview-refraction, #work-refraction, #render-refraction, #screening-refraction'), canvas => [
       canvas.parentElement, {canvas, surface: null, visible: false},
     ]),
   );
+  const theatrePanes = [...continuation].filter(([, {canvas}]) =>
+    canvas.id === 'render-refraction' || canvas.id === 'screening-refraction');
+  const lowPower = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
   let shards;
   const crystalStage = hero.querySelector('.hero-shards');
   let depthX = 0, depthY = 0;
@@ -34,6 +38,7 @@
   let nextFrame = 0;
   let lastDraw = 0;
   let lastBandUpdate = 0;
+  let frameInterval = 1 / 32;
 
   function continuationOnScreen() {
     if (!desktop.matches) return false;
@@ -58,7 +63,7 @@
     nextFrame = 0;
     if ((!visible && !continuationOnScreen()) || document.hidden || paused) return;
     const elapsed = (now - lastDraw) / 1000;
-    if (!lastDraw || elapsed >= 1 / 32) {
+    if (!lastDraw || elapsed >= frameInterval) {
       const dt = lastDraw ? Math.min(.12, elapsed) : 1 / 30;
       lastDraw = now;
       const sample = portfolioSoundtrack.read();
@@ -84,7 +89,7 @@
     cancelAnimationFrame(nextFrame);
     nextFrame = 0;
     lastDraw = 0;
-    const covered = desktop.matches && viewer.open && viewer.dataset.view === 'gallery';
+    const covered = desktop.matches && (screeningPlayer?.open || (viewer.open && viewer.dataset.view === 'gallery'));
     const animating = visible && !document.hidden && !paused && !covered;
     if (!animating) setDepth();
     if (visible) shards ??= mountHeroShards();
@@ -92,6 +97,10 @@
     if (!animating) shards?.light.clear();
     if (covered || (!visible && !continuationOnScreen()) || document.hidden) return;
     drawFoil();
+    // Set one cadence for both sides of the cut, including the 2D renderer.
+    const quietProjection = !visible && theatrePanes.some(([projection, pane]) =>
+      pane.visible && (lowPower || projection.closest('section')?.dataset.renderer === 'canvas2d'));
+    frameInterval = quietProjection ? 1 / 20 : 1 / 32;
     if (!paused) nextFrame = requestAnimationFrame(step);
   }
 
@@ -169,7 +178,7 @@
   });
   const observeDialogs = new MutationObserver(records => {
     positionSound();
-    if (records.some(record => record.target === viewer)) syncMotion();
+    if (records.some(record => record.target === viewer || record.target === screeningPlayer)) syncMotion();
   });
   document.querySelectorAll('dialog').forEach(dialog => {
     observeDialogs.observe(dialog, {attributes: true, attributeFilter: ['open', 'data-view']});

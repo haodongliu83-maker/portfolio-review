@@ -1,0 +1,135 @@
+.screening-room[hidden] { display:none; }
+.screening-room {
+  position:relative;
+  isolation:isolate;
+  overflow:clip;
+  display:grid;
+  align-items:center;
+  justify-items:center;
+  min-height:max(100svh,480px);
+  padding:calc(var(--portfolio-nav-clearance) + 24px) max(5.5vw, calc((100vw - 2100px)/2)) max(32px,7svh);
+  scroll-snap-align:start;
+  scroll-snap-stop:always;
+  background:#070b12;
+  color:#f3f2f5;
+}
+.screening-layout {
+  width:100%;
+  display:grid;
+  grid-template-columns:minmax(0,.30fr) minmax(0,1fr);
+  align-items:center;
+  gap:clamp(28px,4.2vw,94px);
+}
+.screening-program { min-width:0; }
+#screening-title { margin:0; line-height:1.12; }
+.screening-lockup { display:flex; align-items:center; gap:clamp(15px,1.4vw,30px); }
+.screening-lockup .print-monogram { font-size:clamp(72px,min(9vw,14svh),170px); }
+.screening-lockup small {
+  color:#c2cbe3; text-align:left; text-transform:uppercase;
+  font:600 clamp(10px,.84vw,16px)/1.55 Arial,sans-serif; letter-spacing:.19em;
+}
+.screening-heading-text {
+  display:block; margin-top:clamp(13px,2svh,24px);
+  font:700 clamp(27px,3.18vw,70px)/1.16 "Microsoft YaHei","PingFang SC",sans-serif;
+  letter-spacing:-.045em;
+}
+.screening-lineup { margin-top:clamp(24px,6.5svh,80px); }
+.screening-lineup h3 {
+  color:#bac1d6; margin:0 0 12px;
+  font-size:clamp(11px,.91vw,16px); font-weight:500; letter-spacing:.16em;
+}
+.screening-lineup ol {
+  list-style:none; margin:0; padding:0; max-height:26svh; overflow-y:auto; scrollbar-width:thin;
+}
+.screening-entry {
+  display:flex; align-items:center; gap:clamp(8px,1vw,17px);
+  padding:clamp(9px,.95vw,18px) 2px;
+  border-top:1px solid #b6c2d152; border-bottom:1px solid #b6c2d126;
+}
+.screening-lineup li+li .screening-entry { border-top:0; }
+.screening-entry img {
+  display:block; width:clamp(43px,4.3vw,86px); aspect-ratio:4/3; height:auto;
+  object-fit:cover; object-position:74% 48%; border-radius:3px;
+}
+.screening-entry-copy { display:grid; gap:3px; }
+.screening-entry b { font-size:clamp(15px,1.24vw,25px); font-weight:600; }
+.screening-entry small { color:#b8c1d2; font-size:clamp(10px,.8vw,15px); }
+.screening-entry time {
+  margin-left:auto; color:#cbd2df; font:500 clamp(11px,.88vw,16px)/1.2 Consolas,monospace;
+}
+.screening-entry:hover { background:linear-gradient(90deg,#b6c8f112,transparent); }
+.screening-entry:focus-visible { outline-offset:-2px; }
+.screening-screen {
+  position:relative; isolation:isolate; width:100%;
+  max-width:calc((100svh - var(--portfolio-nav-clearance) - 95px)*16/9);
+  justify-self:center;
+  padding:clamp(3px,.32vw,7px); border-radius:clamp(6px,.7vw,14px);
+  background:linear-gradient(140deg,#b6cbdf99 0%,#2c3d53 12%,#182538 48%,#84757e 81%,#334151 96%);
+  box-shadow:0 0 0 1px #01050b, 0 20px 54px -18px #01030bbb,0 1px 1px #bdc9e22c inset;
+}
+.screening-aperture {
+  position:relative; display:block; overflow:hidden; isolation:isolate; border-radius:inherit;
+  aspect-ratio:16/9; background:#0a101b; color:#f8f7fb;
+}
+.screening-poster { display:block; width:100%; height:100%; object-fit:cover; }
+.screening-aperture::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(0deg,#020512bf,transparent 37%),linear-gradient(100deg,#030a131f,transparent 48%);
+  box-shadow:inset 0 0 0 1px #c8ddff25;
+}
+.screening-overlay {
+  position:absolute; z-index:1; inset:auto clamp(18px,2.4vw,54px) clamp(16px,2.3vw,48px);
+  display:flex; align-items:flex-end; justify-content:space-between; gap:20px; text-align:left;
+}
+.screening-film-label { display:grid; gap:.45em; }
+.screening-film-label small { font-size:clamp(11px,.92vw,17px); letter-spacing:.17em; }
+.screening-film-label b { font:500 clamp(27px,3vw,62px)/1.05 "Microsoft YaHei","PingFang SC",sans-serif; letter-spacing:.075em; }
+.screening-play {
+  display:inline-flex; align-items:center; justify-content:center; gap:.65em; padding:.7em 1.2em;
+  font-size:clamp(13px,1vw,19px); font-weight:600; color:#181d2c;
+  border-radius:999px; border:1px solid #fcfdffab;
+  background:linear-gradient(120deg,#f3f6ff 1%,#c5cde0 57%,#e7d4eb);
+  box-shadow:0 2px 12px #05070f69;
+}
+.screening-play i { width:0; height:0; border-block:.38em solid transparent; border-left:.61em solid currentColor; }
+@media (prefers-reduced-motion:no-preference) {
+  .screening-poster { transition:transform .85s cubic-bezier(.22,.7,.26,1); }
+  .screening-screen:is(:hover,:focus-visible) .screening-poster { transform:scale(1.024); }
+  @supports (animation-timeline:view()) {
+    .screening-screen {
+      animation:screening-focus 1s cubic-bezier(.2,.65,.25,1) both;
+      animation-timeline:--screening-entry;
+      animation-range:entry 2% entry 85%;
+    }
+    @keyframes screening-focus {
+      from { opacity:.7; transform:perspective(1400px) translateY(20px) rotateX(4deg) scale(.975); }
+      to { opacity:1; transform:none; }
+    }
+  }
+}
+@media (min-width:701px) and (max-width:959px) {
+  .screening-room { padding-inline:4.5vw; }
+  .screening-layout { grid-template-columns:minmax(162px,.32fr) minmax(0,1fr); gap:22px; }
+  .screening-lineup { margin-top:24px; }
+}
+@media (min-width:701px) and (max-aspect-ratio:5/4) {
+  .screening-layout { grid-template-columns:1fr; gap:clamp(20px,3svh,36px); }
+  .screening-program { display:flex; align-items:end; justify-content:space-between; gap:26px; }
+  .screening-lineup { width:32%; margin:0; }
+  .screening-lockup .print-monogram { font-size:clamp(58px,9vw,94px); }
+}
+#screening-player {
+  width:100vw; height:100svh; max-width:none; max-height:none; margin:0;
+  padding:0; border:0; border-radius:0; background:radial-gradient(ellipse at 70% 10%,#24304488,transparent 54%),#070a10;
+}
+#screening-player[open] { display:grid; place-items:center; }
+.screening-player-shell { width:min(90vw,calc((100svh - 118px)*16/9),1800px); }
+.screening-player-head { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:16px; }
+.screening-player-head>div { display:flex; align-items:baseline; gap:14px; }
+.screening-player-head h2 { margin:0; color:#f2f4fa; font-size:clamp(23px,2.2vw,42px); line-height:1.2; }
+.screening-now-kind { font-size:clamp(12px,1vw,17px); color:#c6cbe0; }
+.screening-close { padding:8px 0 8px 10px; color:#dce4f5; font-size:clamp(13px,1vw,18px); }
+.screening-close span { margin-left:6px; font:300 1.5em/1 Arial,sans-serif; vertical-align:-.05em; }
+.screening-film { display:block; width:100%; aspect-ratio:16/9; object-fit:contain; border-radius:6px; background:#030509; }
+.screening-error { text-align:center; }
+.screening-error a { text-decoration:underline; }

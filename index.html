@@ -38,11 +38,14 @@
   <link rel="stylesheet" href="section-scroll.css?v=26">
   <link rel="stylesheet" href="commerce-portals.css?v=smoke-bridge3">
   <link rel="stylesheet" href="render-showcase.css?v=stand-surface2" media="(min-width:701px)">
+  <link rel="stylesheet" href="screening-room.css?v=opening1" media="(min-width:701px)">
+  <link rel="stylesheet" href="screening-transition.css?v=opening1" media="(min-width:701px)">
   <link rel="stylesheet" href="domestic-work.css?v=model-caption1" media="(min-width:701px)">
   <link rel="stylesheet" href="domestic-transition.css?v=85" media="(min-width:701px)">
   <script defer src="soundtrack.js?v=75"></script>
   <script defer src="music-wizard.js?v=52"></script>
-  <script defer src="app.js?v=shoe-court1"></script>
+  <script defer src="app.js?v=screening1"></script>
+  <script defer src="screening-room.js?v=opening1"></script>
   <script defer src="domestic-folds.js?v=82"></script>
   <script defer src="domestic-prism.js?v=82"></script>
   <script defer src="domestic-sky.js?v=print-light1"></script>
@@ -55,7 +58,7 @@
   <script defer src="splinter-light.js?v=19"></script>
   <script defer src="crystal-light.js?v=19"></script>
   <script defer src="hero-shards.js?v=31"></script>
-  <script defer src="cinema.js?v=print-light1"></script>
+  <script defer src="cinema.js?v=screening1"></script>
   <script defer src="greeting.js"></script>
   <script defer src="cursor-effects.js?v=85"></script>
   <script defer src="magic-cursor.js?v=crystal-grip1"></script>
@@ -335,6 +338,41 @@
       </div>
       <button type="button" class="render-arrow render-prev" aria-label="上一个 3D 产品" aria-controls="render-name render-bench"></button>
       <button type="button" class="render-arrow render-next" aria-label="下一个 3D 产品" aria-controls="render-name render-bench"></button>
+    </section>
+    <section id="ai-screening" class="screening-room" aria-labelledby="screening-title" hidden>
+      <div class="work-projection screening-foil" aria-hidden="true"><canvas id="screening-refraction"></canvas></div>
+      <div class="screening-layout">
+        <div class="screening-program">
+          <header>
+            <h2 id="screening-title" tabindex="-1">
+              <span class="screening-lockup"><span class="print-monogram" lang="en">AI</span><small lang="en" aria-hidden="true">Screening<br>Room</small></span>
+              <span class="screening-heading-text">影像放映厅</span>
+            </h2>
+          </header>
+          <div class="screening-lineup">
+            <h3>展映片单</h3>
+            <ol>
+              <li>
+                <a class="screening-entry" href="assets/screening/refraction-opening.mp4"
+                   data-webm="assets/screening/refraction-opening.webm" aria-haspopup="dialog" aria-controls="screening-player">
+                  <img src="assets/screening/refraction-poster.webp" width="1440" height="810" loading="lazy" decoding="async" alt="">
+                  <span class="screening-entry-copy"><b>折光</b><small>展厅片头</small></span>
+                  <time datetime="PT10S">00:10</time>
+                </a>
+              </li>
+            </ol>
+          </div>
+        </div>
+        <button type="button" class="screening-screen" aria-label="播放展厅片头《折光》" aria-haspopup="dialog" aria-controls="screening-player">
+          <span class="screening-aperture">
+            <img class="screening-poster" src="assets/screening/refraction-poster.webp" width="1440" height="810" loading="lazy" decoding="async" alt="">
+            <span class="screening-overlay" aria-hidden="true">
+              <span class="screening-film-label"><small>展厅片头</small><b>折光</b></span>
+              <span class="screening-play"><i></i><span>播放</span></span>
+            </span>
+          </span>
+        </button>
+      </div>
     </section>
     <footer id="portfolio-end"><span class="footer-signature footer-signature--desktop">浩东</span><span class="footer-signature--mobile">Sivan<span class="accent">.</span> <span class="footer-name">刘浩东</span></span><button type="button" data-open="about">关于我 ↗</button><a href="#home">返回顶部 ↑</a></footer>
   </main>
@@ -676,6 +714,16 @@
       </footer>
     </div>
   </main>
+  <dialog id="screening-player" aria-labelledby="screening-now-title">
+    <div class="screening-player-shell">
+      <header class="screening-player-head">
+        <div><span class="screening-now-kind"></span><h2 id="screening-now-title"></h2></div>
+        <button type="button" class="screening-close" autofocus>返回放映厅 <span aria-hidden="true">×</span></button>
+      </header>
+      <video class="screening-film" controls playsinline preload="none" aria-labelledby="screening-now-title"></video>
+      <p class="screening-error" role="status" hidden>影片暂时无法播放。<a href="assets/screening/refraction-opening.mp4">打开原片</a></p>
+    </div>
+  </dialog>
   <dialog id="menu" aria-labelledby="menu-title">
     <header><span id="menu-title">导航</span><button type="button" id="menu-close" aria-label="关闭菜单">关闭 <span aria-hidden="true">×</span></button></header>
     <nav aria-label="全屏导航">
