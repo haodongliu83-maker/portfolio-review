@@ -363,9 +363,9 @@
     const products = [
       {name:title.textContent, folder:'', preview:true, poster:'turntable-poster.webp', posterRevision:'stand-surface2', orbit:'-50deg 80deg 104%',
         viewsRevision:'arm-studio1', views:tiles.map(tile => tile.getAttribute('aria-label'))},
-      {name:'航拍无人机', folder:'drone/',
+      {name:'航拍无人机', folder:'drone/', viewsRevision:'drone-field1',
         orbit:'32deg 65deg 100%', animation:'PropellerLoop',
-        views:['机身与展开的旋翼', '半透明材质展示', '云台镜头特写', '正面姿态']},
+        views:['晨光山谷航拍', '湖畔起飞准备', '云台与镜片镀膜特写', '暮色桥畔悬停']},
       {name:'旅行自行车', folder:'bicycle/', preview:true, orbit:'22deg 76deg 104%',
         views:['旅行自行车整车', '后座行李系统', '弯把与上管包', '车架包织物与固定带']},
       {name:'耐克运动鞋', folder:'sneaker/', revision:'shoe-subd2', posterRevision:'shoe-subd2', orbit:'-68deg 73deg 105%',
