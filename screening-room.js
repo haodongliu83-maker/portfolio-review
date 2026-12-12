@@ -14,7 +14,9 @@
   const housePoster = cover.src;
   const video = screen.querySelector('.screening-preview');
   const label = screen.querySelector('.screening-film-label');
-  const playButton = screen.querySelector('.screening-play');
+  const actionLabel = screen.querySelector('.screening-play span');
+  const still = player.querySelector('.screening-still');
+  const fullscreen = player.querySelector('.screening-fullscreen');
   const error = player.querySelector('.screening-error');
   const score = document.getElementById('soundtrack');
   let selected, screenVisible = false, alternatives = [], previewTimer;
@@ -123,9 +125,8 @@
     label.querySelector('b').textContent = title;
     label.querySelector('small').textContent = status;
     if (cover.src !== (poster || housePoster)) cover.src = poster || housePoster;
-    screen.disabled = !src;
-    playButton.hidden = !src;
-    screen.setAttribute('aria-label', src ? '放大播放《' + title + '》' : title + '，待映');
+    actionLabel.textContent = src ? '放大播放' : '放大查看';
+    screen.setAttribute('aria-label', src ? '放大播放《' + title + '》' : '放大查看' + title + '待映封面');
     if (!drag) syncPreview();
   }
 
@@ -239,14 +240,21 @@
   });
 
   function play(entry, control) {
-    if (!entry?.dataset.src || !desktop.matches || room.hidden || player.open || video.controls) return;
+    if (!entry || !desktop.matches || room.hidden || player.open || opener) return;
     opener = control;
     const {title, kind, src} = entry.dataset;
-    player.querySelector('.screening-now-kind').textContent = kind || '展映作品';
+    player.querySelector('.screening-now-kind').textContent = src ? (kind || '展映作品') : '待映';
     player.querySelector('#screening-now-title').textContent = title;
     error.hidden = true;
-    error.querySelector('a').href = src;
     clearTimeout(previewTimer);
+    if (!src) {
+      still.src = cover.src;
+      still.alt = title + '待映封面';
+      still.hidden = false;
+      player.showModal();
+      return;
+    }
+    error.querySelector('a').href = src;
     if (!video.hasAttribute('src') || video.error) alternatives = sourcesFor(entry);
     player.showModal();
     // Move the live film itself. No second download or seek, even on hosts
@@ -267,25 +275,62 @@
   }
 
   screen.addEventListener('click', () => play(selected, screen));
+  function isExpanded() {
+    return player.contains(document.fullscreenElement) || player.classList.contains('is-expanded');
+  }
+  function shrink() {
+    if (player.contains(document.fullscreenElement)) document.exitFullscreen().catch(() => {});
+    player.classList.remove('is-expanded');
+    fullscreen.querySelector('span').textContent = '全屏';
+  }
+  fullscreen.addEventListener('click', async () => {
+    if (isExpanded()) return shrink();
+    const media = still.hidden ? video : still;
+    if (document.fullscreenEnabled && media.requestFullscreen) {
+      try {
+        await media.requestFullscreen();
+        return;
+      } catch { /* A host may restrict fullscreen to the current window. */ }
+    }
+    if (player.open) {
+      player.classList.add('is-expanded');
+      fullscreen.querySelector('span').textContent = '退出全屏';
+    }
+  });
+  // Most browsers consume Escape themselves in native fullscreen. If it
+  // reaches the dialog, leave the film open and dismiss only the top layer.
+  player.addEventListener('cancel', event => {
+    if (!isExpanded()) return;
+    event.preventDefault();
+    shrink();
+  });
+  still.addEventListener('click', () => { if (isExpanded()) shrink(); });
   player.querySelector('.screening-close').addEventListener('click', () => player.close());
   player.addEventListener('click', event => {
     if (event.target === player) player.close();
   });
   player.addEventListener('close', () => {
     if (player.open) return;
-    video.muted = true;
-    video.controls = false;
-    video.loop = true;
-    video.removeAttribute('poster');
-    video.removeAttribute('aria-labelledby');
-    video.setAttribute('aria-hidden', 'true');
-    video.className = 'screening-preview';
-    cover.after(video);
-    if (!video.paused && !video.error) screen.classList.add('is-showing');
-    if (score) score.muted = scoreMuted;
+    shrink();
+    if (!still.hidden) {
+      still.hidden = true;
+      still.removeAttribute('src');
+    } else {
+      video.muted = true;
+      video.controls = false;
+      video.loop = true;
+      video.removeAttribute('poster');
+      video.removeAttribute('aria-labelledby');
+      video.setAttribute('aria-hidden', 'true');
+      video.className = 'screening-preview';
+      cover.after(video);
+      if (!video.paused && !video.error) screen.classList.add('is-showing');
+      if (score) score.muted = scoreMuted;
+    }
     syncPreview();
     if (opener?.getClientRects().length && room.getBoundingClientRect().bottom > 0 &&
         room.getBoundingClientRect().top < innerHeight) opener.focus({preventScroll:true});
+    opener = null;
   });
   function closePlayer() { if (player.open) player.close(); }
   window.addEventListener('hashchange', closePlayer);

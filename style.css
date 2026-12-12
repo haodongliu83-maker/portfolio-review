@@ -34,7 +34,7 @@ a:focus-visible,button:focus-visible{outline:2px solid #a9caff;outline-offset:5p
 .signature--desktop{display:block;width:clamp(100px,8.7vw,146px);flex:none;filter:drop-shadow(0 4px 9px #040610b3)}
 .signature--desktop img{display:block;width:100%;height:auto}
 .signature--mobile,.mobile-copy,.footer-signature--mobile{display:none}
-.panel-sign{font:300 34px/1.15 var(--english);letter-spacing:var(--english-tracking)}
+.panel-sign{font:800 italic 34px/.95 Barlow,Arial,sans-serif;letter-spacing:-.045em}
 .masthead nav{display:flex;align-items:center;gap:6px;border:1px solid #e8eeff38;border-radius:99px;padding:4px;background:#0a101b3d;backdrop-filter:blur(14px)}
 .masthead nav a,.masthead nav button{padding:8px 17px;border-radius:99px;font-size:13px;letter-spacing:.03em}
 .masthead nav a:hover,.masthead nav button:hover{background:#f1f4ff1e}
@@ -146,11 +146,11 @@ body:has(dialog[open]){overflow:hidden}
 @media(max-width:700px){
   .signature--desktop,.desktop-copy,.footer-signature--desktop{display:none}
   .signature--mobile{display:inline-flex;align-items:center;gap:10px}
-  .signature--mobile b{font:300 30px/1.1 var(--english);letter-spacing:var(--english-tracking)}
+  .signature--mobile b{font:800 italic 30px/.95 Barlow,Arial,sans-serif;letter-spacing:-.045em}
   .signature--mobile b span,.footer-signature--mobile .accent{color:#a9c6ff}
   .identity-name{font-size:11px;letter-spacing:.13em;border-left:1px solid #eef3ff63;padding-left:10px;font-weight:500}
   .mobile-copy{display:inline}
-  .footer-signature--mobile{display:inline;color:#e5e9f4;margin-right:auto;font:300 25px/1.1 var(--english);letter-spacing:var(--english-tracking)}
+  .footer-signature--mobile{display:inline;color:#e5e9f4;margin-right:auto;font:800 italic 25px/.95 Barlow,Arial,sans-serif;letter-spacing:-.045em}
   .footer-name{font:500 12px/1.2 "Microsoft YaHei",sans-serif;letter-spacing:.13em}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
@@ -168,6 +168,6 @@ body:has(dialog[open]){overflow:hidden}
 #menu nav span{font-family:Arial,sans-serif;font-weight:300;font-size:.5em;color:#adbfe1}
 #menu nav>*:hover{color:#aec8ff}
 #menu .menu-signature{justify-content:flex-start;gap:12px;padding:24px 0;font-size:13px}
-.menu-signature b{font:300 26px/1.15 var(--english);letter-spacing:var(--english-tracking)}
+.menu-signature b{font:800 italic 26px Barlow,Arial,sans-serif}
 @media(max-width:490px){.controls #transport-text{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.controls #transport{min-width:22px;justify-content:center}}
 

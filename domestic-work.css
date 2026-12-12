@@ -433,10 +433,10 @@
 
   .print-monogram {
     position: relative;
-    padding: 0 .14em .04em 0;
-    font: 300 clamp(4.75rem, 7.45vw, 10rem)/1 var(--english);
-    font-synthesis: none;
-    letter-spacing: -.035em;
+    padding: 0 .15em .045em .025em;
+    font: 800 clamp(5.4rem, 8.4vw, 11rem)/.84 Barlow, "Arial Narrow", sans-serif;
+    letter-spacing: -.055em;
+    transform: skewX(-8deg);
   }
 
   .print-monogram, .print-foil-type {
