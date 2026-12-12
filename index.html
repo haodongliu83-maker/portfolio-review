@@ -40,12 +40,14 @@
   <link rel="stylesheet" href="render-showcase.css?v=latin1" media="(min-width:701px)">
   <link rel="stylesheet" href="screening-room.css?v=film-loop1" media="(min-width:701px)">
   <link rel="stylesheet" href="screening-transition.css?v=opening1" media="(min-width:701px)">
+  <link rel="stylesheet" href="packaging.css?v=hinges1" media="(min-width:701px)">
   <link rel="stylesheet" href="manuals.css?v=fold-arrows2" media="(min-width:701px)">
   <link rel="stylesheet" href="domestic-work.css?v=marks1" media="(min-width:701px)">
   <link rel="stylesheet" href="domestic-transition.css?v=85" media="(min-width:701px)">
   <script defer src="soundtrack.js?v=75"></script>
   <script defer src="music-wizard.js?v=52"></script>
-  <script defer src="app.js?v=concertina1"></script>
+  <script defer src="app.js?v=hinges1"></script>
+  <script defer src="packaging.js?v=hinges1"></script>
   <script defer src="manuals.js?v=once2"></script>
   <script defer src="screening-room.js?v=film-loop1"></script>
   <script defer src="domestic-folds.js?v=82"></script>
@@ -60,7 +62,7 @@
   <script defer src="splinter-light.js?v=19"></script>
   <script defer src="crystal-light.js?v=19"></script>
   <script defer src="hero-shards.js?v=31"></script>
-  <script defer src="cinema.js?v=concertina1"></script>
+  <script defer src="cinema.js?v=hinges1"></script>
   <script defer src="greeting.js"></script>
   <script defer src="cursor-effects.js?v=85"></script>
   <script defer src="magic-cursor.js?v=crystal-grip1"></script>
@@ -437,6 +439,48 @@
         <div class="manual-list" role="group" aria-label="选择说明书"></div>
       </div>
     </section>
+    <section id="packaging" aria-labelledby="packaging-title" hidden>
+      <div class="work-projection packaging-foil" aria-hidden="true"><canvas id="packaging-refraction"></canvas></div>
+      <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+      <linearGradient id="pkg-gl" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#fff"/><stop offset=".4" stop-color="#cfeaff"/><stop offset=".87" stop-color="#9493d0"/><stop offset="1" stop-color="#dcc7f5"/></linearGradient>
+      <linearGradient id="pkg-prism" x1=".16" x2=".8" y1="0" y2="1"><stop stop-color="#585589"/><stop offset=".48" stop-color="#b4bde7"/><stop offset="1" stop-color="#e8dcff"/></linearGradient>
+      <linearGradient id="pkg-frost" x1="0" y1=".2" x2=".95" y2=".65"><stop stop-color="#effbff"/><stop offset=".78" stop-color="#b5d4ff"/><stop offset="1" stop-color="#ffe4ff"/></linearGradient>
+      <symbol id="pkg-mark" viewBox="0 0 96 86">
+      <g stroke="#e4eeff" stroke-width=".6" stroke-linejoin="round">
+      <path fill="url(#pkg-prism)" d="M13 33 43 15 83 29 51 51Z"/>
+      <path fill="url(#pkg-gl)" d="M13 32 51 48 49 82 13 65Z"/>
+      <path fill="url(#pkg-prism)" d="M51 48 83 29 81 63 49 82Z"/>
+      <path fill="url(#pkg-frost)" d="M13 32 43 15 32 5 2 21Z"/>
+      <path fill="url(#pkg-gl)" d="M43 15 83 29 92 17 54 3Z"/>
+      <path fill="url(#pkg-frost)" d="M13 32 51 48 40 60 2 44Z"/>
+      <path fill="url(#pkg-gl)" d="M51 48 83 29 94 40 62 60Z"/>
+      </g></symbol>
+      <symbol id="pkg-arrow" viewBox="0 0 40 40"><path d="M4 20H36 M25 9 36 20 25 31" fill="none" stroke="currentColor" stroke-width="1.45"/></symbol>
+      <symbol id="pkg-net" viewBox="0 0 26 26"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 2h8v6h7v10h-7v6H9v-6H2V8h7Z"/><path stroke-dasharray="2 1.6" d="M9 8h8v10H9Z"/></g></symbol>
+      </defs></svg>
+      <div class="packaging-layout">
+        <div class="headline"><h2 id="packaging-title" tabindex="-1"><svg aria-hidden="true"><use href="#pkg-mark"/></svg><i></i>包装盒设计</h2>
+        <div class="meta"><em id="pkg-num"></em><span>/</span>06<i></i><strong id="pkg-structure"></strong></div>
+        <div class="caption" aria-live="polite"><h3 id="pkg-name"></h3><span id="pkg-brand"></span></div>
+        <button type="button" id="pkg-toggle" aria-controls="pkg-product" aria-pressed="false"><svg><use href="#pkg-net"/></svg><span>展开包装</span></button>
+        </div>
+        <div class="scene">
+        <button type="button" class="prev round" aria-label="上一件作品"><svg><use href="#pkg-arrow"/></svg></button>
+        <button type="button" class="drawing" id="pkg-view" aria-haspopup="dialog" aria-controls="packaging-reader" aria-label="放大查看完整刀版和尺寸">
+        <span class="draw-head"><b>结构刀模 <small>mm</small></b><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M10 4H4V10 M16 4H22V10 M4 16V22H10 M16 22H22V16" stroke="currentColor" fill="none" stroke-width="1.5"/></svg></span>
+        <span class="blueprint" aria-hidden="true"></span>
+        <span class="measure">成盒尺寸 <b id="pkg-dims"></b></span>
+        <span class="legend"><i></i>裁切线<i></i>折叠线</span></button>
+        <div id="pkg-product">
+        <div class="pool"></div><div class="shadow"></div>
+        <div id="pkg-stage" tabindex="0" role="group" aria-label="立体包装。拖动旋转，双击回正，左右方向键切换包装"><div id="pkg-intro"><div id="pkg-rotor" aria-hidden="true"></div></div></div>
+        <div class="hint"><svg viewBox="0 0 55 28"><path d="M48 14c0 5-9 9-21 9S6 19 6 14s9-9 21-9c7 0 13 1 17 4M40 10l6 .6-1-6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="9" cy="18" r="2.35" fill="#edf4ff"/></svg>拖动旋转<span>双击回正</span></div>
+        </div>
+        <button type="button" class="next round" aria-label="下一件作品"><svg><use href="#pkg-arrow"/></svg></button>
+        </div>
+        <div role="group" aria-label="选择包装作品" id="pkg-works"></div>
+      </div>
+    </section>
     <footer id="portfolio-end"><span class="footer-signature footer-signature--desktop">浩东</span><span class="footer-signature--mobile">Sivan<span class="accent">.</span> <span class="footer-name">刘浩东</span></span><button type="button" data-open="about">关于我 ↗</button><a href="#home">返回顶部 ↑</a></footer>
   </main>
   <main id="domestic-page" class="domestic-page" aria-labelledby="domestic-title" hidden>
@@ -777,6 +821,11 @@
       </footer>
     </div>
   </main>
+  <dialog id="packaging-reader" aria-label="刀版展开图">
+  <div class="bar"><div><em id="pkg-sheetNum"></em><b id="pkg-sheetName"></b></div><div class="tools"><button type="button" id="pkg-zoom">放大查看</button><button type="button" id="pkg-back" autofocus>返回展示 <span>×</span></button></div></div>
+  <div id="pkg-desk" data-free-scroll><img id="pkg-sheet" draggable="false" alt=""></div>
+  <div class="foot"><button type="button" class="prev round" aria-label="上一张刀版"><svg><use href="#pkg-arrow"/></svg></button><span id="pkg-sheetType"></span><button type="button" class="next round" aria-label="下一张刀版"><svg><use href="#pkg-arrow"/></svg></button></div>
+  </dialog>
   <dialog id="manual-reader" aria-labelledby="manual-reader-title">
     <div class="manual-reader-head">
       <div><small></small><h2 id="manual-reader-title"></h2></div>

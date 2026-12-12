@@ -30,11 +30,15 @@
   const manuals = document.getElementById('manuals');
   const manualCollection = collections.find(link => link.dataset.collection === 'manuals');
   const manualReader = document.getElementById('manual-reader');
+  const packaging = document.getElementById('packaging');
+  const packagingCollection = collections.find(link => link.dataset.collection === 'packaging');
+  const packagingReader = document.getElementById('packaging-reader');
   const stageRoutes = [
     {link:defaultCollection, page:work},
     {link:renderCollection, page:renderStage},
     {link:collections.find(link => link.dataset.collection === 'ai-video'), page:screening},
-    {link:manualCollection, page:manuals}
+    {link:manualCollection, page:manuals},
+    {link:packagingCollection, page:packaging}
   ].filter(stage => stage.link && stage.page);
   const home = document.querySelector('#home');
   const overview = document.querySelector('#overview');
@@ -666,6 +670,7 @@
     returningFromMarket = false;
     let hash = location.hash || '#home';
     if (manualReader?.open && (!desktop.matches || hash !== manualCollection?.hash)) manualReader.close();
+    if (packagingReader?.open && (!desktop.matches || hash !== packagingCollection?.hash)) packagingReader.close();
     if (deckVisit && (!desktop.matches || deckVisit.hash !== hash)) {
       deckVisit = null;
       returnFocus = null;
@@ -775,7 +780,7 @@
 
     const surface = collectionSurface(collectionRoute);
     if ((collectionRoute || marketRoute) && hash !== previousHash &&
-        (surface === screening || surface === manuals ||
+        (surface === screening || surface === manuals || surface === packaging ||
           (!previousHash?.startsWith('#/project/') && !previousHash?.startsWith('#/2d/')))) {
       destination = null;
       surface.scrollIntoView({ behavior: 'instant' });

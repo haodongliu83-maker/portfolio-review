@@ -1,0 +1,747 @@
+/* Packaging follows the manuals in the desktop scroll sequence. */
+:is(#packaging, #packaging-reader) {
+  color-scheme: dark;
+  --ink: #f5f7ff;
+  --dim: #bdc9e0;
+  --pearl: linear-gradient(158deg, #f9fdff 15%, #cde5ff 43%, #a0b5df 66%, #d7bee8 94%);
+  --line: linear-gradient(115deg, #88b7fa, #f7fdff, #b39cee);
+  --g: clamp(32px, 4.7vw, 122px);
+  font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  user-select: none;
+}
+#packaging[hidden] {
+  display: none;
+}
+#packaging {
+  height: max(100svh, 440px);
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  background: #070b12;
+  color: var(--ink);
+}
+#packaging .packaging-foil {
+  display: block;
+  inset-block: -2px;
+  background: #070b12;
+}
+#packaging-refraction {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0.66;
+  transform: scale(1.095);
+}
+#packaging .packaging-foil::after {
+  background:
+    linear-gradient(180deg, #080b10f5, transparent 17%, transparent 65%, #080b10f5 100%),
+    linear-gradient(90deg, #06081257, transparent 66%),
+    radial-gradient(ellipse at 28% 45%, #0809149c, transparent 49%);
+}
+#packaging-title,
+#pkg-name {
+  margin: 0;
+}
+#packaging-reader {
+  border-radius: 0;
+}
+@keyframes packaging-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.5vh);
+  }
+}
+:is(#packaging, #packaging-reader) .packaging-layout {
+  height: 100%;
+  display: grid;
+  grid-template-rows: 9.2vh minmax(0, 1fr) clamp(76px, 12.5vh, 169px);
+  padding: max(var(--portfolio-nav-clearance), 10.6svh) var(--g) 3.4vh;
+}
+:is(#packaging, #packaging-reader) #packaging-title {
+  display: flex;
+  align-items: center;
+  gap: 0.36em;
+  letter-spacing: -0.05em;
+  font-size: clamp(26px, 2.58vw, 5.55vh);
+  font-weight: 900;
+  -webkit-text-stroke: 0.037em;
+  line-height: 1.12;
+}
+:is(#packaging, #packaging-reader) #packaging-title svg {
+  width: 1.43em;
+  height: 1.4em;
+  filter: drop-shadow(0 0 16px #8198fc24);
+}
+:is(#packaging, #packaging-reader) #packaging-title i {
+  height: 1.38em;
+  width: 1px;
+  transform: skewX(-9deg);
+  margin: 0 0.1em 0 -0.07em;
+  background: linear-gradient(transparent, #b6ceff, transparent);
+}
+:is(#packaging, #packaging-reader) .scene {
+  position: relative;
+  display: grid;
+  grid-template-columns: 6.2% 27.5% 60.1% 6.2%;
+  align-items: center;
+}
+:is(#packaging, #packaging-reader) .round {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #e1eaff;
+  background: linear-gradient(135deg, #c3d4ff12, #8282be05);
+  border: 1px solid #bccff879;
+  width: clamp(44px, 4.06vw, 8.7vh);
+  aspect-ratio: 1;
+  position: relative;
+  z-index: 3;
+  transition:
+    background 0.3s,
+    box-shadow 0.3s,
+    border-color 0.3s;
+}
+:is(#packaging, #packaging-reader) .round svg {
+  width: 57%;
+  aspect-ratio: 1;
+  transition: transform 0.26s;
+}
+:is(#packaging, #packaging-reader) .prev svg {
+  rotate: 180deg;
+}
+:is(#packaging, #packaging-reader) .next {
+  justify-self: end;
+}
+:is(#packaging, #packaging-reader) .round:hover {
+  border-color: #cbd7ffea;
+  background: #bdd3ff1a;
+  box-shadow: 0 0 23px #737bfb28;
+}
+:is(#packaging, #packaging-reader) .round:hover svg {
+  transform: translateX(8%);
+}
+:is(#packaging, #packaging-reader) .meta {
+  display: flex;
+  align-items: center;
+  font-size: clamp(14px, 1.08vw, 2.27vh);
+  gap: 0.68em;
+  line-height: 1;
+  color: var(--dim);
+  font-family: "Segoe UI", sans-serif;
+  font-weight: 400;
+}
+:is(#packaging, #packaging-reader) .meta em,
+:is(#packaging, #packaging-reader) #pkg-sheetNum {
+  font: 800 1.92em/0.93 Barlow;
+  transform: skew(-8deg);
+  background: var(--pearl);
+  background-clip: text;
+  color: transparent;
+}
+:is(#packaging, #packaging-reader) .meta span {
+  opacity: 0.45;
+}
+:is(#packaging, #packaging-reader) .meta i {
+  height: 1px;
+  width: 2.6em;
+  background: linear-gradient(90deg, #9bb4d3a6, #b8a7ed33);
+  margin: 0 0.24em;
+}
+:is(#packaging, #packaging-reader) .meta strong {
+  font: 400 0.99em "Microsoft YaHei";
+  letter-spacing: 0.045em;
+}
+:is(#packaging, #packaging-reader) #pkg-brand {
+  font-family: "Segoe UI", Arial, sans-serif;
+  letter-spacing: 0.1em;
+  color: #bdcde3;
+  font-weight: 400;
+  font-size: clamp(13px, 0.99vw, 2.13vh);
+  margin: 0;
+  text-transform: uppercase;
+}
+:is(#packaging, #packaging-reader) #pkg-name {
+  font-size: clamp(21px, 1.84vw, 4.1vh);
+  letter-spacing: -0.04em;
+  font-weight: 800;
+  line-height: 1.22;
+  -webkit-text-stroke: 0.022em;
+  background: linear-gradient(165deg, #fff 16%, #e6ebfb 68%, #c7cde3);
+  background-clip: text;
+  color: transparent;
+}
+:is(#packaging, #packaging-reader) #pkg-dims {
+  font-family: "Segoe UI", sans-serif;
+  font-size: 1.09em;
+  color: #f2f6ff;
+  font-weight: 500;
+  letter-spacing: 0.025em;
+  margin: 0;
+}
+:is(#packaging, #packaging-reader) #pkg-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  padding: 0.72em 1.43em;
+  background: linear-gradient(128deg, #b2cbed, #f1f3ff 46%, #c4b5df);
+  color: #161b30;
+  position: relative;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  font-weight: 700;
+  font-size: clamp(15px, 1.22vw, 2.56vh);
+  letter-spacing: 0.02em;
+  box-shadow:
+    inset 0 1px 2px #fff,
+    inset 0 -2px 3px #4949735e;
+  transition: filter 0.23s;
+  min-width: 8.5em;
+  justify-content: center;
+}
+:is(#packaging, #packaging-reader) #pkg-toggle svg {
+  height: 1.25em;
+  width: 1.25em;
+}
+:is(#packaging, #packaging-reader) #pkg-toggle:hover {
+  filter: brightness(1.1);
+}
+:is(#packaging, #packaging-reader) #pkg-product {
+  height: 100%;
+  min-height: 0;
+  position: relative;
+  touch-action: none;
+}
+:is(#packaging, #packaging-reader) .pool,
+:is(#packaging, #packaging-reader) .shadow {
+  position: absolute;
+  inset: -22% -16% -6%;
+  pointer-events: none;
+  opacity: 0.4;
+  background: radial-gradient(ellipse, var(--glow), transparent 67%);
+}
+:is(#packaging, #packaging-reader) .shadow {
+  inset: auto 12% 7%;
+  height: 12%;
+  border-radius: 50%;
+  background: #000;
+  filter: blur(2vw);
+  opacity: 0.76;
+  bottom: 11%;
+  transition: opacity 0.35s;
+}
+:is(#packaging, #packaging-reader) #pkg-stage {
+  position: absolute;
+  inset: 0 1% 7% 3%;
+  cursor:
+    url(assets/cursor-crystal-open.png) 24 27,
+    grab;
+  touch-action: none;
+  perspective: var(--persp);
+  outline-offset: 0;
+}
+:is(#packaging, #packaging-reader) #pkg-stage.drag {
+  cursor:
+    url(assets/cursor-crystal-grip.png) 24 27,
+    grabbing;
+}
+:is(#packaging, #packaging-reader) #pkg-intro,
+:is(#packaging, #packaging-reader) #pkg-rotor,
+:is(#packaging, #packaging-reader) .piece,
+:is(#packaging, #packaging-reader) .box-face,
+:is(#packaging, #packaging-reader) .mini {
+  position: absolute;
+  transform-style: preserve-3d;
+  left: 50%;
+  top: 50%;
+  pointer-events: none;
+}
+:is(#packaging, #packaging-reader) #pkg-intro {
+  top: 50%;
+}
+:is(#packaging, #packaging-reader) #pkg-rotor {
+  will-change: transform;
+}
+:is(#packaging, #packaging-reader) .box-face {
+  backface-visibility: hidden;
+  overflow: hidden;
+  background: #262536;
+  border-radius: 0.7px;
+}
+:is(#packaging, #packaging-reader) .box-face::after {
+  position: absolute;
+  content: "";
+  inset: 0;
+  box-shadow:
+    inset 0 0 0 0.7px #ffffff26,
+    inset 0 0 2px #0001;
+  background: linear-gradient(114deg, #ffffff12, #fff0 45%, #0001);
+  pointer-events: none;
+}
+:is(#packaging, #packaging-reader) .box-face.right::after,
+:is(#packaging, #packaging-reader) .box-face.left::after {
+  background: linear-gradient(106deg, #15122324, #06071360);
+}
+:is(#packaging, #packaging-reader) .box-face.front::after {
+  background: linear-gradient(174deg, #120b2128, #18121e0d 69%, #0002);
+}
+:is(#packaging, #packaging-reader) .box-face.top::after {
+  background: linear-gradient(130deg, #fff3, transparent 38%, #ebccff09 63%, #0502130e);
+}
+:is(#packaging, #packaging-reader) .tex {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  background-repeat: no-repeat;
+}
+:is(#packaging, #packaging-reader) .hint {
+  position: absolute;
+  bottom: 4%;
+  left: 51%;
+  translate: -50%;
+  display: flex;
+  align-items: center;
+  gap: 0.95em;
+  font-size: clamp(12px, 0.94vw, 2.06vh);
+  color: #d7e3ff;
+  letter-spacing: 0.11em;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.24s;
+}
+:is(#packaging, #packaging-reader) .hint span {
+  color: #a9b8cf;
+}
+:is(#packaging, #packaging-reader) .hint svg {
+  height: 1.65em;
+  width: 2.65em;
+  rotate: -19deg;
+}
+:is(#packaging, #packaging-reader) #pkg-works {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1.26vw;
+  margin: 0 1vw;
+  position: relative;
+  z-index: 3;
+}
+:is(#packaging, #packaging-reader) .choice {
+  position: relative;
+  display: flex;
+  gap: 0.57vw;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+  color: #bfc9df;
+  transition: color 0.3s;
+  padding-top: 0.63vh;
+}
+:is(#packaging, #packaging-reader) .choice:before,
+:is(#packaging, #packaging-reader) .choice:after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 1px;
+  background: #aabbde45;
+}
+:is(#packaging, #packaging-reader) .choice:after {
+  height: 2px;
+  background: var(--line);
+  box-shadow: 0 -1px 13px #93a8ff9c;
+  transition: transform 0.38s;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+:is(#packaging, #packaging-reader) .choice[aria-current="true"]:after {
+  transform: scaleX(1);
+}
+:is(#packaging, #packaging-reader) .choice[aria-current="true"],
+:is(#packaging, #packaging-reader) .choice:hover {
+  color: #fff;
+}
+:is(#packaging, #packaging-reader) .choice[aria-current="true"] b {
+  font-weight: 700;
+}
+:is(#packaging, #packaging-reader) .choice b {
+  font-size: clamp(14px, 1.08vw, 2.26vh);
+  font-weight: 400;
+  line-height: 1.36;
+  white-space: nowrap;
+}
+:is(#packaging, #packaging-reader) .choice small {
+  display: block;
+  color: #9daecc;
+  margin-top: 0.52em;
+  font:
+    400 clamp(11px, 0.79vw, 1.76vh) "Segoe UI",
+    sans-serif;
+  letter-spacing: 0.095em;
+}
+:is(#packaging, #packaging-reader) .choice[aria-current="true"] small {
+  color: #c7d7fb;
+}
+:is(#packaging, #packaging-reader) .thumb {
+  width: 38%;
+  height: 75%;
+  position: relative;
+  perspective: 380px;
+  transition: transform 0.4s;
+  opacity: 0.85;
+}
+:is(#packaging, #packaging-reader) .choice[aria-current="true"] .thumb,
+:is(#packaging, #packaging-reader) .choice:hover .thumb {
+  opacity: 1;
+  transform: translateY(-2px);
+}
+#packaging-reader {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(137deg, #0b1527ce, #090b19e6);
+  margin: 0;
+  padding: 2.5vh 4vw 1.9vh;
+  border: 0;
+  height: 100svh;
+  width: 100%;
+  max-height: none;
+  max-width: none;
+  color: inherit;
+}
+#packaging-reader::backdrop {
+  background: #07091063;
+  backdrop-filter: blur(14px);
+}
+#packaging-reader[open] {
+  display: grid;
+  grid-template-rows: 8vh minmax(0, 1fr) 8vh;
+  gap: 1.2vh;
+  animation: packaging-in 0.4s ease-out;
+}
+:is(#packaging, #packaging-reader) .bar,
+:is(#packaging, #packaging-reader) .bar > div,
+:is(#packaging, #packaging-reader) .foot {
+  display: flex;
+  align-items: center;
+  gap: 1.5em;
+}
+:is(#packaging, #packaging-reader) .bar {
+  justify-content: space-between;
+}
+:is(#packaging, #packaging-reader) .bar b {
+  font-size: clamp(20px, 1.7vw, 34px);
+}
+:is(#packaging, #packaging-reader) #pkg-sheetNum {
+  font-size: 2.4rem;
+}
+:is(#packaging, #packaging-reader) .tools button {
+  font-size: clamp(14px, 1.05vw, 20px);
+  color: #e0e9fc;
+  padding: 0.5em 0.1em;
+}
+:is(#packaging, #packaging-reader) .tools button:hover {
+  color: white;
+}
+:is(#packaging, #packaging-reader) #pkg-back span {
+  margin-left: 0.35em;
+  font-size: 1.35em;
+}
+:is(#packaging, #packaging-reader) #pkg-desk {
+  overflow: auto;
+  display: flex;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #7481a2 transparent;
+}
+:is(#packaging, #packaging-reader) #pkg-sheet {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  margin: auto;
+  flex: none;
+  cursor: zoom-in;
+  background: #fff;
+  box-shadow: 0 5px 24px #0006;
+}
+:is(#packaging, #packaging-reader) #pkg-desk.zoom #pkg-sheet {
+  width: max(190%, 2400px);
+  max-height: none;
+  max-width: none;
+  cursor: zoom-out;
+  align-self: start;
+}
+:is(#packaging, #packaging-reader) .foot {
+  justify-content: center;
+  color: var(--dim);
+}
+:is(#packaging, #packaging-reader) .foot .round {
+  width: min(5.7vh, 65px);
+}
+:is(#packaging, #packaging-reader) .foot span {
+  font-size: clamp(14px, 1vw, 21px);
+}
+:is(#packaging, #packaging-reader) .headline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  white-space: nowrap;
+}
+:is(#packaging, #packaging-reader) .caption {
+  display: flex;
+  gap: 1.12vw;
+  align-items: baseline;
+}
+:is(#packaging, #packaging-reader) .drawing {
+  position: relative;
+  height: 86%;
+  max-height: 36vw;
+  margin-left: 1.8vw;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  justify-items: stretch;
+  gap: 1.28vh;
+  text-align: left;
+  width: calc(100% - 3.9vw);
+  align-items: center;
+}
+:is(#packaging, #packaging-reader) .draw-head,
+:is(#packaging, #packaging-reader) .measure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25em;
+  font-size: clamp(12px, 1.04vw, 2.25vh);
+  color: #d6def1;
+  letter-spacing: 0.05em;
+}
+:is(#packaging, #packaging-reader) .draw-head {
+  padding-bottom: 1.45vh;
+  border-bottom: 1px solid #bdcbe043;
+}
+:is(#packaging, #packaging-reader) .draw-head b {
+  font-weight: 550;
+  font-size: 1.08em;
+}
+:is(#packaging, #packaging-reader) .draw-head svg {
+  width: 1.45em;
+  transition: transform 0.3s;
+}
+:is(#packaging, #packaging-reader) .drawing:hover .draw-head svg {
+  transform: scale(1.2);
+}
+:is(#packaging, #packaging-reader) .blueprint {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  display: block;
+}
+:is(#packaging, #packaging-reader) .blueprint svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+:is(#packaging, #packaging-reader) .drawing .cut {
+  stroke: #ff697c;
+  stroke-width: 1.4;
+  fill: rgba(255, 233, 246, 0.049);
+  stroke-linejoin: round;
+}
+:is(#packaging, #packaging-reader) .drawing .fold {
+  stroke: #90c9ff;
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  fill: none;
+}
+:is(#packaging, #packaging-reader) .drawing text {
+  fill: #dbe6fc;
+  font-size: 14px;
+  font-family: "Segoe UI", sans-serif;
+  letter-spacing: 0.02em;
+}
+:is(#packaging, #packaging-reader) .drawing .dim {
+  stroke: #b7c8ea95;
+  stroke-width: 0.9;
+  fill: none;
+}
+:is(#packaging, #packaging-reader) .measure {
+  border-top: 1px solid #bccdeb43;
+  padding-top: 1.65vh;
+  font-size: clamp(12px, 0.94vw, 2.1vh);
+  color: #c5d0e4;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+:is(#packaging, #packaging-reader) .legend {
+  display: flex;
+  align-items: center;
+  font-size: clamp(11px, 0.81vw, 1.78vh);
+  gap: 0.7em;
+  color: #a9bbd5;
+}
+:is(#packaging, #packaging-reader) .legend i {
+  width: 1.7em;
+  height: 0;
+  border-top: 1.5px solid #ff697c;
+}
+:is(#packaging, #packaging-reader) .legend i + i {
+  border-top: 1.5px dashed #90c9ff;
+  margin-left: 1.3em;
+}
+:is(#packaging, #packaging-reader) .flat .shadow,
+:is(#packaging, #packaging-reader) .flat .hint {
+  opacity: 0;
+}
+:is(#packaging, #packaging-reader) .flat #pkg-stage {
+  cursor: default;
+}
+:is(#packaging, #packaging-reader) .part,
+:is(#packaging, #packaging-reader) .hinge,
+:is(#packaging, #packaging-reader) .origin {
+  position: absolute;
+  transform-style: preserve-3d;
+  top: 0;
+  left: 0;
+}
+:is(#packaging, #packaging-reader) .part .box-face {
+  backface-visibility: visible;
+  transform-style: flat;
+  position: absolute;
+  box-shadow: none;
+  border-radius: 0;
+  background: #d8ced3;
+}
+:is(#packaging, #packaging-reader) .part .box-face:after {
+  background: linear-gradient(112deg, #fffcf914, transparent 60%, #0503130e);
+  box-shadow:
+    inset 0 0 0 0.7px #ffffff40,
+    inset 0 -0.4px 1px #0003;
+}
+:is(#packaging, #packaging-reader) .part .box-face.side:after {
+  background: linear-gradient(112deg, rgba(16, 9, 20, var(--shade)), #08080d0f);
+}
+:is(#packaging, #packaging-reader) .part .tex {
+  display: block;
+}
+:is(#packaging, #packaging-reader) .flat .box-face:after {
+  box-shadow: inset 0 0 0 0.7px #04041646;
+}
+@media (max-width: 1040px) {
+  :is(#packaging, #packaging-reader) {
+    --g: 3.1vw;
+  }
+  :is(#packaging, #packaging-reader) .meta {
+    font-size: 1.48vw;
+  }
+  :is(#packaging, #packaging-reader) #pkg-brand,
+  :is(#packaging, #packaging-reader) #pkg-dims {
+    font-size: 1.32vw;
+  }
+  :is(#packaging, #packaging-reader) #pkg-toggle {
+    font-size: 1.46vw;
+  }
+  :is(#packaging, #packaging-reader) #packaging-title {
+    font-size: 2.85vw;
+  }
+  :is(#packaging, #packaging-reader) #pkg-name {
+    font-size: 2.05vw;
+  }
+  :is(#packaging, #packaging-reader) .choice {
+    gap: 0.3vw;
+  }
+  :is(#packaging, #packaging-reader) .choice b,
+  :is(#packaging, #packaging-reader) .measure {
+    font-size: 1.22vw;
+  }
+  :is(#packaging, #packaging-reader) .choice small {
+    font-size: 1.08vw;
+  }
+  :is(#packaging, #packaging-reader) .bar,
+  :is(#packaging, #packaging-reader) .bar > div {
+    gap: 1vw;
+  }
+  :is(#packaging, #packaging-reader) .drawing {
+    height: 85%;
+    max-height: 44vw;
+  }
+}
+:is(#packaging, #packaging-reader) .drawing {
+  isolation: isolate;
+}
+:is(#packaging, #packaging-reader) .drawing:before {
+  position: absolute;
+  content: "";
+  inset: -15% -22%;
+  z-index: -1;
+  background: radial-gradient(ellipse closest-side, #080b18a1, transparent);
+  pointer-events: none;
+}
+:is(#packaging, #packaging-reader) #pkg-product.working #pkg-stage {
+  cursor: default;
+}
+:is(#packaging, #packaging-reader) .scene #pkg-product.working .hint {
+  opacity: 0;
+}
+:is(#packaging, #packaging-reader) #pkg-toggle[aria-pressed="true"] svg {
+  filter: brightness(0.48) saturate(0.8);
+}
+@media (min-width: 1300px) {
+  :is(#packaging, #packaging-reader) .drawing .cut {
+    stroke-width: 1.5;
+  }
+  :is(#packaging, #packaging-reader) .drawing text {
+    font-size: 15px;
+  }
+}
+@media (min-aspect-ratio: 21/10) {
+  :is(#packaging, #packaging-reader) .drawing {
+    height: 94%;
+    max-height: none;
+  }
+  :is(#packaging, #packaging-reader) .drawing .cut {
+    stroke-width: 1.7;
+  }
+  :is(#packaging, #packaging-reader) .drawing text {
+    font-size: 16px;
+  }
+  :is(#packaging, #packaging-reader) .draw-head,
+  :is(#packaging, #packaging-reader) .measure {
+    font-size: 2vh;
+  }
+  :is(#packaging, #packaging-reader) .legend {
+    font-size: 1.7vh;
+  }
+  :is(#packaging, #packaging-reader) .hint {
+    bottom: 3%;
+  }
+}
+:is(#packaging, #packaging-reader) .draw-head small {
+  font-weight: 400;
+  color: #a7b5ca;
+  letter-spacing: 0.06em;
+  margin-left: 0.24em;
+  font-size: 0.76em;
+}
+/* Keep the music control usable when the invitation would land on the product name. */
+body:has(.portfolio-nav [data-collection="packaging"][aria-current="location"])
+  .music-wizard:not([data-placed])[data-pop-side="below"]
+  .wizard-invitation {
+  visibility: hidden;
+  pointer-events: none;
+}
+body:has(#pkg-product:not(.flat, .working) #pkg-stage:hover) #magic-cursor,
+body:has(#pkg-stage.drag) #magic-cursor {
+  visibility: hidden;
+}
+html.magic-cursor-visible #pkg-product:is(.flat, .working) #pkg-stage {
+  cursor: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #packaging *,
+  #packaging-reader,
+  #packaging-reader * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
