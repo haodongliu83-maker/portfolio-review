@@ -21,7 +21,9 @@
   const score = document.getElementById('soundtrack');
   let selected, screenVisible = false, alternatives = [], previewTimer;
   let opener, scoreMuted = false;
-  let position = 0, target = 0, animation = 0, lastFrame = 0;
+  const film = Number(new URLSearchParams(location.search).get('film'));
+  const initial = Number.isInteger(film) && entries[film - 1]?.dataset.src ? film - 1 : 0;
+  let position = initial, target = initial, animation = 0, lastFrame = 0;
   let drag;
   const wrap = index => ((index % entries.length) + entries.length) % entries.length;
 
