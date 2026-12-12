@@ -133,7 +133,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   display: block;
   margin: 0 0 clamp(.8rem, 2.6svh, 1.65rem);
   padding-left: .14em;
-  font: 600 clamp(1.125rem, 1.64vw, 2rem)/1.45 "Microsoft YaHei UI", "PingFang SC", sans-serif;
+  font: 600 clamp(1.125rem, 1.64vw, 2rem)/1.45 "Portfolio Latin", "Microsoft YaHei UI", "PingFang SC", sans-serif;
   letter-spacing: .14em;
   color: #e2f0f8;
   text-shadow: 0 1px 8px #071222a8;

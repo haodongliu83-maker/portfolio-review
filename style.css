@@ -1,7 +1,22 @@
 @font-face{font-family:Barlow;src:url("assets/BarlowCondensed-ExtraBold.ttf") format("truetype");font-weight:800;font-display:swap}
+/* Creative Designer, from the profile PSD. Restrict the local Light face
+   to Latin so mixed headings keep their original Chinese and numeral weights. */
+@font-face {
+  font-family: "Portfolio Latin";
+  src: local("MicrosoftYaHeiLight"), local("Microsoft YaHei Light"), local("微软雅黑 Light"),
+       local("PingFangSC-Light"), local("HelveticaNeue-Light"), local("Roboto-Light"),
+       local("Segoe UI Light"), local("NotoSans-Light");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0041-005A, U+0061-007A, U+00C0-00D6, U+00D8-00F6, U+00F8-024F, U+1E00-1EFF;
+}
+:root {
+  --english: "Portfolio Latin", "Microsoft YaHei Light", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  --english-tracking: .026em;
+}
 :root{color-scheme:dark;--ink:#f2f4fa;--muted:#a2abbc;--rule:#dce7ff29;--edge:clamp(22px,4.2vw,80px);scroll-behavior:smooth}
 *{box-sizing:border-box}
-body{margin:0;background:#080b10;color:var(--ink);font-family:"Microsoft YaHei UI","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+body{margin:0;background:#080b10;color:var(--ink);font-family:"Portfolio Latin","Microsoft YaHei UI","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",Arial,sans-serif;-webkit-font-smoothing:antialiased}
 a,button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
 a{text-decoration:none}
 button{border:0;background:none;padding:0;cursor:pointer}
@@ -19,7 +34,7 @@ a:focus-visible,button:focus-visible{outline:2px solid #a9caff;outline-offset:5p
 .signature--desktop{display:block;width:clamp(100px,8.7vw,146px);flex:none;filter:drop-shadow(0 4px 9px #040610b3)}
 .signature--desktop img{display:block;width:100%;height:auto}
 .signature--mobile,.mobile-copy,.footer-signature--mobile{display:none}
-.panel-sign{font:800 italic 34px/.95 Barlow,Arial,sans-serif;letter-spacing:-.045em}
+.panel-sign{font:300 34px/1.15 var(--english);letter-spacing:var(--english-tracking)}
 .masthead nav{display:flex;align-items:center;gap:6px;border:1px solid #e8eeff38;border-radius:99px;padding:4px;background:#0a101b3d;backdrop-filter:blur(14px)}
 .masthead nav a,.masthead nav button{padding:8px 17px;border-radius:99px;font-size:13px;letter-spacing:.03em}
 .masthead nav a:hover,.masthead nav button:hover{background:#f1f4ff1e}
@@ -45,9 +60,9 @@ a:focus-visible,button:focus-visible{outline:2px solid #a9caff;outline-offset:5p
   .portfolio-nav a{padding-inline:7px}
 }
 .greeting{margin:auto var(--edge) 0;position:relative;z-index:2;padding-bottom:clamp(24px,4.5vh,55px);width:fit-content;max-width:calc(100% - 2 * var(--edge))}
-.overline{display:flex;gap:12px;align-items:center;font:600 10px/1.4 Arial,sans-serif;letter-spacing:.21em;color:#e2eafa;margin:0}
+.overline{display:flex;gap:12px;align-items:center;font:600 10px/1.4 "Portfolio Latin",Arial,sans-serif;letter-spacing:.21em;color:#e2eafa;margin:0}
 .short-rule{display:block;width:27px;height:1px;background:currentColor;flex:none}
-h1{font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;font-size:clamp(55px,10.65vw,225px);font-weight:900;line-height:1.23;letter-spacing:-.06em;white-space:nowrap;margin:clamp(13px,1.7vh,22px) 0 12px}
+h1{font-family:"Portfolio Latin","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;font-size:clamp(55px,10.65vw,225px);font-weight:900;line-height:1.23;letter-spacing:-.06em;white-space:nowrap;margin:clamp(13px,1.7vh,22px) 0 12px}
 h1>span{display:block;padding:0 .08em .035em 0;color:#eaf0fc;background:linear-gradient(163deg,#fff 22%,#f2f4fb 52%,#b8c4dc 92%);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
 .manifesto{font-size:clamp(15px,1.35vw,24px);font-weight:500;letter-spacing:.115em;line-height:1.7;color:#e1e8f4;margin:0}
 .hero-bottom{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:0 var(--edge);padding:19px 0 max(22px,env(safe-area-inset-bottom));border-top:1px solid #e1e9ff42;z-index:3}
@@ -131,11 +146,11 @@ body:has(dialog[open]){overflow:hidden}
 @media(max-width:700px){
   .signature--desktop,.desktop-copy,.footer-signature--desktop{display:none}
   .signature--mobile{display:inline-flex;align-items:center;gap:10px}
-  .signature--mobile b{font:800 italic 30px/.95 Barlow,Arial,sans-serif;letter-spacing:-.045em}
+  .signature--mobile b{font:300 30px/1.1 var(--english);letter-spacing:var(--english-tracking)}
   .signature--mobile b span,.footer-signature--mobile .accent{color:#a9c6ff}
   .identity-name{font-size:11px;letter-spacing:.13em;border-left:1px solid #eef3ff63;padding-left:10px;font-weight:500}
   .mobile-copy{display:inline}
-  .footer-signature--mobile{display:inline;color:#e5e9f4;margin-right:auto;font:800 italic 25px/.95 Barlow,Arial,sans-serif;letter-spacing:-.045em}
+  .footer-signature--mobile{display:inline;color:#e5e9f4;margin-right:auto;font:300 25px/1.1 var(--english);letter-spacing:var(--english-tracking)}
   .footer-name{font:500 12px/1.2 "Microsoft YaHei",sans-serif;letter-spacing:.13em}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
@@ -153,6 +168,6 @@ body:has(dialog[open]){overflow:hidden}
 #menu nav span{font-family:Arial,sans-serif;font-weight:300;font-size:.5em;color:#adbfe1}
 #menu nav>*:hover{color:#aec8ff}
 #menu .menu-signature{justify-content:flex-start;gap:12px;padding:24px 0;font-size:13px}
-.menu-signature b{font:800 italic 26px Barlow,Arial,sans-serif}
+.menu-signature b{font:300 26px/1.15 var(--english);letter-spacing:var(--english-tracking)}
 @media(max-width:490px){.controls #transport-text{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.controls #transport{min-width:22px;justify-content:center}}
 

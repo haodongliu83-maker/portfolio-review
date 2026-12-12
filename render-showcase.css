@@ -81,7 +81,7 @@
 }
 .render-heading h3 {
   margin: 0;
-  font: 300 clamp(1.45rem, min(3.05vw, 5.5svh), 4.2rem)/1.17 "Microsoft YaHei Light", "Microsoft YaHei", "PingFang SC", sans-serif;
+  font: 300 clamp(1.45rem, min(3.05vw, 5.5svh), 4.2rem)/1.17 "Portfolio Latin", "Microsoft YaHei Light", "Microsoft YaHei", "PingFang SC", sans-serif;
   letter-spacing: .045em;
   color: #e7ebf5;
 }
