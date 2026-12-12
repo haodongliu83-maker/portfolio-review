@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="328" viewBox="0 0 600 328"><defs>
+<pattern id="grass" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0v22" stroke="#d4dacf" stroke-width="1.8"/></pattern></defs>
+<rect width="600" height="328" fill="white"/><g stroke="#474e46" stroke-linejoin="round"><path d="M42 38h321v42h185v206H42z" fill="#eff2eb" stroke-width="2.8"/><path d="M42 38h321v42h185v206H42z" fill="url(#grass)"/>
+<path d="M363 38h185v42H363Z" fill="#e2dfd6" stroke-width="2"/><path d="M389 39v39m28-39v39m28-39v39m29-39v39m29-39v39m28-39v39" stroke="#aba99e"/>
+<path d="M208 114l14-12 15 5 13 12-4 9h-33zM231 135l13-6 10 9-8 6h-14z" fill="#b5baae" stroke-width="2"/>
+<path d="M325 208l56-31m-37 21l3-16m11 9l14 2" fill="none" stroke-width="4" stroke-linecap="round"/>
+<path d="M104 236l90-46m-16-1l16 1-6 13m92-89l46-25m-14-1l14 1-4 12" fill="none" stroke="#536c57" stroke-width="2.3" stroke-dasharray="6 4"/>
+</g><g fill="white" stroke="#495b4b" stroke-width="2"><circle cx="160" cy="105" r="17"/><circle cx="412" cy="215" r="17"/></g><g font-family="Arial" font-size="16" font-weight="bold" text-anchor="middle" fill="#334737"><text x="160" y="111">A</text><text x="412" y="221">B</text></g><g stroke="#495b4b" stroke-width="1.5"><path d="M177 107l31 8m186 95l-29-15"/></g></svg>

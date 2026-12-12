@@ -2,6 +2,7 @@
   const hero = document.querySelector('.hero');
   const viewer = document.getElementById('viewer');
   const screeningPlayer = document.getElementById('screening-player');
+  const manualReader = document.getElementById('manual-reader');
   const transport = document.querySelector('#transport');
   const transportText = document.querySelector('#transport-text');
   const transportGlyph = transport.querySelector('.transport-glyph');
@@ -12,12 +13,12 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   let surface;
   const continuation = new Map(
-    Array.from(document.querySelectorAll('#overview-refraction, #work-refraction, #render-refraction, #screening-refraction'), canvas => [
+    Array.from(document.querySelectorAll('#overview-refraction, #work-refraction, #render-refraction, #screening-refraction, #manual-refraction'), canvas => [
       canvas.parentElement, {canvas, surface: null, visible: false},
     ]),
   );
   const theatrePanes = [...continuation].filter(([, {canvas}]) =>
-    canvas.id === 'render-refraction' || canvas.id === 'screening-refraction');
+    canvas.id === 'render-refraction' || canvas.id === 'screening-refraction' || canvas.id === 'manual-refraction');
   const lowPower = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
   let shards;
   const crystalStage = hero.querySelector('.hero-shards');
@@ -89,7 +90,8 @@
     cancelAnimationFrame(nextFrame);
     nextFrame = 0;
     lastDraw = 0;
-    const covered = desktop.matches && (screeningPlayer?.open || (viewer.open && viewer.dataset.view === 'gallery'));
+    const covered = desktop.matches && (screeningPlayer?.open || manualReader?.open ||
+      (viewer.open && viewer.dataset.view === 'gallery'));
     const animating = visible && !document.hidden && !paused && !covered;
     if (!animating) setDepth();
     if (visible) shards ??= mountHeroShards();
@@ -178,7 +180,8 @@
   });
   const observeDialogs = new MutationObserver(records => {
     positionSound();
-    if (records.some(record => record.target === viewer || record.target === screeningPlayer)) syncMotion();
+    if (records.some(record => record.target === viewer || record.target === screeningPlayer ||
+        record.target === manualReader)) syncMotion();
   });
   document.querySelectorAll('dialog').forEach(dialog => {
     observeDialogs.observe(dialog, {attributes: true, attributeFilter: ['open', 'data-view']});

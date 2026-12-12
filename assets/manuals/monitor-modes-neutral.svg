@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="246" viewBox="0 0 640 246"><defs>
+<linearGradient id="lcd"><stop stop-color="#7D7D7D"/><stop offset="1" stop-color="#CBCBCB"/></linearGradient></defs>
+<g fill="none" stroke="#474747" stroke-width="2.5" stroke-linejoin="round">
+<path d="m20 49 129 12 1 92-130-18z" fill="#E6E6E6"/><path d="m26 56 116 11 1 77-117-16z" fill="url(#lcd)"/><path d="m20 135 130 18 24 12-136-15-30-10z" fill="#DADADA"/>
+<path d="m156 54 102-17-5 85-104 24z" fill="#E6E6E6"/><path d="m161 59 91-16-5 75-91 21z" fill="#D3D3D3"/><path d="m254 99 12 26-13-3"/>
+<path d="m359 49 129 12 1 92-130-18z" fill="#E6E6E6"/><path d="m365 56 116 11 1 77-117-16z" fill="#AFAFAF"/><path d="m359 135 130 18 24 12-136-15-30-10z" fill="#DADADA"/>
+<path d="m495 54 102-17-5 85-104 24z" fill="#E6E6E6"/><path d="m500 59 91-16-5 75-91 21z" fill="#AFAFAF"/><path d="m593 99 12 26-13-3"/>
+</g>
+<g fill="#fff" font-family="Arial,sans-serif" font-weight="bold" font-size="34"><text x="70" y="112">1</text><text x="192" y="106">2</text><text x="411" y="112">1</text><text x="533" y="106">1</text></g>
+<g fill="#4A4A4A" font-family="Arial,sans-serif" font-size="22"><text x="93" y="211">Extend</text><text x="443" y="211">Mirror</text></g></svg>

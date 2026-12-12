@@ -40,11 +40,13 @@
   <link rel="stylesheet" href="render-showcase.css?v=latin1" media="(min-width:701px)">
   <link rel="stylesheet" href="screening-room.css?v=cinema1" media="(min-width:701px)">
   <link rel="stylesheet" href="screening-transition.css?v=opening1" media="(min-width:701px)">
+  <link rel="stylesheet" href="manuals.css?v=concertina1" media="(min-width:701px)">
   <link rel="stylesheet" href="domestic-work.css?v=marks1" media="(min-width:701px)">
   <link rel="stylesheet" href="domestic-transition.css?v=85" media="(min-width:701px)">
   <script defer src="soundtrack.js?v=75"></script>
   <script defer src="music-wizard.js?v=52"></script>
-  <script defer src="app.js?v=screening1"></script>
+  <script defer src="app.js?v=concertina1"></script>
+  <script defer src="manuals.js?v=concertina1"></script>
   <script defer src="screening-room.js?v=six2k1"></script>
   <script defer src="domestic-folds.js?v=82"></script>
   <script defer src="domestic-prism.js?v=82"></script>
@@ -58,7 +60,7 @@
   <script defer src="splinter-light.js?v=19"></script>
   <script defer src="crystal-light.js?v=19"></script>
   <script defer src="hero-shards.js?v=31"></script>
-  <script defer src="cinema.js?v=screening1"></script>
+  <script defer src="cinema.js?v=concertina1"></script>
   <script defer src="greeting.js"></script>
   <script defer src="cursor-effects.js?v=85"></script>
   <script defer src="magic-cursor.js?v=crystal-grip1"></script>
@@ -394,6 +396,40 @@
             </span>
           </span>
         </button>
+      </div>
+    </section>
+    <section id="manuals" class="manual-stage" aria-labelledby="manual-heading" hidden>
+      <div class="work-projection manual-foil" aria-hidden="true"><canvas id="manual-refraction"></canvas></div>
+      <div class="manual-layout">
+        <div class="manual-intro">
+          <h2 id="manual-heading" tabindex="-1">
+            <svg viewBox="0 0 90 72" aria-hidden="true">
+              <defs>
+                <linearGradient id="fold-ice" x2=".67" y2="1"><stop stop-color="#fcffff"/><stop offset=".42" stop-color="#e3f5ff"/><stop offset=".8" stop-color="#8ea9e2"/><stop offset="1" stop-color="#c4b9f0"/></linearGradient>
+                <linearGradient id="fold-shadow" x2=".68" y2="1"><stop stop-color="#acb3df"/><stop offset=".52" stop-color="#776ba8"/><stop offset="1" stop-color="#e4d7fe"/></linearGradient>
+              </defs>
+              <path fill="url(#fold-ice)" d="M2 17 33 4 27 55 0 67ZM58 17 86 5 81 56 52 68Z"/>
+              <path fill="url(#fold-shadow)" d="M33 4 58 17 52 68 27 55Z"/>
+              <path fill="#7a75b3" opacity=".32" d="M33 4 40 55 27 55Z"/>
+              <path fill="#eeeaff" opacity=".23" d="M86 5 81 56 52 68Z"/>
+              <path fill="none" stroke="#effaff" stroke-width=".7" d="M2 17 33 4 58 17 86 5M33 4 27 55M58 17 52 68"/>
+            </svg>
+            <i aria-hidden="true"></i>说明书设计
+          </h2>
+          <div class="manual-copy" aria-live="polite" aria-atomic="true">
+            <div class="manual-edition"><b></b><span>/</span><span></span><i></i><span></span></div>
+            <h3 id="manual-name"></h3>
+            <p id="manual-summary"></p>
+          </div>
+        </div>
+        <button class="manual-desk" type="button" aria-haspopup="dialog" aria-controls="manual-reader" aria-label="点击放大说明书，左右拖动切换作品">
+          <span class="manual-bed" aria-hidden="true"><span class="manual-shadow"></span><span class="manual-fold"></span></span>
+        </button>
+      </div>
+      <div class="manual-selector">
+        <button class="manual-arrow" type="button" data-step="-1" aria-label="上一份说明书"></button>
+        <div class="manual-list" role="group" aria-label="选择说明书"></div>
+        <button class="manual-arrow" type="button" data-step="1" aria-label="下一份说明书"></button>
       </div>
     </section>
     <footer id="portfolio-end"><span class="footer-signature footer-signature--desktop">浩东</span><span class="footer-signature--mobile">Sivan<span class="accent">.</span> <span class="footer-name">刘浩东</span></span><button type="button" data-open="about">关于我 ↗</button><a href="#home">返回顶部 ↑</a></footer>
@@ -736,6 +772,25 @@
       </footer>
     </div>
   </main>
+  <dialog id="manual-reader" aria-labelledby="manual-reader-title">
+    <div class="manual-reader-head">
+      <div><small></small><h2 id="manual-reader-title"></h2></div>
+      <button type="button" class="manual-close" aria-label="关闭说明书" title="关闭（Esc）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5L19 19M5 19 19 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+    </div>
+    <div class="manual-viewport" data-free-scroll><div class="manual-sheet"></div></div>
+    <div class="manual-actions">
+      <div class="manual-prevnext">
+        <button class="manual-arrow" type="button" data-step="-1" aria-label="上一份说明书"></button>
+        <button class="manual-arrow" type="button" data-step="1" aria-label="下一份说明书"></button>
+      </div>
+      <div class="manual-chapters" role="group" aria-label="定位折页"></div>
+      <div class="manual-zoom">
+        <button type="button" aria-label="缩小" data-zoom="out">−</button>
+        <button type="button" aria-label="恢复整张" data-zoom="fit" title="恢复整张">100%</button>
+        <button type="button" aria-label="放大" data-zoom="in">＋</button>
+      </div>
+    </div>
+  </dialog>
   <dialog id="screening-player" aria-labelledby="screening-now-title">
     <div class="screening-player-shell">
       <header class="screening-player-head">

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="328" viewBox="0 0 600 328">
+<rect width="600" height="328" fill="white"/>
+<g stroke="#323933" stroke-width="2.4" stroke-linejoin="round" fill="white">
+<path d="M45 198L79 127 316 57 511 89 545 119 559 179 538 198 487 208 258 278 79 245 43 220Z" fill="#ecefe9"/>
+<path d="M79 127l206 54 226-92-195-32Z" fill="#dce1d9"/>
+<path d="M89 125l194 47 204-83-168-25Z" fill="#f6f7f4"/>
+<path d="M80 132l202 53-37 62-197-42Z"/>
+<path d="M48 205l197 42 37-62 222-89 23 18-18 18-198 82-42 49-19 11-201-45Z" fill="#dce0d9"/>
+<path d="M294 199l201-77-11 33-204 85Z"/>
+<g transform="rotate(16 175 224)" stroke-width="2"><path d="M77 212h133l-4 11H77z" fill="#b3b9b0"/><path d="M84 213v8m7-8v8m7-8v8m7-8v8m7-8v8m7-8v8m7-8v8m7-8v8m7-8v8m7-8v8m7-8v8m7-8v8m7-8v8m7-8v8m7-8v8m7-8v8m7-8v8"/></g>
+<g transform="rotate(-14 252 127)"><path d="M192 117v15c0 31 120 31 120 0v-15Z" fill="#c7cec4"/><ellipse cx="252" cy="117" rx="60" ry="22"/><ellipse cx="252" cy="117" rx="49" ry="15"/><path d="M230 110l39 3 8 9-40-3Z" fill="#c4cbc1"/></g>
+<g transform="rotate(-14 357 91)"><path d="M302 83v13c0 28 110 28 110 0V83Z" fill="#c7cec4"/><ellipse cx="357" cy="83" rx="55" ry="20"/><ellipse cx="357" cy="83" rx="43" ry="13"/><path d="M335 77l37 3 7 8-38-3Z" fill="#c4cbc1"/></g>
+<g fill="#555d53"><ellipse cx="321" cy="234" rx="32" ry="42" transform="rotate(12 321 234)"/><ellipse cx="516" cy="166" rx="27" ry="36" transform="rotate(12 516 166)"/></g>
+<g fill="#d9ded5"><ellipse cx="325" cy="234" rx="20" ry="31" transform="rotate(12 325 234)"/><ellipse cx="520" cy="166" rx="16" ry="25" transform="rotate(12 520 166)"/></g>
+<g fill="#7c867b"><ellipse cx="325" cy="234" rx="6" ry="9"/><ellipse cx="520" cy="166" rx="5" ry="7"/></g></g>
+<g fill="none" stroke="#485d4e" stroke-width="1.6"><path d="M149 155l-23-69H86M155 215l-22 54H90M329 245l33 38h49"/><g fill="#485d4e"><circle cx="149" cy="155" r="3"/><circle cx="155" cy="215" r="3"/><circle cx="329" cy="245" r="3"/></g></g>
+<g font-family="Arial" font-size="20" font-weight="bold" fill="#354a3c"><text x="52" y="92">01</text><text x="53" y="277">02</text><text x="418" y="290">03</text></g></svg>
