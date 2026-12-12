@@ -100,11 +100,14 @@
     glint(x, y, 1.3 + 3.1 * opacity, trail.tint, .72 * opacity);
   }
 
+  // Secondary galleries keep their original artwork. A filtered accent on
+  // the dust and a small change in drift connect them to the same score.
+  let accent=0;
   function paint() {
     ctx.clearRect(0, 0, width, height);
     window.drawDomesticFolds?.(ctx, width, height, clock);
     window.drawDomesticPrism?.(ctx, width, height, clock);
-    ctx.globalAlpha = .52;
+    ctx.globalAlpha = .52 + .24 * accent;
     for (const star of stars) {
       const pulse = .5 + .5 * Math.sin(clock * Math.PI * 2 / loopSeconds * star.cycles + star.phase);
       const alpha = star.strength * (.25 + .75 * pulse * pulse);
@@ -116,14 +119,19 @@
       ctx.arc(star.x, star.y, star.radius * (.8 + .2 * pulse), 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.globalAlpha = .45;
+    ctx.globalAlpha = .45 + .18 * accent;
     trails.forEach(paintTrail);
     ctx.globalAlpha = 1;
   }
 
   function tick(now) {
     if (lastPaint === null || now - lastPaint >= 1000 / 30 - 1) {
-      if (lastPaint !== null) clock = (clock + Math.min(now - lastPaint, 100) / 1000) % loopSeconds;
+      if (lastPaint !== null) {
+        const dt=Math.min(now-lastPaint,100)/1000;
+        const audio=portfolioSoundtrack.read();
+        accent+=(.55*audio.high+.45*audio.attack-accent)*(1-Math.exp(-dt*9));
+        clock=(clock+dt*(1+.16*audio.mid))%loopSeconds;
+      }
       paint();
       lastPaint = now;
     }

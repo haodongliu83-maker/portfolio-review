@@ -1,204 +1,216 @@
-// The visual score is sampled from the same mastered file that visitors hear.
+// The audio element is the clock, including after a scrub, stall or loop.
+// Keep playback under the visitor's control. Only explicit gestures start audio.
 const portfolioSoundtrack = (() => {
-  const audio = document.querySelector('#soundtrack');
-  const button = document.querySelector('#sound');
-  const label = button.querySelector('#sound-text');
-  const tip = document.querySelector('#sound-tip');
-  const headerButton = document.querySelector('#header-sound');
-  const headerTip = document.querySelector('#header-sound-tip');
-  const headerPrompt = headerTip.querySelector('#header-sound-prompt');
-  const portalHint = headerTip.querySelector('#wizard-portal-hint');
-  const headerDismiss = headerTip.querySelector('#header-sound-dismiss');
-  const wizard = headerButton.closest('.music-wizard');
-  const panel = document.querySelector('#wizard-panel');
-  const playbackStatus = document.querySelector('#wizard-playback-status');
-  const wizardPlay = document.querySelector('#header-sound-play');
-  const wizardStop = document.querySelector('#header-sound-stop');
-  const volume = document.querySelector('#wizard-volume');
-  const volumeValue = document.querySelector('#wizard-volume-value');
-  const desktop = matchMedia('(min-width: 701px)');
-  let blocked = false;
+  const byId = (id) => document.getElementById(id);
+  const audio = byId('soundtrack');
+  const wizard = document.querySelector('.music-wizard');
+  const play = byId('header-sound-play');
+  const stop = byId('header-sound-stop');
+  const volume = byId('wizard-volume');
+  const status = byId('wizard-playback-status');
+  const seek = byId('wizard-seek');
+  const listened = document.querySelector('#wizard-listened rect');
+  const mobile = byId('sound');
+  const mobileTip = byId('sound-tip');
+  const mobilePlay = byId('sound-tip-play');
+  const desktop = matchMedia('(min-width:701px)');
+  const messages = {
+    off: '已关闭',
+    loading: '正在加载',
+    playing: '播放中',
+    blocked: '浏览器已暂停播放',
+    failed: '加载失败',
+    interrupted: '播放已暂停',
+  };
+  let state = 'off';
+  let attempt = 0;
   let dismissed = false;
-  let viewingPortals = false;
-  let portalHintDismissed = false;
-  let wantsMusic = false;
-  let playing = false;
-  let playAttempt = 0;
-  let features;
-  let lastBeat = -1;
+  let data = null;
+  let pendingTime = null;
+  let stall;
 
-  function renderControl() {
-    const on = wantsMusic && playing && !audio.paused && !audio.ended && !audio.error;
-    document.body.classList.toggle('sound-on', on);
-    let text = '开启音乐';
-    let description = text;
-    if (wantsMusic) {
-      text = '待播 · 关闭';
-      description = '音乐待播放，点击关闭';
-      if (audio.error) {
-        text = '不可用 · 关闭';
-        description = '音乐暂时无法播放，点击关闭';
-      } else if (on) {
-        text = description = '关闭音乐';
-      }
-    }
-    button.setAttribute('aria-label', description);
-    button.title = description;
-    label.textContent = text;
-    const hideTip = dismissed || Boolean(audio.error) || (wantsMusic && !blocked);
-    const canSpeak = desktop.matches && panel.hidden;
-    const inviting = canSpeak && !viewingPortals && !hideTip;
-    const guiding = canSpeak && viewingPortals && !portalHintDismissed;
-    let status = '已关闭';
-    if (wantsMusic) {
-      if (audio.error) status = '暂时无法播放';
-      else if (on) status = '播放中';
-      else status = audio.paused ? '待开启' : '加载中';
-    }
-    if (playbackStatus.textContent !== status) playbackStatus.textContent = status;
-    wizardPlay.setAttribute('aria-pressed', String(on));
-    wizardStop.setAttribute('aria-pressed', String(!wantsMusic));
-    if (guiding) headerButton.setAttribute('aria-describedby', portalHint.id);
-    else if (inviting) headerButton.setAttribute('aria-describedby', headerPrompt.id);
-    else headerButton.removeAttribute('aria-describedby');
-    wizard.toggleAttribute('data-inviting', inviting);
-    showTip(tip, button, !hideTip && !desktop.matches);
-    showTip(headerPrompt, headerButton, inviting);
-    if (portalHint) portalHint.hidden = !guiding;
-    headerDismiss.setAttribute('aria-label', guiding ? '关闭传送门提示' : '关闭音乐提示');
-    showTip(headerTip, headerButton, inviting || guiding);
+  function render() {
+    const on = state === 'playing' || state === 'loading';
+    const retry = ['blocked', 'failed', 'interrupted'].includes(state);
+    const action = retry ? (state === 'failed' ? '重新加载' : '点击续播') : '开启音乐';
+    wizard.dataset.audio = state;
+    document.body.classList.toggle('sound-on', state === 'playing' && !audio.muted && audio.volume > 0);
+    const moveFocus = document.activeElement === (on ? play : stop);
+    play.hidden = on;
+    stop.hidden = !on;
+    play.querySelector('span').textContent = action;
+    status.textContent = state === 'playing' && (audio.muted || !audio.volume) ? '已静音' : messages[state];
+    if (moveFocus) (on ? stop : play).focus({ preventScroll: true });
+    const mobileAction = on ? '关闭音乐' : action;
+    mobile.setAttribute('aria-label', mobileAction);
+    mobile.title = byId('sound-text').textContent = mobileAction;
+    mobileTip.hidden = desktop.matches || dismissed || on;
+    mobileTip.querySelector('p').textContent = retry ? messages[state] : '要听着音乐逛作品集吗？';
+    mobilePlay.textContent = action;
   }
-  function showTip(prompt, trigger, show) {
-    if (!show && prompt.contains(document.activeElement)) trigger.focus({preventScroll:true});
-    prompt.hidden = !show;
+
+  function setState(next) {
+    if (state === next) return;
+    const previous = state;
+    state = next;
+    clearTimeout(stall);
+    if (state === 'loading') {
+      stall = setTimeout(() => {
+        if (state !== 'loading') return;
+        ++attempt;
+        setState('failed');
+        audio.pause();
+      }, 14000);
+    }
+    if (state === 'playing') dismissed = true;
+    else if (state !== 'loading') dismissed = state === 'off';
+    render();
+    wizard.dispatchEvent(new CustomEvent('scorechange', { detail: { state, previous } }));
   }
-  function requestPlay() {
-    if (!wantsMusic || !audio.paused || audio.error) return;
-    const attempt = ++playAttempt;
-    audio.play().catch(error => {
-      if (attempt !== playAttempt || !wantsMusic) return;
-      if (error.name === 'NotAllowedError') blocked = true;
-      renderControl();
+
+  function start() {
+    if (state === 'playing' || state === 'loading') return;
+    const ticket = ++attempt;
+    const reload = !!audio.error || state === 'failed';
+    setState('loading');
+    if (reload) {
+      if (audio.currentTime > 0) pendingTime = audio.currentTime;
+      audio.load();
+    }
+    // Calling play synchronously here preserves transient user activation.
+    audio.play().catch((error) => {
+      if (ticket !== attempt || state === 'off') return;
+      setState(error.name === 'NotAllowedError' ? 'blocked' : 'failed');
     });
   }
-  tip.querySelector('#sound-tip-play').addEventListener('click', () => setMusic(true));
-  function dismissTip() {
-    if (desktop.matches && viewingPortals) portalHintDismissed = true;
-    else dismissed = true;
-    renderControl();
+  function silence() {
+    ++attempt;
+    setState('off');
+    audio.pause();
   }
-  tip.querySelector('#sound-tip-dismiss').addEventListener('click', dismissTip);
-  headerDismiss.addEventListener('click', dismissTip);
-  function setPanelOpen(open) {
-    if (open) dismissed = true;
-    panel.hidden = !open;
-    wizard.toggleAttribute('data-open', open);
-    headerButton.setAttribute('aria-expanded', String(open));
-    headerButton.setAttribute('aria-label', open ? '收起音乐控制' : '展开音乐控制');
-    renderControl();
-  }
-  headerButton.addEventListener('click', () => setPanelOpen(panel.hidden));
-  headerPrompt.addEventListener('click', () => {
-    setPanelOpen(true);
-    wizardPlay.focus({preventScroll:true});
+  play.addEventListener('click', start);
+  stop.addEventListener('click', silence);
+  byId('header-sound-prompt').addEventListener('click', start);
+  mobile.addEventListener('click', () => (state === 'playing' || state === 'loading' ? silence() : start()));
+  mobilePlay.addEventListener('click', start);
+  byId('sound-tip-dismiss').addEventListener('click', () => {
+    dismissed = true;
+    render();
+    mobile.focus({ preventScroll: true });
   });
-  wizard.addEventListener('keydown', event => {
-    if (event.key !== 'Escape') return;
-    if (!panel.hidden) {
-      headerButton.focus({preventScroll:true});
-      setPanelOpen(false);
-    } else if (!headerTip.hidden) dismissTip();
-    else return;
-    event.stopPropagation();
-  });
-  function closeOutside(event) {
-    if (!panel.hidden && !wizard.contains(event.target)) setPanelOpen(false);
-  }
-  document.addEventListener('click', closeOutside);
-  document.addEventListener('focusin', closeOutside);
-  function setMusic(enabled) {
-    wantsMusic = enabled;
-    if (wantsMusic) {
-      if (audio.error) audio.load();
-      requestPlay();
-    } else {
-      dismissed = true;
-      blocked = false;
-      ++playAttempt;
-      playing = false;
+  desktop.addEventListener('change', render);
+  audio.addEventListener('playing', () => {
+    if (state === 'off') {
       audio.pause();
+      return;
     }
-    renderControl();
-  }
-  button.addEventListener('click', () => setMusic(!wantsMusic));
-  wizardPlay.addEventListener('click', () => setMusic(true));
-  wizardStop.addEventListener('click', () => setMusic(false));
-  desktop.addEventListener('change', () => setPanelOpen(false));
-  // The same portal screen can be reached by scrolling, navigation or a deep link.
-  // Observe its actual visibility so opening a collection also ends the guidance.
-  const portals = document.querySelector('.commerce-portals');
-  if (portals && portalHint) {
-    const portalObserver = new IntersectionObserver(entries => {
-      const entry = entries[entries.length-1];
-      const visible = desktop.matches && entry.isIntersecting && entry.intersectionRatio >= .5;
-      if (visible === viewingPortals) return;
-      viewingPortals = visible;
-      portalHintDismissed = false;
-      renderControl();
-    }, {threshold:[0,.5]});
-    portalObserver.observe(portals);
-  }
-  function updateVolume() {
+    if (!audio.paused) setState('playing');
+  });
+  audio.addEventListener('waiting', () => {
+    if (state === 'playing' && !audio.paused) setState('loading');
+  });
+  audio.addEventListener('pause', () => {
+    if (state === 'playing' && audio.paused && !audio.error) setState('interrupted');
+  });
+  audio.addEventListener('error', () => {
+    if (state !== 'off') setState('failed');
+  });
+  audio.addEventListener('volumechange', render);
+  function mix() {
     audio.volume = Number(volume.value) / 100;
-    volumeValue.value = volume.value + '%';
+    volume.style.setProperty('--level', volume.value + '%');
+    byId('wizard-volume-value').value = volume.value + '%';
   }
   try {
-    const savedVolume = localStorage.getItem('sivan-sound-volume');
-    if (savedVolume !== null && /^\d{1,3}$/.test(savedVolume)) volume.value = savedVolume;
+    const saved = localStorage.getItem('sivan-sound-volume');
+    if (/^\d{1,3}$/.test(saved)) volume.value = saved;
   } catch {}
-  updateVolume();
+  mix();
   volume.addEventListener('input', () => {
-    updateVolume();
-    try { localStorage.setItem('sivan-sound-volume', volume.value); } catch {}
+    mix();
+    try {
+      localStorage.setItem('sivan-sound-volume', volume.value);
+    } catch {}
   });
-  audio.addEventListener('playing', () => {
-    blocked = false;
-    playing = true;
-    renderControl();
-  });
-  for (const name of ['waiting', 'pause', 'ended', 'error', 'emptied']) {
-    audio.addEventListener(name, () => {
-      playing = false;
-      renderControl();
-    });
-  }
-  renderControl();
 
-  void fetch('assets/girls-like-us-features.json').then(response => {
-    if (!response.ok) throw Error('Music analysis unavailable');
-    return response.json();
-  }).then(data => {
-    if (data.hz > 0 && data.bands?.bass?.length && Array.isArray(data.beats)) features = data;
-  }).catch(() => {});
-  const frame = {bass:0,mid:0,high:0,attack:0};
+  function clock(t) {
+    return Math.floor(t / 60) + ':' + String(Math.floor(t) % 60).padStart(2, '0');
+  }
+  function timeline() {
+    const seconds = pendingTime ?? audio.currentTime;
+    seek.value = seconds;
+    byId('wizard-current').value = clock(seconds);
+    seek.setAttribute('aria-valuetext', clock(seconds));
+    listened.setAttribute('width', (300 * seconds) / Number(seek.max));
+  }
+  audio.addEventListener('loadedmetadata', () => {
+    if (Number.isFinite(audio.duration) && audio.duration > 0) {
+      seek.max = audio.duration;
+      byId('wizard-end').textContent = clock(audio.duration);
+    }
+    if (pendingTime !== null) {
+      audio.currentTime = pendingTime;
+      pendingTime = null;
+    }
+    timeline();
+  });
+  audio.addEventListener('timeupdate', () => {
+    if (!byId('wizard-panel').hidden) timeline();
+  });
+  seek.addEventListener('input', () => {
+    if (audio.readyState > 0) audio.currentTime = seek.valueAsNumber;
+    else pendingTime = seek.valueAsNumber;
+    timeline();
+  });
+  render();
+
+  // 50 centered spectral windows per second, packed as four unsigned bytes:
+  // kick / body / shimmer / transient envelope. Draw the seek bar from them too.
+  const fps = 50,
+    stride = 4;
+  fetch('assets/out-of-your-league.score')
+    .then((r) => (r.ok ? r.arrayBuffer() : null))
+    .then((buffer) => {
+      if (!buffer || buffer.byteLength < stride * fps || buffer.byteLength % stride) return;
+      data = new Uint8Array(buffer);
+      const samples = data.length / stride;
+      const path = [];
+      for (let i = 0; i < 100; i++) {
+        const start = Math.floor((i * samples) / 100),
+          end = Math.floor(((i + 1) * samples) / 100);
+        let sum = 0;
+        for (let j = start * stride; j < end * stride; j += stride) {
+          sum += data[j] * 0.24 + data[j + 1] * 0.4 + data[j + 2] * 0.2 + data[j + 3] * 0.16;
+        }
+        const h = Math.min(17, 1 + Math.round(sum / (end - start) / 9));
+        path.push('M' + (1.5 + i * 3) + ' ' + (19 - h) + 'v' + 2 * h);
+      }
+      byId('wizard-wave').setAttribute('d', path.join(''));
+    })
+    .catch(() => {}); // Loss of optional lighting data must never prevent listening.
+
+  const frame = { bass: 0, mid: 0, high: 0, attack: 0 };
   function read() {
-    if (!features || audio.paused || audio.ended || audio.readyState < 2) {
+    if (!data || state !== 'playing' || audio.paused || audio.muted || !audio.volume || audio.readyState < 2) {
       frame.bass = frame.mid = frame.high = frame.attack = 0;
       return frame;
     }
-    const t = audio.currentTime, {beats,bands,hz} = features;
-    const position = t*hz, index = Math.min(Math.floor(position),bands.bass.length-1);
-    const next = Math.min(index+1,bands.bass.length-1), fraction = position-index;
-    function value(band) { return (band[index]+(band[next]-band[index])*fraction)/255; }
-    if ((lastBeat >= 0 && beats[lastBeat] > t) || (lastBeat+1 < beats.length && beats[lastBeat+1] <= t)) {
-      let low=0, high=beats.length;
-      while(low<high) { const middle=(low+high)>>>1; if(beats[middle]<=t) low=middle+1; else high=middle; }
-      lastBeat=low-1;
-    }
-    const pulse = lastBeat < 0 ? 0 : Math.exp(-(t-beats[lastBeat])*11);
-    frame.bass=value(bands.bass); frame.mid=value(bands.mid); frame.high=value(bands.high);
-    frame.attack=Math.max(value(bands.onset),pulse*(.3+.7*frame.bass));
+    const phase = audio.currentTime * fps;
+    const offset = Math.min(Math.floor(phase) * stride, data.length - stride);
+    const next = Math.min(offset + stride, data.length - stride);
+    const fraction = phase - Math.floor(phase);
+    const sample = (k) => (data[offset + k] + (data[next + k] - data[offset + k]) * fraction) / 255;
+    frame.bass = sample(0);
+    frame.mid = sample(1);
+    frame.high = sample(2);
+    frame.attack = sample(3);
     return frame;
   }
-  return {read};
+  return {
+    read,
+    timeline,
+    get state() {
+      return state;
+    },
+  };
 })();

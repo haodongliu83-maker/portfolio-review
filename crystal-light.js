@@ -82,11 +82,48 @@ function createCrystalLight(canvas, plates, cluster) {
     ctx.restore();
   }
 
-  function draw(now, dt) {
-    if (!lamp) return;
+  // A glint runs along the *real* bevel, smoothly rounding each corner.
+  // Hits change its colour and length rather than jumping to a new location.
+  function scoreLight({surface, outline}, index, offset, time, energy) {
+    const matrix=surface.getScreenCTM();
+    if (!matrix) return;
+    const edges=outline.map(([x,y],i)=>{
+      const [x2,y2]=outline[(i+1)%outline.length];
+      const x0=matrix.a*x+matrix.c*y+matrix.e-offset.left;
+      const y0=matrix.b*x+matrix.d*y+matrix.f-offset.top;
+      const dx=matrix.a*(x2-x)+matrix.c*(y2-y),dy=matrix.b*(x2-x)+matrix.d*(y2-y);
+      return {x:x0,y:y0,len:Math.hypot(dx,dy),angle:Math.atan2(dy,dx)};
+    });
+    const perimeter=edges.reduce((sum,e)=>sum+e.len,0);
+    if (perimeter<1)return;
+    const phase=(time*(.061+index*.008)+.286*index)%1;
+    let distance=(index%2?phase:1-phase)*perimeter;
+    const span=Math.min(112,perimeter*.064);
+    const level=[energy.bass,energy.high,energy.mid,energy.bass][index];
+    const power=(.11 + .44*level + .52*energy.attack)*Math.min(1,(energy.bass+energy.mid+energy.high)*2);
+    if(power<.012)return;
+    const tint=['126,203,255','231,172,255','114,230,255','253,184,165'][index];
+    for(const e of edges) {
+      const d=distance<-span?distance+perimeter:distance>perimeter-span?distance-perimeter:distance;
+      distance-=e.len;
+      if(e.len<1||d < -span || d > e.len+span)continue;
+      ctx.save();
+      ctx.translate(e.x,e.y);
+      ctx.rotate(e.angle);
+      ctx.beginPath();ctx.rect(0,-34,e.len,68);ctx.clip();
+      reflection(d,0,span,26,tint,.29*power);
+      reflection(d,0,span*(.56+.38*level),5,tint,.62*power);
+      reflection(d,0,span*.59,1.9,'244,253,255',power);
+      if(d>=0&&d<=e.len)reflection(d,0,3,16,'244,253,255',energy.attack*.58);
+      ctx.restore();
+    }
+  }
+  function draw(now, dt,energy) {
+    const scored=energy && (energy.bass+energy.mid+energy.high>.015);
+    if(!lamp && !scored){ if(painted)clear(); return; }
     const level = target ? .72+.28*Math.exp(-(now-touched)/650) : 0;
     strength += (level-strength)*(1-Math.exp(-dt*(target ? 8 : 3.8)));
-    if (!target && strength<.012) { clear(); return; }
+    if(!target&&strength<.012&&lamp){clear();if(!scored)return;}
     if (target) {
       const follow = 1-Math.exp(-dt*10);
       lamp.x += (target.x-lamp.x)*follow;
@@ -104,18 +141,21 @@ function createCrystalLight(canvas, plates, cluster) {
     }
     ctx.clearRect(0,0,cssWidth,cssHeight);
     ctx.globalCompositeOperation='screen';
-    plates.forEach(plate => lightPlate(plate,offset));
-    fragments.draw(ctx,lamp.x,lamp.y,strength,offset.left,offset.top);
+    if(scored)plates.forEach((plate,index)=>scoreLight(plate,index,offset,energy.time,energy));
+    if(lamp){
+      plates.forEach(plate => lightPlate(plate,offset));
+      fragments.draw(ctx,lamp.x,lamp.y,strength,offset.left,offset.top);
+    }
     // Let the reflected light fall off before it reaches the lettering.
     ctx.save();
     ctx.globalCompositeOperation='destination-out';
     ctx.fillStyle='#000';
     ctx.shadowColor='#000';
-    ctx.shadowBlur=9*pixelRatio;
+    ctx.shadowBlur=scored ? 0 : 9*pixelRatio;
     for (const label of foreground) {
       const box=label.getBoundingClientRect();
-      if (!box.width || lamp.x<box.left-350 || lamp.x>box.right+350 ||
-          lamp.y<box.top-350 || lamp.y>box.bottom+350) continue;
+      if (!box.width || (!scored && (lamp.x<box.left-350 || lamp.x>box.right+350 ||
+          lamp.y<box.top-350 || lamp.y>box.bottom+350))) continue;
       ctx.fillRect(box.left-offset.left-2,box.top-offset.top-2,box.width+4,box.height+4);
     }
     ctx.restore();

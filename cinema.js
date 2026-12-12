@@ -32,7 +32,7 @@
     crystalStage.style.setProperty('--pointer-shift-y', y + 'px');
   }
   const bands = ['bass', 'mid', 'high', 'attack'];
-  const frame = {time: 0, x: .5, y: .45, bass: 0, mid: 0, high: 0, attack: 0};
+  const frame = {time: 0, swell: 0, x: .5, y: .45, bass: 0, mid: 0, high: 0, attack: 0};
   const pointer = {x: frame.x, y: frame.y};
   let paused = reduce.matches || Boolean(navigator.connection?.saveData);
   const initialHero = hero.getBoundingClientRect();
@@ -40,7 +40,7 @@
   let nextFrame = 0;
   let lastDraw = 0;
   let lastBandUpdate = 0;
-  let frameInterval = 1 / 32;
+  let frameInterval = 1 / 72;
 
   function continuationOnScreen() {
     if (!desktop.matches) return false;
@@ -65,7 +65,7 @@
     nextFrame = 0;
     if ((!visible && !continuationOnScreen()) || document.hidden || paused) return;
     const elapsed = (now - lastDraw) / 1000;
-    if (!lastDraw || elapsed >= frameInterval) {
+    if (!lastDraw || elapsed >= frameInterval - .001) {
       const dt = lastDraw ? Math.min(.12, elapsed) : 1 / 30;
       lastDraw = now;
       const sample = portfolioSoundtrack.read();
@@ -74,11 +74,12 @@
         const speed = target > frame[band] ? 28 : 12;
         frame[band] += (target - frame[band]) * (1 - Math.exp(-dt * speed));
       }
-      frame.time += dt * (.74 + frame.mid * .41);
+      frame.swell += (frame.bass - frame.swell) * (1 - Math.exp(-dt * 3.2));
+      frame.time += dt * (.61 + frame.mid * .50 + frame.swell * .17);
       frame.x += (pointer.x - frame.x) * (1 - Math.exp(-dt * 5));
       frame.y += (pointer.y - frame.y) * (1 - Math.exp(-dt * 5));
       drawFoil();
-      if (desktop.matches && visible) shards.light.draw(now,dt);
+      if (desktop.matches && visible) shards.light.draw(now,dt,frame);
       if (visible && now - lastBandUpdate >= 40) {
         for (const band of bands) hero.style.setProperty('--' + band, frame[band].toFixed(3));
         lastBandUpdate = now;
@@ -103,7 +104,7 @@
     // Set one cadence for both sides of the cut, including the 2D renderer.
     const quietProjection = !visible && theatrePanes.some(([projection, pane]) =>
       pane.visible && (lowPower || projection.closest('section')?.dataset.renderer === 'canvas2d'));
-    frameInterval = quietProjection ? 1 / 20 : 1 / 32;
+    frameInterval = quietProjection || hero.dataset.renderer === "canvas2d" ? 1 / 30 : 1 / 72;
     if (!paused) nextFrame = requestAnimationFrame(step);
   }
 
@@ -160,6 +161,13 @@
   window.addEventListener('blur', releasePointer);
   window.addEventListener('resize', () => {
     if (!document.hidden && paused) drawFoil();
+  }, {passive: true});
+
+  // One gently damped pointer position for both sides of a section boundary.
+  window.addEventListener('pointermove', event => {
+    if (!desktop.matches || paused || event.pointerType !== 'mouse') return;
+    pointer.x = event.clientX / innerWidth;
+    pointer.y = event.clientY / innerHeight;
   }, {passive: true});
 
   function positionSound() {
