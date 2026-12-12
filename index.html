@@ -40,13 +40,13 @@
   <link rel="stylesheet" href="render-showcase.css?v=latin1" media="(min-width:701px)">
   <link rel="stylesheet" href="screening-room.css?v=cinema1" media="(min-width:701px)">
   <link rel="stylesheet" href="screening-transition.css?v=opening1" media="(min-width:701px)">
-  <link rel="stylesheet" href="manuals.css?v=concertina1" media="(min-width:701px)">
+  <link rel="stylesheet" href="manuals.css?v=fold-arrows2" media="(min-width:701px)">
   <link rel="stylesheet" href="domestic-work.css?v=marks1" media="(min-width:701px)">
   <link rel="stylesheet" href="domestic-transition.css?v=85" media="(min-width:701px)">
   <script defer src="soundtrack.js?v=75"></script>
   <script defer src="music-wizard.js?v=52"></script>
   <script defer src="app.js?v=concertina1"></script>
-  <script defer src="manuals.js?v=concertina1"></script>
+  <script defer src="manuals.js?v=once2"></script>
   <script defer src="screening-room.js?v=six2k1"></script>
   <script defer src="domestic-folds.js?v=82"></script>
   <script defer src="domestic-prism.js?v=82"></script>
@@ -422,14 +422,16 @@
             <p id="manual-summary"></p>
           </div>
         </div>
-        <button class="manual-desk" type="button" aria-haspopup="dialog" aria-controls="manual-reader" aria-label="点击放大说明书，左右拖动切换作品">
-          <span class="manual-bed" aria-hidden="true"><span class="manual-shadow"></span><span class="manual-fold"></span></span>
-        </button>
+        <div class="manual-spread">
+          <button class="manual-arrow" type="button" data-step="-1" aria-label="上一份说明书"></button>
+          <button class="manual-desk" type="button" aria-haspopup="dialog" aria-controls="manual-reader" aria-label="点击放大说明书，左右拖动切换作品">
+            <span class="manual-bed" aria-hidden="true"><span class="manual-shadow"></span><span class="manual-fold"></span></span>
+          </button>
+          <button class="manual-arrow" type="button" data-step="1" aria-label="下一份说明书"></button>
+        </div>
       </div>
       <div class="manual-selector">
-        <button class="manual-arrow" type="button" data-step="-1" aria-label="上一份说明书"></button>
         <div class="manual-list" role="group" aria-label="选择说明书"></div>
-        <button class="manual-arrow" type="button" data-step="1" aria-label="下一份说明书"></button>
       </div>
     </section>
     <footer id="portfolio-end"><span class="footer-signature footer-signature--desktop">浩东</span><span class="footer-signature--mobile">Sivan<span class="accent">.</span> <span class="footer-name">刘浩东</span></span><button type="button" data-open="about">关于我 ↗</button><a href="#home">返回顶部 ↑</a></footer>

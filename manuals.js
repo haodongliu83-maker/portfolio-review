@@ -34,7 +34,7 @@
   const catalog = [
     {
       model:'S716', brand:'PHILIPS', name:'飞利浦便携剃须刀', short:'便携剃须刀', lang:'zh-CN', language:'中文', topic:'日常护理',
-      text:'从保护盖到双圆刀头，用分步图解串起开机、剃须和清洁的全过程。',
+      text:'从保护盖到双圆刀头，用分步图解\n串起开机、剃须和清洁的全过程。',
       color:'#006aa6', tint:'#e3f5fd', hero:'S716-front', title:'便携式剃须刀', subtitle:'使用说明书',
       tabs:['产品结构','剃须步骤','日常清洁'],
       pages:[
@@ -46,7 +46,7 @@
     },
     {
       model:'XB2022', brand:'PHILIPS', name:'飞利浦无尘袋吸尘器', short:'无尘袋吸尘器', lang:'en', language:'英文', topic:'组装指南',
-      text:'用蓝色标出连接点和操作方向，对照地毯与硬地板的吸头设置。',
+      text:'用蓝色标出连接点和操作方向，\n对照地毯与硬地板的吸头设置。',
       color:'#085a99', tint:'#e4f1fc',hero:'vacuum-hero',title:'Bagless<br>vacuum cleaner',subtitle:'User guide',
       tabs:['部件组装','地面选择','收纳整理'],
       pages:[
@@ -57,7 +57,7 @@
     },
     {
       model:'EP1221', brand:'PHILIPS', name:'飞利浦全自动咖啡机', short:'全自动咖啡机', lang:'ru', language:'俄文', topic:'部件索引',
-      text:'按机身编号查找水箱和出水口，再对照操作面板与清洗分类。',
+      text:'按机身编号查找水箱和出水口，\n再对照操作面板与清洗分类。',
       color:'#664537', tint:'#f7ede6',hero:'coffee-hero', title:'Автоматическая<br>кофемашина', subtitle:'Руководство пользователя',
       tabs:['机身结构','饮品选择','清洗分类'],
       pages:[
@@ -68,7 +68,7 @@
     },
     {
       model:'NA555', brand:'PHILIPS',name:'飞利浦双仓空气炸锅',short:'双仓空气炸锅',lang:'ko',language:'韩文',topic:'面板操作',
-      text:'按大小分区标明双仓配件，对照控制面板找到常用按键与同步功能。',
+      text:'按大小分区标明双仓配件，\n对照控制面板找到常用按键与同步功能。',
       color:'#215371',tint:'#e6f2f5',hero:'air-hero',title:'듀얼 바스켓<br>에어프라이어',subtitle:'사용 설명서',
       tabs:['双仓结构','控制面板','同步烹饪'],
       pages:[
@@ -101,7 +101,7 @@
     },
     {
       model:'F2400',brand:'FOSSiBOT',name:'户外储能电源',short:'户外储能电源',lang:'fr',language:'法文',topic:'接口索引',
-      text:'先看正面输出，再看两侧接口。图中的编号与下方的功能名称逐项对应。',
+      text:'先看正面输出，再看两侧接口。\n图中的编号与下方的功能名称逐项对应。',
       color:'#a54220',tint:'#fdf0e6',hero:'power-hero',title:'Station d’énergie<br>portable',subtitle:'Guide d’utilisation',
       tabs:['正面接口','侧面接口','充电方式'],
       pages:[
@@ -112,7 +112,7 @@
     },
     {
       model:'TERRA',brand:'PSYRON',name:'智能割草机',short:'智能割草机',lang:'de',language:'德文',topic:'作业指南',
-      text:'从机身结构切到草坪俯视图，用两个视角说明部件位置和场地准备。',
+      text:'从机身结构切到草坪俯视图，\n用两个视角说明部件位置和场地准备。',
       color:'#34593a',tint:'#e8f2e2',hero:'terra',title:'TERRA<br>Mähroboter',subtitle:'Bedienungsanleitung',
       tabs:['机身结构','草坪检查','作业准备'],
       pages:[
@@ -134,6 +134,8 @@
   const fit = get('[data-zoom="fit"]');
   const abbreviations = {'zh-CN':'CN',en:'EN',ko:'KR',fr:'FR',de:'DE',ru:'RU'};
   let current = 0;
+  // Viewing history belongs to this document only. A refresh starts a new visit.
+  const seen = new Set();
   let visible = false;
   let mounted = false;
   let motion = 0;
@@ -217,14 +219,18 @@
   }
   function settle() {
     cancelAnimationFrame(motion);
+    seen.add(current);
     pose(1,1,0);
     stage.dataset.paper = 'open';
   }
   function unfold(direction=0) {
     cancelAnimationFrame(motion);
-    if (reduce.matches || !visible || reader.open) { settle();return; }
+    const animate = !seen.has(current) && !reduce.matches && visible && !reader.open;
+    stage.toggleAttribute('data-reveal',animate);
+    if (!animate) { settle();return; }
+    // Count the first opening even if another selection interrupts it.
+    seen.add(current);
     stage.dataset.paper = direction ? 'changing' : 'opening';
-    // The same one-second opening plays on scroll, swipe, keys and selection.
     const duration = 1000;
     let start;
     pose(0,0,direction);
@@ -238,8 +244,10 @@
     motion=requestAnimationFrame(draw);
   }
   function show(next, direction=next>current ? 1 : -1) {
+    const target=(next+catalog.length)%catalog.length;
+    if (target===current) return;
     replay++;
-    current=(next+catalog.length)%catalog.length;
+    current=target;
     print();
     unfold(direction);
     if (reader.open) showReader();
@@ -264,6 +272,7 @@
       if(e.intersectionRatio>=.58 && media.matches && !visible) {
         visible=true;
         mount();
+        if (seen.has(current)) continue;
         const generation=++replay;
         const firstArt=pick('.mp-hero img',stack);
         const ready=firstArt.decode?.().catch(()=>{}) || Promise.resolve();
@@ -273,10 +282,9 @@
       } else if(e.intersectionRatio<.09 && visible) {
         visible=false;
         replay++;
-        cancelAnimationFrame(motion);
-        delete stage.dataset.paper;
-        if(current!==0) {current=0;print();}
-        pose(0,0,0);
+        stage.removeAttribute('data-reveal');
+        // Leave the selected sheet in place, fully flat, even on a fast scroll.
+        if (stage.dataset.paper && stage.dataset.paper!=='open') settle();
       }
     }
   },{threshold:[0,.09,.58]});
