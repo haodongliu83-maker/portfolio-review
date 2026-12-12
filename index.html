@@ -38,7 +38,7 @@
   <link rel="stylesheet" href="section-scroll.css?v=26">
   <link rel="stylesheet" href="commerce-portals.css?v=latin1">
   <link rel="stylesheet" href="render-showcase.css?v=latin1" media="(min-width:701px)">
-  <link rel="stylesheet" href="screening-room.css?v=cinema1" media="(min-width:701px)">
+  <link rel="stylesheet" href="screening-room.css?v=film-loop1" media="(min-width:701px)">
   <link rel="stylesheet" href="screening-transition.css?v=opening1" media="(min-width:701px)">
   <link rel="stylesheet" href="manuals.css?v=fold-arrows2" media="(min-width:701px)">
   <link rel="stylesheet" href="domestic-work.css?v=marks1" media="(min-width:701px)">
@@ -47,7 +47,7 @@
   <script defer src="music-wizard.js?v=52"></script>
   <script defer src="app.js?v=concertina1"></script>
   <script defer src="manuals.js?v=once2"></script>
-  <script defer src="screening-room.js?v=six2k1"></script>
+  <script defer src="screening-room.js?v=film-loop1"></script>
   <script defer src="domestic-folds.js?v=82"></script>
   <script defer src="domestic-prism.js?v=82"></script>
   <script defer src="domestic-sky.js?v=print-light1"></script>
@@ -381,6 +381,9 @@
               <li role="option" data-kind="旅行自行车 · AI 概念片" data-duration="00:30"
                   data-src="assets/screening/alpine-ride-2k.mp4" data-poster="assets/screening/alpine-ride-2k.webp">向湖而行</li>
             </ol>
+            <div class="screening-progress" hidden>
+              <input type="range" min="0" max="1" step="any" value="0" aria-label="影片播放进度">
+            </div>
           </div>
         </div>
         <button type="button" class="screening-screen" aria-label="放大查看影片 01 待映封面" aria-haspopup="dialog" aria-controls="screening-player">

@@ -42,6 +42,7 @@
 }
 .screening-lineup {
   --rows:5;
+  position:relative;
   display:grid; grid-template-rows:auto minmax(0,1fr);
   min-height:0; max-height:calc(36vw + 5rem);
 }
@@ -119,6 +120,32 @@
 .screening-duration {
   margin-left:auto; color:#97a6bd; font:400 clamp(11px,.82vw,17px)/1.2 Consolas,monospace;
 }
+/* The selected film settles in row one. Align the seek control to that
+   divider without putting a second interactive element inside an option. */
+.screening-progress {
+  --played:0;
+  position:absolute; grid-row:2 / 3; inset-inline:0; z-index:1;
+  top:calc((100% - 2px) / var(--rows)); height:18px; transform:translateY(-50%);
+}
+.screening-progress::before {
+  content:""; position:absolute; inset:calc(50% - 1px) 0 auto; height:2px;
+  background:linear-gradient(115deg,#88b7fa,#f7fdff,#b39cee);
+  box-shadow:0 -1px 13px #93a8ff9c;
+  transform-origin:left; transform:scaleX(var(--played));
+}
+.screening-progress::after {
+  content:""; position:absolute; top:50%; left:calc(var(--played) * 100%); pointer-events:none;
+  width:8px; height:8px; border-radius:50%; background:#f5f6ff;
+  box-shadow:0 0 10px #b1c3ff; transform:translate(-50%,-50%); opacity:0;
+}
+.screening-progress:is(:hover,:focus-within)::after { opacity:1; }
+.screening-progress:has(:focus-visible) { outline:1px solid #b3cdfc; outline-offset:2px; }
+.screening-progress input {
+  position:absolute; inset:0; width:100%; height:100%; opacity:0;
+  margin:0; padding:0; cursor:pointer; appearance:none; touch-action:none;
+}
+.screening-progress input::-webkit-slider-thumb { appearance:none; width:2px; height:18px; }
+.screening-progress input::-moz-range-thumb { width:2px; height:18px; border:0; }
 .screening-screen {
   position:relative; isolation:isolate; width:100%;
   max-width:calc((100cqh - 8px)*16/9);

@@ -9,6 +9,8 @@
   const list = document.getElementById('screening-list');
   const entries = Array.from(list.children);
   const counter = lineup.querySelector('.screening-count b');
+  const progress = lineup.querySelector('.screening-progress');
+  const seek = progress.querySelector('input');
   const screen = room.querySelector('.screening-screen');
   const cover = screen.querySelector('.screening-poster');
   const housePoster = cover.src;
@@ -24,6 +26,7 @@
   const film = Number(new URLSearchParams(location.search).get('film'));
   const initial = Number.isInteger(film) && entries[film - 1]?.dataset.src ? film - 1 : 0;
   let position = initial, target = initial, animation = 0, lastFrame = 0;
+  let progressFrame = 0;
   let drag;
   const wrap = index => ((index % entries.length) + entries.length) % entries.length;
   // Five rows can be visible at once. Recycle the sixth just above the list.
@@ -62,8 +65,42 @@
     return desktop.matches && screenVisible && !room.hidden && !document.hidden &&
       !player.open && !drag && selected?.dataset.src;
   }
+  // Use the film's clock, including buffering, native seeking and loop wrap.
+  // Only run a frame loop while the in-page preview is actually playing.
+  function paintProgress() {
+    progressFrame = 0;
+    const {duration, currentTime} = video;
+    if (animation || drag?.moved || video.error || !video.hasAttribute('src') ||
+        !Number.isFinite(duration) || duration <= 0) {
+      progress.hidden = true;
+      return;
+    }
+    if (progress.hidden || Number(seek.max) !== duration) {
+      seek.max = duration;
+      progress.hidden = false;
+    }
+    progress.style.setProperty('--played', Math.min(1,currentTime / duration));
+    const description = Math.floor(currentTime) + ' 秒，共 ' + Math.round(duration) + ' 秒';
+    if (seek.getAttribute('aria-valuetext') !== description) seek.setAttribute('aria-valuetext', description);
+    seek.value = currentTime;
+    if (!video.paused && !video.ended && !player.open && screenVisible && !document.hidden) {
+      requestProgress();
+    }
+  }
+  function requestProgress() {
+    if (!progressFrame) progressFrame = requestAnimationFrame(paintProgress);
+  }
+  for (const type of ['durationchange','playing','pause','seeking','seeked','timeupdate','error']) {
+    video.addEventListener(type, requestProgress);
+  }
+  seek.addEventListener('input', () => {
+    if (Number.isFinite(video.duration)) video.currentTime = seek.valueAsNumber;
+    requestProgress();
+  });
   function clearPreview() {
     clearTimeout(previewTimer);
+    progress.hidden = true;
+    seek.value = 0;
     alternatives = [];
     screen.classList.remove('is-showing');
     if (!video.hasAttribute('src')) return;
@@ -92,6 +129,7 @@
     }
     video.muted = true;
     if (video.hasAttribute('src')) {
+      requestProgress();
       startFilm();
       return;
     }
@@ -122,6 +160,7 @@
     selected?.setAttribute('aria-selected', 'false');
     selected = entry;
     entry.setAttribute('aria-selected', 'true');
+    seek.setAttribute('aria-label', '《' + entry.dataset.title + '》播放进度');
     list.setAttribute('aria-activedescendant', entry.id);
     counter.textContent = String(wrap(index) + 1).padStart(2, '0');
     const {src, poster, title, kind} = entry.dataset;
@@ -142,6 +181,8 @@
       entry.style.transform = 'translateY(' + offset * 100 + '%)';
     });
     select(drag ? Math.round(position) : target);
+    if (animation || drag?.moved) progress.hidden = true;
+    else requestProgress();
   }
   function settle(now) {
     const dt = Math.max(0, Math.min(50, now - lastFrame));
@@ -170,7 +211,7 @@
   lineup.querySelector('.screening-prev').addEventListener('click', () => step(-1));
   lineup.querySelector('.screening-next').addEventListener('click', () => step(1));
   lineup.addEventListener('keydown', event => {
-    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.target === seek || event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
       event.preventDefault();
       step(event.key === 'ArrowUp' ? -1 : 1);
@@ -261,15 +302,13 @@
     error.querySelector('a').href = src;
     if (!video.hasAttribute('src') || video.error) alternatives = sourcesFor(entry);
     player.showModal();
-    // Move the live film itself. No second download or seek, even on hosts
-    // that do not accept byte-range requests.
+    // Keep the same looping video and playback position in all three views.
     error.before(video);
     video.className = 'screening-film';
     video.removeAttribute('aria-hidden');
     video.setAttribute('aria-labelledby', 'screening-now-title');
     video.poster = cover.src;
     video.controls = true;
-    video.loop = false;
     video.muted = false;
     if (score) {
       scoreMuted = score.muted;
@@ -322,7 +361,6 @@
     } else {
       video.muted = true;
       video.controls = false;
-      video.loop = true;
       video.removeAttribute('poster');
       video.removeAttribute('aria-labelledby');
       video.setAttribute('aria-hidden', 'true');
