@@ -1135,7 +1135,99 @@
     document.addEventListener('visibilitychange', cancelTurn);
   }
 
+  // Use the same viewing threshold as the manual. Prepare the content without
+  // hiding its background or moving any of the scroll-snap surfaces.
+  function installArrivals() {
+    const duration = 500;
+    const remaining = new Set([portals, renderStage, screening, packaging, tail].filter(Boolean));
+    const active = new Set();
+    function enter(stage) {
+      remaining.delete(stage);
+      observer.unobserve(stage);
+      stage.removeAttribute('data-awaiting-entry');
+      if (reducedMotion.matches || stage.contains(document.activeElement)) return;
+
+      // All staggered elements settle at the same deadline. A backwards fill
+      // covers just the delay, leaving hover, drag and carousel styles intact.
+      function reveal(target, from, delay = 0) {
+        const animation = target.animate([from, {}], {
+          id: 'chapter-entry',
+          delay,
+          duration: duration - delay,
+          easing: 'cubic-bezier(.16,.81,.2,1)',
+          fill: 'backwards'
+        });
+        active.add(animation);
+        const done = () => active.delete(animation);
+        animation.onfinish = animation.oncancel = done;
+      }
+      function rise(selector, delay, lift = 16, step = 0) {
+        stage.querySelectorAll(selector).forEach((node, i) =>
+          reveal(node, {opacity: 0, translate: '0 ' + lift + 'px'}, delay + step * i));
+      }
+
+      if (stage === portals) {
+        // Keep the rings and both smoke canvases in a single coordinate system.
+        reveal(stage, {opacity: 0});
+        rise('.portal-label', 60, 19, 32);
+        stage.querySelectorAll('.portal-arrow').forEach(arrow =>
+          reveal(arrow, {opacity: 0, scale: '.84'}, 130));
+      } else if (stage === renderStage) {
+        reveal(stage.querySelector('.render-model-slot'), {opacity: 0, translate: '0 20px', scale: '.964'});
+        rise('.render-tile', 35, 18, 28);
+        rise('.render-heading', 75);
+        rise('.render-arrow', 135, 8);
+      } else if (stage === screening) {
+        reveal(stage.querySelector('.screening-screen'), {
+          opacity: 0, transform: 'perspective(1500px) translateY(19px) rotateX(3deg) scale(.978)'
+        });
+        rise('#screening-title', 55);
+        rise('.screening-lineup', 105, 20);
+      } else if (stage === packaging) {
+        // Fade outside the perspective container so the individual box faces
+        // keep their correct depth while they turn towards the viewer.
+        reveal(stage.querySelector('#pkg-product'), {opacity: 0});
+        reveal(stage.querySelector('#pkg-intro'), {
+          transform: 'translateY(20px) rotateX(-6deg) rotateY(12deg) scale(.94)'
+        });
+        rise('.drawing', 35, 20);
+        rise('.headline', 80);
+        rise('#pkg-works, .round', 125, 12);
+      } else {
+        rise('.footer-signature--desktop, button, a', 0, 10, 40);
+      }
+    }
+
+    const observer = new IntersectionObserver(entries => {
+      if (!desktop.matches || document.hidden) return;
+      for (const entry of entries) {
+        const stage = entry.target;
+        if (!remaining.has(stage) || !entry.isIntersecting) continue;
+        // For an oversized chapter, measure how much of the window it fills.
+        const height = Math.min(entry.boundingClientRect.height, entry.rootBounds?.height || innerHeight);
+        if (height > 0 && entry.intersectionRect.height >= height * .58) enter(stage);
+      }
+    }, {threshold: [0, .1, .16, .25, .4, .58]});
+
+    function sync() {
+      observer.disconnect();
+      const watch = desktop.matches && !document.hidden;
+      if (!watch || reducedMotion.matches) {
+        for (const effect of active) effect.finish();
+      }
+      for (const stage of remaining) {
+        stage.toggleAttribute('data-awaiting-entry', desktop.matches && !reducedMotion.matches);
+        if (watch) observer.observe(stage);
+      }
+    }
+    desktop.addEventListener('change', sync);
+    reducedMotion.addEventListener('change', sync);
+    document.addEventListener('visibilitychange', sync);
+    sync();
+  }
+
   if ('IntersectionObserver' in window) {
+    if (Element.prototype.animate) installArrivals();
     const chapterObserver = new IntersectionObserver(entries => {
       for (const entry of entries) {
         if (entry.isIntersecting) {

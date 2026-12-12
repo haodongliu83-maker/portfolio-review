@@ -193,17 +193,6 @@
   .screening-preview, .screening-overlay, .screening-play, .screening-aperture::after { transition:opacity .22s; }
   .screening-poster { transition:transform .85s cubic-bezier(.22,.7,.26,1); }
   .screening-screen:enabled:is(:hover,:focus-visible) .screening-poster { transform:scale(1.024); }
-  @supports (animation-timeline:view()) {
-    .screening-screen {
-      animation:screening-focus 1s cubic-bezier(.2,.65,.25,1) both;
-      animation-timeline:--screening-entry;
-      animation-range:entry 2% entry 85%;
-    }
-    @keyframes screening-focus {
-      from { opacity:.7; transform:perspective(1400px) translateY(20px) rotateX(4deg) scale(.975); }
-      to { opacity:1; transform:none; }
-    }
-  }
 }
 @media (min-width:701px) and (max-width:959px) {
   .screening-room { padding-inline:3vw; }

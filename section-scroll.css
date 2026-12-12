@@ -39,3 +39,14 @@
     scroll-snap-align: none;
   }
 }
+
+/* Only the first view is staged. Keep skip links and keyboard focus usable. */
+@media (min-width:701px) and (prefers-reduced-motion:no-preference) {
+  .commerce-portals[data-awaiting-entry]:not(:focus-within),
+  .render-studio[data-awaiting-entry]:not(:focus-within) > :not(.work-projection),
+  .screening-room[data-awaiting-entry]:not(:focus-within) > .screening-layout,
+  #packaging[data-awaiting-entry]:not(:focus-within) > .packaging-layout,
+  #portfolio-end[data-awaiting-entry]:not(:focus-within) > * {
+    opacity: 0;
+  }
+}

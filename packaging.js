@@ -385,15 +385,17 @@
     render();
     if (dialog.open) showSheet();
     const animations = [];
-    if (!reducedMotion.matches && !dialog.open) {
-      const duration = first ? 950 : 450;
+    // Mounting prepares the artwork offscreen. The chapter owns its first
+    // entrance. Only a newly selected carton gets another short reveal.
+    if (!init && first && !reducedMotion.matches && !dialog.open) {
+      const duration = 500;
       const intro = $('#pkg-intro');
       for (const a of intro.getAnimations()) a.cancel();
       animations.push(
         intro.animate(
           [
-            { transform: 'translate3d(6%,45px,0) rotateX(-13deg) rotateY(25deg) scale(.84)', opacity: 0 },
-            { transform: 'none', opacity: 1 },
+            { transform: 'translate3d(0,20px,0) rotateX(-6deg) rotateY(12deg) scale(.94)' },
+            { transform: 'none' },
           ],
           { duration, easing: 'cubic-bezier(.18,.77,.23,1)' }
         )
@@ -404,7 +406,7 @@
             { opacity: 0, translate: '0 16px' },
             { opacity: 1, translate: '0 0' },
           ],
-          { duration: duration * 0.7, easing: 'ease-out' }
+          { delay: 80, duration: duration - 80, easing: 'cubic-bezier(.16,.81,.2,1)', fill: 'backwards' }
         )
       );
     }

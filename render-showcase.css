@@ -38,21 +38,6 @@
   background: linear-gradient(180deg, #090c156b, #090c1555 20%, #080c143b 67%, #080c1470),
     radial-gradient(ellipse 62% 45% at 45% 52%, #080c1650, transparent);
 }
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    .render-studio { view-timeline: --studio-arrival block; }
-    .render-heading, .render-bench {
-      animation: studio-settle 1s cubic-bezier(.19,.68,.27,1) both;
-      animation-timeline: --studio-arrival;
-      animation-range: entry 6% entry 58%;
-    }
-    .render-bench { animation-range: entry 18% entry 84%; }
-    @keyframes studio-settle {
-      from { opacity: .76; translate: 0 clamp(8px, 1.5svh, 18px); }
-      to { opacity: 1; translate: 0 0; }
-    }
-  }
-}
 .render-bench {
   display: grid;
   grid-template-columns: var(--studio-columns);
