@@ -26,6 +26,8 @@
   let position = initial, target = initial, animation = 0, lastFrame = 0;
   let drag;
   const wrap = index => ((index % entries.length) + entries.length) % entries.length;
+  // Five rows can be visible at once. Recycle the sixth just above the list.
+  const offsetFor = index => wrap(index - position + 1) - 1;
 
   entries.forEach((entry, index) => {
     entry.id = 'screening-film-' + (index + 1);
@@ -136,7 +138,7 @@
   // the visible rows, so either end of the list can cross the first row.
   function layout() {
     entries.forEach((entry, index) => {
-      const offset = wrap(index - position + 2) - 2;
+      const offset = offsetFor(index);
       entry.style.transform = 'translateY(' + offset * 100 + '%)';
     });
     select(drag ? Math.round(position) : target);
@@ -229,7 +231,7 @@
       moveTo(Math.round(position));
       return;
     }
-    const offset = wrap(entries.indexOf(entry) - position + 2) - 2;
+    const offset = offsetFor(entries.indexOf(entry));
     moveTo(Math.round(position + offset));
   }
   list.addEventListener('pointerup', release);
