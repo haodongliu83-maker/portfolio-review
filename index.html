@@ -38,14 +38,14 @@
   <link rel="stylesheet" href="section-scroll.css?v=26">
   <link rel="stylesheet" href="commerce-portals.css?v=smoke-bridge3">
   <link rel="stylesheet" href="render-showcase.css?v=stand-surface2" media="(min-width:701px)">
-  <link rel="stylesheet" href="screening-room.css?v=opening1" media="(min-width:701px)">
+  <link rel="stylesheet" href="screening-room.css?v=lineup2" media="(min-width:701px)">
   <link rel="stylesheet" href="screening-transition.css?v=opening1" media="(min-width:701px)">
   <link rel="stylesheet" href="domestic-work.css?v=model-caption1" media="(min-width:701px)">
   <link rel="stylesheet" href="domestic-transition.css?v=85" media="(min-width:701px)">
   <script defer src="soundtrack.js?v=75"></script>
   <script defer src="music-wizard.js?v=52"></script>
   <script defer src="app.js?v=screening1"></script>
-  <script defer src="screening-room.js?v=opening1"></script>
+  <script defer src="screening-room.js?v=lineup3"></script>
   <script defer src="domestic-folds.js?v=82"></script>
   <script defer src="domestic-prism.js?v=82"></script>
   <script defer src="domestic-sky.js?v=print-light1"></script>
@@ -349,26 +349,32 @@
               <span class="screening-heading-text">影像放映厅</span>
             </h2>
           </header>
-          <div class="screening-lineup">
-            <h3>展映片单</h3>
-            <ol>
-              <li>
-                <a class="screening-entry" href="assets/screening/refraction-opening.mp4"
-                   data-webm="assets/screening/refraction-opening.webm" aria-haspopup="dialog" aria-controls="screening-player">
-                  <img src="assets/screening/refraction-poster.webp" width="1440" height="810" loading="lazy" decoding="async" alt="">
-                  <span class="screening-entry-copy"><b>折光</b><small>展厅片头</small></span>
-                  <time datetime="PT10S">00:10</time>
-                </a>
-              </li>
+          <div class="screening-lineup" data-free-scroll>
+            <div class="screening-lineup-head">
+              <h3 id="screening-list-title">展映片单</h3>
+              <span class="screening-count" aria-hidden="true"><b>01</b> / 08</span>
+              <button class="screening-prev" type="button" aria-label="上一部影片" aria-controls="screening-list"></button>
+              <button class="screening-next" type="button" aria-label="下一部影片" aria-controls="screening-list"></button>
+            </div>
+            <ol id="screening-list" role="listbox" tabindex="0" aria-labelledby="screening-list-title" aria-orientation="vertical">
+              <li role="option">影片 01</li>
+              <li role="option">影片 02</li>
+              <li role="option">影片 03</li>
+              <li role="option">影片 04</li>
+              <li role="option">影片 05</li>
+              <li role="option">影片 06</li>
+              <li role="option">影片 07</li>
+              <li role="option">影片 08</li>
             </ol>
           </div>
         </div>
-        <button type="button" class="screening-screen" aria-label="播放展厅片头《折光》" aria-haspopup="dialog" aria-controls="screening-player">
+        <button type="button" class="screening-screen" aria-label="影片 01，待映" aria-haspopup="dialog" aria-controls="screening-player" disabled>
           <span class="screening-aperture">
             <img class="screening-poster" src="assets/screening/refraction-poster.webp" width="1440" height="810" loading="lazy" decoding="async" alt="">
+            <video class="screening-preview" muted playsinline loop preload="none" aria-hidden="true"></video>
             <span class="screening-overlay" aria-hidden="true">
-              <span class="screening-film-label"><small>展厅片头</small><b>折光</b></span>
-              <span class="screening-play"><i></i><span>播放</span></span>
+              <span class="screening-film-label"><small>待映</small><b>影片 01</b></span>
+              <span class="screening-play" hidden><i></i><span>放大播放</span></span>
             </span>
           </span>
         </button>
@@ -720,8 +726,7 @@
         <div><span class="screening-now-kind"></span><h2 id="screening-now-title"></h2></div>
         <button type="button" class="screening-close" autofocus>返回放映厅 <span aria-hidden="true">×</span></button>
       </header>
-      <video class="screening-film" controls playsinline preload="none" aria-labelledby="screening-now-title"></video>
-      <p class="screening-error" role="status" hidden>影片暂时无法播放。<a href="assets/screening/refraction-opening.mp4">打开原片</a></p>
+      <p class="screening-error" role="status" hidden>影片暂时无法播放。<a>打开原片</a></p>
     </div>
   </dialog>
   <dialog id="menu" aria-labelledby="menu-title">

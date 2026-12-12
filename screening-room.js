@@ -1,85 +1,289 @@
 (() => {
   const room = document.getElementById('ai-screening');
   const player = document.getElementById('screening-player');
-  const first = room?.querySelector('.screening-entry');
-  if (!first || !player) return;
+  if (!room || !player) return;
 
   const desktop = matchMedia('(min-width:701px)');
-  const lineup = room.querySelector('.screening-lineup ol');
+  const reducedMotion = matchMedia('(prefers-reduced-motion:reduce)');
+  const lineup = room.querySelector('.screening-lineup');
+  const list = document.getElementById('screening-list');
+  const entries = Array.from(list.children);
+  const counter = lineup.querySelector('.screening-count b');
   const screen = room.querySelector('.screening-screen');
   const cover = screen.querySelector('.screening-poster');
+  const housePoster = cover.src;
+  const video = screen.querySelector('.screening-preview');
   const label = screen.querySelector('.screening-film-label');
-  const video = player.querySelector('video');
+  const playButton = screen.querySelector('.screening-play');
   const error = player.querySelector('.screening-error');
   const score = document.getElementById('soundtrack');
-  let selected = first;
-  let opener, alternatives = [], scoreMuted = false;
-  selected.setAttribute('aria-current', 'true');
-  if ('ResizeObserver' in window) {
-    new ResizeObserver(() => {
-      lineup.toggleAttribute('data-free-scroll', lineup.scrollHeight > lineup.clientHeight + 1);
-    }).observe(lineup);
+  let selected, screenVisible = false, alternatives = [], previewTimer;
+  let opener, scoreMuted = false;
+  let position = 0, target = 0, animation = 0, lastFrame = 0;
+  let drag;
+  const wrap = index => ((index % entries.length) + entries.length) % entries.length;
+
+  entries.forEach((entry, index) => {
+    entry.id = 'screening-film-' + (index + 1);
+    entry.dataset.title = entry.textContent.trim();
+    entry.setAttribute('aria-selected', 'false');
+    const frame = document.createElement('span');
+    frame.className = 'screening-frame';
+    if (entry.dataset.poster) {
+      const thumbnail = new Image();
+      thumbnail.alt = '';
+      thumbnail.loading = 'lazy';
+      thumbnail.src = entry.dataset.poster;
+      frame.append(thumbnail);
+    }
+    const duration = document.createElement('span');
+    duration.className = 'screening-duration';
+    duration.textContent = entry.dataset.duration || '--:--';
+    duration.setAttribute('aria-hidden', 'true');
+    entry.prepend(frame);
+    entry.append(duration);
+  });
+
+  function sourcesFor(entry) {
+    const {src, webm} = entry.dataset;
+    const sources = [];
+    if (src && (video.canPlayType('video/mp4') || !webm)) sources.push(src);
+    if (webm && video.canPlayType('video/webm')) sources.push(webm);
+    return sources;
   }
 
-  function play(entry, control) {
-    if (!desktop.matches || room.hidden || player.open) return;
-    selected.removeAttribute('aria-current');
+  function canPreview() {
+    return desktop.matches && screenVisible && !room.hidden && !document.hidden &&
+      !player.open && !drag && selected?.dataset.src;
+  }
+  function clearPreview() {
+    clearTimeout(previewTimer);
+    alternatives = [];
+    screen.classList.remove('is-showing');
+    if (!video.hasAttribute('src')) return;
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+  }
+  function startFilm() {
+    if (!player.open && !canPreview()) return;
+    if (!video.hasAttribute('src') || video.error) {
+      if (!alternatives.length) {
+        if (player.open) error.hidden = false;
+        return;
+      }
+      video.src = alternatives.shift();
+    }
+    // The cover and full player controls remain available if autoplay is blocked.
+    video.play().catch(() => {});
+  }
+  function syncPreview() {
+    clearTimeout(previewTimer);
+    if (player.open) return;
+    if (!canPreview()) {
+      video.pause();
+      return;
+    }
+    video.muted = true;
+    if (video.hasAttribute('src')) {
+      startFilm();
+      return;
+    }
+    // Don't request intermediate movies while the user is still choosing.
+    alternatives = sourcesFor(selected);
+    previewTimer = setTimeout(startFilm, 140);
+  }
+  video.addEventListener('playing', () => {
+    if (player.open) return;
+    if (canPreview()) screen.classList.add('is-showing');
+    else video.pause();
+  });
+  video.addEventListener('error', () => {
+    screen.classList.remove('is-showing');
+    startFilm();
+  });
+  new IntersectionObserver(entries => {
+    screenVisible = entries.at(-1).intersectionRatio >= .55;
+    syncPreview();
+  }, {threshold:.55}).observe(screen);
+  document.addEventListener('visibilitychange', syncPreview);
+  window.addEventListener('pageshow', syncPreview);
+
+  function select(index) {
+    const entry = entries[wrap(index)];
+    if (selected === entry) return;
+    clearPreview();
+    selected?.setAttribute('aria-selected', 'false');
     selected = entry;
-    selected.setAttribute('aria-current', 'true');
-    opener = control;
-    const title = entry.querySelector('b').textContent;
-    const kind = entry.querySelector('small').textContent;
-    const poster = entry.querySelector('img').src;
+    entry.setAttribute('aria-selected', 'true');
+    list.setAttribute('aria-activedescendant', entry.id);
+    counter.textContent = String(wrap(index) + 1).padStart(2, '0');
+    const {src, poster, title, kind} = entry.dataset;
+    const status = src ? (kind || '展映作品') : '待映';
     label.querySelector('b').textContent = title;
-    label.querySelector('small').textContent = kind;
-    cover.src = poster;
-    screen.setAttribute('aria-label', '播放' + kind + '《' + title + '》');
-    player.querySelector('.screening-now-kind').textContent = kind;
+    label.querySelector('small').textContent = status;
+    if (cover.src !== (poster || housePoster)) cover.src = poster || housePoster;
+    screen.disabled = !src;
+    playButton.hidden = !src;
+    screen.setAttribute('aria-label', src ? '放大播放《' + title + '》' : title + '，待映');
+    if (!drag) syncPreview();
+  }
+
+  // Every item has one DOM node. Recycle it only once it has moved beyond
+  // the visible rows, so either end of the list can cross the first row.
+  function layout() {
+    entries.forEach((entry, index) => {
+      const offset = wrap(index - position + 2) - 2;
+      entry.style.transform = 'translateY(' + offset * 100 + '%)';
+    });
+    select(drag ? Math.round(position) : target);
+  }
+  function settle(now) {
+    const dt = Math.max(0, Math.min(50, now - lastFrame));
+    lastFrame = now;
+    position += (target - position) * (1 - Math.exp(-dt / 62));
+    if (Math.abs(target - position) < .003 || reducedMotion.matches) {
+      position = target = wrap(target);
+      animation = 0;
+    } else {
+      animation = requestAnimationFrame(settle);
+    }
+    layout();
+  }
+  function moveTo(index) {
+    target = index;
+    if (selected === entries[wrap(target)]) syncPreview();
+    else select(target);
+    if (animation) return;
+    lastFrame = performance.now();
+    animation = requestAnimationFrame(settle);
+  }
+  function step(direction) {
+    if (!drag) moveTo(target + direction);
+  }
+  layout();
+  lineup.querySelector('.screening-prev').addEventListener('click', () => step(-1));
+  lineup.querySelector('.screening-next').addEventListener('click', () => step(1));
+  lineup.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      step(event.key === 'ArrowUp' ? -1 : 1);
+    } else if (event.target === list && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      if (!event.repeat) play(selected, list);
+    }
+  });
+
+  // A wheel notch or a trackpad flick selects one film. Absorb the fading
+  // tail of a flick locally so it cannot also turn the page.
+  let lastWheel = 0, lastStep = 0, direction = 0, distance = 0;
+  lineup.addEventListener('wheel', event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
+        Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+    event.preventDefault();
+    const now = performance.now();
+    const sign = Math.sign(event.deltaY);
+    const newGesture = sign !== direction || now - lastWheel > 145;
+    if (newGesture) distance = 0;
+    direction = sign;
+    lastWheel = now;
+    const pixels = Math.abs(event.deltaY) * (event.deltaMode === 0 ? 1 : 16);
+    distance += pixels;
+    if (newGesture) lastStep = 0;
+    const deliberateScroll = now - lastStep >= 190 && distance >= 90 && pixels >= 6;
+    if ((!lastStep && distance >= 10) || deliberateScroll) {
+      lastStep = now;
+      distance = 0;
+      step(sign);
+    }
+  }, {passive:false});
+
+  list.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0 || drag) return;
+    const entry = event.target.closest('[role="option"]');
+    if (!entry) return;
+    cancelAnimationFrame(animation);
+    animation = 0;
+    drag = {id:event.pointerId, y:event.clientY, start:position, entry,
+      height:entry.getBoundingClientRect().height, moved:false};
+    list.setPointerCapture(event.pointerId);
+    list.focus({preventScroll:true});
+  });
+  list.addEventListener('pointermove', event => {
+    if (drag?.id !== event.pointerId) return;
+    const dy = drag.y - event.clientY;
+    if (!drag.moved && Math.abs(dy) < 5) return;
+    drag.moved = true;
+    position = drag.start + dy / drag.height;
+    layout();
+  });
+  function release(event) {
+    if (drag?.id !== event.pointerId) return;
+    const {entry, moved} = drag;
+    drag = null;
+    if (moved || event.type !== 'pointerup') {
+      moveTo(Math.round(position));
+      return;
+    }
+    const offset = wrap(entries.indexOf(entry) - position + 2) - 2;
+    moveTo(Math.round(position + offset));
+  }
+  list.addEventListener('pointerup', release);
+  list.addEventListener('pointercancel', release);
+  list.addEventListener('lostpointercapture', release);
+  list.addEventListener('click', event => {
+    // Screen readers and switch input can activate an option without a pointer.
+    const entry = event.target.closest('[role="option"]');
+    if (entry && event.detail === 0) moveTo(entries.indexOf(entry));
+  });
+
+  function play(entry, control) {
+    if (!entry?.dataset.src || !desktop.matches || room.hidden || player.open || video.controls) return;
+    opener = control;
+    const {title, kind, src} = entry.dataset;
+    player.querySelector('.screening-now-kind').textContent = kind || '展映作品';
     player.querySelector('#screening-now-title').textContent = title;
     error.hidden = true;
-    error.querySelector('a').href = entry.href;
-    alternatives = [];
-    if (video.canPlayType('video/mp4') || !entry.dataset.webm) alternatives.push(entry.href);
-    if (entry.dataset.webm && video.canPlayType('video/webm')) alternatives.push(entry.dataset.webm);
-    video.poster = poster;
+    error.querySelector('a').href = src;
+    clearTimeout(previewTimer);
+    if (!video.hasAttribute('src') || video.error) alternatives = sourcesFor(entry);
     player.showModal();
+    // Move the live film itself. No second download or seek, even on hosts
+    // that do not accept byte-range requests.
+    error.before(video);
+    video.className = 'screening-film';
+    video.removeAttribute('aria-hidden');
+    video.setAttribute('aria-labelledby', 'screening-now-title');
+    video.poster = cover.src;
+    video.controls = true;
+    video.loop = false;
+    video.muted = false;
     if (score) {
       scoreMuted = score.muted;
       score.muted = true;
     }
-    playSource();
+    startFilm();
   }
 
-  function playSource() {
-    if (!player.open) return;
-    if (!alternatives.length) {
-      error.hidden = false;
-      return;
-    }
-    video.src = alternatives.shift();
-    // Keep native controls available when a browser requires a second play gesture.
-    video.play().catch(() => {});
-  }
-
-  lineup.addEventListener('click', event => {
-    const entry = event.target.closest('.screening-entry');
-    if (!entry || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-    event.preventDefault();
-    play(entry, entry);
-  });
   screen.addEventListener('click', () => play(selected, screen));
-  video.addEventListener('error', playSource);
   player.querySelector('.screening-close').addEventListener('click', () => player.close());
   player.addEventListener('click', event => {
     if (event.target === player) player.close();
   });
   player.addEventListener('close', () => {
     if (player.open) return;
-    video.pause();
-    video.removeAttribute('src');
-    video.load();
-    alternatives = [];
+    video.muted = true;
+    video.controls = false;
+    video.loop = true;
+    video.removeAttribute('poster');
+    video.removeAttribute('aria-labelledby');
+    video.setAttribute('aria-hidden', 'true');
+    video.className = 'screening-preview';
+    cover.after(video);
+    if (!video.paused && !video.error) screen.classList.add('is-showing');
     if (score) score.muted = scoreMuted;
+    syncPreview();
     if (opener?.getClientRects().length && room.getBoundingClientRect().bottom > 0 &&
         room.getBoundingClientRect().top < innerHeight) opener.focus({preventScroll:true});
   });
