@@ -536,12 +536,13 @@ export function createMage(T) {
     const plant = stride*(1-kneel)
     const height = mix(.947+bounce,.513,kneel)-.034*plant
     const hipZ = -.057*kneel+.04*plant
-    const hipX = .025*weight-.02*kneel
+    const hipX = .025*weight
     coat.position.set(hipX,height+breath,hipZ)
     coat.rotation.set(.024+.038*gait-.072*push+.224*kneel+breath,
-      -.153*twist-.13*lift,.027*weight+.024*lift)
-    head.rotation.set(.018+breath*1.7+.034*walk*cos(2*phase-.21)-.106*push+.167*kneel,
-      .118*twist-.027*lift+.019*sin(time*1.32),-.024*weight-.028*lift)
+      -.153*twist,.027*weight)
+    // Square the visor to the lens as the shoulders settle over the planted knee.
+    head.rotation.set(.018+breath*1.7+.034*walk*cos(2*phase-.21)-.106*push-.207*kneel,
+      .118*twist+.019*sin(time*1.32)*(1-lift),-.024*weight)
 
     // The ferrule is the local origin, so the final strike remains at a
     // single world-space point throughout the breathing loop.

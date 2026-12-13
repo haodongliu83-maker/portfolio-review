@@ -41,8 +41,8 @@
 }
 .ep-flare { opacity:0; mix-blend-mode:screen; background:radial-gradient(ellipse at var(--origin,50% 62%),#fff 1%,#f6d8ffdf 11%,#996aff80 31%,transparent 72%); }
 #portfolio-end::after {
-  content:""; position:absolute; inset:64% 0 0; pointer-events:none;
-  background:linear-gradient(transparent,#06041590 35%,#050411e5 72%,#040410fa);
+  content:""; position:absolute; inset:69% 0 0; pointer-events:none;
+  background:linear-gradient(transparent,#06041546 23%,#050411db 57%,#040410fa);
   opacity:0; transition:opacity .85s;
 }
 #portfolio-end[data-phase=loop]::after {opacity:1}

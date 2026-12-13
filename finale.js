@@ -20,15 +20,16 @@
     return image.decode().then(() => image);
   }
   async function setup() {
-    const [fx, sky, portrait, shade, gpt, gemini, claude, valley] = await Promise.all([
+    const [fx, sky, portrait, shade, gpt, gemini, claude, badges, valley] = await Promise.all([
       import('./finale-flight.js'), asset('sanctum.webp'), asset('vow.webp'), asset('shade.webp'),
-      asset('gpt.svg'), asset('gemini.svg'), asset('claude.svg'), import('./finale-world.js')
+      asset('gpt.svg'), asset('gemini.svg'), asset('claude.svg'), asset('tools.webp'),
+      import('./finale-world.js?v=procession2')
     ]);
     smooth = fx.smooth;
     vow.style.backgroundImage = 'url("' + portrait.src + '")';
     flight = fx.familiar(wizard, {gpt,gemini,claude});
     if (!film.getContext('webgl2', {alpha:true, antialias:navigator.hardwareConcurrency>4})) throw Error('WebGL2 unavailable');
-    world = valley.createWorld(film,sky);
+    world = valley.createWorld(film,sky,badges);
     film.addEventListener('webglcontextlost', unavailable);
   }
   function prepare() {
@@ -121,6 +122,7 @@
     if (!here && desktop.matches) {
       credits.hidden=cut.hidden=true;
       delete end.dataset.phase;
+      stage.style.removeProperty('background-position');
       if (!failed) film.style.opacity=vow.style.opacity=flare.style.opacity=0;
     }
   }

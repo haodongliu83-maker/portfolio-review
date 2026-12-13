@@ -1,41 +1,48 @@
-// The unit of distance along a lane is also the clock for the feet and the
-// returning vapour. A figure keeps its own head all the way around the loop.
+// The texture is an 8 x 4 atlas of the actual smart objects from portfolio page 02.
+// Each entry names its source layer and sets the glass bevel, never the logo ink.
+const badges = [
+  ['Codex',0x8291ff], ['Doubao',0x93c7fe], ['Gemini',0x8ba8ff], ['Kimi',0x64aaff],
+  ['DeepSeek',0x467fff], ['Jimeng',0x63effa], ['Kling',0x47dfc8], ['LibTV',0xbba4ff],
+  ['WorkBuddy',0x2ce99f], ['Hunyuan',0x48d8ff], ['ChatGPT',0x87ffda], ['Claude',0xff9568],
+  ['Qwen',0xd2a0ff], ['Feishu',0x55caff], ['Yingdao',0xff6972], ['C4D',0x98b8ff],
+  ['Octane',0xc5d5ff], ['Maya',0x69e2e5], ['KeyShot',0xa0ddff], ['ZBrush',0xbda9ff],
+  ['Photoshop',0x31adff], ['Illustrator',0xff9a12], ['CorelDRAW',0x66ef97], ['After Effects',0xaeabff],
+  ['Jianying',0x84ffeb], ['Pinterest',0xff526b], ['Google',0x85aaff], ['Instagram',0xff99cd],
+  ['Research 01',0x9fafff], ['Research 02',0xcba4ff], ['Everything',0xffad50]
+];
+const ranks = 6, columns = 5, count = ranks*columns;
+
+function shuffle(values) {
+  for (let i=values.length-1;i>0;i--) {
+    const j=Math.floor(Math.random()*(i+1));
+    [values[i],values[j]]=[values[j],values[i]];
+  }
+  return values;
+}
+
+// Each returning row takes the one spare mark and leaves a random one in its place.
+function cast() {
+  const pool=shuffle(badges.map((_,i)=>i));
+  const rows=Array.from({length:ranks},()=>({lap:0,faces:pool.splice(0,columns)}));
+  return (index,lap)=>{
+    const row=rows[index];
+    if (lap!==row.lap) {
+      const out=Math.floor(Math.random()*columns);
+      [row.faces[out],pool[0]]=[pool[0],row.faces[out]];
+      shuffle(row.faces);
+      row.lap=lap;
+    }
+    return row.faces;
+  };
+}
 const TAU = 2 * Math.PI;
 const clamp = x => Math.min(1, Math.max(0, x));
 function ease(x) { x = clamp(x); return x * x * (3 - 2 * x); }
-const icons = [
-  ['Ps', '#31adff', '#001e36'], ['Ai', '#ff9a12', '#330500'],
-  ['Ae', '#aeabff', '#10054b'], ['Pr', '#b3a3ff', '#09004b'],
-  ['Id', '#ff4287', '#49021f'], ['Au', '#4ee7e7', '#002534'],
-  ['Lr', '#55c0ff', '#001b35'], ['Xd', '#ff75f6', '#440337']
-];
 
-function iconAtlas(T) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d');
-  icons.forEach(([label, ink, base], i) => {
-    ctx.save();
-    ctx.translate((i % 4) * 256, (i >> 2) * 256);
-    ctx.fillStyle = base;
-    ctx.fillRect(0, 0, 256, 256);
-    const sheen = ctx.createLinearGradient(48, 0, 155, 256);
-    sheen.addColorStop(0, ink + '50');
-    sheen.addColorStop(.46, ink + '08');
-    sheen.addColorStop(.51, ink + '00');
-    sheen.addColorStop(1, ink + '26');
-    ctx.fillStyle = sheen;
-    ctx.fillRect(0, 0, 256, 256);
-    ctx.font = 'bold 151px "Segoe UI", Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = ink;
-    const m = ctx.measureText(label);
-    ctx.fillText(label, 128, 128 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2, 201);
-    ctx.restore();
-  });
-  const map = new T.CanvasTexture(canvas);
+function iconAtlas(T, image) {
+  const map = new T.Texture(image);
   map.colorSpace = T.SRGBColorSpace;
+  map.needsUpdate = true;
   return map;
 }
 
@@ -165,10 +172,12 @@ const logoVS = `
 attribute vec4 details;
 varying vec4 vInk;
 varying vec2 vUv;
+varying vec3 vBase;
 varying float vFace;
 void main() {
   float i = details.w;
-  vUv = (uv + vec2(mod(i,4.),1.-floor(i*.25))) * vec2(.25,.5);
+  vUv = (uv + vec2(mod(i,8.),3.-floor(i*.125))) * vec2(.125,.25);
+  vBase = i==16. || i==28. ? vec3(.73,.77,.91) : vec3(.006,.005,.022) + details.rgb*.016;
   vInk = vec4(details.rgb, length(instanceMatrix[0].xyz));
   vFace = normal.z;
   gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position,1.);
@@ -176,11 +185,13 @@ void main() {
 const logoFS = `
 varying vec4 vInk;
 varying vec2 vUv;
+varying vec3 vBase;
 varying float vFace;
 uniform sampler2D atlas;
 uniform float power;
 void main() {
-  vec3 plane = texture2D(atlas,vUv).rgb;
+  vec4 badge = texture2D(atlas,vUv);
+  vec3 plane = mix(vBase,badge.rgb,badge.a);
   vec3 bevel = vFace > .1 ? vInk.rgb * 1.06 + .08 : vInk.rgb*.19;
   gl_FragColor = vec4(abs(vFace) > .99 ? plane : bevel, power * smoothstep(.03,.235,vInk.a));
 ` + output;
@@ -218,7 +229,7 @@ void main() {
   gl_FragColor = vec4(color + thread*.17, vData.x*density);
 ` + output;
 
-export function createLegion(T) {
+export function createLegion(T, image) {
   const group = new T.Group();
   group.name = 'Crystal procession';
   const time = {value:0}, power = {value:0};
@@ -238,11 +249,11 @@ export function createLegion(T) {
     group.add(mesh);
     return mesh;
   }
-  const bodies = batch('Quartz', gem(T), 1600, crystalVS, crystalFS, {time});
-  const heads = batch('Applications', tile(T), 48, logoVS, logoFS, {atlas:{value:iconAtlas(T)},power});
+  const bodies = batch('Quartz', gem(T), count*32, crystalVS, crystalFS, {time});
+  const heads = batch('Applications', tile(T), count, logoVS, logoFS, {atlas:{value:iconAtlas(T,image)},power});
   heads.material.toneMapped = false;
   const mist = batch('Silk', new T.PlaneGeometry(), 1550, vapourVS, vapourFS, {time,flow:{value:turbulence(T)}}, true);
-  const shadows = batch('Footfalls', new T.PlaneGeometry(), 96, `
+  const shadows = batch('Footfalls', new T.PlaneGeometry(), count*2, `
     attribute vec4 details;
     varying vec3 vShadow;
     void main() {
@@ -263,10 +274,12 @@ export function createLegion(T) {
 
   const m = new T.Matrix4(), q = new T.Quaternion(), euler = new T.Euler();
   const axis = new T.Vector3(0,1,0), scale = new T.Vector3(), centre = new T.Vector3(), dir = new T.Vector3();
-  const palette = icons.map(([,ink]) => new T.Color(ink));
+  const palette = badges.map(([,ink]) => new T.Color(ink));
   const points = Array.from({length:128}, () => new T.Vector3());
   let next = 0, rootX, rootZ, height, tone, seed, appear, dissolve;
-  const point = (x,y,z) => points[next++].set(rootX+x*height,y*height,rootZ+z*height);
+  let headingX=0,headingZ=1;
+  const point = (x,y,z) => points[next++].set(
+    rootX+(x*headingZ+z*headingX)*height, y*height, rootZ+(z*headingZ-x*headingX)*height);
   const opacity = y => ease(appear - .57*y) * ease(dissolve + .55*y);
 
   function smoke(a,b,width,alpha,hue,phase,halo=0) {
@@ -300,7 +313,7 @@ export function createLegion(T) {
     bodies.geometry.attributes.details.setXYZW(i, visible*power.value, light, tone, seed);
   }
 
-  function walk(phase, icon) {
+  function walk(phase, icon, camera) {
     const wave = Math.cos(TAU*phase), sway = Math.sin(TAU*phase);
     const shift = .032*sway, hip = .721-.018*Math.cos(2*TAU*phase);
     const chest = hip+.36, lean = .049+.012*sway;
@@ -375,9 +388,9 @@ export function createLegion(T) {
     const face = opacity(head.y);
     if (face > .016) {
       const i = heads.count++, tint = palette[icon];
-      const size = .311*height*Math.sqrt(face);
-      const pitch = -Math.atan2(3.8-head.y,14-rootZ)*.75;
-      const yaw = -Math.atan2(rootX,14-rootZ)*.68 + wave*.047;
+      const size = .348*height*Math.sqrt(face);
+      const pitch = -Math.atan2(camera.position.y-head.y,camera.position.z-rootZ)*.82;
+      const yaw = -Math.atan2(rootX,camera.position.z-rootZ)*.68 + wave*.047 + headingX*.17;
       q.setFromEuler(euler.set(pitch,yaw,-sway*.028,'YXZ'));
       heads.setMatrixAt(i,m.compose(head,q,scale.setScalar(size)));
       heads.geometry.attributes.details.setXYZW(i,tint.r,tint.g,tint.b,icon);
@@ -393,28 +406,35 @@ export function createLegion(T) {
     }
   }
 
-  const gap = 1.92, speed = .93, front = 10.16;
-  const lanes = [-3.1,-1.55,0,1.55,3.1];
-  const route = (u,x,back,side) => {
+  const facesFor = cast();
+  const gap = 2.22, speed = .95, back = -2.48;
+  const period = ranks*gap, front = back+period;
+  // Leave the cloth simulation untouched. The first part of each rank
+  // passes outside the cloak and the waystones. The fifth walker alternates
+  // sides on successive ranks, then returns to the centre downstage.
+  const outer = [-5.35, -3.74, 0, 3.74, 5.35];
+  let laneStart, laneEnd;
+  const pathX = z => laneStart+(laneEnd-laneStart)*ease((z-.45)/6.25);
+  const route = (u,side) => {
     const bow = Math.sin(Math.PI*u);
-    const bend = bow*(Math.abs(x)>3 ? 1.17 : .78);
+    const bend = bow*(Math.abs(laneStart)>5 ? 1.17 : .78);
     const twist = 17*u + seed;
+    const z = front+(back-front)*ease(u);
     return points[next++].set(
-      x + side*bend + .114*Math.sin(twist)*bow,
+      pathX(z) + side*bend + .114*Math.sin(twist)*bow,
       .78 + .34*Math.sin(6.28*u+.7) + .19*bow*Math.cos(twist),
-      front + (back-front)*ease(u)
+      z
     );
   };
-  function returnFlow(progress,x,back,side) {
+  function returnFlow(progress,side) {
     // A ribbon swirls outside the column and folds into the next landing.
-    // The centre lane turns early, keeping the kneeling figure unobscured.
     if (progress < .18) {
       // Gather the last fragments around the old head before the wake bends.
       const gather = ease((progress+.2)*7)*ease((.18-progress)*6);
       for (let i=0;i<5;i++) {
         const a = seed + time.value*4 + i*TAU/5;
-        const start = points[next++].set(x+.17*Math.sin(a), .99+.36*Math.cos(a), front-.25);
-        const end = route(Math.max(0,progress+.092),x,back,side);
+        const start = points[next++].set(laneEnd+.17*Math.sin(a), .99+.36*Math.cos(a), front-.25);
+        const end = route(Math.max(0,progress+.092),side);
         end.y += .15*Math.sin(a);
         smoke(start,end,.39,gather*.41,tone,seed+i*.145,1);
       }
@@ -423,10 +443,10 @@ export function createLegion(T) {
       const f = j/29;
       const u = progress+.095-f*.373;
       if (u<0 || u>1) continue;
-      const a = route(u,x,back,side), b = route(Math.min(1,u+.027),x,back,side);
+      const a = route(u,side), b = route(Math.min(1,u+.027),side);
       const envelope = Math.sin(Math.PI*f) * ease(u*13) * ease((1-u)*13);
       const width = .13+.31*(1-f)+.072*Math.sin(seed+f*20);
-      const strength = envelope * (x === 0 ? .25 : .39);
+      const strength = envelope * (laneEnd === 0 ? .25 : .39);
       smoke(a,b,width,strength,tone,seed+f*3.1);
       if (j%3===0) {
         const flutter = .15*Math.sin(seed+u*35+time.value*4);
@@ -437,34 +457,37 @@ export function createLegion(T) {
   }
 
   const batches = [shadows,bodies,heads,mist];
-  function update(seconds, intensity) {
+  function update(seconds, intensity, camera) {
     group.visible = intensity > .001;
     if (!group.visible) return;
     time.value = seconds;
     power.value = clamp(intensity);
     for (const mesh of batches) mesh.count = 0;
-    const travel = seconds*speed;
-    for (let lane=0;lane<5;lane++) {
-      const back = lane===2 ? 3.6 : -6;
-      const span = front-back, slots = lane===2 ? 5 : 10;
-      const period = slots*gap, duration = period-span;
-      for (let j=0;j<slots;j++) {
-        const d = (j*gap+travel) % period;
+    const travel = seconds*speed+1.31;
+    const halfView = camera.aspect*Math.tan(camera.fov*Math.PI/360);
+    const spacing = Math.min(1.85,3.18*halfView);
+    for (let j=0;j<ranks;j++) {
+      const total = j*gap+travel, d = total%period;
+      const faces = facesFor(j,Math.floor(total/period));
+      rootZ = back+d;
+      appear = d*3.86;
+      dissolve = (period-d)*3.6-.88;
+      for (let lane=0;lane<columns;lane++) {
         next = 0;
         seed = (j*2.73 + lane*1.44) % TAU;
         tone = .5+.4*Math.cos(seed*2.7);
-        rootX = lanes[lane];
-        rootZ = back+d;
-        height = .975+.042*Math.sin(seed*2.31);
-        if (d<span) {
-          appear = d*2.17;
-          dissolve = (span-d)*2.05-.86;
-          const phase = (travel/.88 + .065*Math.sin(seed) + lane*.09 + j*.19) % 1;
-          walk(phase,(lane*3 + j*5 + (lane===2 ? 1 : 0)) % icons.length);
-        }
-        if (d>span-.2*duration || d<.84) {
-          const progress = d<.84 ? 1+d/duration : (d-span)/duration;
-          returnFlow(progress,rootX,back,Math.sign(rootX) || (j%2 ? -1 : 1));
+        laneStart = outer[lane] || (j%2 ? -2.12 : 2.12);
+        laneEnd = (lane-2)*spacing;
+        rootX = pathX(rootZ);
+        const heading = Math.atan2(pathX(rootZ+.05)-pathX(rootZ-.05),.10);
+        headingX = Math.sin(heading);
+        headingZ = Math.cos(heading);
+        height = .975+.017*Math.sin(seed*2.31);
+        const phase = (travel/.88 + .045*Math.sin(seed) + lane*.065 + j*.15) % 1;
+        walk(phase,faces[lane],camera);
+        if (d>period-.55 || d<gap) {
+          const progress = (d<gap ? d+.30 : d-period+.30)/(.82*gap);
+          returnFlow(progress,Math.sign(laneStart));
         }
       }
     }

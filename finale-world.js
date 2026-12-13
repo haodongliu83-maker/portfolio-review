@@ -1,6 +1,6 @@
 import * as T from './vendor/three-170/three.module.min.js';
-import {createMage} from './finale-mage.js';
-import {createLegion} from './finale-legion.js';
+import {createMage} from './finale-mage.js?v=procession2';
+import {createLegion} from './finale-legion.js?v=procession2';
 import {smooth, mix} from './finale-flight.js';
 
 const impact=11.15;
@@ -45,7 +45,8 @@ function valley(scene, uniforms) {
   for(const s of [-1,1]){
     for(let i=0;i<27;i++){
       const path=i<5, z=path?-5.5+i*1.46:-15+(i-5)*1.34+random()*.7;
-      const x=s*(path?1.43+random()*.24:4.55+random()*2.35);
+      // Keep a clear aisle between the waystones and the valley walls.
+      const x=s*(path?1.10+random()*.16:4.55+random()*2.35+2.1*(1-smooth(z,.65,8.8)));
       const h=path?.4+random()*.57:.65+random()**2*3.75;
       const cue=path?4.45+i*1.14:impact+.12+Math.hypot(x,z)*.116;
       const hue=random()*.9;
@@ -177,11 +178,11 @@ function sparks(scene,uniforms) {
   field.frustumCulled=false;field.renderOrder=7;scene.add(field);
 }
 
-export function createWorld(canvas,skyImage) {
+export function createWorld(canvas,skyImage,badges) {
   const weak=navigator.hardwareConcurrency<=4 || navigator.deviceMemory<=4;
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:!weak,powerPreference:'high-performance'});
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(38,1,.06,74), mirror=camera.clone();
-  const mage=createMage(T),army=createLegion(T),target=vec(),point=vec(),focus=vec();
+  const mage=createMage(T),army=createLegion(T,badges),target=vec(),point=vec(),focus=vec();
   scene.add(mage.group,army.group);
   const sky=new T.Texture(skyImage);sky.colorSpace=T.SRGBColorSpace;sky.needsUpdate=true;
   const lake=new T.WebGLRenderTarget(512,288);
@@ -209,9 +210,9 @@ export function createWorld(canvas,skyImage) {
   const banks=[];
   for (const sign of [-1,1])for (let j=0;j<5;j++) {
     const s=light(j%2?0x7395ff:0xd780ff);
-    s.position.set(sign*1.48,.33,-5.5+j*1.46);s.scale.setScalar(1.7);banks.push(s);
+    s.position.set(sign*1.18,.33,-5.5+j*1.46);s.scale.setScalar(1.7);banks.push(s);
   }
-  let width,height,aspect,lastReflection=-1,quality=1;
+  let width,height,aspect,lastReflection=-1,quality=1,skyShift=0;
   function resize(){
     width=canvas.clientWidth; height=canvas.clientHeight;
     if(!width||!height)return;
@@ -240,15 +241,13 @@ export function createWorld(canvas,skyImage) {
     const pull=smooth(shock,.1,3.53),summon=smooth(shock,1.83,3.48);
     uniforms.time.value=t;uniforms.walker.value=z;uniforms.shock.value=shock;
     mage.group.position.z=z;
-    mage.group.rotation.y=-.49*raise;
     mage.update(t,step,raise,strike);
-    army.update(Math.max(0,shock-1.83),summon);
     hearth.position.set(-.34,.43,z+.59);
     hearth.intensity=.23+raise*.58+(shock>=0?8*Math.exp(-shock*3):0);
     banks.forEach((s,j)=>{s.material.opacity=smooth(t,4.43+(j%5)*1.14,5.02+(j%5)*1.14)*(.6+.12*Math.sin(j+t*2.2))});
     const orbit=smooth(t,4.1,9.6),zoom=Math.max(1,1.32/aspect);
     if(t<9.8){
-      const angle=mix(1.06,.14,orbit);
+      const angle=1.06*(1-orbit);
       const distance=mix(5.6,4.35,orbit)*zoom;
       camera.position.set(Math.sin(angle)*distance,1.09+.19*orbit,z+Math.cos(angle)*distance);
       target.set(0,1.04,z+.13);
@@ -256,13 +255,23 @@ export function createWorld(canvas,skyImage) {
       // Match cut from the visor to the planted staff, then crane back over the procession.
       const approach=smooth(t,10.1,11.18);
       const shake=Math.exp(-Math.max(0,shock)*7)*(shock>0?.047:0);
-      camera.position.set(mix(.64,.13,approach)*(1-pull)+shake*Math.sin(t*36),
-        mix(.44,3.8,pull)+shake*Math.cos(t*43),mix(2.65,14,pull));
-      target.set(mix(-.2,0,pull),mix(.4,1,pull),mix(.42,5,pull));
+      camera.position.set(.30*(1-approach)+shake*Math.sin(t*36),
+        mix(.44,6.25,pull)+shake*Math.cos(t*43),mix(2.65,17,pull));
+      target.set(0,mix(.4,.83,pull),mix(.42,6.1,pull));
     }
     camera.fov=38+pull*Math.max(0,Math.min(18,(1.5-aspect)*28));
     camera.updateProjectionMatrix();
     camera.lookAt(target);camera.updateMatrixWorld();
+    // Follow the upward crane with the distant sky so the eclipse lands
+    // behind the visor, away from the feet and the passing heads.
+    const horizon=.5-.172*Math.max(1,aspect*skyImage.height/skyImage.width);
+    const visor=project(focus.set(0,1.25,.12));
+    const shift=Math.round(pull*Math.min(0,visor.y-horizon*height));
+    if (shift!==skyShift || !canvas.parentElement.style.backgroundPosition) {
+      canvas.parentElement.style.backgroundPosition='center calc(50% + '+shift+'px)';
+      skyShift=shift;
+    }
+    army.update(Math.max(0,shock-1.83),summon,camera);
     mage.tip.getWorldPosition(focus);
     energy.position.copy(focus);
     energy.scale.setScalar(.28+.16*raise+(shock>=0?2.8*Math.exp(-shock*2.7):0));
@@ -270,7 +279,7 @@ export function createWorld(canvas,skyImage) {
     flare.position.copy(focus);flare.scale.set(4,.14,1);
     flare.material.opacity=shock<0?0:Math.exp(-shock*2.7);
     // As the tracking camera orbits, keep the familiar beyond the near shoulder.
-    const flank=mix(1.06,.14,orbit)*(1-raise);
+    const flank=1.06*(1-orbit)*(1-raise);
     const side=.87+.105*Math.sin(2.2*t), forward=.38+.16*Math.cos(t*1.39);
     const buddy=vec(side*Math.cos(flank)+forward*Math.sin(flank),
       1.4-.19*strike+Math.sin(t*2.53)*.114,
