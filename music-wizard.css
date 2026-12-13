@@ -180,12 +180,23 @@
   .music-wizard[data-flying] {
     pointer-events: none;
     z-index: 8;
+    will-change: transform;
+  }
+  .wizard-wake {
+    position: fixed;
+    inset: 0 0 auto;
+    width: 100%;
+    z-index: 7;
+    pointer-events: none;
   }
   .music-wizard[data-flying] .wizard-gesture::before {
-    scale: 1.55;
+    scale: 1.35;
   }
   .music-wizard[data-flying] .wizard-label {
-    opacity: 0.3;
+    opacity: 0;
+  }
+  .wizard-label {
+    transition: opacity .16s ease;
   }
 
   .wizard-speech,
@@ -490,10 +501,10 @@
 @keyframes wizard-hover {
   0%,
   100% {
-    transform: translateY(1px) rotate(-2deg);
+    transform: translateY(1px);
   }
   46% {
-    transform: translateY(-2px) rotate(2deg);
+    transform: translateY(-1.5px);
   }
 }
 @keyframes wizard-note {
