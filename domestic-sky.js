@@ -103,8 +103,21 @@
   // Secondary galleries keep their original artwork. A filtered accent on
   // the dust and a small change in drift connect them to the same score.
   let accent=0;
+  const edgeLight=new Image();
+  edgeLight.decoding='async';
+  if (desktop.matches) edgeLight.src='assets/prism-nocturne.webp';
   function paint() {
     ctx.clearRect(0, 0, width, height);
+    // The existing folds stay visible in the collections and their large image viewer.
+    if (!edgeLight.src) edgeLight.src='assets/prism-nocturne.webp';
+    if (edgeLight.naturalWidth) {
+      const track=portfolioSoundtrack.read();
+      ctx.save();
+      ctx.globalCompositeOperation='screen';
+      ctx.globalAlpha=.105+.047*track.wash+.02*track.voice;
+      ctx.drawImage(edgeLight,0,0,width,height);
+      ctx.restore();
+    }
     window.drawDomesticFolds?.(ctx, width, height, clock);
     window.drawDomesticPrism?.(ctx, width, height, clock);
     ctx.globalAlpha = .52 + .24 * accent;
@@ -129,7 +142,8 @@
       if (lastPaint !== null) {
         const dt=Math.min(now-lastPaint,100)/1000;
         const audio=portfolioSoundtrack.read();
-        accent+=(.55*audio.high+.45*audio.attack-accent)*(1-Math.exp(-dt*9));
+        const bell=Math.max(audio.left,audio.pearl,audio.right);
+        accent+=(.5*audio.high+.36*audio.attack+.45*bell-accent)*(1-Math.exp(-dt*9));
         clock=(clock+dt*(1+.16*audio.mid))%loopSeconds;
       }
       paint();

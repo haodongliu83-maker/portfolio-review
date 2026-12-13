@@ -15,6 +15,7 @@
     uniform float aspect;
     uniform vec3 clock; // seconds, angle of the crystal and closing progress
     uniform vec3 pointerLamp;
+    uniform vec4 score;
     const float tau=6.283185307;
     vec2 direction(float a) { return vec2(cos(a),sin(a)); }
     vec2 turn(vec2 p,float angle) {
@@ -68,6 +69,11 @@
       hot+=inlet.a*1.42;
       broad+=dot(inlet.rgb,vec3(.23,.54,.23))*.72;
       lightColour+=inlet.rgb*.80;
+      vec3 bells=score.xyz*vec3(strip(n,direction(3.4),18.),
+        strip(n,direction(1.82),20.),strip(n,direction(-.38),18.));
+      hot+=dot(bells,vec3(1.4));
+      lightColour+=mat3(vec3(.48,.83,1.),vec3(.84,.67,1.),vec3(1.,.77,.46))*bells;
+      lightColour+=score.w*vec3(.32,.19,.40)*(warmWing+coolWing);
       float airy=1.-smoothstep(.24,.4,depth);
       float rim=band(depth-.004,.0048);
       float etched=ridge*ridge*(.5+2.*ridge)+ridge*.25;
@@ -197,7 +203,7 @@
         contourRevision=contour.revision;
         gl.uniform1i(gl.getUniformLocation(program,'mineral'),0); gl.uniform1i(gl.getUniformLocation(program,'outline'),1);
         gl.uniform1i(gl.getUniformLocation(program,'inlets'),2);
-        for(const name of ['clock','pointerLamp','aspect']) loc[name]=gl.getUniformLocation(program,name);
+        for(const name of ['clock','pointerLamp','aspect','score']) loc[name]=gl.getUniformLocation(program,name);
         gl.uniform2f(gl.getUniformLocation(program,'texel'),2/map.naturalWidth,2/map.naturalHeight);
         ready=true; canvas.hidden=false; fallback?.remove(); fallback=null; paint=null;
         resize(); draw(...state);
@@ -299,6 +305,8 @@
       if(!ready) { drawFallback(t,p,angle,contacts); return; }
       updateInlets(contacts);
       gl.uniform3f(loc.clock,t,angle,p);gl.uniform3f(loc.pointerLamp,lx,ly,strength);
+      const mix=portfolioSoundtrack.read();
+      gl.uniform4f(loc.score,mix.left,mix.pearl,mix.right,mix.voice);
       gl.drawArrays(gl.TRIANGLES,0,3);
     }
     scene.addEventListener('pointermove',track,{passive:true});

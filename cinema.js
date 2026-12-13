@@ -12,14 +12,9 @@
   const desktop = matchMedia('(min-width: 701px)');
   const finePointer = matchMedia('(any-hover: hover) and (any-pointer: fine)');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  let surface;
-  const continuation = new Map(
-    Array.from(document.querySelectorAll('#overview-refraction, #work-refraction, #render-refraction, #screening-refraction, #manual-refraction, #packaging-refraction'), canvas => [
-      canvas.parentElement, {canvas, surface: null, visible: false},
-    ]),
-  );
-  const theatrePanes = [...continuation].filter(([, {canvas}]) =>
-    canvas.id === 'render-refraction' || canvas.id === 'screening-refraction' || canvas.id === 'manual-refraction' || canvas.id === 'packaging-refraction');
+  const main = document.querySelector('#portfolio-main');
+  const stage = document.querySelector('#prism-stage');
+  let surface, prism;
   const lowPower = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
   let shards;
   const crystalStage = hero.querySelector('.hero-shards');
@@ -32,7 +27,9 @@
     crystalStage.style.setProperty('--pointer-shift-y', y + 'px');
   }
   const bands = ['bass', 'mid', 'high', 'attack'];
-  const frame = {time: 0, swell: 0, x: .5, y: .45, bass: 0, mid: 0, high: 0, attack: 0};
+  const frame = {time: 0, swell: 0, x: .5, y: .45, ...portfolioSoundtrack.read()};
+  const story = ['tone','wash','pace','voice','lift'];
+  const notes = ['left','pearl','right'];
   const pointer = {x: frame.x, y: frame.y};
   let paused = reduce.matches || Boolean(navigator.connection?.saveData);
   const initialHero = hero.getBoundingClientRect();
@@ -42,28 +39,28 @@
   let lastBandUpdate = 0;
   let frameInterval = 1 / 72;
 
-  function continuationOnScreen() {
-    if (!desktop.matches) return false;
-    for (const pane of continuation.values()) {
-      if (pane.visible) return true;
-    }
-    return false;
+  function covered() {
+    return main.hidden || (desktop.matches && (screeningPlayer?.open || manualReader?.open ||
+      packagingReader?.open || (viewer.open && viewer.dataset.view === 'gallery')));
   }
+
   function drawFoil() {
-    if (visible) {
+    if (desktop.matches) {
+      prism ??= createPrismStage(stage, refreshStill);
+      prism.draw(frame);
+    } else if (visible) {
       surface ??= createRefraction(document.querySelector('#refraction'));
       surface.draw(frame);
     }
-    if (!desktop.matches) return;
-    for (const pane of continuation.values()) {
-      if (!pane.visible) continue;
-      pane.surface ??= createRefraction(pane.canvas,hero);
-      pane.surface.draw(frame);
-    }
   }
+
+  function refreshStill() {
+    if (!nextFrame && !document.hidden && !covered()) drawFoil();
+  }
+
   function step(now) {
     nextFrame = 0;
-    if ((!visible && !continuationOnScreen()) || document.hidden || paused) return;
+    if ((!visible && !desktop.matches) || document.hidden || paused || covered()) return;
     const elapsed = (now - lastDraw) / 1000;
     if (!lastDraw || elapsed >= frameInterval - .001) {
       const dt = lastDraw ? Math.min(.12, elapsed) : 1 / 30;
@@ -75,7 +72,13 @@
         frame[band] += (target - frame[band]) * (1 - Math.exp(-dt * speed));
       }
       frame.swell += (frame.bass - frame.swell) * (1 - Math.exp(-dt * 3.2));
-      frame.time += dt * (.61 + frame.mid * .50 + frame.swell * .17);
+      if (desktop.matches) {
+        for (const key of story) frame[key] += (sample[key] - frame[key]) * (1 - Math.exp(-dt * 5));
+        for (const key of notes) frame[key] += (sample[key] - frame[key]) * (1 - Math.exp(-dt * 36));
+        frame.time += dt * (.68 + frame.pace * .81 + frame.swell * .16);
+      } else {
+        frame.time += dt * (.61 + frame.mid * .50 + frame.swell * .17);
+      }
       frame.x += (pointer.x - frame.x) * (1 - Math.exp(-dt * 5));
       frame.y += (pointer.y - frame.y) * (1 - Math.exp(-dt * 5));
       drawFoil();
@@ -92,19 +95,16 @@
     cancelAnimationFrame(nextFrame);
     nextFrame = 0;
     lastDraw = 0;
-    const covered = desktop.matches && (screeningPlayer?.open || manualReader?.open || packagingReader?.open ||
-      (viewer.open && viewer.dataset.view === 'gallery'));
-    const animating = visible && !document.hidden && !paused && !covered;
+    stage.hidden = !desktop.matches;
+    const animating = visible && !document.hidden && !paused && !covered();
     if (!animating) setDepth();
     if (visible) shards ??= mountHeroShards();
     shards?.setActive(animating);
     if (!animating) shards?.light.clear();
-    if (covered || (!visible && !continuationOnScreen()) || document.hidden) return;
+    if (covered() || (!visible && !desktop.matches) || document.hidden) return;
     drawFoil();
-    // Set one cadence for both sides of the cut, including the 2D renderer.
-    const quietProjection = !visible && theatrePanes.some(([projection, pane]) =>
-      pane.visible && (lowPower || projection.closest('section')?.dataset.renderer === 'canvas2d'));
-    frameInterval = quietProjection || hero.dataset.renderer === "canvas2d" ? 1 / 30 : 1 / 72;
+    frameInterval = desktop.matches ? (lowPower ? 1 / 30 : 1 / 72) :
+      (hero.dataset.renderer === 'canvas2d' ? 1 / 30 : 1 / 72);
     if (!paused) nextFrame = requestAnimationFrame(step);
   }
 
@@ -160,7 +160,7 @@
   finePointer.addEventListener('change', releasePointer);
   window.addEventListener('blur', releasePointer);
   window.addEventListener('resize', () => {
-    if (!document.hidden && paused) drawFoil();
+    if (paused) refreshStill();
   }, {passive: true});
 
   // One gently damped pointer position for both sides of a section boundary.
@@ -195,37 +195,32 @@
   document.querySelectorAll('dialog').forEach(dialog => {
     observeDialogs.observe(dialog, {attributes: true, attributeFilter: ['open', 'data-view']});
   });
-  function syncSurfaceVisibility() {
+  // The desktop backdrop stays mounted between sections. Stop its clock behind full-page views.
+  function syncSurfaceVisibility(onScreen) {
+    visible = onScreen;
     document.body.classList.toggle('beyond-hero', !visible);
     positionSound();
     syncMotion();
   }
   if ('IntersectionObserver' in window) {
     const surfaces = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        const onScreen = entry.isIntersecting && entry.intersectionRect.height > 0;
-        if (entry.target === hero) visible = onScreen;
-        else continuation.get(entry.target).visible = onScreen;
-      }
-      syncSurfaceVisibility();
-    }, {threshold: [0,.0001,.03]});
+      const last = entries.at(-1);
+      syncSurfaceVisibility(last.isIntersecting && last.intersectionRect.height > 0);
+    },{threshold: [0,.0001,.03]});
     surfaces.observe(hero);
-    for (const projection of continuation.keys()) surfaces.observe(projection);
   } else {
-    const isOnScreen = element => {
-      const {top, bottom, height} = element.getBoundingClientRect();
-      return height > 0 && bottom > 0 && top < innerHeight;
-    };
     const updateVisible = () => {
-      visible = isOnScreen(hero);
-      for (const [projection, pane] of continuation) pane.visible = isOnScreen(projection);
-      syncSurfaceVisibility();
+      const rect = hero.getBoundingClientRect();
+      syncSurfaceVisibility(rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight);
     };
     window.addEventListener('scroll',updateVisible,{passive:true});
     window.addEventListener('resize',updateVisible,{passive:true});
-    window.addEventListener('hashchange',updateVisible);
     updateVisible();
   }
+  new MutationObserver(syncMotion).observe(main,{attributes:true,attributeFilter:['hidden']});
+  window.addEventListener('scroll', () => {
+    if (paused && desktop.matches) refreshStill();
+  }, {passive:true});
   document.addEventListener('visibilitychange', syncMotion);
   updateControls();
   syncMotion();

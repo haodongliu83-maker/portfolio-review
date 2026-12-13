@@ -1,0 +1,36 @@
+/* One continuous field of light, under the content and outside all clipping masks. */
+#portfolio-main { isolation:isolate; }
+#prism-stage {
+  position:fixed;
+  inset:0;
+  z-index:-1;
+  overflow:hidden;
+  background:
+    radial-gradient(ellipse 36% 56% at 10% 58%, #283d6761, transparent),
+    radial-gradient(ellipse 25% 44% at 93% 32%, #49366e59, transparent),
+    #070b18;
+  pointer-events:none;
+  contain:strict;
+}
+#prism-stage::before, #prism-stage canvas {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+}
+#prism-stage::before {
+  content:"";
+  background:url("assets/prism-nocturne.webp") center / 100% 100% no-repeat;
+  opacity:.32;
+}
+#prism-stage canvas { opacity:0; transition:opacity .42s ease-out; }
+#prism-stage.is-lit canvas { opacity:1; }
+#portfolio-main :is(.hero, #overview, .overview-scene, #work, #render-stage, #ai-screening, #manuals, #packaging) {
+  background:transparent;
+}
+#home .projection { display:none; }
+/* Project the smoke's black-backed additive passes onto the continuous glass. */
+#portfolio-main #overview { mix-blend-mode:screen; }
+@media (prefers-reduced-motion:reduce) {
+  #prism-stage canvas { transition:none; }
+}

@@ -98,9 +98,11 @@ function createCrystalLight(canvas, plates, cluster) {
     if (perimeter<1)return;
     const phase=(time*(.061+index*.008)+.286*index)%1;
     let distance=(index%2?phase:1-phase)*perimeter;
-    const span=Math.min(112,perimeter*.064);
+    // The bell motif travels left, through the lower pair, then right.
+    const note=[energy.left,energy.right,energy.pearl,energy.pearl*.65][index];
+    const span=Math.min(112,perimeter*.064)*(1+.38*energy.voice+.28*note);
     const level=[energy.bass,energy.high,energy.mid,energy.bass][index];
-    const power=(.11 + .44*level + .52*energy.attack)*Math.min(1,(energy.bass+energy.mid+energy.high)*2);
+    const power=Math.min(1,(.11 + .44*level + .32*energy.attack)*Math.min(1,(energy.bass+energy.mid+energy.high)*2)+.7*note);
     if(power<.012)return;
     const tint=['126,203,255','231,172,255','114,230,255','253,184,165'][index];
     for(const e of edges) {
@@ -114,7 +116,10 @@ function createCrystalLight(canvas, plates, cluster) {
       reflection(d,0,span,26,tint,.29*power);
       reflection(d,0,span*(.56+.38*level),5,tint,.62*power);
       reflection(d,0,span*.59,1.9,'244,253,255',power);
-      if(d>=0&&d<=e.len)reflection(d,0,3,16,'244,253,255',energy.attack*.58);
+      if(d>=0&&d<=e.len){
+        reflection(d,0,3,16,'244,253,255',Math.min(1,energy.attack*.44+note));
+        if(note>.015)reflection(d,0,span*1.24,30,tint,.66*note);
+      }
       ctx.restore();
     }
   }

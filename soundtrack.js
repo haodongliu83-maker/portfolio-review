@@ -68,6 +68,7 @@ const portfolioSoundtrack = (() => {
     if (state === 'playing' || state === 'loading') return;
     const ticket = ++attempt;
     const reload = !!audio.error || state === 'failed';
+    loadLights();
     setState('loading');
     if (reload) {
       if (audio.currentTime > 0) pendingTime = audio.currentTime;
@@ -136,39 +137,38 @@ const portfolioSoundtrack = (() => {
   });
   render();
 
-  // 50 centered spectral windows per second, packed as four unsigned bytes:
-  // kick / body / shimmer / transient envelope.
-  const fps = 50,
-    stride = 4;
-  fetch('assets/out-of-your-league.score')
-    .then((r) => (r.ok ? r.arrayBuffer() : null))
-    .then((buffer) => {
-      if (!buffer || buffer.byteLength < stride * fps || buffer.byteLength % stride) return;
-      data = new Uint8Array(buffer);
-    })
-    .catch(() => {}); // Loss of optional lighting data must never prevent listening.
-
-  const frame = { bass: 0, mid: 0, high: 0, attack: 0 };
+  // The v6 FLAC and the web MP3 share the same decoded time base.
+  // 50 Hz, one byte per channel. The last three follow the actual struck-glass notes.
+  const channels = ['bass', 'mid', 'high', 'attack', 'tone', 'wash', 'pace', 'voice', 'lift', 'left', 'pearl', 'right'];
+  const stride = channels.length;
+  const idle = {bass:0, mid:0, high:0, attack:0, tone:.38, wash:.43, pace:.27, voice:0, lift:.5, left:0, pearl:0, right:0};
+  const frame = {...idle};
+  let loading = false;
+  function loadLights() {
+    if (data || loading) return;
+    loading = true;
+    fetch('assets/sivan-prism-v6.score')
+      .then(r => r.ok ? r.arrayBuffer() : null)
+      .then(buffer => {
+        if (buffer?.byteLength === 11936 * stride) data = new Uint8Array(buffer);
+      })
+      .catch(() => {}) // The light track is optional. Playback never waits for it.
+      .finally(() => { loading = false; });
+  }
   function read() {
-    if (!data || state !== 'playing' || audio.paused || audio.muted || !audio.volume || audio.readyState < 2) {
-      frame.bass = frame.mid = frame.high = frame.attack = 0;
-      return frame;
-    }
-    const phase = audio.currentTime * fps;
+    if (!data || state !== 'playing' || audio.paused || audio.muted || !audio.volume || audio.readyState < 2) return idle;
+    const phase = audio.currentTime * 50;
     const offset = Math.min(Math.floor(phase) * stride, data.length - stride);
-    const next = Math.min(offset + stride, data.length - stride);
+    const next = offset + stride < data.length ? offset + stride : 0;
     const fraction = phase - Math.floor(phase);
-    const sample = (k) => (data[offset + k] + (data[next + k] - data[offset + k]) * fraction) / 255;
-    frame.bass = sample(0);
-    frame.mid = sample(1);
-    frame.high = sample(2);
-    frame.attack = sample(3);
+    for (let i = 0; i < stride; i++) {
+      const a = data[offset + i];
+      frame[channels[i]] = (a + (data[next + i] - a) * fraction) / 255;
+    }
     return frame;
   }
   return {
     read,
-    get state() {
-      return state;
-    },
+    get state() { return state; },
   };
 })();
