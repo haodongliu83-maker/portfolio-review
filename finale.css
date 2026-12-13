@@ -1,0 +1,101 @@
+/* Only loaded for the desktop portfolio. The small-screen footer uses its original flow. */
+#portfolio-end {
+  display:block; position:relative; isolation:isolate; height:100svh;
+  padding:0; border:0; overflow:hidden; scroll-snap-stop:always;
+  background:#090714; color:#f5f3ff;
+  --ep-edge:clamp(24px,3.6vw,84px);
+  --ep-low:clamp(20px,4.1vh,58px);
+}
+#portfolio-end .ep-world, .ep-world > *, .ep-world::after {
+  position:absolute; inset:0; width:100%; height:100%; pointer-events:none;
+}
+#portfolio-end .ep-world {
+  overflow:hidden;
+  background:radial-gradient(ellipse at center,#45286c,#0c0819 68%);
+}
+#portfolio-end[data-near] .ep-world {
+  background:#0d0816 url(assets/finale/sanctum.webp) center / cover no-repeat;
+}
+#portfolio-end .ep-world::after {
+  content:""; background:
+    linear-gradient(180deg,#080815b8,transparent 18%,transparent 70%,#04030b6e),
+    radial-gradient(ellipse at center,transparent 42%,#02041061 81%,#070511e0 114%);
+}
+.ep-vow { opacity:0; background:center 42% / cover no-repeat; }
+.ep-vow::before,.ep-vow::after{
+  content:""; position:absolute; left:50%; top:42%; width:max(100%,234.96svh);
+  aspect-ratio:1922/818; transform:translate(-50%,-42%); mix-blend-mode:screen;
+}
+.ep-vow::before {
+  background:
+    radial-gradient(ellipse 7% 13% at 49.2% 19.6%,#ffbf5b, #ff755045 45%,transparent),
+    radial-gradient(ellipse 19% .48% at 49.2% 19.6%,#ffdab0,transparent);
+  opacity:var(--gem,0)
+}
+.ep-vow::after {
+  background:
+    radial-gradient(ellipse 6% 9% at 44.4% 44.9%,#e2baff,#9123ff6b 35%,transparent),
+    radial-gradient(ellipse 6% 9% at 55.6% 44.9%,#e2baff,#9123ff6b 35%,transparent),
+    radial-gradient(ellipse 25% .65% at 50% 44.9%,#dbbcff91,transparent);
+  opacity:var(--eyes,0)
+}
+.ep-flare { opacity:0; mix-blend-mode:screen; background:radial-gradient(ellipse at var(--origin,50% 62%),#fff 1%,#f6d8ffdf 11%,#996aff80 31%,transparent 72%); }
+#portfolio-end::after {
+  content:""; position:absolute; inset:64% 0 0; pointer-events:none;
+  background:linear-gradient(transparent,#06041590 35%,#050411e5 72%,#040410fa);
+  opacity:0; transition:opacity .85s;
+}
+#portfolio-end[data-phase=loop]::after {opacity:1}
+#portfolio-end .ep-credits {
+  position:absolute; z-index:2; bottom:var(--ep-low); left:50%; translate:-50% 0;
+  display:flex; align-items:center; flex-direction:column;
+  gap:clamp(10px,1.9vh,28px); white-space:nowrap;
+}
+#portfolio-end .ep-credits[hidden],#portfolio-end .ep-cut[hidden],#portfolio-end .ep-world[hidden]{display:none}
+.ep-contacts {font-variant-numeric:tabular-nums}
+.ep-author,.ep-contacts,.ep-contacts button,.ep-contacts a,.ep-cut {
+  display:flex; align-items:center; justify-content:center;
+}
+.ep-author { gap:1em; font:400 clamp(18px,1.44vw,30px)/1 "Microsoft YaHei",sans-serif; }
+.ep-author img {height:1.65em; width:auto; display:block}
+.ep-author b {font-weight:500; letter-spacing:.16em; padding-left:1em; border-left:1px solid #d3ccff66}
+.ep-contacts { gap:clamp(18px,2.8vw,62px); font:500 clamp(15px,1.18vw,25px)/1.45 "Segoe UI",sans-serif; letter-spacing:.023em }
+.ep-contacts span {color:#c0b4e8;letter-spacing:.08em;font:400 .76em/1.2 "Microsoft YaHei",sans-serif}
+#portfolio-end .ep-contacts :is(button,a) {gap:.7em; padding:.4em 0; transition:text-shadow .3s,color .3s; user-select:text}
+.ep-notice {position:absolute;bottom:100%; margin-bottom:.8em; color:white; text-shadow:0 2px 5px black; font-size:14px;}
+#portfolio-end :is(.ep-home,.ep-about,.ep-cut) {
+  position:absolute; z-index:3; padding:10px 0; font-size:clamp(14px,1vw,21px); color:#ddd9ec; letter-spacing:.06em;
+  text-shadow:0 1px 6px #08041c; transition:color .25s;
+}
+.ep-home {right:var(--ep-edge);bottom:var(--ep-low)}
+.ep-about {left:var(--ep-edge);bottom:var(--ep-low)}
+.ep-cut {right:var(--ep-edge);bottom:var(--ep-low);gap:.54em}
+.ep-cut svg{height:1.2em;width:1.2em}
+#portfolio-end:not([data-phase=loop]) :is(.ep-home,.ep-about) {visibility:hidden}
+#portfolio-end[data-phase=loop] .ep-cut {top:clamp(15px,3vh,54px);bottom:auto}
+#portfolio-end :is(a,button):hover { color:#fff; text-shadow:0 0 16px #a5a0ff,0 0 5px #6864bf }
+#portfolio-end[data-phase=loop] :is(.ep-author,.ep-contacts > *,.ep-home,.ep-about) {animation:ep-credit .72s cubic-bezier(.18,.8,.29,1) both}
+#portfolio-end[data-phase=loop] .ep-contacts>:nth-child(1){animation-delay:.13s}
+#portfolio-end[data-phase=loop] .ep-contacts>:nth-child(2){animation-delay:.22s}
+#portfolio-end[data-phase=loop] .ep-contacts>:nth-child(3){animation-delay:.31s}
+@keyframes ep-credit { from {opacity:0;transform:translateY(15px)} }
+.music-wizard[inert] {visibility:hidden; pointer-events:none}
+.ep-flight {position:fixed;inset:0;pointer-events:none;z-index:13;contain:strict;--doll-atlas:url(assets/music-wizard-doll.webp)}
+.ep-flight canvas {position:absolute;inset:0;width:100%;height:100%}
+.ep-familiar {position:absolute;left:0;top:0;width:1px;height:1px;will-change:transform}
+.ep-familiar .wizard-portrait,.ep-shade {
+  display:block; position:absolute; left:-100px;top:-100px; width:200px;height:200px;animation:none;
+}
+.ep-shade {background:center / contain no-repeat; filter:drop-shadow(0 0 12px #8338fc59)}
+@media(max-width:1040px) {
+  .ep-contacts {font-size:14px;gap:1.6vw}
+  #portfolio-end[data-phase=loop] .ep-cut {top:var(--portfolio-nav-clearance,78px)}
+  .ep-contacts span {letter-spacing:0}
+  #portfolio-end { --ep-edge:2.2vw }
+}
+@media (max-width:780px){
+  .ep-contacts {gap:1.4vw; font-size:13px}
+}
+@media (prefers-reduced-motion:reduce){
+  #portfolio-end *,#portfolio-end::after{animation:none!important;transition:none!important}
+}

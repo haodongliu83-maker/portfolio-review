@@ -42,7 +42,8 @@
   let frameInterval = 1 / 72;
 
   function covered() {
-    return main.hidden || (desktop.matches && (screeningPlayer?.open || manualReader?.open ||
+    return main.hidden || (desktop.matches && (main.hasAttribute('data-finale-cover') ||
+      screeningPlayer?.open || manualReader?.open ||
       packagingReader?.open || (viewer.open && viewer.dataset.view === 'gallery')));
   }
 
@@ -220,7 +221,7 @@
     window.addEventListener('resize',updateVisible,{passive:true});
     updateVisible();
   }
-  new MutationObserver(syncMotion).observe(main,{attributes:true,attributeFilter:['hidden']});
+  new MutationObserver(syncMotion).observe(main,{attributes:true,attributeFilter:['hidden','data-finale-cover']});
   window.addEventListener('scroll', () => {
     if (paused && desktop.matches) refreshStill();
   }, {passive:true});

@@ -256,7 +256,10 @@
     clearTimeout(settling);
     settling = setTimeout(updateChapter, 130);
   }
-  figureButton.addEventListener('click', event => toggle(panel.hidden, !event.detail));
+  wizard.addEventListener('stage-enter', () => { toggle(false); closeTip(); });
+  figureButton.addEventListener('click', event => {
+    if (!wizard.inert) toggle(panel.hidden, !event.detail);
+  });
   wizard.querySelector('#header-sound-dismiss').addEventListener('click', dismiss);
   bubble.addEventListener('pointerleave', timeOut);
   bubble.addEventListener('pointerenter', () => clearTimeout(timeout));
