@@ -27,8 +27,10 @@
     crystalStage.style.setProperty('--pointer-shift-y', y + 'px');
   }
   const bands = ['bass', 'mid', 'high', 'attack'];
+  const signals = [...bands, 'wake1','wake2','wake3'];
   const frame = {time: 0, swell: 0, x: .5, y: .45, ...portfolioSoundtrack.read()};
-  const story = ['tone','wash','pace','voice','lift'];
+  const story = ['tone','wash','pace','voice','lift','chorus','finale'];
+  const phrasing = ['travel','relay'];
   const notes = ['left','pearl','right'];
   const pointer = {x: frame.x, y: frame.y};
   let paused = reduce.matches || Boolean(navigator.connection?.saveData);
@@ -66,7 +68,7 @@
       const dt = lastDraw ? Math.min(.12, elapsed) : 1 / 30;
       lastDraw = now;
       const sample = portfolioSoundtrack.read();
-      for (const band of bands) {
+      for (const band of signals) {
         const target = sample[band];
         const speed = target > frame[band] ? 28 : 12;
         frame[band] += (target - frame[band]) * (1 - Math.exp(-dt * speed));
@@ -74,6 +76,7 @@
       frame.swell += (frame.bass - frame.swell) * (1 - Math.exp(-dt * 3.2));
       if (desktop.matches) {
         for (const key of story) frame[key] += (sample[key] - frame[key]) * (1 - Math.exp(-dt * 5));
+        for (const key of phrasing) frame[key] += (sample[key] - frame[key]) * (1 - Math.exp(-dt * 18));
         for (const key of notes) frame[key] += (sample[key] - frame[key]) * (1 - Math.exp(-dt * 36));
         frame.time += dt * (.68 + frame.pace * .81 + frame.swell * .16);
       } else {

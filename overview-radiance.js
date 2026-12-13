@@ -16,6 +16,7 @@
     uniform vec3 clock; // seconds, angle of the crystal and closing progress
     uniform vec3 pointerLamp;
     uniform vec4 score;
+    uniform vec4 chorus;
     const float tau=6.283185307;
     vec2 direction(float a) { return vec2(cos(a),sin(a)); }
     vec2 turn(vec2 p,float angle) {
@@ -86,11 +87,24 @@
       float pearl=band(inset-.19,.071);
       float lip=band(depth-.024,.033);
       float facets=inside*airy;
+      // Follow the photographed edge rather than drawing a ring across the copy.
+      // The returning vocal adds a second lamp moving in the opposite direction.
+      vec2 lead=-chorus.wz;
+      vec2 reply=vec2(chorus.w,-chorus.z);
+      float sung=chorus.x*strip(n,lead,28.)*(.62+.76*score.w);
+      float answer=chorus.y*strip(n,reply,44.)*(.65+.61*score.w);
+      float fire=sung+answer;
+      hot+=1.31*fire;
+      broad+=.57*fire;
+      vec3 spectrum=vec3(.28,.75,1.)*sung+vec3(1.,.59,.25)*answer;
+      lightColour+=spectrum;
       // A lapped face reflects a broad source. Only naturally broken edges
       // catch a sharp crest; tracing the whole silhouette looks like a frame.
       float edgeWhite=hot*(rim*(.18+.48*polish)+etched*facets*1.15);
       float narrowReturn=facets*echo*(.15+1.05*polish)*facetLamp;
       vec3 colour=vec3(1.,.978,.933)*edgeWhite;
+      colour+=facets*spectrum*(.28+.72*ridge)*(
+        band(inset-.091,.014)+.46*band(inset-.139,.035));
       colour+=vec3(.88,.89,1.)*narrowReturn*(hot*.81+broad*.46);
       colour+=lightColour*(lip*.53+facets*(.15+.75*polish)*pearl*facetLamp*.64);
       colour+=vec3(1.,.77,.46)*band(depth+.002,.025)*hot*.15;
@@ -203,7 +217,7 @@
         contourRevision=contour.revision;
         gl.uniform1i(gl.getUniformLocation(program,'mineral'),0); gl.uniform1i(gl.getUniformLocation(program,'outline'),1);
         gl.uniform1i(gl.getUniformLocation(program,'inlets'),2);
-        for(const name of ['clock','pointerLamp','aspect','score']) loc[name]=gl.getUniformLocation(program,name);
+        for(const name of ['clock','pointerLamp','aspect','score','chorus']) loc[name]=gl.getUniformLocation(program,name);
         gl.uniform2f(gl.getUniformLocation(program,'texel'),2/map.naturalWidth,2/map.naturalHeight);
         ready=true; canvas.hidden=false; fallback?.remove(); fallback=null; paint=null;
         resize(); draw(...state);
@@ -307,6 +321,7 @@
       gl.uniform3f(loc.clock,t,angle,p);gl.uniform3f(loc.pointerLamp,lx,ly,strength);
       const mix=portfolioSoundtrack.read();
       gl.uniform4f(loc.score,mix.left,mix.pearl,mix.right,mix.voice);
+      gl.uniform4f(loc.chorus,mix.chorus,mix.finale,mix.travel,mix.relay);
       gl.drawArrays(gl.TRIANGLES,0,3);
     }
     scene.addEventListener('pointermove',track,{passive:true});

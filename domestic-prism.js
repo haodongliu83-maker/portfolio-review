@@ -105,6 +105,7 @@
   window.drawDomesticPrism = (ctx, width, height, timeSeconds) => {
     plates ??= sheets.map(buildPlate);
     const phase = timeSeconds * Math.PI * 2 / 14;
+    const song = portfolioSoundtrack.read();
     ctx.save();
     ctx.scale(width/1000,height/600);
     for (const plate of plates) {
@@ -133,6 +134,14 @@
       reflection(ctx,plate.bevel,y-13,86,plate.warm ? '248,224,194' : '209,212,234',.47);
       reflection(ctx,plate.spectralLip,y+15,38,counterTint,.57*rim);
       reflection(ctx,plate.hairline,300+310*Math.cos(angle),120,'146,130,207',.29);
+      if (song.chorus > .01) {
+        const direction = plate.leftSide ? 1 : -1;
+        const sweep = 290 + 244*direction*song.travel + 48*Math.cos(plate.phase)*song.relay;
+        const power = song.chorus*(.39+.35*song.voice+.13*song.attack);
+        reflection(ctx,plate.bevel,sweep,82,'201,231,255',power);
+        reflection(ctx,plate.innerFace,sweep+14,67,counterTint,power*.56);
+        if (song.finale) reflection(ctx,plate.spectralLip,600-sweep,65,'255,204,153',song.finale*.7);
+      }
       ctx.restore();
     }
     ctx.restore();

@@ -1,3 +1,25 @@
+// Two vocal passages in the v6 master. The reprise starts on its own downbeat.
+// Derive both travelling lights from playback time, even after a seek or a stall.
+function scoreVocalLights(frame, seconds) {
+  const beat = 60 / 124;
+  const reprise = seconds >= 200;
+  const beats = (seconds - (reprise ? 203.8763125 : 15.4845)) / beat;
+  const length = reprise ? 56 : 32;
+  const smooth = x => {
+    x = Math.max(0, Math.min(x, 1));
+    return x*x*(3-2*x);
+  };
+  const envelope = smooth((beats+2)/2.6) * smooth((length+2-beats)/3.5);
+  const rise = smooth((beats - (reprise ? 24 : 12))/8);
+  const phase = beats * Math.PI / 8;
+  frame.chorus = envelope * (.75 + .25*rise);
+  frame.finale = reprise ? envelope * (.53 + .47*rise) : 0;
+  // Ease the directional light to rest between passages, including the loop seam.
+  const motion = smooth((beats+5)/3)*smooth((length+5-beats)/3);
+  frame.travel = motion*Math.sin(phase);
+  frame.relay = motion*Math.cos(phase);
+}
+
 // The audio element is the clock, including after a stall or loop.
 // Keep playback under the visitor's control. Only explicit gestures start audio.
 const portfolioSoundtrack = (() => {
@@ -141,8 +163,14 @@ const portfolioSoundtrack = (() => {
   // 50 Hz, one byte per channel. The last three follow the actual struck-glass notes.
   const channels = ['bass', 'mid', 'high', 'attack', 'tone', 'wash', 'pace', 'voice', 'lift', 'left', 'pearl', 'right'];
   const stride = channels.length;
-  const idle = {bass:0, mid:0, high:0, attack:0, tone:.38, wash:.43, pace:.27, voice:0, lift:.5, left:0, pearl:0, right:0};
+  const idle = {bass:0, mid:0, high:0, attack:0, tone:.38, wash:.43, pace:.27, voice:0, lift:.5,
+    left:0, pearl:0, right:0, chorus:0, finale:0, travel:0, relay:0,
+    wake1:0, wake2:0, wake3:0};
   const frame = {...idle};
+  // The same transient at 80, 160 and 240 ms behind the leading edge.
+  // Sampling the score keeps the distance travelled independent of frame rate.
+  const onset = channels.indexOf('attack');
+  const wake = ['wake1','wake2','wake3'];
   let loading = false;
   function loadLights() {
     if (data || loading) return;
@@ -157,7 +185,8 @@ const portfolioSoundtrack = (() => {
   }
   function read() {
     if (!data || state !== 'playing' || audio.paused || audio.muted || !audio.volume || audio.readyState < 2) return idle;
-    const phase = audio.currentTime * 50;
+    const seconds = audio.currentTime;
+    const phase = seconds * 50;
     const offset = Math.min(Math.floor(phase) * stride, data.length - stride);
     const next = offset + stride < data.length ? offset + stride : 0;
     const fraction = phase - Math.floor(phase);
@@ -165,6 +194,11 @@ const portfolioSoundtrack = (() => {
       const a = data[offset + i];
       frame[channels[i]] = (a + (data[next + i] - a) * fraction) / 255;
     }
+    for (let i=0; i<wake.length; i++) {
+      const at = (offset + data.length - (i+1)*4*stride + onset) % data.length;
+      frame[wake[i]] = (data[at]*(1-fraction) + data[(at+stride)%data.length]*fraction)/255;
+    }
+    scoreVocalLights(frame, seconds);
     return frame;
   }
   return {

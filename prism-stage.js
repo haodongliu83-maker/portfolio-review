@@ -92,6 +92,8 @@ function createPrismStage(stage, redraw) {
  uniform vec4 camera;
  uniform vec4 bands;   // low swell, body, treble, onset
  uniform vec4 story;   // colour, spread, voice, pitch
+ uniform vec4 chorus;  // vocal envelope, reprise, sine and cosine of the phrase
+ uniform vec3 wake;    // delayed attack samples
  uniform vec3 notes;
  uniform vec2 pointer;
  in vec2 uv;
@@ -199,6 +201,65 @@ function createPrismStage(stage, redraw) {
   col+=haze*(.11*phrase+.055*song)*opal*(ll*.82+rr);
   col+=glow*(.1+.17*bands.x)*spec*opal*mask;
   col+=glow*(.095*bands.z+.12*bands.w)*prismColor*sq(spec);
+  // Two separate paths through the bevel. Only the outside of the picture
+  // catches these rays. The screen centre stays on the quiet ambient pass.
+  float margin=smoothstep(.40,.92,side);
+  float refrain=chorus.x, reprise=chorus.y;
+  float pulse=.42*bands.x+.23*bands.z+.35*bands.w;
+  float strength=.34*pulse+.24*song+refrain*(.63+.38*song);
+  if(margin*(strength+.28*max(wake.x,max(wake.y,wake.z)))>.0005){
+    float hand=u<.5?1.:-1.;
+    vec2 local=u<.5?q:-z;
+    float turn=hand*chorus.z;
+    float call=hand*chorus.w;
+    float glide=turn*(.29+.11*call)+.27*answer+.16*sin(b)*(1.-refrain);
+    float response=.76+.24*call;
+    vec3 cold=mix(vec3(.26,.69,1.),vec3(.78,.57,1.),.46+.39*turn);
+    vec3 sun=mix(vec3(.86,.56,1.),vec3(1.,.73,.37),.31+.57*reprise+.11*turn);
+    vec3 tint=u<.5?cold:sun;
+    // Split one grazing reflection into three slightly displaced colour samples.
+    // Reuse the photographed facet ridges so they follow the original cut.
+    float along=local.y+.48*local.x;
+    float distanceToKey=along-(.075+.58*glide+.083*sin(b)+.045*pulse);
+    float fan=nearLine(distanceToKey,.076)+.28*nearLine(distanceToKey-.09,.026);
+    vec2 split=vec2(.8,-.55+glide)*(.0017+.004*fan+.0023*reprise);
+    vec3 splitLight=vec3(texture(plate,st+split).r,tex.g,texture(plate,st-split).b);
+    vec3 bevel=abs(splitLight-tex)*1.6+(splitLight+spec*.32)*(.28+1.22*fan);
+    vec3 detail=bevel*mix(tint,vec3(1.),.41);
+    // One expanding fold, with a soft penumbra and a near-white moving cusp.
+    float x=local.x;
+    float tangent=.77+glide+.13*sin(a);
+    float fold=local.y-x*(tangent-.59*x)+.042*sin(x*7.+glide*3.)-.11*glide;
+    float ray=exp2(-sq((x-.04)/.295));
+    float head=x-(.127+.092*turn-.051*call+.031*answer);
+    float hot=nearLine(head,.073);
+    vec3 ribbon=focus(fold,.0016+.025*abs(x),.002+.007*abs(x)+.002*reprise);
+    vec3 strand=focus(fold+x*(.28+.15*call)-.013,.003+.016*x*x,.002);
+    vec3 veil=tint*(.20+.22*hot)*nearLine(fold-.013,.054);
+    vec3 gleamColor=mix(tint,vec3(1.),.46*hot+.21*pulse);
+    vec3 fluid=ray*(veil+gleamColor*(ribbon*(.55+.64*hot)+.27*strand));
+    // In the longer answer a second, warmer reflection runs back across the cut.
+    float backRay=local.y+.39*x-.09+.25*glide+.14*call+.65*x*x;
+    vec3 counter=focus(-backRay,.002+.024*abs(x),.0034)*mix(sun,cold,.15);
+    fluid+=reprise*ray*(counter*.65+.12*sun*nearLine(backRay,.052));
+    vec3 shine=detail*(.39+.69*fan)+fluid*(.57+.43*response);
+    // A tiny focused travelling glint, with its echo on the other side of the facet.
+    vec3 pearl=mix(tint,vec3(1.,.97,1.),.74);
+    float pin=nearLine(fold,.0019)*nearLine(head,.085);
+    float tail=nearLine(fold-.012-.14*head,.003)*nearLine(head+.058,.068);
+    float key=chime(vec2(head*.5625,fold))+.71*pin+.36*tail;
+    shine+=(.74+1.12*bands.w+.52*song)*response*pearl*key;
+    // A struck edge sends a short wave through the fold. Keep its tail thin.
+    float path=clamp((x+.044)*7.65,0.,3.);
+    vec4 taps=vec4(bands.w,wake);
+    float hit=dot(taps,max(vec4(0.),1.-abs(path-vec4(0.,1.,2.,3.))));
+    shine+=hit*ray*(pearl*nearLine(fold,.004)*.95+tint*nearLine(fold-.008,.036)*.55);
+    shine+=reprise*vec3(1.,.77,.43)*(.44+.65*pulse)*
+           chime(vec2((x-.155+.106*turn)*.5625,backRay));
+    // Soft compression keeps the peak below the white of the art and type.
+    float mixAmount=margin*(strength+.28*hit)*(.34+.66*edge)*(.34+.68*response);
+    col+=max(vec3(0.),.84-col)*(1.-exp(-shine*mixAmount));
+  }
   // The three attacks light the left bevel, its lower internal return and the far prism.
   vec2 middle=(st-vec2(.128,.843));
   col+=min(glow*1.9,1.)*(
@@ -207,12 +268,16 @@ function createPrismStage(stage, redraw) {
      notes.z*(chime(z/vec2(1.77778,1.))+.44*lenR*nearLine(dR,.012))*vec3(1.,.78,.53));
   // Reserve a dark mat around text, control silhouettes and the dieline legend.
   float quiet=1.-smoothstep(.0,.78,abs(section-6.));
+  float guide=1.-smoothstep(.0,.82,abs(section-5.));
   float working=smoothstep(.032,.162,u)*smoothstep(.09,.31,v)*(1.-smoothstep(.32,.52,u));
   float control=fall(p-vec2(.904,.15),vec2(.125,.088));
   float arrows=fall(vec2(min(u,1.-u),v)-vec2(.05,.496),vec2(.065,.10));
   float low=fall(p-vec2(.22,.938),vec2(.28,.089));
   col=mix(col,vec3(.029,.046,.098),.52*quiet*working);
   col=mix(col,vec3(.029,.039,.078),.68*control*quiet);
+  float summary=smoothstep(.63,.78,u)*(1.-smoothstep(.895,.978,u))*nearLine(v-.15,.115);
+  float legend=smoothstep(.034,.117,u)*(1.-smoothstep(.28,.43,u))*nearLine(v-.775,.112);
+  col=mix(col,vec3(.026,.041,.084),.78*guide*summary+.67*quiet*legend);
   col=mix(col,vec3(.032,.048,.075),.34*arrows*smoothstep(2.40,3.,section));
   col=mix(col,vec3(.016,.025,.056),(.47*low+.16*smoothstep(.72,1.,v))*smoothstep(4.65,5.6,section));
   // Fine, stationary film grain keeps the deep shadow gradients continuous.
@@ -229,7 +294,7 @@ function createPrismStage(stage, redraw) {
     }
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
     const u = {};
-    for (const k of ['t','section','lamp','camera','bands','story','notes','pointer']) {
+    for (const k of ['t','section','lamp','camera','bands','story','chorus','wake','notes','pointer']) {
       u[k] = gl.getUniformLocation(program,k);
     }
     const budget = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4 ? 650000 : 1650000;
@@ -248,6 +313,8 @@ function createPrismStage(stage, redraw) {
       gl.uniform4fv(u.camera,profile,4,4);
       gl.uniform4f(u.bands,frame.swell,frame.mid,frame.high,frame.attack);
       gl.uniform4f(u.story,frame.tone,frame.wash,frame.voice,frame.lift);
+      gl.uniform4f(u.chorus,frame.chorus,frame.finale,frame.travel,frame.relay);
+      gl.uniform3f(u.wake,frame.wake1,frame.wake2,frame.wake3);
       gl.uniform3f(u.notes,frame.left,frame.pearl,frame.right);
       gl.uniform2f(u.pointer,frame.x-.5,frame.y-.5);
       gl.drawArrays(gl.TRIANGLES,0,3);

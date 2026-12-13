@@ -70,6 +70,7 @@
     uniform sampler2D plate, currents;
     uniform float phase, variant, emphasis;
     uniform vec2 lightDirection;
+    uniform vec4 refrain;
     const float tau = 6.2831853;
     ${mineralShader}
     void main() {
@@ -119,6 +120,11 @@
       vec3 highlight=mix(facet,vec3(.98,.97,1.),.34);
       colour *= 1.-.11*emphasis+.55*focus;
       colour += highlight*focus*(outerGlow+.55*flame+.18*peak);
+      // The two rims answer one another. Preserve the label and the hover highlight.
+      vec2 lead=vec2(refrain.x*(2.*variant-1.),refrain.y);
+      float sweep=pow(max(0.,dot(radial,lead)),18.)*refrain.z;
+      float echo=pow(max(0.,dot(radial,vec2(lead.x,-lead.y))),32.)*refrain.w;
+      colour+=highlight*(sweep+echo)*(.57*outerGlow+.37*corona+.22*flame)*(1.-.7*emphasis);
       float alpha = clamp(max(colour.r,max(colour.g,colour.b)),0.,1.);
       gl_FragColor = vec4(colour,alpha);
     }`;
@@ -520,6 +526,8 @@
       sampleTime = 0; sampleFrames = 0;
     }
     gl.clear(gl.COLOR_BUFFER_BIT);
+    const song=portfolioSoundtrack.read();
+    gl.uniform4f(uniforms.refrain,song.relay,song.travel,song.chorus*(.55+.39*song.voice),song.finale*.55);
     for (const gate of gates) {
       if (!gate.viewport) continue;
       const variant = gate.variant;
@@ -562,7 +570,7 @@
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
     const position = gl.getAttribLocation(program,'point');
     gl.enableVertexAttribArray(position); gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
-    uniforms = Object.fromEntries(['phase','variant','emphasis','lightDirection'].map(name => [name,gl.getUniformLocation(program,name)]));
+    uniforms = Object.fromEntries(['phase','variant','emphasis','lightDirection','refrain'].map(name => [name,gl.getUniformLocation(program,name)]));
     gl.uniform1i(gl.getUniformLocation(program,'plate'),0);
     gl.uniform1i(gl.getUniformLocation(program,'currents'),1);
     gl.activeTexture(gl.TEXTURE1);

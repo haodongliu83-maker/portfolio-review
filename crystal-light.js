@@ -97,34 +97,44 @@ function createCrystalLight(canvas, plates, cluster) {
     const perimeter=edges.reduce((sum,e)=>sum+e.len,0);
     if (perimeter<1)return;
     const phase=(time*(.061+index*.008)+.286*index)%1;
-    let distance=(index%2?phase:1-phase)*perimeter;
     // The bell motif travels left, through the lower pair, then right.
     const note=[energy.left,energy.right,energy.pearl,energy.pearl*.65][index];
     const span=Math.min(112,perimeter*.064)*(1+.38*energy.voice+.28*note);
     const level=[energy.bass,energy.high,energy.mid,energy.bass][index];
     const power=Math.min(1,(.11 + .44*level + .32*energy.attack)*Math.min(1,(energy.bass+energy.mid+energy.high)*2)+.7*note);
-    if(power<.012)return;
     const tint=['126,203,255','231,172,255','114,230,255','253,184,165'][index];
-    for(const e of edges) {
-      const d=distance<-span?distance+perimeter:distance>perimeter-span?distance-perimeter:distance;
-      distance-=e.len;
-      if(e.len<1||d < -span || d > e.len+span)continue;
-      ctx.save();
-      ctx.translate(e.x,e.y);
-      ctx.rotate(e.angle);
-      ctx.beginPath();ctx.rect(0,-34,e.len,68);ctx.clip();
-      reflection(d,0,span,26,tint,.29*power);
-      reflection(d,0,span*(.56+.38*level),5,tint,.62*power);
-      reflection(d,0,span*.59,1.9,'244,253,255',power);
-      if(d>=0&&d<=e.len){
-        reflection(d,0,3,16,'244,253,255',Math.min(1,energy.attack*.44+note));
-        if(note>.015)reflection(d,0,span*1.24,30,tint,.66*note);
+    function trace(position, length, light, color, sparkle) {
+      if(light<.012)return;
+      let distance=(position-Math.floor(position))*perimeter;
+      for(const e of edges) {
+        const d=distance < -length ? distance+perimeter : distance>perimeter-length ? distance-perimeter : distance;
+        distance-=e.len;
+        if(e.len<1||d < -length || d > e.len+length)continue;
+        ctx.save();
+        ctx.translate(e.x,e.y);
+        ctx.rotate(e.angle);
+        ctx.beginPath();ctx.rect(0,-34,e.len,68);ctx.clip();
+        reflection(d,0,length,26,color,.29*light);
+        reflection(d,0,length*(.56+.38*level),5,color,.62*light);
+        reflection(d,0,length*.59,1.9,'244,253,255',light);
+        if(d>=0&&d<=e.len){
+          reflection(d,0,3,16,'244,253,255',sparkle);
+          if(note>.015)reflection(d,0,span*1.24,30,tint,.66*note);
+        }
+        ctx.restore();
       }
-      ctx.restore();
     }
+    trace(index%2?phase:1-phase,span,power,tint,Math.min(1,energy.attack*.44+note));
+    if(energy.chorus<.01)return;
+    const orbit=Math.atan2(energy.travel,energy.relay)/(Math.PI*2);
+    const position=orbit+.218*index;
+    const side=index===0||index===2?1:-1;
+    const pass=energy.chorus*(.66+.32*side*energy.relay)*(.66+.34*energy.voice);
+    trace(position,span*1.48,pass,'133,220,255',pass*(.42+.58*energy.attack));
+    trace(.48-position,span*.93,.75*energy.finale,'255,191,127',energy.finale*.59);
   }
   function draw(now, dt,energy) {
-    const scored=energy && (energy.bass+energy.mid+energy.high>.015);
+    const scored=energy && (energy.bass+energy.mid+energy.high+energy.chorus>.015);
     if(!lamp && !scored){ if(painted)clear(); return; }
     const level = target ? .72+.28*Math.exp(-(now-touched)/650) : 0;
     strength += (level-strength)*(1-Math.exp(-dt*(target ? 8 : 3.8)));
