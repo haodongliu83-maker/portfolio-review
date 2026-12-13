@@ -92,6 +92,36 @@ export function familiar(wizard, images) {
     }
     halo(x,y,unit*.5,'#fbbaff',flare);
   }
+  function slipstream(now,fade) {
+    if (trail.length<3) return;
+    const head=trail[trail.length-1],tail=trail[0];
+    const power=smooth(Math.hypot(head.x-tail.x,head.y-tail.y),unit*.02,unit*.24)
+      *(1-smooth(now-head.time,0,360))*fade;
+    if (power<.001) return;
+    // The filaments follow the actual flight path in both directions.
+    // They fall behind on a tight turn, then collect at the new heading.
+    ctx.lineJoin=ctx.lineCap='round';
+    const colors=['#7143ef','#6976ff','#b279ff','#8cbfff','#dcbcff','#ffb4aa'];
+    for(let j=0;j<colors.length;j++){
+      const ribbon=ctx.createLinearGradient(tail.x,tail.y,head.x,head.y);
+      ribbon.addColorStop(0,colors[j]+'00');
+      ribbon.addColorStop(.68,colors[j]);
+      ribbon.addColorStop(1,'#ded2ff');
+      ctx.strokeStyle=ribbon;
+      ctx.lineWidth=unit*[.052,.023,.01,.0035,.0016,.001][j];
+      ctx.globalAlpha=power*[.055,.14,.21,.43,.65,.42][j];
+      ctx.beginPath();
+      let px=tail.x,py=tail.y;
+      for(const p of trail){
+        const u=(now-p.time)/480,a=now*.006-8*u+.62*j;
+        const bend=unit*u*(1-u)*(.089*Math.sin(a)+.027*Math.sin(a*2.72+j));
+        const x=p.x+bend*.68,y=p.y+bend;
+        ctx.quadraticCurveTo(px,py,(x+px)*.5,(y+py)*.5);
+        px=x;py=y;
+      }
+      ctx.lineTo(px,py);ctx.stroke();
+    }
+  }
   function draw(point, t, fade=1, boost=false) {
     last=point;
     const {x,y,size,angle,dark}=point;
@@ -108,6 +138,7 @@ export function familiar(wizard, images) {
       trail.push({x,y,time:now});lastDraw=now;
     }
     trail=trail.filter(p=>now-p.time<480);
+    slipstream(now,fade);
     for (const p of trail){
       const life=1-(now-p.time)/480;
       halo(p.x,p.y,unit*(1-.7*life)*.06,'#9755ff',life*.095*fade);

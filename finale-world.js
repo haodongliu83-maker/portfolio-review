@@ -1,7 +1,7 @@
 import * as T from './vendor/three-170/three.module.min.js';
-import {createMage} from './finale-mage.js?v=procession2';
-import {createLegion} from './finale-legion.js?v=procession2';
-import {smooth, mix} from './finale-flight.js';
+import {createMage} from './finale-mage.js?v=prismfilm1';
+import {createLegion} from './finale-legion.js?v=prismfilm1';
+import {smooth, mix} from './finale-flight.js?v=prismfilm1';
 
 const impact=11.15;
 const vec=(...v)=>new T.Vector3(...v);
@@ -17,11 +17,15 @@ function lightCard() {
 function valley(scene, uniforms) {
   // Build irregular, split hexagonal mineral points. Each face has its own
   // refraction and the clusters light up in the order the walker passes them.
-  const pts=[], attrs=[], normals=[];
+  const pts=[], attrs=[], normals=[], edges=[], glints=[], cuts=[];
   function crystal(x,z,h,r,tilt,cue,hue){
     const base=[], crown=[], skew=random()*.32-.16;
     const tip=vec(x+tilt*h,h,z+skew*h);
     const offset=random()*6.28, facet=random()*.12+.62;
+    if(h>.44) {
+      glints.push(tip.x,tip.y,tip.z);
+      cuts.push(cue,offset,hue);
+    }
     for(let i=0;i<6;i++){
       const angle=offset+i*Math.PI/3;
       const dx=Math.cos(angle)*r, dz=Math.sin(angle)*r;
@@ -31,6 +35,7 @@ function valley(scene, uniforms) {
     }
     function side(a,b,c,shine){
       const normal=b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+      edges.push(1,0,0, 0,1,0, 0,0,1);
       for(const p of [a,b,c]){
         pts.push(p.x,p.y,p.z);attrs.push(cue,p.y/h,hue,shine);normals.push(...normal.toArray());
       }
@@ -58,16 +63,19 @@ function valley(scene, uniforms) {
     }
   }
   const gem=new T.BufferGeometry();
+  gem.setAttribute('edge',new T.Float32BufferAttribute(edges,3));
   for(const [key,values,n] of [['position',pts,3],['facet',attrs,4],['normal',normals,3]])
     gem.setAttribute(key,new T.Float32BufferAttribute(values,n));
   scene.add(new T.Mesh(gem,new T.ShaderMaterial({
     uniforms, side:T.DoubleSide,
     vertexShader:`
       attribute vec4 facet;
+      attribute vec3 edge;
+      varying vec3 bary;
       varying vec4 v;
       varying vec3 world,n;
       void main(){
-        world=position;v=facet;n=normal;
+        world=position;v=facet;n=normal;bary=edge;
         gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
       }`,
     fragmentShader:`
@@ -75,24 +83,110 @@ function valley(scene, uniforms) {
       varying vec3 world,n;
       uniform float time;
       uniform sampler2D sky;
+      uniform sampler2D optics;
+      varying vec3 bary;
       void main(){
         vec3 eye=normalize(cameraPosition-world);
-        vec3 r=reflect(-eye,normalize(n));
+        vec3 normal=faceforward(normalize(n),-eye,n);
+        vec3 r=reflect(-eye,normal);
         float lit=smoothstep(v.x,v.x+.57,time);
         float bloom=exp(-abs(time-v.x-.4)*3.6);
         float rim=pow(max(0.,1.-abs(dot(eye,n))),3.);
-        vec3 gem=mix(vec3(.125,.42,1.),vec3(.61,.12,1.),v.z);
+        // Refract the valley through the crystal. Separate spectral samples along
+        // the bevel keep the core dark while its thin facets catch the key light.
+        vec3 through=refract(-eye,normal,.64);
+        vec2 uv=.5+through.xy*.38+vec2(.08*sin(v.w*15.),.19*v.y);
+        vec2 split=(.009+.032*rim)*normal.xy;
+        vec3 core=vec3(texture2D(sky,uv+split).r,texture2D(sky,uv).g,texture2D(sky,uv-split).b);
         vec3 env=texture2D(sky,vec2(.5+r.x*.49,.52+r.y*.45)).rgb;
-        float pulse=.8+.17*sin(world.z+time*1.6+v.y*4.);
-        float seam=pow(max(0.,cos(20.*v.y+v.w*11.+time*.6)),60.);
-        float intensity=.05+lit*pulse+.69*bloom;
-        vec3 rgb=vec3(.004,.003,.02)+env*(.24+v.w*1.45)
-          +gem*(.024+.41*pow(v.w,3.)+rim*.35+seam*.17)*intensity
-          +vec3(.58,.81,1.)*(rim*.24+pow(v.w,22.)*pow(max(0.,v.y),4.)*.87)*intensity;
+        vec3 aa=smoothstep(vec3(0.),max(fwidth(bary),vec3(.00001))*1.12,bary);
+        float edge=1.-min(min(aa.x,aa.y),aa.z);
+        float angle=dot(world,vec3(.54,.83,-.39))+time*(.36+.23*v.z)+v.z*7.;
+        float caustic=sin(1.7*angle+2.*through.y+v.w*3.);
+        float stripe=pow(max(0.,caustic),21.);
+        float white=pow(max(0.,caustic),130.);
+        float glint=pow(max(0.,dot(r,normalize(vec3(.6*sin(time*.46),.91,.34)))),22.);
+        vec3 tint=mix(vec3(.04,.038,.68),vec3(.32,.018,.65),v.z);
+        vec3 spectrum=mix(vec3(.02,.72,1.),vec3(.88,.11,.67),smoothstep(-.8,.66,r.x));
+        spectrum=mix(spectrum,vec3(1.,.57,.14),smoothstep(.48,.95,r.y+.38*r.x));
+        float intensity=.08+lit*(.74+.15*sin(angle))+.8*bloom;
+        // Tilt the image plane with the facet. A horizontal reflection band
+        // across unrelated cuts makes the wall look striped instead of glassy.
+        float slant=.43*normal.x+.28*normal.z+.32*sin(v.z*6.);
+        vec2 lookup=vec2(.18+.14*through.x+.086*r.x+.032*sin(angle),
+                         .32+.11*r.y+.38*v.w+.017*cos(angle*.73));
+        lookup+=mat2(.88,slant,-slant,.88)*vec2(.12*dot(world.xz,normal.zx*vec2(1.,-1.)),.41*(v.y-.5));
+        vec3 prism=texture2D(optics,lookup).rgb;
+        float shoulder=pow(max(0.,1.-abs(dot(normal,eye))),1.55);
+        float foot=.37+.63*smoothstep(.02,.33,v.y);
+        vec3 rgb=vec3(.001,.001,.008)+(.048+.11*v.w)*env+core*(.05+.122*v.w)
+          +intensity*foot*(prism*(.85+.54*v.w)+tint*(.021+.11*pow(v.w,4.))
+          +spectrum*(.22*stripe+.25*shoulder+.047*edge+.15*glint)
+          +vec3(.95,.96,1.)*(.084*rim+.83*glint+.39*white+edge*(.018+stripe*.89+rim*.22)));
         gl_FragColor=vec4(rgb,1.);
         #include <colorspace_fragment>
       }`
   })));
+  // A sparse light catches the ends of the polished points. Depth testing
+  // keeps the sparkle attached to the crystal when the procession crosses.
+  const facets=new T.BufferGeometry();
+  facets.setAttribute('position',new T.Float32BufferAttribute(glints,3));
+  facets.setAttribute('cut',new T.Float32BufferAttribute(cuts,3));
+  const highlights=new T.Points(facets,new T.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:`
+      attribute vec3 cut;
+      uniform float time;
+      varying float strength;
+      varying float hue;
+      void main() {
+        vec4 view=modelViewMatrix*vec4(position,1.);
+        gl_Position=projectionMatrix*view;
+        float lit=time-cut.x;
+        float catchLight=cos(time*(.93+.47*cut.z)+cut.y*3.8+view.x*.23);
+        strength=smoothstep(.08,.43,lit)*(.045+max(.85*exp(-abs(lit-.54)*4.),pow(max(0.,catchLight),50.)));
+        hue=cut.z;
+        gl_PointSize=clamp(560./max(1.,-view.z),16.,84.)*(.34+.66*strength);
+      }`,
+    fragmentShader:`
+      varying float strength;
+      varying float hue;
+      void main() {
+        vec2 p=abs(gl_PointCoord*2.-1.);
+        float r=length(p);
+        float core=exp(-r*17.);
+        float shine=exp(-p.y*69.-p.x*4.)+.65*exp(-p.x*65.-p.y*7.);
+        vec3 tint=mix(vec3(.25,.65,1.),vec3(1.,.55,.34),hue);
+        gl_FragColor=vec4(tint*exp(-r*3.8)+vec3(1.,.95,.93)*(core+shine),
+          (1.-smoothstep(.67,1.,r))*strength);
+      }`
+  }));
+  highlights.renderOrder=5;scene.add(highlights);
+}
+// A clean plate of the same valley under the flare. Keep the eclipsed sun
+// at a fixed height even on very wide displays; mirror the same plate below.
+function horizon(scene,uniforms) {
+  const backdrop=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,
+    vertexShader:`
+      varying vec2 vUv;
+      void main(){vUv=uv;gl_Position=vec4(position.xy,1.,1.);}`,
+    fragmentShader:`
+      varying vec2 vUv;
+      uniform vec2 crop;
+      uniform sampler2D eclipse;
+      uniform float shock;
+      void main(){
+        vec2 sun=vec2(.50,.805);
+        vec3 sky=texture2D(eclipse,sun+(vUv-sun)*crop).rgb*.79;
+        gl_FragColor=vec4(sky,smoothstep(-.13,.17,shock));
+        #include <colorspace_fragment>
+      }`
+  }));
+  backdrop.frustumCulled=false;
+  backdrop.renderOrder=-4;
+  scene.add(backdrop);
+  return backdrop;
 }
 function obsidian(scene,uniforms) {
   const plane=new T.Mesh(new T.PlaneGeometry(94,86),new T.ShaderMaterial({
@@ -105,7 +199,8 @@ function obsidian(scene,uniforms) {
       }`,
     fragmentShader:`
       uniform float time,shock,walker;
-      uniform sampler2D reflection,sky;
+      uniform sampler2D reflection,sky,eclipse;
+      uniform vec2 crop;
       varying vec3 p;varying vec4 clip;
       float hash(vec2 v){
         vec3 a=fract(v.xyx*vec3(.1393,.1321,.1213));
@@ -123,7 +218,11 @@ function obsidian(scene,uniforms) {
         vec2 rip=vec2(texture2-.5,texture1-.5)*(.006+.041*b);
         vec3 echo=texture2D(reflection,vec2(1.-uv.x,uv.y)+rip).rgb;
         vec3 env=texture2D(sky,vec2(.15+uv.x*.7,.53-uv.y*.5)+rip).rgb;
-        vec3 rgb=vec3(.008,.005,.019)+env*.32+echo*(.08+.36*texture1);
+        vec2 loc=vec2(.50,.805);
+        vec2 surface=loc+(uv-loc)*crop;
+        vec3 lake=texture2D(eclipse,vec2(surface.x, min(.648,uv.y*.92))+rip*.49).rgb;
+        float awakened=smoothstep(-.1,.65,shock);
+        vec3 rgb=vec3(.004,.002,.013)+mix(env*.23,lake*.72,awakened)+echo*(.09+.33*texture1);
         rgb*=.65+.74*b;
         vec2 origin=p.xz-vec2(-.14,.48);
         float radius=length(origin);
@@ -178,15 +277,25 @@ function sparks(scene,uniforms) {
   field.frustumCulled=false;field.renderOrder=7;scene.add(field);
 }
 
-export function createWorld(canvas,skyImage,badges) {
+export function createWorld(canvas,skyImage,badges,weave,opticsImage,eclipseImage) {
   const weak=navigator.hardwareConcurrency<=4 || navigator.deviceMemory<=4;
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:!weak,powerPreference:'high-performance'});
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(38,1,.06,74), mirror=camera.clone();
-  const mage=createMage(T),army=createLegion(T,badges),target=vec(),point=vec(),focus=vec();
-  scene.add(mage.group,army.group);
+  const mage=createMage(T),target=vec(),point=vec(),focus=vec();
   const sky=new T.Texture(skyImage);sky.colorSpace=T.SRGBColorSpace;sky.needsUpdate=true;
+  const optics=new T.Texture(opticsImage);
+  optics.colorSpace=T.SRGBColorSpace;
+  optics.wrapS=optics.wrapT=T.MirroredRepeatWrapping;
+  optics.needsUpdate=true;
+  const army=createLegion(T,badges,weave,optics);
+  scene.add(mage.group,army.group);
   const lake=new T.WebGLRenderTarget(512,288);
-  const uniforms={reflection:{value:lake.texture},sky:{value:sky},time:{value:0},walker:{value:-4},shock:{value:-10}};
+  const eclipse=new T.Texture(eclipseImage);
+  eclipse.colorSpace=T.SRGBColorSpace;
+  eclipse.needsUpdate=true;
+  const uniforms={reflection:{value:lake.texture},sky:{value:sky},optics:{value:optics},time:{value:0},walker:{value:-4},shock:{value:-10},
+    crop:{value:new T.Vector2()},eclipse:{value:eclipse}};
+  const backdrop=horizon(scene,uniforms);
   const ground=obsidian(scene,uniforms);
   valley(scene,uniforms);sparks(scene,uniforms);
   scene.add(new T.HemisphereLight(0xcbbdff,0x866cc9,1.42));
@@ -212,11 +321,13 @@ export function createWorld(canvas,skyImage,badges) {
     const s=light(j%2?0x7395ff:0xd780ff);
     s.position.set(sign*1.18,.33,-5.5+j*1.46);s.scale.setScalar(1.7);banks.push(s);
   }
-  let width,height,aspect,lastReflection=-1,quality=1,skyShift=0;
+  let width,height,aspect,lastReflection=-1,quality=1;
   function resize(){
     width=canvas.clientWidth; height=canvas.clientHeight;
     if(!width||!height)return;
     aspect=width/height;
+    const ratio=aspect*eclipseImage.height/eclipseImage.width;
+    uniforms.crop.value.set(Math.min(1,ratio),Math.min(1,1/ratio));
     const px=Math.min(devicePixelRatio,1.5,Math.sqrt((weak?800000:2080000)/(width*height)))*quality;
     renderer.setSize(Math.round(width*px),Math.round(height*px),false);
     camera.aspect=aspect;camera.updateProjectionMatrix();
@@ -262,15 +373,6 @@ export function createWorld(canvas,skyImage,badges) {
     camera.fov=38+pull*Math.max(0,Math.min(18,(1.5-aspect)*28));
     camera.updateProjectionMatrix();
     camera.lookAt(target);camera.updateMatrixWorld();
-    // Follow the upward crane with the distant sky so the eclipse lands
-    // behind the visor, away from the feet and the passing heads.
-    const horizon=.5-.172*Math.max(1,aspect*skyImage.height/skyImage.width);
-    const visor=project(focus.set(0,1.25,.12));
-    const shift=Math.round(pull*Math.min(0,visor.y-horizon*height));
-    if (shift!==skyShift || !canvas.parentElement.style.backgroundPosition) {
-      canvas.parentElement.style.backgroundPosition='center calc(50% + '+shift+'px)';
-      skyShift=shift;
-    }
     army.update(Math.max(0,shock-1.83),summon,camera);
     mage.tip.getWorldPosition(focus);
     energy.position.copy(focus);
@@ -294,13 +396,14 @@ export function createWorld(canvas,skyImage,badges) {
         mirror.position.y*=-1;
         mirror.up.set(0,-1,0);
         mirror.lookAt(target.x,-target.y,target.z);
-        ground.visible=false;
+        backdrop.visible=ground.visible=false;
         renderer.setRenderTarget(lake);
         renderer.render(scene,mirror);
         renderer.setRenderTarget(null);
         ground.visible=true;
         lastReflection=t;
       }
+      backdrop.visible=shock>-.13;
       renderer.render(scene,camera);
     }
     return {companion,origin:project(focus),reveal};

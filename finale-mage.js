@@ -477,7 +477,11 @@ export function createMage(T) {
         const waist = cape ? 0 : sin(PI*min(1,t*2.53))**.66
         const rx = (cape ? .241+.47*t : .186+.31*t+.052*waist) + foldSize*fold
         const rz = (cape ? .105+.32*t : .146+.174*t+.026*waist) + foldSize*fold
-        const x = rx*sin(angle) + ease*(wind*.068 + .031*trail)
+        // The same right-to-left crosswind that carries the familiar's tail.
+        // Pin the collar and let the weighted hem lag behind the leading fold.
+        const gust = (.48+.15*sin(1.38*time-4.8*t)+.075*billow)*ease
+        const drift = gust*(cape ? .58+.42*u : .24)
+        const x = rx*sin(angle) + ease*(wind*.068 + .031*trail) - drift
         const z = rz*cos(angle) - (cape ? .049 + .36*t : .015*t)
           - t*t*(walk*(cape ? .29 : .16)+.31*kneel) + ease*(.063*billow+.029*trail)
           + waist*.041*forward
@@ -487,7 +491,7 @@ export function createMage(T) {
           + (cape ? .132 + .045*billow + .063*cos(6*PI*u) : 0) + .067*walk
         // Let the train pool behind the back knee without piercing the ground.
         const drop = t * (1-.18*kneel*(1-t))
-        const height = mix(point.y,floorY,drop)
+        const height = mix(point.y,floorY,drop) + drift*(cape ? .33+.19*sin(5*t-time*2.2+u*3.) : .07)
         a.setXYZ(i,point.x,max(.018,height),mix(point.z,z+coat.position.z,t))
       }
       a.needsUpdate = true

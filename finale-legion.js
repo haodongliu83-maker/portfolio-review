@@ -11,6 +11,9 @@ const badges = [
   ['Research 01',0x9fafff], ['Research 02',0xcba4ff], ['Everything',0xffad50]
 ];
 const ranks = 6, columns = 5, count = ranks*columns;
+const gap = 2.22, speed = .95, back = -2.48;
+const period = ranks*gap, front = back+period;
+const splitZ = .45, mergeZ = 6.7;
 
 function shuffle(values) {
   for (let i=values.length-1;i>0;i--) {
@@ -144,6 +147,7 @@ void main() {
 }`;
 const crystalFS = `
 uniform float time;
+uniform sampler2D optics;
 varying vec3 vN, vEye, vPoint;
 varying vec4 vData;
 void main() {
@@ -162,9 +166,15 @@ void main() {
   vec3 tint = mix(ice,amethyst,clamp(.08+vData.z*.84+ray.x*.36,0.,1.));
   float curl = sin(18.*vPoint.y+6.*vPoint.z-time*3.+1.3*sin(vPoint.x*11.+time));
   float vein = smoothstep(.86,.99,curl+.11*band);
-  vec3 color = vec3(.005,.004,.038) + tint*(.037+.34*key*key+.25*caustic+.19*side+.14*vein);
-  color += mix(ice,amethyst,.53+.47*ray.x) * (.89*edge*edge+.78*streak);
+  vec2 axis=vec2(.19+.18*through.x+.044*sin(vData.w+time*.45),.72+.22*ray.y+.13*vPoint.y);
+  vec3 inset=texture2D(optics,axis+.08*ray.xy).rgb;
+  vec3 color = vec3(.003,.003,.015)+inset*.72 + tint*(.021+.19*key*key+.15*caustic+.12*side+.08*vein);
+  color += mix(ice,amethyst,.53+.47*ray.x) * (.68*edge*edge+.63*streak);
   color += vec3(.81,.94,1.) * (glint*1.62 + pow(edge,5.)*.6 + caustic*key*.27 + vein*edge*.21);
+  float fire = pow(max(0.,sin(through.x * 6. - through.y * 5. + vPoint.y * 4. + time * 1.6)),6.);
+  color += fire * (.31*key + .67*edge*edge + .5*streak)
+    * mix(vec3(.92,.16,.48),vec3(1.,.65,.24),smoothstep(-.12,.69,ray.y));
+  color += vec3(.93,.98,1.) * pow(streak,5.)*.86;
   color *= vData.y;
   gl_FragColor = vec4(color, vData.x * (.80 + .19*edge));
 ` + output;
@@ -229,7 +239,61 @@ void main() {
   gl_FragColor = vec4(color + thread*.17, vData.x*density);
 ` + output;
 
-export function createLegion(T, image) {
+// The same translucent sheet that curls around the two 2D portals, carried
+// continuously from one end of the aisle to the other in world coordinates.
+const returnVS = `
+attribute vec4 details;
+uniform float time;
+uniform float power;
+varying vec4 yarn;
+void main() {
+  float start=details.x, finish=details.y, phase=details.z, seed=details.w;
+  float f=uv.y, u=clamp(phase+.09-f*.43,0.,1.);
+  float bow=sin(3.141593*u), side=sign(start);
+  float z=mix(${front.toFixed(3)},${back},smoothstep(0.,1.,u));
+  float x=mix(start,finish,smoothstep(${splitZ},${mergeZ},z));
+  float turn=17.*u+seed+.26*sin(1.16*time+seed);
+  x+=bow*(side*(abs(start)>5.?1.17:.78)+.114*sin(turn));
+  float y=.78+.34*sin(6.283*u+.7)+.19*bow*cos(turn);
+  float width=(.75+1.1*f+.23*sin(turn*.56))*(.46+.54*bow);
+  float offset=width*position.x;
+  vec3 p=vec3(x+offset,y+offset*.51*cos(turn),z);
+  float fade=sin(3.141593*f)*smoothstep(0.,.11,u)*(1.-smoothstep(.87,1.,u));
+  yarn=vec4(f,uv.x,seed,fade*power*(abs(finish)<.01?.39:.92));
+  // Two permanent filaments at the edge of each bank. A curl arriving
+  // from the walkers joins these and carries its light back up the aisle.
+  if(phase< -1.){
+    float wind=time*(.53+.11*finish)+seed;
+    float a=f*11.-wind+.58*sin(8.*f-wind*.4);
+    float bank=mix(4.23,6.65,smoothstep(.19,.76,f));
+    float roll=a+.62*sin(f*4.+seed);
+    vec3 spine=vec3(side*(bank+.41*cos(a)+.56*finish),
+      1.18+.54*sin(roll)+.21*cos(1.7*a+seed),mix(11.9,-6.,f));
+    vec3 across=vec3(side*(1.+.23*cos(roll)),.17+.31*sin(roll),.32*sin(a));
+    p=spine+across*position.x*(2.36+.65*cos(roll*.69)-.43*finish);
+    float ends=smoothstep(.02,.15,f)*(1.-smoothstep(.75,.99,f));
+    yarn=vec4(1.-f,uv.x,seed,power*ends*(.34-.135*finish));
+  }
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+}`;
+const returnFS = `
+uniform sampler2D weave;
+uniform float time;
+varying vec4 yarn;
+void main() {
+  float u=yarn.x,v=yarn.y,s=yarn.z;
+  float along=s+u*1.21+time*.117;
+  float fold=(.066*sin(11.*u-time*.71+s)+.04*sin(27.*u+s+time*.53))*sin(3.141593*v);
+  vec3 silk=texture2D(weave,vec2(along,clamp(v+fold,0.,1.))).rgb;
+  float thin=texture2D(weave,vec2(along*.63+.051*time,clamp(1.-v+fold*.71,0.,1.))).g;
+  float density=dot(silk,vec3(.31,.48,.21))+.33*thin;
+  float crest=smoothstep(.26,.85,density);
+  vec3 color=mix(vec3(.09,.42,.95),vec3(.52,.16,.90),.5+.5*sin(4.*u+s));
+  color=mix(color,vec3(.98,.55,.31),smoothstep(.55,1.,cos(5.*u+s))*.71);
+  gl_FragColor=vec4(color+crest*.41,density*yarn.w*1.77*smoothstep(0.,.16,min(v,1.-v)));
+}`;
+
+export function createLegion(T, image, weaveImage, optics) {
   const group = new T.Group();
   group.name = 'Crystal procession';
   const time = {value:0}, power = {value:0};
@@ -249,10 +313,18 @@ export function createLegion(T, image) {
     group.add(mesh);
     return mesh;
   }
-  const bodies = batch('Quartz', gem(T), count*32, crystalVS, crystalFS, {time});
+  const bodies = batch('Quartz', gem(T), count*32, crystalVS, crystalFS, {time,optics:{value:optics}});
   const heads = batch('Applications', tile(T), count, logoVS, logoFS, {atlas:{value:iconAtlas(T,image)},power});
   heads.material.toneMapped = false;
   const mist = batch('Silk', new T.PlaneGeometry(), 1550, vapourVS, vapourFS, {time,flow:{value:turbulence(T)}}, true);
+  const weave = weaveImage ? new T.Texture(weaveImage) : new T.DataTexture(new Uint8Array(4),1,1);
+  weave.wrapS=T.MirroredRepeatWrapping;
+  weave.needsUpdate=true;
+  const wakes=batch('Returning silk',new T.PlaneGeometry(1,1,1,80),columns*2+4,returnVS,returnFS,
+    {time,power,weave:{value:weave}},true);
+  wakes.material.side=T.DoubleSide;
+  wakes.material.forceSinglePass=true;
+  wakes.renderOrder=4;
   const shadows = batch('Footfalls', new T.PlaneGeometry(), count*2, `
     attribute vec4 details;
     varying vec3 vShadow;
@@ -407,14 +479,12 @@ export function createLegion(T, image) {
   }
 
   const facesFor = cast();
-  const gap = 2.22, speed = .95, back = -2.48;
-  const period = ranks*gap, front = back+period;
   // Leave the cloth simulation untouched. The first part of each rank
   // passes outside the cloak and the waystones. The fifth walker alternates
   // sides on successive ranks, then returns to the centre downstage.
   const outer = [-5.35, -3.74, 0, 3.74, 5.35];
   let laneStart, laneEnd;
-  const pathX = z => laneStart+(laneEnd-laneStart)*ease((z-.45)/6.25);
+  const pathX = z => laneStart+(laneEnd-laneStart)*ease((z-splitZ)/(mergeZ-splitZ));
   const route = (u,side) => {
     const bow = Math.sin(Math.PI*u);
     const bend = bow*(Math.abs(laneStart)>5 ? 1.17 : .78);
@@ -427,6 +497,7 @@ export function createLegion(T, image) {
     );
   };
   function returnFlow(progress,side) {
+    wakes.geometry.attributes.details.setXYZW(wakes.count++,laneStart,laneEnd,progress,seed);
     // A ribbon swirls outside the column and folds into the next landing.
     if (progress < .18) {
       // Gather the last fragments around the old head before the wake bends.
@@ -446,7 +517,7 @@ export function createLegion(T, image) {
       const a = route(u,side), b = route(Math.min(1,u+.027),side);
       const envelope = Math.sin(Math.PI*f) * ease(u*13) * ease((1-u)*13);
       const width = .13+.31*(1-f)+.072*Math.sin(seed+f*20);
-      const strength = envelope * (laneEnd === 0 ? .25 : .39);
+      const strength = envelope * (laneEnd === 0 ? .13 : .20);
       smoke(a,b,width,strength,tone,seed+f*3.1);
       if (j%3===0) {
         const flutter = .15*Math.sin(seed+u*35+time.value*4);
@@ -456,13 +527,16 @@ export function createLegion(T, image) {
     }
   }
 
-  const batches = [shadows,bodies,heads,mist];
+  const batches = [shadows,bodies,heads,mist,wakes];
   function update(seconds, intensity, camera) {
     group.visible = intensity > .001;
     if (!group.visible) return;
     time.value = seconds;
     power.value = clamp(intensity);
     for (const mesh of batches) mesh.count = 0;
+    for (let i=0;weaveImage && i<4;i++) {
+      wakes.geometry.attributes.details.setXYZW(wakes.count++, i<2?-1:1, i%2, -2, 1.87*i);
+    }
     const travel = seconds*speed+1.31;
     const halfView = camera.aspect*Math.tan(camera.fov*Math.PI/360);
     const spacing = Math.min(1.85,3.18*halfView);
