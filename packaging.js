@@ -94,12 +94,11 @@
   const stage = $('#pkg-stage'),
     rotor = $('#pkg-rotor'),
     dialog = reader,
-    desk = $('#pkg-desk'),
-    sheet = $('#pkg-sheet');
+    desk = $('#pkg-desk');
+  let sheet = $('#pkg-sheet');
   let index = 0,
     pitch,
     yaw,
-    scale,
     moved = false,
     gesture = null,
     cycle = 0;
@@ -116,7 +115,7 @@
       height: px(turn ? w : h * frac),
       top: (y + frac / 2) * 100 + '%',
       transform: 'translate(-50%,-50%) rotate(' + r + 'deg)',
-      backgroundImage: 'var(--ink-face,url(' + art[work.id - 1][2] + '))',
+      backgroundImage: 'url(' + art[work.id - 1][2] + ')',
       backgroundPosition: ((x0 + trim) / (sw - tw)) * 100 + '% ' + ((y0 + trim) / (sh - th)) * 100 + '%',
       backgroundSize: (100 * sw) / tw + '% ' + (100 * sh) / th + '%',
       backgroundColor: ink || 'transparent',
@@ -296,15 +295,14 @@
   function rotation(p, y) {
     return 'rotateX(' + p + 'deg) rotateY(' + y + 'deg)';
   }
-  function fit(work, width, height, mini = false) {
+  function thumbnailScale(work, width, height) {
     const [w, d, h] = work.size,
       [rx, ry] = work.angle,
       p = (Math.abs(rx) * Math.PI) / 180,
       a = (Math.abs(ry) * Math.PI) / 180;
-    const long = d + (work.id === 4 && !mini ? 27 : 0);
-    const fw = w * Math.abs(Math.cos(a)) + long * Math.abs(Math.sin(a)),
-      fh = h * Math.cos(p) + Math.sin(p) * (w * Math.abs(Math.sin(a)) + long * Math.abs(Math.cos(a)));
-    return Math.min(((mini ? 0.91 : 0.92) * width) / fw, ((mini ? 0.88 : 0.87) * height) / fh);
+    const fw = w * Math.abs(Math.cos(a)) + d * Math.abs(Math.sin(a)),
+      fh = h * Math.cos(p) + Math.sin(p) * (w * Math.abs(Math.sin(a)) + d * Math.abs(Math.cos(a)));
+    return Math.min(0.91 * width / fw, 0.88 * height / fh);
   }
   function makeChoices() {
     data.forEach((w, i) => {
@@ -322,65 +320,99 @@
       el.replaceChildren();
       const model = add(el, 'mini');
       model.style.transform = rotation(...data[i].angle);
-      thumbnail(model, data[i], fit(data[i], el.clientWidth, el.clientHeight, true));
+      thumbnail(model, data[i], thumbnailScale(data[i], el.clientWidth, el.clientHeight));
     });
+  }
+  let surface, pending = false, wanted = 0, turnId = 0, resetId = 0;
+  const product = $('#pkg-product');
+  const retry = add(product, 'retry', 'button');
+  retry.type = 'button';
+  retry.textContent = '包装加载失败，点击重试';
+  retry.hidden = true;
+  retry.onclick = () => choose(wanted, true);
+  function ready() {
+    root.dataset.ready = pending || rafId || resetId || !rig ? 'wait' : 'yes';
   }
   function turn() {
     if (rig) rig(progress);
   }
-  function reset(animate = true) {
-    const work = data[index];
-    [pitch, yaw] = work.angle;
-    rotor.style.transition =
-      animate && !reducedMotion.matches ? 'transform .55s cubic-bezier(.2,.8,.25,1)' : 'none';
-    turn();
+  function stopReset() {
+    cancelAnimationFrame(resetId);
+    resetId = 0;
+    ready();
   }
-  function render() {
-    const w = data[index];
-    rotor.replaceChildren();
-    scale = fit(w, stage.clientWidth, stage.clientHeight) * ({ 6: 0.9, 2: 0.94, 1: 0.94, 5: 0.96 }[w.id] || 1);
-    stage.style.setProperty('--persp', px(Math.max(900, stage.clientWidth * 2.96)));
-    rig = makeRig(w);
-    turn();
-    drawPlan(w);
+  const shortAngle = a => ((a % 360 + 540) % 360) - 180;
+  function reset() {
+    if (!rig || progress || endpoint || pending || gesture) return;
+    stopReset();
+    const [p, y] = data[index].angle;
+    const dp = pitch - p, dy = shortAngle(yaw - y), start = performance.now();
+    function settle(now) {
+      const t = reducedMotion.matches ? 1 : flow(now - start, 0, 420);
+      pitch = p + dp * (1 - t);
+      yaw = y + dy * (1 - t);
+      turn();
+      resetId = t < 1 ? requestAnimationFrame(settle) : 0;
+      ready();
+    }
+    settle(start);
   }
-  function choose(i, init = false) {
-    i = (i + data.length) % data.length;
-    if (!init && i === index) return;
+  function paintWork(i, atlas) {
+    const work = data[i];
     endTurn();
+    stopReset();
+    cancelAnimationFrame(rafId);
+    rafId = 0;
     index = i;
-    const work = data[i],
-      num = String(i + 1).padStart(2, '0');
-    const token = ++cycle;
-    root.dataset.ready = 'wait';
+    progress = endpoint;
+    returnPose = null;
+    [pitch, yaw] = work.angle;
+    product.classList.remove('working');
+    labelMode();
+    surface.upload(atlas);
+    rig = makeRig(work);
+    turn();
+    drawPlan(work);
     root.dataset.current = work.code;
-    rotor.style.removeProperty('--ink-face');
-    const print = new Image();
-    print.src = art[work.id - 1][0];
-    print
-      .decode()
-      .then(() => {
-        if (token === cycle) rotor.style.setProperty('--ink-face', 'url(' + art[work.id - 1][0] + ')');
-      })
-      .catch(() => {});
+    $('.pool').style.color = work.tint;
     all('.choice').forEach((b, j) => b.setAttribute('aria-current', String(i === j)));
-    $('#pkg-num').textContent = num;
+    $('#pkg-num').textContent = String(i + 1).padStart(2, '0');
     $('#pkg-structure').textContent = work.type;
     $('#pkg-brand').textContent = work.code;
     $('#pkg-name').textContent =
       (work.brand === 'PHILIPS' ? '飞利浦' : work.brand === 'usmile' ? '笑容加' : '') + work.name;
     $('#pkg-dims').textContent = work.size.join(' × ') + ' mm';
-    cancelAnimationFrame(rafId);
-    progress = endpoint;
-    returnPose = null;
-    rig = null;
-    labelMode();
-    $('#pkg-product').classList.remove('working');
-    root.style.setProperty('--glow', work.tint);
-    reset(false);
-    render();
-    if (dialog.open) showSheet();
-    root.dataset.ready = 'yes';
+    warmNeighbours(i);
+  }
+  async function choose(i, force = false) {
+    i = wrap(i);
+    if (!force && wanted === i && (pending || (i === index && rig))) return;
+    wanted = i;
+    const token = ++cycle;
+    retry.hidden = true;
+    pending = !rig || index !== i;
+    ready();
+    if (dialog.open) showSheet(i);
+    if (!pending) {
+      warmNeighbours(i);
+      return;
+    }
+    let atlas;
+    try {
+      atlas = await preparePrint(i);
+    } catch {
+      if (token !== cycle) return;
+      pending = false;
+      retry.hidden = false;
+      ready();
+      return;
+    }
+    if (token !== cycle) return;
+    // Commit the picture, label, dimensions and plan together. The previous
+    // frame stays visible for the entire download, including slow connections.
+    paintWork(i, atlas);
+    pending = false;
+    ready();
   }
   const message = $('#pkg-message');
   const zoomButton = $('#pkg-zoom');
@@ -403,14 +435,15 @@
     pan = null;
     desk.classList.remove('panning');
   }
-  sheet.onpointerdown = (e) => {
+  desk.onpointerdown = (e) => {
+    if (e.target !== sheet) return;
     if (!e.isPrimary || e.button !== 0) return;
     didPan = false;
     if (!desk.classList.contains('zoom')) return;
     sheet.setPointerCapture(e.pointerId);
     pan = { id: e.pointerId, x: e.clientX, y: e.clientY, left: desk.scrollLeft, top: desk.scrollTop };
   };
-  sheet.onpointermove = (e) => {
+  desk.onpointermove = (e) => {
     if (pan?.id !== e.pointerId) return;
     const dx = pan.x - e.clientX, dy = pan.y - e.clientY;
     if (!didPan && Math.hypot(dx, dy) < 4) return;
@@ -418,59 +451,76 @@
     desk.classList.add('panning');
     desk.scrollTo(pan.left + dx, pan.top + dy);
   };
-  sheet.onlostpointercapture = endPan;
-  sheet.onpointercancel = endPan;
-  async function showSheet() {
-    endPan();
+  desk.onlostpointercapture = endPan;
+  desk.onpointerup = endPan;
+  desk.onpointercancel = endPan;
+  async function showSheet(i) {
     const ticket = ++request;
-    const w = data[index];
-    $('#pkg-sheetName').textContent = w.name + ' · ' + w.code;
-    $('#pkg-sheetNum').textContent = $('#pkg-num').textContent + ' / 06';
-    $('#pkg-sheetType').textContent = w.type + '　' + $('#pkg-dims').textContent;
+    const w = data[i];
+    const first = !dialog.open || sheet.hidden;
+    if (first) {
+      sheet.hidden = true;
+      message.hidden = false;
+      message.querySelector('span').textContent = '正在载入刀版…';
+      message.querySelector('button').hidden = true;
+      zoomButton.disabled = true;
+      if (!dialog.open) dialog.showModal();
+    }
+    function caption() {
+      $('#pkg-sheetName').textContent = w.name + ' · ' + w.code;
+      $('#pkg-sheetNum').textContent = String(i + 1).padStart(2, '0') + ' / 06';
+      $('#pkg-sheetType').textContent = w.type + '　' + w.size.join(' × ') + ' mm';
+    }
+    if (first) caption();
+    let image;
+    try {
+      image = await decode(art[w.id - 1][1]);
+    } catch {
+      if (ticket !== request || !dialog.open) return;
+    }
+    if (ticket !== request || !dialog.open) return;
+    endPan();
+    didPan = false;
+    caption();
     desk.classList.remove('zoom');
     desk.scrollTo(0, 0);
     zoomButton.setAttribute('aria-pressed', 'false');
     zoomButton.textContent = '放大查看';
-    zoomButton.disabled = true;
-    sheet.hidden = true;
-    message.hidden = false;
-    message.querySelector('span').textContent = '正在载入刀版…';
-    message.querySelector('button').hidden = true;
-    sheet.alt = w.name + '包装印刷展开图';
-    sheet.src = art[w.id - 1][1];
-    if (!dialog.open) dialog.showModal();
-    try {
-      await sheet.decode();
-      if (ticket !== request || !dialog.open) return;
-      message.hidden = true;
-      sheet.hidden = false;
-      zoomButton.disabled = false;
-    } catch {
-      if (ticket !== request || !dialog.open) return;
+    zoomButton.disabled = !image;
+    message.hidden = !!image;
+    if (!image) {
+      sheet.hidden = true;
       message.querySelector('span').textContent = '刀版加载失败';
       message.querySelector('button').hidden = false;
+      return;
     }
+    image.id = 'pkg-sheet';
+    image.draggable = false;
+    image.alt = w.name + '包装印刷展开图';
+    sheet.replaceWith(image);
+    sheet = image;
   }
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
     ++request;
     endPan();
   });
-  message.querySelector('button').onclick = showSheet;
-  $('#pkg-view').onclick = () => { mount(); showSheet(); };
+  message.querySelector('button').onclick = () => showSheet(wanted);
+  $('#pkg-view').onclick = () => { mount(); showSheet(wanted); };
   zoomButton.onclick = () => zoom();
-  sheet.onclick = (e) => { if (!didPan) zoom(e); };
+  desk.onclick = (e) => { if (e.target === sheet && !didPan) zoom(e); };
   $('#pkg-back').onclick = () => dialog.close();
   for (const b of all('.prev,.next')) b.onclick = () => {
     mount();
-    choose(index + (b.classList.contains('prev') ? -1 : 1));
+    choose(wanted + (b.classList.contains('prev') ? -1 : 1));
   };
   $('#pkg-toggle').onclick = unfold;
   stage.onpointerdown = (e) => {
     if (!e.isPrimary || e.button !== 0 || gesture || progress || endpoint) return;
     mount();
+    if (!rig || pending) return;
     stage.setPointerCapture(e.pointerId);
-    rotor.style.transition = 'none';
+    stopReset();
     stage.classList.add('drag');
     gesture = { x: e.clientX, y: e.clientY, pitch, yaw, id: e.pointerId };
     moved = false;
@@ -483,13 +533,22 @@
     moved = true;
     yaw = gesture.yaw + (dx * 320) / stage.clientWidth;
     pitch = Math.min(82, Math.max(-87, gesture.pitch - (dy * 168) / stage.clientHeight));
-    turn();
+    if (!turnId) turnId = requestAnimationFrame(() => {
+      turnId = 0;
+      turn();
+    });
   };
   function endTurn() {
+    if (turnId) {
+      cancelAnimationFrame(turnId);
+      turnId = 0;
+      turn();
+    }
     if (gesture && stage.hasPointerCapture(gesture.id)) stage.releasePointerCapture(gesture.id);
     gesture = null;
     stage.classList.remove('drag');
   }
+  stage.onpointerup = endTurn;
   stage.onlostpointercapture = endTurn;
   stage.onpointercancel = endTurn;
   window.addEventListener('blur', () => { endTurn(); endPan(); });
@@ -592,13 +651,263 @@
     progress = 0,
     endpoint = 0,
     rafId = 0;
+  // Only allocate pixels for the printed pieces, not the surrounding proof
+  // sheet. Keep a little transparent padding so edge samples never wrap.
+  const regions = diagrams.map(parts => {
+    const coords = parts.map(({ origin: [x, y], box: [a, b, w, h] }) =>
+      [x + a, y + b, x + a + w, y + b + h]);
+    const left = Math.min(...coords.map(p => p[0])) - 1;
+    const top = Math.min(...coords.map(p => p[1])) - 1;
+    return { left, top, width: Math.max(...coords.map(p => p[2])) - left + 1,
+      height: Math.max(...coords.map(p => p[3])) - top + 1 };
+  });
+  const prints = new Map();
+  function decode(src) {
+    const image = new Image();
+    image.decoding = 'async';
+    image.src = src;
+    return image.decode().then(() => image);
+  }
+  function preparePrint(i) {
+    const id = data[i].id - 1;
+    if (prints.has(i)) return prints.get(i);
+    const ready = decode(art[id][0]).catch(() => decode(art[id][2])).then(image => {
+      const atlas = document.createElement('canvas');
+      const [w, h] = sizes[id];
+      const { left, top, width, height } = regions[id];
+      const density = Math.min(image.naturalWidth / w, 2688 / width, 1536 / height);
+      atlas.width = Math.round(width * density);
+      atlas.height = Math.round(height * density);
+      const ctx = atlas.getContext('2d');
+      ctx.scale(atlas.width / width, atlas.height / height);
+      ctx.translate(-left, -top);
+      ctx.beginPath();
+      for (const part of diagrams[id]) {
+        const [x, y] = part.origin;
+        part.CUT[0].forEach(([a, b], j) => {
+          if (!j) ctx.moveTo(a + x, b + y);
+          else ctx.lineTo(a + x, b + y);
+        });
+        ctx.closePath();
+      }
+      ctx.clip();
+      ctx.drawImage(image, 0, 0, w, h);
+      return atlas;
+    }).catch(error => {
+      if (prints.get(i) === ready) prints.delete(i);
+      throw error;
+    });
+    prints.set(i, ready);
+    return ready;
+  }
+  const wrap = i => (i + data.length) % data.length;
+  let warmTimer;
+  function warmNeighbours(i) {
+    const near = [wrap(i + 1), wrap(i - 1)];
+    for (const key of prints.keys()) {
+      if (key !== i && !near.includes(key)) prints.delete(key);
+    }
+    clearTimeout(warmTimer);
+    function warm() {
+      if (index !== i || pending || !visible || !near.length) return;
+      if (!gesture && !rafId) preparePrint(near.shift()).catch(() => {});
+      if (near.length) warmTimer = setTimeout(warm, 360);
+    }
+    warmTimer = setTimeout(warm, 260);
+  }
+
+  // One depth buffer for every flap. Independent preserve-3d layers used to
+  // drop panels, especially when the two cartons passed through edge-on poses.
+  function makeSurface() {
+    let canvas, gpu, atlas, paper, fallback;
+    function makeCanvas() {
+      canvas = document.createElement('canvas');
+      rotor.replaceChildren(canvas);
+    }
+    function useCanvas2D() {
+      makeCanvas();
+      gpu = null;
+      fallback = canvas.getContext('2d');
+      if (atlas) textureForSurface(atlas);
+    }
+    function textureForSurface(image) {
+      atlas = image;
+      if (gpu) {
+        gpu.upload(image);
+        return;
+      }
+      paper = document.createElement('canvas');
+      paper.width = image.width;
+      paper.height = image.height;
+      const ctx = paper.getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      ctx.globalCompositeOperation = 'source-in';
+      ctx.fillStyle = data[index].id === 4 ? '#4d2e3d' : '#d9d3c9';
+      ctx.fillRect(0, 0, paper.width, paper.height);
+    }
+    function setup(gl) {
+      const program = gl.createProgram();
+      function compile(type, source) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        gl.attachShader(program, shader);
+        gl.deleteShader(shader);
+      }
+      compile(gl.VERTEX_SHADER, `#version 300 es
+        layout(location=0) in vec3 point;
+        layout(location=1) in vec2 uv;
+        layout(location=2) in float light;
+        out vec2 tex;
+        out float shade;
+        void main() {
+          gl_Position = vec4(point, 1.0 + point.z * .145);
+          tex = uv;
+          shade = light;
+        }`);
+      compile(gl.FRAGMENT_SHADER, `#version 300 es
+        precision highp float;
+        uniform sampler2D artwork;
+        uniform vec3 backing;
+        in vec2 tex;
+        in float shade;
+        out vec4 color;
+        void main() {
+          vec4 ink = texture(artwork, tex);
+          if (ink.a < .42) discard;
+          vec3 stock = gl_FrontFacing ? ink.rgb / ink.a : backing;
+          color = vec4(stock * shade, 1.);
+        }`);
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+      gl.useProgram(program);
+      gl.enable(gl.DEPTH_TEST);
+      gl.frontFace(gl.CW); // PDF coordinates run downwards.
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      for (const [loc, size, offset] of [[0, 3, 0], [1, 2, 12], [2, 1, 20]]) {
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 24, offset);
+      }
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+      if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT,
+        Math.min(4, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      let vertices = new Float32Array(0);
+      const order = [0, 1, 2, 0, 2, 3];
+      return {
+        upload(image) {
+          const dark = data[index].id === 4;
+          gl.uniform3fv(gl.getUniformLocation(program, 'backing'), dark ? [0.3, 0.18, 0.24] : [0.85, 0.83, 0.79]);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+          gl.generateMipmap(gl.TEXTURE_2D);
+        },
+        draw(faces, width, height) {
+          if (vertices.length < faces.length * 36) vertices = new Float32Array(faces.length * 36);
+          let n = 0;
+          const z = 1 / Math.max(width, height);
+          for (const face of faces) {
+            for (const j of order) {
+              const v = face.points[j];
+              vertices[n++] = v.x * 2 / width;
+              vertices[n++] = v.y * -2 / height;
+              vertices[n++] = -v.z * z;
+              vertices[n++] = v.u;
+              vertices[n++] = v.v;
+              vertices[n++] = face.light;
+            }
+          }
+          gl.viewport(0, 0, canvas.width, canvas.height);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+          gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.DYNAMIC_DRAW, 0, n);
+          gl.drawArrays(gl.TRIANGLES, 0, n / 6);
+        },
+      };
+    }
+    makeCanvas();
+    try {
+      const gl = canvas.getContext('webgl2', { antialias: true, depth: true, alpha: true });
+      if (gl && gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 2688) gpu = setup(gl);
+    } catch { /* The same fold graph also runs without a GPU. */ }
+    if (!gpu) useCanvas2D();
+    else canvas.addEventListener('webglcontextlost', () => {
+      useCanvas2D();
+      turn();
+    }, { once: true });
+
+    // Orthographic projection preserves the artwork when GPU acceleration is disabled.
+    // With no depth buffer, the center of a small tab can be closer than
+    // the lid covering it. Compare the planes only where projections overlap.
+    function orderedFaces(faces) {
+      const sorted = [], seen = new Set();
+      const sheets = faces.filter(f => Math.abs(f.parent.m.m33) > 0.0001);
+      function inFront(a, b) {
+        const { m31: nx, m32: ny, m33: nz } = a.parent.m;
+        const [p] = a.points;
+        // Signed distance of the opposite quad from this plane.
+        let min = Infinity, max = -Infinity;
+        for (const q of b.points) {
+          const d = ((q.x - p.x) * nx + (q.y - p.y) * ny + (q.z - p.z) * nz) * Math.sign(nz);
+          min = Math.min(min, d);
+          max = Math.max(max, d);
+        }
+        return max <= 0.001 && min < -0.001 ? 1 : min >= -0.001 && max > 0.001 ? -1 : 0;
+      }
+      function separate(a, b) {
+        const sign = Math.sign(a.parent.m.m33);
+        return a.points.some((p, i, points) => {
+          const q = points[(i + 1) % 4];
+          return b.points.every(r => sign * ((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)) <= 0.01);
+        });
+      }
+      function visit(a) {
+        if (seen.has(a)) return;
+        seen.add(a);
+        for (const b of sheets) {
+          if (seen.has(b) || separate(a, b) || separate(b, a)) continue;
+          if ((inFront(a, b) || -inFront(b, a) || a.depth - b.depth) > 0) visit(b);
+        }
+        sorted.push(a);
+      }
+      sheets.sort((a, b) => a.depth - b.depth).forEach(visit);
+      return sorted;
+    }
+    function drawPaper(faces, width, height) {
+      const ctx = fallback, dx = canvas.width / width, dy = canvas.height / height;
+      ctx.resetTransform();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const face of orderedFaces(faces)) {
+        const [a, b, , c] = face.points;
+        const w = (b.u - a.u) * atlas.width, h = (c.v - a.v) * atlas.height;
+        const front = (b.x - a.x) * (c.y - a.y) > (c.x - a.x) * (b.y - a.y);
+        ctx.setTransform(dx * (b.x - a.x) / w, dy * (b.y - a.y) / w,
+          dx * (c.x - a.x) / h, dy * (c.y - a.y) / h,
+          dx * (a.x + width / 2), dy * (a.y + height / 2));
+        ctx.drawImage(front ? atlas : paper, a.u * atlas.width, a.v * atlas.height, w, h, 0, 0, w, h);
+      }
+    }
+    return {
+      upload: textureForSurface,
+      draw(faces, width, height) {
+        const dpr = Math.min(devicePixelRatio, 2, 2560 / Math.max(width, height));
+        const w = Math.round(width * dpr), h = Math.round(height * dpr);
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        if (gpu) gpu.draw(faces, width, height);
+        else drawPaper(faces, width, height);
+      },
+    };
+  }
   function makeRig(w) {
-    const parts = diagrams[w.id - 1],
-      hinges = [],
-      roots = [],
-      liners = [];
+    const parts = diagrams[w.id - 1], roots = [], hinges = [], faces = [];
+    const region = regions[w.id - 1];
     const raw = w.size;
-    const u = Math.max(scale * 1.25, (1.26 * stage.clientWidth) / Math.max(...w.size));
     let flatWidth, flatHeight;
     const horizontal = w.id === 3;
     const gap = raw[0] * 0.13;
@@ -606,86 +915,48 @@
     flatHeight = horizontal
       ? Math.max(...parts.map((d) => d.box[3]))
       : parts.reduce((s, d) => s + d.box[3], 0) + gap * (parts.length - 1);
-    const zoom = Math.min((stage.clientWidth * 0.95) / flatWidth, (stage.clientHeight * 0.9) / flatHeight);
-    let stock, origin;
+    let stock;
     function component(k, cx, cy, spin, elevation, depth = 0) {
-      const d = parts[k];
-      stock = d;
-      const [x, y, dx, dy] = d.box;
+      stock = parts[k];
+      const [x, y, dx, dy] = stock.box;
       const tx = horizontal ? (k ? flatWidth / 2 - dx / 2 : -flatWidth / 2 + dx / 2) : 0;
       const ty = horizontal || parts.length === 1 ? 0 : k ? flatHeight / 2 - dy / 2 : -flatHeight / 2 + dy / 2;
-      const piece = add(rotor, 'part');
-      origin = add(piece, 'origin');
-      origin.style.transform = xyz(-cx * u, -cy * u, 0);
-      roots.push({ piece, k, spin, elevation, depth, tx: tx + cx - x - dx / 2, ty: ty + cy - y - dy / 2 });
-      return origin;
+      const part = { k, cx, cy, spin, elevation, depth, tx: tx + cx - x - dx / 2, ty: ty + cy - y - dy / 2 };
+      roots.push(part);
+      return part;
     }
-    function face(g, x, y, a, b, dim = false) {
-      const tile = add(g, 'box-face' + (dim ? ' side' : '')),
-        width = a * u,
-        h = b * u;
-      const mask = paths([stock.CUT[0]], x, y, u);
-      Object.assign(tile.style, {
-        left: px(x * u),
-        top: px(y * u),
-        width: px(width + 0.16),
-        height: px(h + 0.16),
-        clipPath: 'path("' + mask + ' Z")',
-      });
+    function face(parent, x, y, a, b, dim = false) {
       const [l, t] = stock.origin;
-      texture(tile, w, width + 0.16, h + 0.16, [x + l, y + t, a, b]);
-      return tile;
+      const trim = w.id === 4 ? 0.18 : 0.39;
+      const points = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([i, j]) => ({
+        left: x + i * a, top: y + j * b,
+        u: (l + x - region.left + trim + i * (a - 2 * trim)) / region.width,
+        v: (t + y - region.top + trim + j * (b - 2 * trim)) / region.height,
+      }));
+      faces.push({ parent, points, dim });
     }
-    function bend(g, axis, at, deg, start = 0.2, end = 0.92) {
-      const o = add(g, 'hinge');
-      o.style.transformOrigin = axis === 'X' ? '0 ' + px(at * u) : px(at * u) + ' 0';
-      hinges.push({ o, axis, deg, start, end });
-      return o;
+    function bend(parent, axis, at, deg, start = 0.2, end = 0.92) {
+      const hinge = { parent, axis, at, deg, start, end };
+      hinges.push(hinge);
+      return hinge;
     }
     const bx = (g, x, r, ...args) => bend(g, 'Y', x, r, ...args),
       by = (g, y, r, ...args) => bend(g, 'X', y, r, ...args);
     function tray(k, a, b, h, lid = false, top = 0) {
       const g = component(k, a / 2, b / 2, lid ? 90 : -90, top);
       face(g, 0, 0, a, b);
-      if (w.id === 4) {
-        const inset = add(g, 'box-face');
-        inset.style.cssText =
-          'position:absolute;left:0;top:0;background:linear-gradient(110deg,#372430,#22131e);width:' +
-          px(a * u) +
-          ';height:' +
-          px(b * u) +
-          ';transform:translateZ(' +
-          px(-64 * u) +
-          ')';
-        liners.push(inset);
-        for (const depth of [57.7, -57.7]) {
-          const ring = add(g, 'box-face');
-          ring.style.cssText =
-            'position:absolute;left:' +
-            px(-2 * u) +
-            ';top:' +
-            px((58 + 32 - depth) * u) +
-            ';background:#543141;width:' +
-            px(168 * u) +
-            ';height:' +
-            px(70 * u) +
-            ';transform:translateY(-50%) rotateX(90deg) translateY(' +
-            px(-33 * u) +
-            ')';
-          ring.style.top = px((58 - depth) * u);
-          liners.push(ring);
-        }
-      }
+      const delay = w.id === 3 ? 0.15 : w.id === 6 ? 0.12 : 0;
+      // The long walls clear the corner tabs before the ends open.
       for (const right of [false, true]) {
-        const side = bx(g, right ? a : 0, right ? 90 : -90, 0.39, 0.89);
+        const side = bx(g, right ? a : 0, right ? 90 : -90, 0.36 + delay, 0.83 + delay);
         face(side, right ? a : -h, 0, h, b, true);
       }
       for (const end of [false, true]) {
-        const band = by(g, end ? b : 0, end ? -90 : 90, 0.44, 0.94);
+        const band = by(g, end ? b : 0, end ? -90 : 90, 0.42 + delay, 0.95);
         face(band, 0, end ? b : -h, a, h, true);
         const len = Math.min(h * 0.6, b * 0.22);
         for (const right of [false, true]) {
-          const tab = bx(band, right ? a : 0, right ? 94 : -94, 0.48, 0.97);
+          const tab = bx(band, right ? a : 0, right ? 92 : -92, 0.57 + delay, 0.99);
           face(tab, right ? a : -len, end ? b + 1 : 1 - h, len, h - 2, true);
         }
       }
@@ -704,11 +975,11 @@
       tray(0, 517, 432, 125, true, -202.5);
       tray(1, 510, 425, 395, false, 197.5);
     } else if (w.id === 6) {
-      const g = component(0, 627.5, 134.5, 90, -52.95);
+      const g = component(0, 452.5, 134.5, 90, -53);
       face(g, 452.5, 0, 346.5, 269);
-      const spine = bx(g, 452.5, -90, 0.19, 0.8);
+      const spine = bx(g, 452.5, -90, 0, 0.38);
       face(spine, 346.5, 0, 106, 269, true);
-      const back = bx(spine, 346.5, -90, 0.26, 0.83);
+      const back = bx(spine, 346.5, -90, 0.44, 0.84);
       face(back, 0, 0, 346.5, 269);
       for (const [p, x, n] of [
         [g, 452.5, 346.5],
@@ -720,51 +991,28 @@
       }
       face(bx(g, 799, 175, 0.48, 0.96), 799, 0, 17, 269, true);
       face(bx(back, 0, -175, 0.48, 0.96), -17, 0, 17, 269, true);
-      for (const [p, x] of [
-        [back, -17],
-        [g, 799],
-      ])
-        for (const y of [-17, 269]) {
-          const piece = face(p, x, y, 17, 17, true);
-          liners.push({ corner: piece });
-        }
-      tray(1, 336, 262, 92, false, 46);
-      for (const top of [true, false]) {
-        const cartonFace = top ? g : back,
-          offset = top ? 454.5 : 2.2;
-        for (const [x, y, dx, dy, pivot, rotation] of [
-          [offset, 269, 343, 7.2, 'top left', 'rotateX(-90deg)'],
-          [offset, 0, 343, 7.2, 'top left', 'rotateX(-90deg)'],
-          [offset + 343, 0, 7.2, 269, 'top left', 'rotateY(90deg)'],
-          [offset, 0, 7.2, 269, 'top left', 'rotateY(90deg)'],
-        ]) {
-          const seam = add(cartonFace, 'box-face');
-          seam.style.cssText =
-            'transform-origin:' +
-            pivot +
-            ';transform:' +
-            rotation +
-            ';background:#bab9d0;left:' +
-            px(x * u) +
-            ';top:' +
-            px(y * u) +
-            ';width:' +
-            px(dx * u) +
-            ';height:' +
-            px(dy * u);
-          liners.push(seam);
-        }
+      for (const [p, x] of [[back, -17], [g, 799]]) {
+        const side = bx(p, x < 0 ? 0 : 799, x < 0 ? -175 : 175, 0.48, 0.96);
+        face(by(side, 0, 175, 0.44, 0.92), x, -17, 17, 17, true);
+        face(by(side, 269, -175, 0.44, 0.92), x, 269, 17, 17, true);
       }
+      tray(1, 336, 262, 92, false, 46);
     } else if (w.id === 1) {
-      let g = component(0, 260, 202.5, 0, 0, 232.5),
-        x = 0;
-      face(bx(g, 0, -96, 0.38, 0.8), -32, 0, 32, 405);
-      for (const a of [520, 465, 520, 465]) {
-        if (x) g = bx(g, x, 90, 0.22, 0.94);
-        face(g, x, 0, a, 405, a === 465);
-        const start = a === 465 ? 0.19 : 0.04;
+      // Anchor the second panel. The two ends unwrap to opposite sides
+      // instead of swinging the whole 2 m strip around the front edge.
+      const side = component(0, 752.5, 202.5, 0, 0);
+      const front = bx(side, 520, -90, 0.28, 0.95);
+      const back = bx(side, 985, 90, 0.28, 0.95);
+      const tail = bx(back, 1505, 90, 0.21, 0.82);
+      face(bx(front, 0, -96, 0.38, 0.8), -32, 0, 32, 405);
+      let x = 0;
+      for (const g of [front, side, back, tail]) {
+        const inner = g === side || g === tail;
+        const a = inner ? 465 : 520;
+        face(g, x, 0, a, 405, inner);
         for (const lower of [false, true]) {
-          const edge = by(g, lower ? 405 : 0, (lower ? -1 : 1) * (a === 465 ? 91 : 90), start, start + 0.51);
+          const edge = by(g, lower ? 405 : 0, (lower ? -1 : 1) * (inner ? 91 : 90),
+            inner ? 0.17 : 0, inner ? 0.76 : 0.55);
           face(edge, x, lower ? 405 : -232.5, a, 232.5);
         }
         x += a;
@@ -809,54 +1057,116 @@
         face(bx(lip, x, r * 95, 0.3, 0.86), right ? 280 : -48, 145, 48, 75, true);
       }
     }
-    const width = stage.clientWidth,
-      height = stage.clientHeight;
-    const pose = (step) => {
-      const ratio = flow(step, 0.08, 0.95),
-        spin = flow(step, 0.11, 0.84);
-      const unit = scale + (zoom - scale) * ratio;
-      const split = flow(step, 0, 0.25) * (1 - flow(step, 0.28, 0.83));
-      const swell =
-        (1 - (w.id === 4 ? 0.23 : w.id === 3 ? 0.24 : w.id === 6 ? 0.13 : 0.07) * split) *
-        (1 - (w.id === 4 ? 0 : w.id === 5 ? 0.13 : w.id === 2 ? 0.25 : 0.13) * Math.sin(Math.PI * step) ** 2);
-      const recovery = returnPose ? 1 - flow(step, 0, 0.24) : 0;
-      const p = pitch + (returnPose ? returnPose[0] * recovery : 0),
-        y = yaw + (returnPose ? returnPose[1] * recovery : 0);
-      const bound = fit({ ...w, angle: [p, y] }, width, height);
-      const size = (Math.min(unit, bound + (unit - bound) * ratio) * swell) / u;
-      liners.forEach((n) => {
-        if (n.corner) n.corner.style.opacity = String(flow(step, 0.89, 0.98));
-        else n.style.opacity = String(1 - flow(step, 0.05, 0.24));
-      });
-      for (const obj of roots) {
-        const { piece, k, elevation, depth, tx, ty } = obj;
-        let a = 0,
-          b = elevation,
-          z = depth;
-        if (w.id === 4) {
+    // All poses (including a reversal mid-fold) are functions of the same clock.
+    function pose(step, p, y) {
+      const power = w.id === 3;
+      const look = 1 - flow(step, 0.09, 0.84);
+      const view = new DOMMatrix().rotateSelf(p * look, 0, 0).rotateSelf(0, y * look, 0);
+      const spin = flow(step, 0.12, 0.84);
+      const travel = flow(step, 0.1, 0.95);
+      const split = flow(step, 0, 0.25) * (1 - flow(step, 0.34, 0.8));
+      for (const part of roots) {
+        const { k, cx, cy, tx, ty, depth, elevation } = part;
+        let a = tx * travel, b = elevation * (1 - spin) + ty * travel, z = depth * (1 - spin);
+        let rx = part.spin * (1 - spin), ry = 0;
+        if (power) {
+          // The lid is 125 mm deep. Lift it entirely off the base before
+          // sliding the two pieces apart, then turn their print sides up.
+          const lift = flow(step, 0, 0.20);
+          const clear = flow(step, 0.16, 0.51);
+          a = tx * clear;
+          b = (elevation + lift * (k ? 47 : -136)) * (1 - flow(step, 0.38, 0.77));
+          rx = part.spin * (1 - flow(step, 0.38, 0.86));
+        } else if (w.id === 1) {
+          a += 260 * (1 - travel);
+          ry = 90 * (1 - flow(step, 0.15, 0.91));
+        } else if (w.id === 4) {
           z += split * (k ? 74 : -62);
           b += split * flow(step, 0.22, 0.41) * (k ? 29 : -19);
+        } else if (w.id === 6) {
+          // Open the book around its spine with the back still underneath
+          // the tray. Pull the board clear before laying both pieces flat.
+          const lift = flow(step, 0, 0.38);
+          const slide = flow(step, 0.16, 0.48);
+          const lay = flow(step, 0.43, 0.89);
+          const offset = k ? 86 * slide : -173.25 - 289 * slide;
+          a = offset * (1 - lay) + tx * lay;
+          b = elevation * (1 - lay) + ty * lay;
+          rx = part.spin * (1 - lay);
+          if (!k) ry = -90 * lift * (1 - lay);
         }
-        if (w.id === 3) b += split * (k ? 76 : -104);
-        if (w.id === 6) b += split * (k ? 20 : -24);
-        piece.style.transform =
-          xyz((a * (1 - spin) + tx * ratio) * u, (b * (1 - spin) + ty * ratio) * u, z * (1 - spin) * u) +
-          ' rotateX(' +
-          obj.spin * (1 - spin) +
-          'deg)';
+        part.m = view.translate(a, b, z).rotateSelf(rx, 0, 0).rotateSelf(0, ry, 0).translateSelf(-cx, -cy);
       }
-      for (const j of hinges)
-        j.o.style.transform = 'rotate' + j.axis + '(' + j.deg * (1 - flow(step, j.start, j.end)) + 'deg)';
-      rotor.style.setProperty('--shade', String(0.21 * (1 - ratio)));
-      rotor.style.transform =
-        rotation(p * (1 - spin), y * (1 - spin)) + ' scale3d(' + [size, size, size].join(',') + ')';
+      for (const h of hinges) {
+        const angle = h.deg * (1 - flow(step, h.start, h.end));
+        h.m = h.axis === 'X'
+          ? h.parent.m.translate(0, h.at).rotateSelf(angle, 0, 0).translateSelf(0, -h.at)
+          : h.parent.m.translate(h.at, 0).rotateSelf(0, angle, 0).translateSelf(-h.at, 0);
+      }
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const f of faces) {
+        const m = f.parent.m;
+        f.depth = 0;
+        const light = Math.min(1.04, 0.77 - 0.09 * m.m31 - 0.19 * m.m32 + 0.20 * m.m33);
+        f.light = 1 + (light - 1 - (f.dim ? 0.04 : 0)) * (1 - travel);
+        for (const v of f.points) {
+          v.x = v.left * m.m11 + v.top * m.m21 + m.m41;
+          v.y = v.left * m.m12 + v.top * m.m22 + m.m42;
+          v.z = v.left * m.m13 + v.top * m.m23 + m.m43;
+          f.depth += v.z;
+          x0 = Math.min(x0, v.x);
+          x1 = Math.max(x1, v.x);
+          y0 = Math.min(y0, v.y);
+          y1 = Math.max(y1, v.y);
+        }
+      }
+      return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
+    }
+    // Smooth the camera path once per model. Neither drag events nor animation
+    // frames should have to measure the DOM or rebuild a box.
+    const count = 40;
+    const path = Array.from({ length: count + 1 }, (_, i) => pose(i / count, ...w.angle));
+    const camera = path.map((_, i) => {
+      const frame = { x: 0, y: 0, w: 0, h: 0 };
+      for (let j = -3; j <= 3; j++) {
+        const sample = path[Math.min(count, Math.max(0, i + j))];
+        for (const key of ['x', 'y', 'w', 'h']) frame[key] += sample[key] * (4 - Math.abs(j)) / 16;
+      }
+      return frame;
+    });
+    return step => {
+      const width = stage.clientWidth, height = stage.clientHeight;
+      if (!width || !height) return;
+      const f = step * count, i = Math.min(count - 1, Math.floor(f));
+      const at = key => camera[i][key] + (camera[i + 1][key] - camera[i][key]) * (f - i);
+      const recovery = 1 - flow(step, 0, 0.27);
+      const p = pitch + (returnPose ? returnPose[0] * recovery : 0);
+      const y = yaw + (returnPose ? returnPose[1] * recovery : 0);
+      const bounds = pose(step, p, y);
+      const flat = flow(step, 0.76, 1);
+      const x = at('x') * (1 - recovery) + bounds.x * recovery;
+      const cy = at('y') * (1 - recovery) + bounds.y * recovery;
+      const unit = Math.min(
+        width * (0.89 + 0.06 * flat) / at('w'), height * (0.84 + 0.06 * flat) / at('h'),
+        width * 0.94 / (bounds.w + 2 * Math.abs(bounds.x - x)),
+        height * 0.91 / (bounds.h + 2 * Math.abs(bounds.y - cy))
+      );
+      for (const face of faces) {
+        for (const v of face.points) {
+          v.x = (v.x - x) * unit;
+          v.y = (v.y - cy) * unit;
+          v.z *= unit;
+        }
+      }
+      surface.draw(faces, width, height);
     };
-    return pose;
   }
   function labelMode() {
     root.dataset.mode = endpoint ? 'flat' : 'box';
     $('#pkg-toggle span').textContent = endpoint ? '折回成盒' : '展开包装';
-    $('#pkg-toggle').setAttribute('aria-pressed', String(!!endpoint));
+    const toggle = $('#pkg-toggle');
+    if (toggle.getAttribute('aria-pressed') !== String(!!endpoint))
+      toggle.setAttribute('aria-pressed', String(!!endpoint));
     $('#pkg-toggle use').setAttribute('href', endpoint ? '#pkg-mark' : '#pkg-net');
     $('#pkg-product').classList.toggle('flat', !!endpoint);
     stage.tabIndex = endpoint ? -1 : 0;
@@ -864,13 +1174,18 @@
   function unfold() {
     mount();
     endTurn();
+    stopReset();
     const goal = 1 - endpoint;
-    if (!progress && goal) {
+    if (!rig) {
+      endpoint = goal;
+      labelMode();
+      return;
+    }
+    if (!progress && goal && !returnPose) {
       const [p, y] = data[index].angle;
-      returnPose = [pitch - p, ((((yaw - y) % 360) + 540) % 360) - 180];
+      returnPose = [pitch - p, shortAngle(yaw - y)];
       pitch = p;
       yaw = y;
-      rotor.style.transition = 'none';
     }
     endpoint = goal;
     labelMode();
@@ -882,7 +1197,7 @@
     root.dataset.ready = 'wait';
     function tick(now) {
       const f = duration ? clamp01((now - t) / duration) : 1;
-      progress = from + (goal - from) * f;
+      progress = f === 1 ? goal : from + (goal - from) * f;
       rig(progress);
       if (f < 1) rafId = requestAnimationFrame(tick);
       else {
@@ -892,7 +1207,8 @@
           returnPose = null;
         }
         $('#pkg-product').classList.remove('working');
-        root.dataset.ready = 'yes';
+        rafId = 0;
+        ready();
       }
     }
     tick(t);
@@ -911,21 +1227,21 @@
       return;
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault();
-      choose(index + (e.key === 'ArrowRight' ? 1 : -1));
+      choose(wanted + (e.key === 'ArrowRight' ? 1 : -1));
     } else if (e.key === 'Escape' && !dialog.open) {
       if (endpoint) unfold();
       else reset();
     }
   });
 
-  // Keep the high-resolution print off the landing page. A small face texture
-  // is displayed immediately when a new work is selected, until its print decodes.
+  // Defer print decoding and graphics allocation until the chapter is near.
   let mounted = false,
     visible = false;
   function mount() {
     if (mounted) return;
     mounted = true;
     prepare.disconnect();
+    surface = makeSurface();
     makeChoices();
     thumbs();
     choose(0, true);
@@ -937,7 +1253,7 @@
       width = stage.clientWidth;
       height = stage.clientHeight;
       thumbs();
-      render();
+      turn();
     }).observe(stage);
   }
   const prepare = new IntersectionObserver((entries) => {
@@ -950,6 +1266,7 @@
       const height = Math.min(entry.boundingClientRect.height, innerHeight);
       visible = height > 0 && entry.intersectionRect.height >= height * 0.48;
       if (!visible) endTurn();
+      else if (rig && !pending) warmNeighbours(index);
     },
     { threshold: [0, 0.15, 0.25, 0.4, 0.48] }
   ).observe(root);

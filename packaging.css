@@ -197,6 +197,7 @@
     inset 0 -2px 3px #4949735e;
   transition: filter 0.23s;
   min-width: 8.5em;
+  justify-self: end;
   justify-content: center;
 }
 :is(#packaging, #packaging-reader) #pkg-toggle svg {
@@ -218,7 +219,11 @@
   inset: -22% -16% -6%;
   pointer-events: none;
   opacity: 0.4;
-  background: radial-gradient(ellipse, var(--glow), transparent 67%);
+  background: radial-gradient(ellipse, currentColor, transparent 67%);
+}
+#packaging .pool {
+  color: transparent;
+  transition: color 0.32s ease;
 }
 :is(#packaging, #packaging-reader) .shadow {
   inset: auto 12% 7%;
@@ -237,7 +242,6 @@
     url(assets/cursor-crystal-open.png) 24 27,
     grab;
   touch-action: none;
-  perspective: var(--persp);
   outline-offset: 0;
 }
 :is(#packaging, #packaging-reader) #pkg-stage.drag {
@@ -245,8 +249,6 @@
     url(assets/cursor-crystal-grip.png) 24 27,
     grabbing;
 }
-:is(#packaging, #packaging-reader) #pkg-intro,
-:is(#packaging, #packaging-reader) #pkg-rotor,
 :is(#packaging, #packaging-reader) .piece,
 :is(#packaging, #packaging-reader) .box-face,
 :is(#packaging, #packaging-reader) .mini {
@@ -256,11 +258,24 @@
   top: 50%;
   pointer-events: none;
 }
-:is(#packaging, #packaging-reader) #pkg-intro {
-  top: 50%;
+#pkg-intro,
+#pkg-rotor,
+#pkg-rotor canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
-:is(#packaging, #packaging-reader) #pkg-rotor {
-  will-change: transform;
+#pkg-product .retry {
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  transform: translateX(-50%);
+  padding: 0.7em 1.2em;
+  background: #172339;
+  border-radius: 8px;
+  color: var(--ink);
 }
 :is(#packaging, #packaging-reader) .box-face {
   backface-visibility: hidden;
@@ -497,9 +512,9 @@
   font-size: clamp(14px, 1vw, 21px);
 }
 :is(#packaging, #packaging-reader) .headline {
-  display: flex;
+  display: grid;
+  grid-template-columns: 29% 25% 1fr auto;
   align-items: center;
-  justify-content: space-between;
   white-space: nowrap;
 }
 :is(#packaging, #packaging-reader) .caption {
@@ -612,41 +627,14 @@
 :is(#packaging, #packaging-reader) .flat #pkg-stage {
   cursor: default;
 }
-:is(#packaging, #packaging-reader) .part,
-:is(#packaging, #packaging-reader) .hinge,
-:is(#packaging, #packaging-reader) .origin {
-  position: absolute;
-  transform-style: preserve-3d;
-  top: 0;
-  left: 0;
-}
-:is(#packaging, #packaging-reader) .part .box-face {
-  backface-visibility: visible;
-  transform-style: flat;
-  position: absolute;
-  box-shadow: none;
-  border-radius: 0;
-  background: #d8ced3;
-}
-:is(#packaging, #packaging-reader) .part .box-face:after {
-  background: linear-gradient(112deg, #fffcf914, transparent 60%, #0503130e);
-  box-shadow:
-    inset 0 0 0 0.7px #ffffff40,
-    inset 0 -0.4px 1px #0003;
-}
-:is(#packaging, #packaging-reader) .part .box-face.side:after {
-  background: linear-gradient(112deg, rgba(16, 9, 20, var(--shade)), #08080d0f);
-}
-:is(#packaging, #packaging-reader) .part .tex {
-  display: block;
-}
-:is(#packaging, #packaging-reader) .flat .box-face:after {
-  box-shadow: inset 0 0 0 0.7px #04041646;
-}
 @media (max-width: 1040px) {
   :is(#packaging, #packaging-reader) {
     --g: 3.1vw;
   }
+  #packaging .headline {
+    grid-template-columns: 27% 29% 1fr auto;
+  }
+  #packaging .meta i { width: 1.6em; }
   :is(#packaging, #packaging-reader) .meta {
     font-size: 1.48vw;
   }
