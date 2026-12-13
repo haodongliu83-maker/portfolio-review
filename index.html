@@ -26,7 +26,7 @@
   <link rel="preload" as="image" media="(min-width:701px) and (any-hover:hover) and (any-pointer:fine) and (forced-colors:none)" href="assets/cursor-crystal-grip.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%230b101b'/%3E%3Cpath d='M47 14H22l-8 17 25 5-5 10H14l-4 7h28l10-22-25-5 3-5h18z' fill='%23dce8fe'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css?v=marks1">
-  <link rel="stylesheet" href="music-wizard.css?v=glide1">
+  <link rel="stylesheet" href="music-wizard.css?v=doll3">
   <link rel="stylesheet" href="projects.css?v=13">
   <link rel="stylesheet" href="commerce-gallery.css?v=print-light1">
   <link rel="stylesheet" href="greeting.css?v=latin1">
@@ -35,20 +35,20 @@
   <link rel="stylesheet" href="introduction.css?v=latin1">
   <link rel="stylesheet" href="overview-motion.css?v=46">
   <link rel="stylesheet" href="overview-atmosphere.css?v=62" media="(min-width:701px)">
-  <link rel="stylesheet" href="section-scroll.css?v=entry500a">
+  <link rel="stylesheet" href="section-scroll.css?v=steady2">
   <link rel="stylesheet" href="commerce-portals.css?v=latin1">
-  <link rel="stylesheet" href="render-showcase.css?v=entry500a" media="(min-width:701px)">
-  <link rel="stylesheet" href="screening-room.css?v=entry500a" media="(min-width:701px)">
-  <link rel="stylesheet" href="screening-transition.css?v=entry500a" media="(min-width:701px)">
-  <link rel="stylesheet" href="packaging.css?v=hinges1" media="(min-width:701px)">
+  <link rel="stylesheet" href="render-showcase.css?v=steady2" media="(min-width:701px)">
+  <link rel="stylesheet" href="screening-room.css?v=steady2" media="(min-width:701px)">
+  <link rel="stylesheet" href="screening-transition.css?v=steady2" media="(min-width:701px)">
+  <link rel="stylesheet" href="packaging.css?v=foldfix2" media="(min-width:701px)">
   <link rel="stylesheet" href="manuals.css?v=fold-arrows2" media="(min-width:701px)">
   <link rel="stylesheet" href="domestic-work.css?v=marks1" media="(min-width:701px)">
   <link rel="stylesheet" href="domestic-transition.css?v=85" media="(min-width:701px)">
-  <script defer src="soundtrack.js?v=starlight1"></script>
-  <script defer src="music-wizard.js?v=glide1"></script>
-  <script defer src="app.js?v=entry500a"></script>
-  <script defer src="packaging.js?v=entry500a"></script>
-  <script defer src="manuals.js?v=once2"></script>
+  <script defer src="soundtrack.js?v=doll2"></script>
+  <script defer src="music-wizard.js?v=doll2"></script>
+  <script defer src="app.js?v=steady2"></script>
+  <script defer src="packaging.js?v=foldfix2"></script>
+  <script defer src="manuals.js?v=once3"></script>
   <script defer src="screening-room.js?v=film-loop1"></script>
   <script defer src="domestic-folds.js?v=82"></script>
   <script defer src="domestic-prism.js?v=82"></script>
@@ -65,7 +65,7 @@
   <script defer src="cinema.js?v=starlight1"></script>
   <script defer src="greeting.js"></script>
   <script defer src="cursor-effects.js?v=85"></script>
-  <script defer src="magic-cursor.js?v=crystal-grip1"></script>
+  <script defer src="magic-cursor.js?v=grip2"></script>
 </head>
 <body>
   <a class="skip-nav" href="#work">跳到作品</a>
@@ -82,47 +82,40 @@
     </nav>
   </header>
   <aside class="music-wizard" aria-label="音乐与导览">
-    <button type="button" id="header-sound" aria-label="展开音乐控制" aria-expanded="false" aria-controls="wizard-panel" title="点击调节音乐，按住可以拖动">
+    <button type="button" id="header-sound" aria-label="展开音乐控制" aria-expanded="false" aria-controls="wizard-panel" title="点击调节音乐">
       <span class="wizard-portrait" aria-hidden="true">
         <span class="wizard-gesture">
-          <span class="wizard-character"><span class="wizard-spark"></span></span>
+          <span class="wizard-smoke"></span>
+          <span class="wizard-character">
+            <span class="wizard-doll-body"></span>
+            <span class="wizard-doll-hand wizard-doll-hand--rest"></span>
+            <span class="wizard-doll-hand wizard-doll-hand--wave"></span>
+          </span>
         </span>
-        <span class="wizard-notes"><i>♪</i><i>♫</i><i>♪</i></span>
+        <span class="wizard-notes"><i>♪</i><i>♫</i><i>♪</i><i>✦</i></span>
       </span>
-      <span class="wizard-label" aria-hidden="true"><span class="wizard-eq"><i></i><i></i><i></i><i></i><i></i></span>音乐</span>
+      <span class="wizard-label" aria-hidden="true">音乐</span>
     </button>
-    <div class="wizard-speech" id="header-sound-tip" hidden>
-      <button type="button" id="header-sound-prompt" aria-controls="soundtrack">
-        <svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="13"/><path d="M11 8.6v10.8l8.5-5.4Z"/></svg>
-        <span></span>
-      </button>
-      <span id="wizard-guide" role="status" hidden></span>
-      <button type="button" id="header-sound-dismiss" aria-label="关闭提示">×</button>
+    <div class="wizard-invitation" id="header-sound-tip" hidden>
+      <button type="button" id="header-sound-prompt" aria-controls="wizard-panel">有音乐听哦，要不要开启呢？</button>
+      <span id="wizard-portal-hint" role="status" hidden></span>
+      <button type="button" id="header-sound-dismiss" aria-label="关闭音乐提示">×</button>
     </div>
-    <div class="wizard-dock" id="wizard-panel" role="group" aria-labelledby="wizard-panel-title" hidden>
-      <div class="wizard-playing">
-        <div class="wizard-record" aria-hidden="true"><i></i></div>
-        <div><strong id="wizard-panel-title" lang="en">Out of Your League</strong>
-          <p><span lang="en">K/DA</span><span id="wizard-playback-status" role="status">已关闭</span></p>
+    <div class="wizard-dock" id="wizard-panel" hidden>
+      <div class="wizard-card" role="group" aria-labelledby="wizard-panel-title">
+        <div class="wizard-panel-heading">
+          <strong id="wizard-panel-title">音乐控制</strong>
+          <span id="wizard-playback-status" role="status">已关闭</span>
         </div>
-        <button type="button" id="wizard-close" aria-label="收起音乐控制">×</button>
-      </div>
-      <div class="wizard-scrub">
-        <svg viewBox="0 0 300 38" preserveAspectRatio="none" aria-hidden="true">
-          <defs><linearGradient id="wizard-rainbow"><stop stop-color="#84d9ff"/><stop offset=".55" stop-color="#f1f4ff"/><stop offset="1" stop-color="#d3a4ff"/></linearGradient>
-            <clipPath id="wizard-listened"><rect width="0" height="38"/></clipPath></defs>
-          <path id="wizard-wave" stroke="#8995c366"/>
-          <use href="#wizard-wave" clip-path="url(#wizard-listened)" style="stroke:url(#wizard-rainbow)"/>
-        </svg>
-        <input id="wizard-seek" type="range" min="0" max="162.418" step=".05" value="0" aria-label="音乐进度" aria-controls="soundtrack">
-      </div>
-      <div class="wizard-times"><output id="wizard-current" for="wizard-seek">0:00</output><span id="wizard-end">2:42</span></div>
-      <div class="wizard-mix">
-        <button type="button" id="header-sound-play" aria-controls="soundtrack"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2v14l12-7Z"/></svg><span>开启音乐</span></button>
-        <button type="button" id="header-sound-stop" aria-controls="soundtrack" hidden><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2h3v14H4zm7 0h3v14h-3z"/></svg>关闭音乐</button>
-        <label for="wizard-volume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9H7L12 5V19L7 15H3ZM16 8Q20 12 16 16M19 5Q26 12 19 19"/></svg></label>
+        <div class="wizard-control-row">
+          <button type="button" id="header-sound-play" aria-controls="soundtrack" aria-pressed="false">开启音乐</button>
+          <button type="button" id="header-sound-stop" aria-controls="soundtrack" aria-pressed="true">关闭音乐</button>
+        </div>
+        <div class="wizard-volume-row">
+          <label for="wizard-volume">音量</label>
+          <output for="wizard-volume" id="wizard-volume-value">42%</output>
+        </div>
         <input type="range" id="wizard-volume" min="0" max="100" value="42" aria-label="音乐音量">
-        <output for="wizard-volume" id="wizard-volume-value">42%</output>
       </div>
     </div>
   </aside>
@@ -827,7 +820,10 @@
   </main>
   <dialog id="packaging-reader" aria-label="刀版展开图">
   <div class="bar"><div><em id="pkg-sheetNum"></em><b id="pkg-sheetName"></b></div><div class="tools"><button type="button" id="pkg-zoom">放大查看</button><button type="button" id="pkg-back" autofocus>返回展示 <span>×</span></button></div></div>
-  <div id="pkg-desk" data-free-scroll><img id="pkg-sheet" draggable="false" alt=""></div>
+  <div id="pkg-desk" data-free-scroll>
+    <img id="pkg-sheet" draggable="false" alt="">
+    <div id="pkg-message" role="status" hidden><span></span> <button type="button" hidden>重新加载</button></div>
+  </div>
   <div class="foot"><button type="button" class="prev round" aria-label="上一张刀版"><svg><use href="#pkg-arrow"/></svg></button><span id="pkg-sheetType"></span><button type="button" class="next round" aria-label="下一张刀版"><svg><use href="#pkg-arrow"/></svg></button></div>
   </dialog>
   <dialog id="manual-reader" aria-labelledby="manual-reader-title">

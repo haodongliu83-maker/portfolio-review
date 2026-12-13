@@ -269,7 +269,10 @@
   near.observe(stage);
   const viewing = new IntersectionObserver(entries=>{
     for(const e of entries) {
-      if(e.intersectionRatio>=.58 && media.matches && !visible) {
+      // On short windows the 400px spread is taller than the viewport.
+      const height = Math.min(e.boundingClientRect.height, innerHeight);
+      const fraction = height > 0 ? e.intersectionRect.height / height : 0;
+      if(fraction>=.58 && media.matches && !visible) {
         visible=true;
         mount();
         if (seen.has(current)) continue;
@@ -279,7 +282,7 @@
         Promise.race([ready,new Promise(resolve=>setTimeout(resolve,680))]).then(()=>{
           if(generation===replay && visible && !reader.open) unfold();
         });
-      } else if(e.intersectionRatio<.09 && visible) {
+      } else if(fraction<.09 && visible) {
         visible=false;
         replay++;
         stage.removeAttribute('data-reveal');
@@ -287,7 +290,7 @@
         if (stage.dataset.paper && stage.dataset.paper!=='open') settle();
       }
     }
-  },{threshold:[0,.09,.58]});
+  },{threshold:[0,.09,.15,.24,.36,.48,.58]});
   viewing.observe(stage);
   reduce.addEventListener('change',()=>{if(visible && reduce.matches)settle();});
   document.querySelectorAll('#manuals [data-step], #manual-reader [data-step]').forEach(button=>{

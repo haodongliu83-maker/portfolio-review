@@ -463,13 +463,29 @@
   background: #fff;
   box-shadow: 0 5px 24px #0006;
 }
+#pkg-desk #pkg-sheet[hidden] {
+  display: none;
+}
+#pkg-message {
+  margin: auto;
+  color: #e4e9ff;
+}
+#pkg-message button {
+  margin-left: 12px;
+  padding: 8px 16px;
+  border: 1px solid #c8d4ff70;
+  border-radius: 16px;
+}
+#pkg-zoom:disabled { opacity: .45; }
 :is(#packaging, #packaging-reader) #pkg-desk.zoom #pkg-sheet {
   width: max(190%, 2400px);
   max-height: none;
   max-width: none;
-  cursor: zoom-out;
+  cursor: grab;
+  touch-action: none;
   align-self: start;
 }
+#packaging-reader #pkg-desk.zoom.panning #pkg-sheet { cursor: grabbing; }
 :is(#packaging, #packaging-reader) .foot {
   justify-content: center;
   color: var(--dim);

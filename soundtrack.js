@@ -1,4 +1,4 @@
-// The audio element is the clock, including after a scrub, stall or loop.
+// The audio element is the clock, including after a stall or loop.
 // Keep playback under the visitor's control. Only explicit gestures start audio.
 const portfolioSoundtrack = (() => {
   const byId = (id) => document.getElementById(id);
@@ -8,8 +8,6 @@ const portfolioSoundtrack = (() => {
   const stop = byId('header-sound-stop');
   const volume = byId('wizard-volume');
   const status = byId('wizard-playback-status');
-  const seek = byId('wizard-seek');
-  const listened = document.querySelector('#wizard-listened rect');
   const mobile = byId('sound');
   const mobileTip = byId('sound-tip');
   const mobilePlay = byId('sound-tip-play');
@@ -35,12 +33,10 @@ const portfolioSoundtrack = (() => {
     const action = retry ? (state === 'failed' ? '重新加载' : '点击续播') : '开启音乐';
     wizard.dataset.audio = state;
     document.body.classList.toggle('sound-on', state === 'playing' && !audio.muted && audio.volume > 0);
-    const moveFocus = document.activeElement === (on ? play : stop);
-    play.hidden = on;
-    stop.hidden = !on;
-    play.querySelector('span').textContent = action;
+    play.setAttribute('aria-pressed', String(on));
+    stop.setAttribute('aria-pressed', String(state === 'off'));
+    play.textContent = action;
     status.textContent = state === 'playing' && (audio.muted || !audio.volume) ? '已静音' : messages[state];
-    if (moveFocus) (on ? stop : play).focus({ preventScroll: true });
     const mobileAction = on ? '关闭音乐' : action;
     mobile.setAttribute('aria-label', mobileAction);
     mobile.title = byId('sound-text').textContent = mobileAction;
@@ -118,7 +114,6 @@ const portfolioSoundtrack = (() => {
   audio.addEventListener('volumechange', render);
   function mix() {
     audio.volume = Number(volume.value) / 100;
-    volume.style.setProperty('--level', volume.value + '%');
     byId('wizard-volume-value').value = volume.value + '%';
   }
   try {
@@ -133,39 +128,16 @@ const portfolioSoundtrack = (() => {
     } catch {}
   });
 
-  function clock(t) {
-    return Math.floor(t / 60) + ':' + String(Math.floor(t) % 60).padStart(2, '0');
-  }
-  function timeline() {
-    const seconds = pendingTime ?? audio.currentTime;
-    seek.value = seconds;
-    byId('wizard-current').value = clock(seconds);
-    seek.setAttribute('aria-valuetext', clock(seconds));
-    listened.setAttribute('width', (300 * seconds) / Number(seek.max));
-  }
   audio.addEventListener('loadedmetadata', () => {
-    if (Number.isFinite(audio.duration) && audio.duration > 0) {
-      seek.max = audio.duration;
-      byId('wizard-end').textContent = clock(audio.duration);
-    }
     if (pendingTime !== null) {
       audio.currentTime = pendingTime;
       pendingTime = null;
     }
-    timeline();
-  });
-  audio.addEventListener('timeupdate', () => {
-    if (!byId('wizard-panel').hidden) timeline();
-  });
-  seek.addEventListener('input', () => {
-    if (audio.readyState > 0) audio.currentTime = seek.valueAsNumber;
-    else pendingTime = seek.valueAsNumber;
-    timeline();
   });
   render();
 
   // 50 centered spectral windows per second, packed as four unsigned bytes:
-  // kick / body / shimmer / transient envelope. Draw the seek bar from them too.
+  // kick / body / shimmer / transient envelope.
   const fps = 50,
     stride = 4;
   fetch('assets/out-of-your-league.score')
@@ -173,19 +145,6 @@ const portfolioSoundtrack = (() => {
     .then((buffer) => {
       if (!buffer || buffer.byteLength < stride * fps || buffer.byteLength % stride) return;
       data = new Uint8Array(buffer);
-      const samples = data.length / stride;
-      const path = [];
-      for (let i = 0; i < 100; i++) {
-        const start = Math.floor((i * samples) / 100),
-          end = Math.floor(((i + 1) * samples) / 100);
-        let sum = 0;
-        for (let j = start * stride; j < end * stride; j += stride) {
-          sum += data[j] * 0.24 + data[j + 1] * 0.4 + data[j + 2] * 0.2 + data[j + 3] * 0.16;
-        }
-        const h = Math.min(17, 1 + Math.round(sum / (end - start) / 9));
-        path.push('M' + (1.5 + i * 3) + ' ' + (19 - h) + 'v' + 2 * h);
-      }
-      byId('wizard-wave').setAttribute('d', path.join(''));
     })
     .catch(() => {}); // Loss of optional lighting data must never prevent listening.
 
@@ -208,7 +167,6 @@ const portfolioSoundtrack = (() => {
   }
   return {
     read,
-    timeline,
     get state() {
       return state;
     },

@@ -103,7 +103,6 @@
     moved = false,
     gesture = null,
     cycle = 0;
-  const seen = new Set();
   function texture(face, work, w, h, src, frac = 1, y = 0) {
     const [x0, y0, w0, h0, r = 0, ink] = src;
     const tile = add(face, 'tex'),
@@ -339,7 +338,6 @@
   function render() {
     const w = data[index];
     rotor.replaceChildren();
-    $('#pkg-intro').style.cssText = '';
     scale = fit(w, stage.clientWidth, stage.clientHeight) * ({ 6: 0.9, 2: 0.94, 1: 0.94, 5: 0.96 }[w.id] || 1);
     stage.style.setProperty('--persp', px(Math.max(900, stage.clientWidth * 2.96)));
     rig = makeRig(w);
@@ -349,15 +347,13 @@
   function choose(i, init = false) {
     i = (i + data.length) % data.length;
     if (!init && i === index) return;
-    if (gesture && stage.hasPointerCapture(gesture.id)) stage.releasePointerCapture(gesture.id);
+    endTurn();
     index = i;
     const work = data[i],
-      first = !seen.has(i),
       num = String(i + 1).padStart(2, '0');
     const token = ++cycle;
     root.dataset.ready = 'wait';
     root.dataset.current = work.code;
-    seen.add(i);
     rotor.style.removeProperty('--ink-face');
     const print = new Image();
     print.src = art[work.id - 1][0];
@@ -384,65 +380,95 @@
     reset(false);
     render();
     if (dialog.open) showSheet();
-    const animations = [];
-    // Mounting prepares the artwork offscreen. The chapter owns its first
-    // entrance. Only a newly selected carton gets another short reveal.
-    if (!init && first && !reducedMotion.matches && !dialog.open) {
-      const duration = 500;
-      const intro = $('#pkg-intro');
-      for (const a of intro.getAnimations()) a.cancel();
-      animations.push(
-        intro.animate(
-          [
-            { transform: 'translate3d(0,20px,0) rotateX(-6deg) rotateY(12deg) scale(.94)' },
-            { transform: 'none' },
-          ],
-          { duration, easing: 'cubic-bezier(.18,.77,.23,1)' }
-        )
-      );
-      animations.push(
-        $('.caption').animate(
-          [
-            { opacity: 0, translate: '0 16px' },
-            { opacity: 1, translate: '0 0' },
-          ],
-          { delay: 80, duration: duration - 80, easing: 'cubic-bezier(.16,.81,.2,1)', fill: 'backwards' }
-        )
-      );
-    }
-    Promise.allSettled(animations.map((a) => a.finished)).then(() => {
-      if (cycle === token && !$('#pkg-product').classList.contains('working')) root.dataset.ready = 'yes';
-    });
+    root.dataset.ready = 'yes';
   }
+  const message = $('#pkg-message');
+  const zoomButton = $('#pkg-zoom');
+  let request = 0, pan = null, didPan = false;
   function zoom(ev) {
+    if (sheet.hidden || !sheet.naturalWidth) return;
     const start = sheet.getBoundingClientRect(),
       rx = ev ? (ev.clientX - start.left) / start.width : 0.5,
       ry = ev ? (ev.clientY - start.top) / start.height : 0.5;
     const big = desk.classList.toggle('zoom');
-    $('#pkg-zoom').textContent = big ? '适合屏幕' : '放大查看';
+    zoomButton.textContent = big ? '适合屏幕' : '放大查看';
+    zoomButton.setAttribute('aria-pressed', String(big));
     desk.scrollTo(
       big ? rx * sheet.clientWidth - desk.clientWidth / 2 : 0,
       big ? ry * sheet.clientHeight - desk.clientHeight / 2 : 0
     );
   }
-  function showSheet() {
+  function endPan() {
+    if (pan && sheet.hasPointerCapture(pan.id)) sheet.releasePointerCapture(pan.id);
+    pan = null;
+    desk.classList.remove('panning');
+  }
+  sheet.onpointerdown = (e) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    didPan = false;
+    if (!desk.classList.contains('zoom')) return;
+    sheet.setPointerCapture(e.pointerId);
+    pan = { id: e.pointerId, x: e.clientX, y: e.clientY, left: desk.scrollLeft, top: desk.scrollTop };
+  };
+  sheet.onpointermove = (e) => {
+    if (pan?.id !== e.pointerId) return;
+    const dx = pan.x - e.clientX, dy = pan.y - e.clientY;
+    if (!didPan && Math.hypot(dx, dy) < 4) return;
+    didPan = true;
+    desk.classList.add('panning');
+    desk.scrollTo(pan.left + dx, pan.top + dy);
+  };
+  sheet.onlostpointercapture = endPan;
+  sheet.onpointercancel = endPan;
+  async function showSheet() {
+    endPan();
+    const ticket = ++request;
     const w = data[index];
     $('#pkg-sheetName').textContent = w.name + ' · ' + w.code;
     $('#pkg-sheetNum').textContent = $('#pkg-num').textContent + ' / 06';
     $('#pkg-sheetType').textContent = w.type + '　' + $('#pkg-dims').textContent;
-    if (desk.classList.contains('zoom')) zoom();
+    desk.classList.remove('zoom');
+    desk.scrollTo(0, 0);
+    zoomButton.setAttribute('aria-pressed', 'false');
+    zoomButton.textContent = '放大查看';
+    zoomButton.disabled = true;
+    sheet.hidden = true;
+    message.hidden = false;
+    message.querySelector('span').textContent = '正在载入刀版…';
+    message.querySelector('button').hidden = true;
     sheet.alt = w.name + '包装印刷展开图';
     sheet.src = art[w.id - 1][1];
     if (!dialog.open) dialog.showModal();
+    try {
+      await sheet.decode();
+      if (ticket !== request || !dialog.open) return;
+      message.hidden = true;
+      sheet.hidden = false;
+      zoomButton.disabled = false;
+    } catch {
+      if (ticket !== request || !dialog.open) return;
+      message.querySelector('span').textContent = '刀版加载失败';
+      message.querySelector('button').hidden = false;
+    }
   }
-  $('#pkg-view').onclick = showSheet;
-  $('#pkg-zoom').onclick = () => zoom();
-  sheet.onclick = zoom;
+  dialog.addEventListener('close', () => {
+    if (dialog.open) return;
+    ++request;
+    endPan();
+  });
+  message.querySelector('button').onclick = showSheet;
+  $('#pkg-view').onclick = () => { mount(); showSheet(); };
+  zoomButton.onclick = () => zoom();
+  sheet.onclick = (e) => { if (!didPan) zoom(e); };
   $('#pkg-back').onclick = () => dialog.close();
-  for (const b of all('.prev,.next')) b.onclick = () => choose(index + (b.classList.contains('prev') ? -1 : 1));
+  for (const b of all('.prev,.next')) b.onclick = () => {
+    mount();
+    choose(index + (b.classList.contains('prev') ? -1 : 1));
+  };
   $('#pkg-toggle').onclick = unfold;
   stage.onpointerdown = (e) => {
     if (!e.isPrimary || e.button !== 0 || gesture || progress || endpoint) return;
+    mount();
     stage.setPointerCapture(e.pointerId);
     rotor.style.transition = 'none';
     stage.classList.add('drag');
@@ -459,12 +485,16 @@
     pitch = Math.min(82, Math.max(-87, gesture.pitch - (dy * 168) / stage.clientHeight));
     turn();
   };
-  stage.onlostpointercapture = () => {
+  function endTurn() {
+    if (gesture && stage.hasPointerCapture(gesture.id)) stage.releasePointerCapture(gesture.id);
     gesture = null;
     stage.classList.remove('drag');
-  };
+  }
+  stage.onlostpointercapture = endTurn;
+  stage.onpointercancel = endTurn;
+  window.addEventListener('blur', () => { endTurn(); endPan(); });
   stage.ondblclick = () => {
-    if (!progress && !endpoint) reset();
+    if (mounted && !progress && !endpoint) reset();
   };
 
   // Reference lines and moving faces share the PDF coordinate system.
@@ -769,7 +799,8 @@
       for (const right of [true, false]) {
         const x = right ? 280 : 0,
           r = right ? 1 : -1;
-        face(bx(g, x, 90 * r, 0.12, 0.5), right ? 280 : -51, -220, 51, 145, true);
+        // Tuck the lid tabs inside the side walls so the two prints never share a plane.
+        face(bx(g, x, 96 * r, 0.12, 0.5), right ? 280 : -51, -220, 51, 145, true);
         const wall = bx(base, x, r * 90, 0.36, 0.87);
         face(wall, right ? 280 : -75, 0, 75, 145, true);
         const roll = bx(wall, x + r * 75, r * 90, 0.4, 0.9);
@@ -831,6 +862,8 @@
     stage.tabIndex = endpoint ? -1 : 0;
   }
   function unfold() {
+    mount();
+    endTurn();
     const goal = 1 - endpoint;
     if (!progress && goal) {
       const [p, y] = data[index].angle;
@@ -856,8 +889,8 @@
         if (goal === 0 && returnPose) {
           pitch += returnPose[0];
           yaw += returnPose[1];
+          returnPose = null;
         }
-        returnPose = null;
         $('#pkg-product').classList.remove('working');
         root.dataset.ready = 'yes';
       }
@@ -889,32 +922,35 @@
   // is displayed immediately when a new work is selected, until its print decodes.
   let mounted = false,
     visible = false;
-  const prepare = new IntersectionObserver(
-    ([entry]) => {
-      if (!entry.isIntersecting || !desktop.matches || root.hidden || mounted) return;
-      mounted = true;
-      prepare.disconnect();
-      makeChoices();
+  function mount() {
+    if (mounted) return;
+    mounted = true;
+    prepare.disconnect();
+    makeChoices();
+    thumbs();
+    choose(0, true);
+    let width = stage.clientWidth, height = stage.clientHeight;
+    new ResizeObserver(() => {
+      if (!stage.clientWidth || !stage.clientHeight || !desktop.matches) return;
+      if (width === stage.clientWidth && height === stage.clientHeight) return;
+      endTurn();
+      width = stage.clientWidth;
+      height = stage.clientHeight;
       thumbs();
-      choose(0, true);
-      let width = stage.clientWidth,
-        height = stage.clientHeight;
-      new ResizeObserver(() => {
-        if (!stage.clientWidth || !stage.clientHeight || !desktop.matches) return;
-        if (width === stage.clientWidth && height === stage.clientHeight) return;
-        width = stage.clientWidth;
-        height = stage.clientHeight;
-        thumbs();
-        render();
-      }).observe(stage);
-    },
-    { rootMargin: '320px 0px' }
-  );
+      render();
+    }).observe(stage);
+  }
+  const prepare = new IntersectionObserver((entries) => {
+    if (entries.at(-1).isIntersecting && desktop.matches && !root.hidden) mount();
+  }, { rootMargin: '320px 0px' });
   prepare.observe(root);
   new IntersectionObserver(
-    ([entry]) => {
-      visible = entry.isIntersecting && entry.intersectionRatio >= 0.48;
+    (entries) => {
+      const entry = entries.at(-1);
+      const height = Math.min(entry.boundingClientRect.height, innerHeight);
+      visible = height > 0 && entry.intersectionRect.height >= height * 0.48;
+      if (!visible) endTurn();
     },
-    { threshold: [0, 0.48] }
+    { threshold: [0, 0.15, 0.25, 0.4, 0.48] }
   ).observe(root);
 })();

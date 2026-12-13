@@ -6,7 +6,7 @@
   const hero = document.querySelector('.hero');
   const actions = 'a[href],button:enabled,summary,[role="button"]:not([aria-disabled="true"]),input:is([type=button],[type=submit],[type=reset]):enabled';
   const nativeControls = 'input,textarea,select,iframe,[contenteditable]:not([contenteditable="false"]),[role=textbox],video[controls],audio[controls],:disabled,[aria-disabled=true]';
-  const specialCursor = /^(?:grab|grabbing|crosshair|wait|progress|move|help|not-allowed|no-drop|copy|alias|cell|zoom-in|zoom-out|all-scroll|(?:[nesw]{1,4}|col|row)-resize)$/;
+  const specialCursor = /(?:^|,\s*)(?:grab|grabbing|crosshair|wait|progress|move|help|not-allowed|no-drop|copy|alias|cell|zoom-in|zoom-out|all-scroll|(?:[nesw]{1,4}|col|row)-resize)$/;
   const cursor = document.createElement('div');
   cursor.id = 'magic-cursor';
   cursor.setAttribute('aria-hidden', 'true');
@@ -201,7 +201,8 @@
   function move(event) {
     if (!(event.buttons & 1)) endOrbitGrip(event);
     track(event);
-    if (!cursor.hidden && motionAllowed()) sampleMovement(event);
+    if (orbitPointer !== null || event.target?.closest?.('#pkg-stage.drag')) endPath();
+    else if (!cursor.hidden && motionAllowed()) sampleMovement(event);
     if (!gesture) return;
     if (!(event.buttons & 1)) {
       gesture = null;
