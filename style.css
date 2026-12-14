@@ -31,10 +31,46 @@ a:focus-visible,button:focus-visible{outline:2px solid #a9caff;outline-offset:5p
 .projection::after{content:"";z-index:2;background:linear-gradient(180deg,#03071142 0%,transparent 22%,transparent 76%,#04080e72 100%)}
 #traces{z-index:3}
 .masthead{margin:0 var(--edge);min-height:90px;display:flex;align-items:center;justify-content:space-between;position:relative;z-index:3}
-.signature--desktop{display:block;width:clamp(100px,8.7vw,146px);flex:none;filter:drop-shadow(0 4px 9px #040610b3)}
-.signature--desktop img{display:block;width:100%;height:auto}
+.signature--desktop{
+  position:absolute;right:0;top:calc(var(--portfolio-nav-top) + 23px);translate:0 -50%;
+  display:grid;align-items:center;container-type:inline-size;
+  width:clamp(100px,8.7vw,146px);aspect-ratio:2;min-height:40px;
+  filter:drop-shadow(0 2px 3px #04071aba) drop-shadow(0 5px 10px #05082080)
+}
 .signature--mobile,.mobile-copy,.footer-signature--mobile{display:none}
 .panel-sign{font:800 italic 34px/.95 Barlow,Arial,sans-serif;letter-spacing:-.045em}
+.signature--desktop .panel-sign{
+  display:flex;align-items:baseline;justify-content:center;
+  font-size:45.6cqi;white-space:nowrap;padding-bottom:.05em
+}
+.signature-word{
+  padding-right:.16em;
+  background:
+    linear-gradient(112deg,transparent 42%,#e3faff38 46%,#fff 50%,#e7edff69 52%,transparent 57%) 120% 50% / 210% 100% no-repeat,
+    linear-gradient(115deg,#98daff 1%,#f7feff 36%,#dfebff 55%,#b7b7f7 80%,#d1bfff);
+  background-clip:text;color:transparent
+}
+.signature-gem{
+  flex:none;width:.23em;height:.23em;margin-left:-.035em;overflow:visible;
+  filter:drop-shadow(0 0 .042em #a1b7ff88)
+}
+@media(prefers-reduced-motion:no-preference){
+  .signature-word{animation:signature-sheen 10s ease-in-out infinite}
+  :is(.motion-paused,.beyond-hero,html[data-portfolio-loading]) .signature-word{animation-play-state:paused}
+  .signature-gem{transition:transform .6s cubic-bezier(.2,.8,.24,1),filter .5s}
+  .signature--desktop:is(:hover,:focus-visible) .signature-gem{
+    transform:rotate(32deg) scale(1.1);
+    filter:drop-shadow(0 0 .08em #98eeff) drop-shadow(0 0 .16em #a18affb3)
+  }
+}
+@keyframes signature-sheen{
+  0%,73%{background-position:120% 50%,0 0}
+  88%,100%{background-position:-20% 50%,0 0}
+}
+@media(forced-colors:active){
+  .signature-word{color:LinkText;background:none}
+  .signature-gem path{fill:LinkText;stroke:none}
+}
 .masthead nav{display:flex;align-items:center;gap:6px;border:1px solid #e8eeff38;border-radius:99px;padding:4px;background:#0a101b3d;backdrop-filter:blur(14px)}
 .masthead nav a,.masthead nav button{padding:8px 17px;border-radius:99px;font-size:13px;letter-spacing:.03em}
 .masthead nav a:hover,.masthead nav button:hover{background:#f1f4ff1e}
@@ -42,7 +78,6 @@ a:focus-visible,button:focus-visible{outline:2px solid #a9caff;outline-offset:5p
 @media(min-width:701px){
   :root{--portfolio-nav-top:clamp(11px,2.65svh,28px);--portfolio-nav-clearance:calc(var(--portfolio-nav-top) + 52px)}
   .masthead .masthead-menu{display:none}
-  .signature--desktop{margin-inline-start:auto}
   .portfolio-header{position:fixed;z-index:9;top:var(--portfolio-nav-top);left:50%;transform:translateX(-50%);display:block}
   .portfolio-nav{border:1px solid #d9e6ff45;border-radius:99px;background:#0c1322d9;box-shadow:0 8px 26px #02050c4d;backdrop-filter:blur(18px)}
   .portfolio-nav{display:flex;align-items:center;gap:2px;padding:4px;white-space:nowrap}
