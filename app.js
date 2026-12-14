@@ -352,7 +352,12 @@
     const stage = deck.parentElement;
     const template = stage.nextElementSibling;
     if (!cover || !template?.matches('template.deck-slides')) return;
-    const images = [cover, ...Array.from(template.content.querySelectorAll('img[src]'), img => img.cloneNode())];
+    // Set loading before cloning so offscreen stacks never start as eager requests.
+    const images = [cover, ...Array.from(template.content.querySelectorAll('img[src]'), img => {
+      img.loading = 'lazy';
+      img.fetchPriority = 'low';
+      return img.cloneNode();
+    })];
     const slides = images.map(img => ({src:img.getAttribute('src'), alt:img.alt}));
     const sheets = images.map((img, i) => {
       const sheet = document.createElement('span');
@@ -379,6 +384,7 @@
         const state = rank === 0 ? 'front' : rank === total - 1 && total > 2 ? 'past' : rank <= 5 ? 'back' : 'far';
         sheet.style.setProperty('--depth', Math.min(rank, 6));
         sheet.dataset.state = state;
+        sheet.firstElementChild.fetchPriority = rank === 0 ? 'auto' : 'low';
         sheet.toggleAttribute('data-next', rank === 1);
         sheet.toggleAttribute('data-prev', rank === total - 1);
         sheet.setAttribute('aria-hidden', String(i !== index));
@@ -569,7 +575,7 @@
     if (!desktop.matches || renderStage.hidden || !entries.some(entry => entry.intersectionRatio >= .12)) return;
     studioObserver.disconnect();
     mountRenderStudio();
-  }, {threshold:.12});
+  }, {rootMargin:'0px 0px 96px 0px',threshold:.12});
   studioObserver.observe(renderStage);
 
   function setMarket(portal, isCommerce) {

@@ -14,7 +14,6 @@
   // Native range requests must not re-download a movie already held by this page.
   // If someone enters early, keep normal streaming and synchronous audio playback.
   window.portfolioMedia = path => media.get(absolute(path)) || path;
-  window.portfolioHeroFilm = path => pending.get(absolute(path));
 
   let total = 0, received = 0, repaint;
   function draw(done = false) {
@@ -32,6 +31,7 @@
     if (!repaint) repaint = setTimeout(draw,70);
   }
   function problem(label,again) {
+    panel.bindHero?.();
     panel.started = true;
     panel.release();
     panel.hidden = false;
@@ -39,13 +39,13 @@
     retry.hidden = false;
     retry.onclick = () => {
       retry.hidden = true;
-      state.textContent = '后台加载';
+      state.textContent = panel.backgroundLabel;
       again();
     };
   }
   // Only the heavy, immutable media needs a persistent copy beyond HTTP cache expiry.
   // Store one version per path. A changed digest invalidates just that file.
-  const cacheReady = Promise.resolve().then(() => window.isSecureContext && 'caches' in window
+  const cacheReady = Promise.resolve().then(() => !panel.onDemand && window.isSecureContext && 'caches' in window
     ? caches.open('sivan-media-v1') : null).catch(() => null);
   async function download(item, early) {
     const {url, size, digest} = item;
@@ -108,6 +108,21 @@
     }
   }
 
+  // The share meter covers only the stills, type and navigation artwork.
+  // Let the existing section observers and native range requests handle
+  // the original films, music, galleries and models when they are needed.
+  const homeEntry = !location.hash || location.hash === '#home';
+  function baseAsset(path) {
+    if (/^assets\/(Barlow|music-wizard|cursor-arrow|prism-nocturne)/.test(path)) return true;
+    if (/^assets\/(crystal-.*\.webp$|splinter-)/.test(path)) return homeEntry;
+    if (!homeEntry && location.hash !== '#overview') return false;
+    if (/^assets\/(overview-|2d\/portal-ring-)/.test(path)) return true;
+    if (path.startsWith('assets/profile-type-')) {
+      const large = matchMedia('(min-width:1921px) and (min-height:1037px)').matches;
+      return path.endsWith(large ? '-2x.png' : '-1x.png');
+    }
+    return false;
+  }
   function priority(path) {
     const hash = location.hash;
     if (hash === '#portfolio-end' && path.includes('/finale/')) return 0;
@@ -120,7 +135,7 @@
     }
     if (hash.startsWith('#/work/2d/') && path.includes('/2d/') &&
         hash.endsWith('crossborder') === path.includes('/crossborder/')) return 0;
-    if (/^assets\/(crystal-|prism-|sivan-mark|music-wizard|Barlow|cursor-)/.test(path)) return 1;
+    if (/^assets\/(crystal-|prism-|music-wizard|Barlow|cursor-)/.test(path)) return 1;
     if (path.endsWith('poison-girl-2k.mp4')) return 3;
     if (/overview-|profile-type|portal-ring|splinter-|sivan-|arrival-/.test(path)) return 2;
     if (/vendor\/|render-framing|\/render\/[^/]+$|\/screening\/.*webp|thumb-/.test(path)) return 3;
@@ -138,6 +153,7 @@
         pending.set(item.url,new Promise(resolve => { item.notify = resolve; }));
       }
     }
+    panel.bindHero?.(path => pending.get(absolute(path)) || window.portfolioMedia(path));
     // Credit the browser's own page requests as they complete, without
     // starting a competing fetch or counting the same bytes twice.
     const images = items.filter(item => !item.digest);
@@ -178,8 +194,7 @@
     }
     const films = items.filter(item => item.digest);
     films.sort((a,b)=>a.rank-b.rank || a.size-b.size);
-    const home = !location.hash || location.hash === '#home';
-    const first = home && films[0]?.notify ? films[0] : null;
+    const first = homeEntry && films[0]?.notify ? films[0] : null;
     const slow = /(^|-)2g|3g/.test(navigator.connection?.effectiveType || '');
     const mediaJobs = [worker(films,first)];
     if (!slow) mediaJobs.push(worker(films));
@@ -198,7 +213,7 @@
       return;
     }
     draw(true);
-    state.textContent = '加载完成';
+    state.textContent = panel.progressLabel+'就绪';
     setTimeout(() => {
       panel.classList.add('fl-done');
       setTimeout(() => {
@@ -216,12 +231,12 @@
       const response = await fetch(map.href,{signal:controller.signal});
       if (!response.ok) throw Error('Map unavailable');
       const rows = await response.json();
-      const items = rows.filter(row => desktop || row[2]).map(([path,size,,digest]) =>
+      const items = rows.filter(([path,,phone]) => (desktop || phone) && (!panel.onDemand || baseAsset(path))).map(([path,size,,digest]) =>
         ({url:absolute(path),size,digest,loaded:0,rank:priority(path)}));
       items.sort((a,b)=>a.rank-b.rank);
       total = items.reduce((sum,item)=>sum+item.size,0);
       if (!total) throw Error('No resources');
-      state.textContent = panel.classList.contains('fl-small') ? '后台加载' : '全站资源加载中';
+      state.textContent = panel.classList.contains('fl-small') ? panel.backgroundLabel : panel.progressLabel+'加载中';
       draw();
       await load(items);
     } catch {

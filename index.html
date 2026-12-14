@@ -18,15 +18,15 @@
       viewer.rel = 'modulepreload';
       viewer.href = 'vendor/model-viewer-4.1.0/model-viewer.min.js';
       document.head.append(poster, viewer);
-    } else {
+    } else if (!location.hash || location.hash === '#home' || location.hash === '#overview') {
       document.getElementById('overview-material').rel = 'preload';
     }
   </script>
   <link rel="preload" as="image" media="(min-width:701px) and (any-hover:hover) and (any-pointer:fine) and (forced-colors:none)" href="assets/cursor-crystal-open.png">
   <link rel="preload" as="image" media="(min-width:701px) and (any-hover:hover) and (any-pointer:fine) and (forced-colors:none)" href="assets/cursor-crystal-grip.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%230b101b'/%3E%3Cpath d='M47 14H22l-8 17 25 5-5 10H14l-4 7h28l10-22-25-5 3-5h18z' fill='%23dce8fe'/%3E%3C/svg%3E">
-  <link rel="preload" href="preload-map.json?v=cb5b5f0072" as="fetch" crossorigin>
-  <link rel="preload" href="assets/BarlowCondensed-ExtraBold.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="preload-map.json?v=8587cb4bda" as="fetch" crossorigin>
+  <link rel="preload" href="assets/BarlowCondensed-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
   <style>
     #folio-load[hidden],#folio-load [hidden]{display:none!important}
     #folio-load{
@@ -102,6 +102,18 @@
       const root = document.documentElement;
       const panel = document.getElementById('folio-load');
       const enter = panel.querySelector('.fl-enter');
+      // Shared visits stream the original media. The regular review link
+      // still prepares the complete catalogue in the background.
+      panel.onDemand = new URLSearchParams(location.search).has('share') || !!navigator.connection?.saveData;
+      // On the full review link the bundle may start before the async
+      // manifest. Join its transfers without delaying page interaction.
+      if (!panel.onDemand) {
+        const mediaReady = new Promise(resolve => { panel.bindHero = resolve; });
+        window.portfolioHeroFilm = path => mediaReady.then(lookup => lookup?.(path) || path);
+      }
+      panel.progressLabel = panel.onDemand ? '基础素材' : '全站资源';
+      panel.backgroundLabel = panel.onDemand ? '基础素材' : '后台加载';
+      panel.querySelector('.fl-track').setAttribute('aria-label',panel.progressLabel+'加载进度');
       const lock = new AbortController();
       const watch = new AbortController();
       panel.entered = new Promise(resolve => lock.signal.addEventListener('abort',resolve,{once:true}));
@@ -120,7 +132,7 @@
         delete root.dataset.portfolioLoading;
         performance.mark('portfolio-entry');
         panel.classList.add('fl-small');
-        if (!panel.classList.contains('fl-done')) panel.querySelector('.fl-state').textContent = '后台加载';
+        if (!panel.classList.contains('fl-done')) panel.querySelector('.fl-state').textContent = panel.backgroundLabel;
         if (enter === document.activeElement) enter.blur();
         window.dispatchEvent(new Event('portfolio:enter'));
       }
@@ -142,56 +154,14 @@
       },options);
       setTimeout(() => {
         release();
+        if (!panel.started) panel.bindHero?.();
         if (!panel.started && !panel.pageError) panel.hidden = true;
       },Math.max(0,8000-performance.now()));
     })();
   </script>
-  <script async src="preload.js?v=first3" onerror="const box=document.getElementById('folio-load');box.hidden=true;box.release()"></script>
-  <link rel="stylesheet" href="style.css?v=sivan-prism1">
-  <link rel="stylesheet" href="music-wizard.css?v=doll3">
-  <link rel="stylesheet" href="projects.css?v=13">
-  <link rel="stylesheet" href="commerce-gallery.css?v=print-light1">
-  <link rel="stylesheet" href="greeting.css?v=latin1">
-  <link rel="stylesheet" href="hero-shards.css?v=23">
-  <link rel="stylesheet" href="magic-cursor.css?v=crystal-grip1">
-  <link rel="stylesheet" href="introduction.css?v=latin1">
-  <link rel="stylesheet" href="overview-motion.css?v=46">
-  <link rel="stylesheet" href="overview-atmosphere.css?v=62" media="(min-width:701px)">
-  <link rel="stylesheet" href="section-scroll.css?v=steady2">
-  <link rel="stylesheet" href="commerce-portals.css?v=latin1">
-  <link rel="stylesheet" href="render-showcase.css?v=steady2" media="(min-width:701px)">
-  <link rel="stylesheet" href="screening-room.css?v=steady2" media="(min-width:701px)">
-  <link rel="stylesheet" href="screening-transition.css?v=steady2" media="(min-width:701px)">
-  <link rel="stylesheet" href="packaging.css?v=fold-depth3" media="(min-width:701px)">
-  <link rel="stylesheet" href="manuals.css?v=fold-arrows2" media="(min-width:701px)">
-  <link rel="stylesheet" href="domestic-work.css?v=marks1" media="(min-width:701px)">
-  <link rel="stylesheet" href="domestic-transition.css?v=85" media="(min-width:701px)">
-  <link rel="stylesheet" href="prism-stage.css?v=encounter1" media="(min-width:701px)">
-  <script defer src="soundtrack.js?v=duet-ready1"></script>
-  <script defer src="music-wizard.js?v=doll-ready1"></script>
-  <script defer src="app.js?v=steady2"></script>
-  <script defer src="packaging.js?v=fold-depth3"></script>
-  <script defer src="manuals.js?v=once-ready1"></script>
-  <script defer src="screening-room.js?v=film-ready1"></script>
-  <script defer src="domestic-folds.js?v=82"></script>
-  <script defer src="domestic-prism.js?v=duet2"></script>
-  <script defer src="domestic-sky.js?v=encounter1"></script>
-  <script defer src="commerce-portals.js?v=duet2"></script>
-  <script defer src="refraction.js?v=starlight1"></script>
-  <script defer src="prism-stage.js?v=duet2"></script>
-  <script defer src="overview-inflow.js?v=steady-flow1"></script>
-  <script defer src="overview-radiance.js?v=duet2"></script>
-  <script defer src="overview-atmosphere.js?v=steady-flow1"></script>
-  <script defer src="overview-motion.js?v=flow-ready1"></script>
-  <script defer src="splinter-light.js?v=19"></script>
-  <script defer src="crystal-light.js?v=duet2"></script>
-  <script defer src="hero-shards.js?v=ready2"></script>
-  <script defer src="cinema.js?v=duet-ready1"></script>
-  <script defer src="greeting.js"></script>
-  <script defer src="cursor-effects.js?v=85"></script>
-  <script defer src="magic-cursor.js?v=grip2"></script>
-  <link rel="stylesheet" href="finale.css?v=prismatic14" media="(min-width:701px)">
-  <script defer src="finale.js?v=prismatic-ready1"></script>
+  <link rel="stylesheet" href="folio.min.css?v=36168eec9d5d">
+  <script defer src="folio.min.js?v=2d18e08b2eff"></script>
+  <script async src="preload.js?v=share2" onerror="const box=document.getElementById('folio-load');box.bindHero?.();box.hidden=true;box.release()"></script>
   <a class="skip-nav" href="#work">跳到作品</a>
   <header class="portfolio-header">
     <nav class="portfolio-nav" aria-label="作品集导航">
