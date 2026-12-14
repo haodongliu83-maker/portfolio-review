@@ -7,20 +7,8 @@
   const actions = 'a[href],button:enabled,summary,[role="button"]:not([aria-disabled="true"]),input:is([type=button],[type=submit],[type=reset]):enabled';
   const nativeControls = 'input,textarea,select,iframe,[contenteditable]:not([contenteditable="false"]),[role=textbox],video[controls],audio[controls],:disabled,[aria-disabled=true]';
   const specialCursor = /(?:^|,\s*)(?:grab|grabbing|crosshair|wait|progress|move|help|not-allowed|no-drop|copy|alias|cell|zoom-in|zoom-out|all-scroll|(?:[nesw]{1,4}|col|row)-resize)$/;
-  const cursor = document.createElement('div');
-  cursor.id = 'magic-cursor';
-  cursor.setAttribute('aria-hidden', 'true');
-  cursor.inert = true;
-  cursor.hidden = true;
-  const arrow = document.createElement('img');
-  arrow.className = 'cursor-arrow';
-  arrow.alt = '';
-  arrow.draggable = false;
-  cursor.append(arrow);
-
-  let loading = false, ready = false, keyboardMode = false;
-  let position = null, lastMousePosition = null, gesture = null;
-  let orbitPointer = null;
+  // Only sample the decorative trail. The arrow itself is a native CSS cursor.
+  let gesture = null, orbitPointer = null;
   let swallowDragClick = false, checkedTarget = null, hasSpecialCursor = false;
   let host = document.body, effects = null;
   let sampleTime = 0, sampleX = NaN, sampleY = NaN;
@@ -41,65 +29,27 @@
     effects?.endDrift();
   }
 
-  function hideCursor() {
-    cursor.hidden = true;
-    page.classList.remove('magic-cursor-visible');
-    endPath();
-  }
-
   function reset() {
-    hideCursor();
-    page.classList.remove('magic-cursor-ready');
-    position = null;
+    endOrbitGrip();
+    endPath();
     checkedTarget = null;
     gesture = null;
     swallowDragClick = false;
     effects?.clear();
   }
 
-  function coordinateIsOnPage(x, y) {
-    return x >= 0 && y >= 0 && x < page.clientWidth && y < innerHeight;
+  function onPage(event) {
+    return event.clientX >= 0 && event.clientY >= 0 &&
+      event.clientX < innerWidth && event.clientY < innerHeight;
   }
 
-  function paint(target) {
-    if (ready && position) page.classList.add('magic-cursor-managed');
-    if (!ready || !allowed() || !position || !(target instanceof Element) || nativeTarget(target)) {
-      hideCursor();
-      return;
-    }
+  function acceptsEffects(target) {
+    if (!(target instanceof Element) || nativeTarget(target) || !motionAllowed()) return false;
     if (target !== checkedTarget) {
       checkedTarget = target;
       hasSpecialCursor = specialCursor.test(getComputedStyle(target).cursor);
     }
-    const {x, y} = position;
-    if (!coordinateIsOnPage(x, y) || hasSpecialCursor) {
-      hideCursor();
-      return;
-    }
-    if (cursor.parentNode !== host) host.append(cursor);
-    cursor.dataset.state = gesture ? 'press' : target.closest(actions) ? 'hover' : 'idle';
-    cursor.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
-    cursor.hidden = false;
-    page.classList.add('magic-cursor-visible');
-  }
-
-  function refresh() {
-    if (position) paint(document.elementFromPoint(position.x, position.y));
-  }
-
-  function loadArt() {
-    if (!allowed()) { endOrbitGrip(); reset(); return; }
-    if (loading) return;
-    loading = true;
-    arrow.src = 'assets/cursor-arrow.webp';
-    arrow.decode().then(() => {
-      ready = true;
-      if (allowed() && !keyboardMode && !document.hidden && document.hasFocus()) {
-        page.classList.add('magic-cursor-ready');
-        refresh();
-        if (!cursor.hidden && motionAllowed()) sample(position.x, position.y, performance.now());
-      }
-    }).catch(reset);
+    return !hasSpecialCursor;
   }
 
   function updateHost() {
@@ -112,7 +62,6 @@
       effects?.setHost(host);
     }
     checkedTarget = null;
-    refresh();
   }
 
   function getEffects() {
@@ -121,21 +70,6 @@
       effects.setHost(host);
     }
     return effects;
-  }
-
-  function track(event) {
-    if (event.pointerType !== 'mouse' || document.hidden || !allowed()) { reset(); return; }
-    const next = {x: event.clientX, y: event.clientY};
-    if (keyboardMode) {
-      // A keyboard scroll can send pointerover under a stationary mouse.
-      const moved = event.type === 'pointermove' && (!lastMousePosition ||
-        next.x !== lastMousePosition.x || next.y !== lastMousePosition.y);
-      if (!moved && event.type !== 'pointerdown') return;
-      keyboardMode = false;
-    }
-    lastMousePosition = position = next;
-    if (ready) page.classList.add('magic-cursor-ready');
-    paint(event.target);
   }
 
   // Older event implementations sometimes use epoch milliseconds rather than the rAF clock.
@@ -152,19 +86,11 @@
     sampleTime = time;
   }
 
-  function enter(event) {
-    const fromOutside = !event.relatedTarget && !position;
-    track(event);
-    if (fromOutside && !cursor.hidden && motionAllowed()) {
-      sample(event.clientX, event.clientY, Math.max(sampleTime, eventTime(event, performance.now())));
-    }
-  }
-
   function sampleMovement(event) {
     const now = performance.now(), end = eventTime(event, now);
     const points = event.getCoalescedEvents?.();
     if (points?.length) {
-      const width = page.clientWidth, height = innerHeight;
+      const width = innerWidth, height = innerHeight;
       for (const point of points) {
         const time = eventTime(point, end);
         if (time < sampleTime) continue;
@@ -183,30 +109,29 @@
     swallowDragClick = false;
     if (event.pointerType !== 'mouse' || !allowed()) { reset(); return; }
     if (event.button !== 0) return;
-    track(event);
     if (event.target instanceof Element && event.target.closest('.render-turntable.is-interactive model-viewer')) {
       orbitPointer = event.pointerId;
       page.classList.add('turntable-gripping');
       return;
     }
-    if (!(event.target instanceof Element) || nativeTarget(event.target) || hasSpecialCursor ||
-        !coordinateIsOnPage(event.clientX, event.clientY)) return;
+    if (!onPage(event) || !acceptsEffects(event.target)) return;
     gesture = {x: event.clientX, y: event.clientY, dragging: false};
-    cursor.dataset.state = 'press';
-    if (!event.target.closest(actions) && motionAllowed()) {
+    if (!event.target.closest(actions)) {
       getEffects().burst(gesture.x, gesture.y);
     }
   }
 
   function move(event) {
+    if (event.pointerType !== 'mouse' || document.hidden || !allowed() || !onPage(event)) {
+      reset();
+      return;
+    }
     if (!(event.buttons & 1)) endOrbitGrip(event);
-    track(event);
-    if (orbitPointer !== null || event.target?.closest?.('#pkg-stage.drag')) endPath();
-    else if (!cursor.hidden && motionAllowed()) sampleMovement(event);
+    if (orbitPointer !== null || event.target?.closest?.('#pkg-stage.drag') || !acceptsEffects(event.target)) endPath();
+    else sampleMovement(event);
     if (!gesture) return;
     if (!(event.buttons & 1)) {
       gesture = null;
-      refresh();
     } else if (Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) >= 5) {
       gesture.dragging = true;
     }
@@ -217,7 +142,6 @@
     endOrbitGrip(event);
     swallowDragClick = !!gesture?.dragging;
     gesture = null;
-    track(event);
   }
 
   // Cover dynamic project details and stop the browser's translucent link/image drag previews.
@@ -235,18 +159,16 @@
   }, true);
   document.addEventListener('pointerdown', press, {capture: true, passive: true});
   document.addEventListener('pointermove', move, {capture: true, passive: true});
-  document.addEventListener('pointerover', enter, {capture: true, passive: true});
   document.addEventListener('pointerup', release, true);
   document.addEventListener('pointerout', event => { if (!event.relatedTarget) reset(); }, true);
   document.addEventListener('lostpointercapture', endOrbitGrip, true);
-  document.addEventListener('pointercancel', event => { endOrbitGrip(event); reset(); }, true);
-  document.addEventListener('keydown', () => { keyboardMode = true; reset(); }, true);
-  function leavePage() { endOrbitGrip(); reset(); }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) leavePage(); });
-  window.addEventListener('blur', leavePage);
-  window.addEventListener('pagehide', leavePage);
-  window.addEventListener('scroll', refresh, {passive: true, capture: true});
-  window.addEventListener('resize', refresh, {passive: true});
+  document.addEventListener('pointercancel', reset, true);
+  page.addEventListener('pointerleave', reset);
+  document.addEventListener('keydown', reset, true);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
+  window.addEventListener('blur', reset);
+  window.addEventListener('pagehide', reset);
+  window.addEventListener('resize', reset, {passive: true});
   window.addEventListener('hashchange', updateHost);
   const dialogChanges = new MutationObserver(updateHost);
   document.querySelectorAll('dialog').forEach(dialog =>
@@ -254,9 +176,6 @@
   new MutationObserver(() => {
     if (!motionAllowed()) { endPath(); effects?.clear(); }
   }).observe(hero, {attributes: true, attributeFilter: ['class']});
-  reduced.addEventListener('change', () => endPath());
-  desktop.addEventListener('change', loadArt);
-  highContrast.addEventListener('change', loadArt);
+  for (const query of [reduced, desktop, highContrast]) query.addEventListener('change', reset);
   updateHost();
-  loadArt();
 })();

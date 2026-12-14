@@ -8,23 +8,29 @@
   const desktop = matchMedia('(min-width:701px)');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
-  let inView = false, here = false, toast;
+  let inView = false, warm = false, here = false, toast, retry, attempts = 0;
   function stop() {
+    clearTimeout(retry);
     march.pause();
   }
   function sync() {
     if (reduced.matches) delete stage.dataset.playing;
-    if (!inView || document.hidden || reduced.matches || document.querySelector('dialog[open]') ||
+    if (!warm || document.hidden || reduced.matches || document.querySelector('dialog[open]') ||
         document.documentElement.hasAttribute('data-portfolio-loading')) {
       stop();
       return;
     }
-    if (!march.hasAttribute('src')) {
+    if (!inView) {
+      stop();
+      if (navigator.connection?.saveData || !document.getElementById('folio-load')?.onDemand) return;
+    }
+    if (!march.hasAttribute('src') || (inView && march.error && attempts <= 2)) {
       march.muted = true;
+      march.preload = 'auto';
       const path = 'assets/finale/march-v2.mp4';
       march.src = window.portfolioMedia?.(path) || path;
     }
-    if (march.paused && !march.error) {
+    if (inView && march.paused && !march.error) {
       // Keep the matching first frame in place when autoplay is unavailable.
       march.play().catch(() => {
         if (!march.currentTime && march.paused) delete stage.dataset.playing;
@@ -32,9 +38,13 @@
     }
   }
   march.addEventListener('playing', () => {
+    attempts = 0;
     if (!reduced.matches) stage.dataset.playing = '';
   });
-  march.addEventListener('error', () => { delete stage.dataset.playing; });
+  march.addEventListener('error', () => {
+    delete stage.dataset.playing;
+    if (inView && ++attempts <= 2) retry = setTimeout(sync, 750 * attempts);
+  });
 
   function check() {
     const rect = end.getBoundingClientRect();
@@ -53,7 +63,10 @@
       if (here) wizard.dispatchEvent(new Event('stage-enter'));
     }
     const next = visible && rect.top < innerHeight && rect.bottom > 0;
-    if (next !== inView) {
+    const approach = visible && rect.top < innerHeight * 2.1;
+    if (next !== inView || approach !== warm) {
+      if (next) attempts = 0;
+      warm = approach;
       inView = next;
       sync();
     }
@@ -82,6 +95,9 @@
   window.addEventListener('pagehide',stop);
   window.addEventListener('portfolio:enter',sync,{once:true});
   document.addEventListener('visibilitychange',sync);
+  window.addEventListener('online',()=>{attempts=0;sync()});
+  window.addEventListener('focus',sync);
+  window.addEventListener('pointerdown',()=>{if(inView && march.paused && !march.error) sync()},{passive:true});
   const dialogs = new MutationObserver(sync);
   for (const dialog of document.querySelectorAll('dialog')) {
     dialogs.observe(dialog,{attributes:true,attributeFilter:['open']});

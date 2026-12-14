@@ -10,8 +10,8 @@
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const bursts = [], motes = [];
     const driftShapes = [4,2,1,3,4,2,0,3];
-    const moteLimit = 320;
-    const segmentLimit = 160;
+    const moteLimit = 180;
+    const segmentLimit = 100;
     let host = document.body, frame = 0, lastBox = null;
     let lastInput = null, untilNext = 5, emission = 0;
     let metrics = null, atlas = null;
@@ -69,7 +69,7 @@
     function measure() {
       const rect=canvas.getBoundingClientRect();
       const w=Math.max(1,Math.round(rect.width || innerWidth)), h=Math.max(1,Math.round(rect.height || innerHeight));
-      const scale=Math.min(devicePixelRatio || 1,2.5,Math.sqrt(10000000/(w*h)));
+      const scale=Math.min(devicePixelRatio || 1,1.5,Math.sqrt(4000000/(w*h)));
       const bw=Math.max(1,Math.round(w*scale)), bh=Math.max(1,Math.round(h*scale));
       if (canvas.width!==bw || canvas.height!==bh) {
         canvas.width=bw; canvas.height=bh;

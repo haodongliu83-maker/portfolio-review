@@ -21,7 +21,8 @@
   const fullscreen = player.querySelector('.screening-fullscreen');
   const error = player.querySelector('.screening-error');
   const score = document.getElementById('soundtrack');
-  let selected, screenVisible = false, alternatives = [], previewTimer;
+  let selected, screenVisible = false, nearby = false, previewTimer, retryTimer, hintTimer;
+  let attempts = 0, playId = 0, stallTimer;
   let opener, scoreMuted = false;
   const film = Number(new URLSearchParams(location.search).get('film'));
   const initial = Number.isInteger(film) && entries[film - 1]?.dataset.src ? film - 1 : 0;
@@ -52,14 +53,6 @@
     entry.prepend(frame);
     entry.append(duration);
   });
-
-  function sourcesFor(entry) {
-    const {src, webm} = entry.dataset;
-    const sources = [];
-    if (src && (video.canPlayType('video/mp4') || !webm)) sources.push(src);
-    if (webm && video.canPlayType('video/webm')) sources.push(webm);
-    return sources;
-  }
 
   function canPreview() {
     return desktop.matches && screenVisible && !room.hidden && !document.hidden &&
@@ -98,63 +91,157 @@
     if (Number.isFinite(video.duration)) video.currentTime = seek.valueAsNumber;
     requestProgress();
   });
-  function clearPreview() {
+  function hint(mode = '') {
+    clearTimeout(hintTimer);
+    clearTimeout(stallTimer);
+    const {title, src} = selected.dataset;
+    const text = mode === 'blocked' ? '点击播放' : mode === 'failed' ? '点击重试' :
+      mode === 'waiting' ? '缓冲中…' : src ? '放大播放' : '放大查看';
+    if (mode) screen.dataset.playback = mode;
+    else delete screen.dataset.playback;
+    actionLabel.textContent = text;
+    screen.setAttribute('aria-label', text + '《' + title + '》');
+    if (mode === 'blocked' || mode === 'failed') screen.removeAttribute('aria-haspopup');
+    else screen.setAttribute('aria-haspopup','dialog');
+    if (mode === 'waiting') watchBuffer();
+  }
+  // A slow transfer can still be healthy. Reset the watchdog on every data arrival.
+  function watchBuffer() {
+    clearTimeout(stallTimer);
+    if (screen.dataset.playback !== 'waiting' || !canPreview()) return;
+    stallTimer = setTimeout(() => {
+      if (canPreview() && video.readyState < 3) retryPreview(true);
+    }, 9000);
+  }
+  function waiting() {
+    if (!canPreview() || screen.dataset.playback) return;
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => {
+      if (canPreview() && video.readyState < 3) hint('waiting');
+    }, 650);
+  }
+  function cancelPreview() {
     clearTimeout(previewTimer);
+    clearTimeout(retryTimer);
+    clearTimeout(hintTimer);
+    clearTimeout(stallTimer);
+    ++playId;
+  }
+  function clearPreview() {
+    cancelPreview();
+    attempts = 0;
     progress.hidden = true;
     seek.value = 0;
-    alternatives = [];
     screen.classList.remove('is-showing');
     if (!video.hasAttribute('src')) return;
     video.pause();
     video.removeAttribute('src');
     video.load();
   }
+  function prepareFilm() {
+    const path = selected.dataset.src;
+    video.preload = 'auto';
+    if (!video.hasAttribute('src') || video.error) video.src = window.portfolioMedia?.(path) || path;
+  }
+  function retryPreview(reload = false) {
+    if (!canPreview()) return;
+    cancelPreview();
+    if (attempts >= 2 || !navigator.onLine) {
+      hint('failed');
+      return;
+    }
+    hint('waiting');
+    retryTimer = setTimeout(() => {
+      if (reload && video.readyState < 3) {
+        const time = video.currentTime;
+        video.load();
+        if (time > 0) video.currentTime = time;
+      }
+      startFilm();
+    }, ++attempts * 750);
+  }
   function startFilm() {
     if (!player.open && !canPreview()) return;
-    if (!video.hasAttribute('src') || video.error) {
-      if (!alternatives.length) {
-        if (player.open) error.hidden = false;
-        return;
-      }
-      const path = alternatives.shift();
-      video.src = window.portfolioMedia?.(path) || path;
+    const id = ++playId;
+    prepareFilm();
+    if (!player.open) {
+      video.muted = true;
+      waiting();
     }
-    // The cover and full player controls remain available if autoplay is blocked.
-    video.play().catch(() => {});
+    video.play().catch(reason => {
+      // A source change, pause or dialog transition invalidates the previous play promise.
+      if (id !== playId || !canPreview() || !video.paused || video.error) return;
+      if (reason.name === 'NotAllowedError') hint('blocked');
+      else retryPreview();
+    });
   }
   function syncPreview() {
-    clearTimeout(previewTimer);
     if (player.open) return;
     if (!canPreview()) {
+      cancelPreview();
       video.pause();
+      if (screen.dataset.playback) hint();
+      // Reuse this very element for preview, dialog and fullscreen. No second media request.
+      if (nearby && !drag && !document.hidden && !navigator.connection?.saveData &&
+          document.getElementById('folio-load')?.onDemand &&
+          !document.documentElement.hasAttribute('data-portfolio-loading') &&
+          selected?.dataset.src && !video.hasAttribute('src')) prepareFilm();
       return;
     }
+    clearTimeout(previewTimer);
+    clearTimeout(retryTimer);
     video.muted = true;
-    if (video.hasAttribute('src')) {
-      requestProgress();
-      startFilm();
-      return;
-    }
-    // Don't request intermediate movies while the user is still choosing.
-    alternatives = sourcesFor(selected);
-    previewTimer = setTimeout(startFilm, 140);
+    requestProgress();
+    if (!video.paused && !video.error) return;
+    // Defer only rapid list changes, never the initial scroll into view.
+    if (animation && !video.hasAttribute('src')) previewTimer = setTimeout(startFilm, 120);
+    else startFilm();
   }
+  video.addEventListener('waiting', waiting);
+  video.addEventListener('progress', watchBuffer);
+  video.addEventListener('canplay', () => {
+    if (canPreview() && video.paused && !video.error && !screen.dataset.playback) startFilm();
+  });
+  video.addEventListener('stalled', waiting);
+  video.addEventListener('pause', () => {
+    // Never undo a deliberate pause in the expanded player.
+    if (canPreview() && video.paused && !video.error && !screen.dataset.playback &&
+        screen.classList.contains('is-showing')) syncPreview();
+  });
   video.addEventListener('playing', () => {
+    attempts = 0;
+    hint();
     if (player.open) return;
     if (canPreview()) screen.classList.add('is-showing');
     else video.pause();
   });
   video.addEventListener('error', () => {
+    if (!video.error || !video.hasAttribute('src')) return;
     screen.classList.remove('is-showing');
-    startFilm();
+    if (player.open) error.hidden = false;
+    else retryPreview();
   });
-  new IntersectionObserver(entries => {
-    screenVisible = entries.at(-1).intersectionRatio >= .55;
+  function checkView(force = false) {
+    const rect = screen.getBoundingClientRect();
+    const height = innerHeight;
+    const near = desktop.matches && rect.height > 0 && rect.top < height * 2.4 && rect.bottom > -height;
+    const visibleHeight = Math.min(rect.bottom, height) - Math.max(0, rect.top);
+    const visible = near && visibleHeight >= Math.min(rect.height, height) * .35;
+    if (force !== true && screenVisible === visible && nearby === near) return;
+    if (visible !== screenVisible) attempts = 0;
+    nearby = near;
+    screenVisible = visible;
     syncPreview();
-  }, {threshold:.55}).observe(screen);
-  document.addEventListener('visibilitychange', syncPreview);
-  window.addEventListener('pageshow', syncPreview);
-  window.addEventListener('portfolio:enter', syncPreview, {once:true});
+  }
+  const resume = () => checkView(true);
+  window.addEventListener('scroll', checkView, {passive:true});
+  window.addEventListener('resize', checkView, {passive:true});
+  new ResizeObserver(() => checkView()).observe(screen);
+  document.addEventListener('visibilitychange', resume);
+  window.addEventListener('pageshow', resume);
+  window.addEventListener('focus', resume);
+  window.addEventListener('online', () => { attempts = 0; resume(); });
+  window.addEventListener('portfolio:enter', resume, {once:true});
 
   function select(index) {
     const entry = entries[wrap(index)];
@@ -171,8 +258,7 @@
     label.querySelector('b').textContent = title;
     label.querySelector('small').textContent = status;
     if (cover.src !== (poster || housePoster)) cover.src = poster || housePoster;
-    actionLabel.textContent = src ? '放大播放' : '放大查看';
-    screen.setAttribute('aria-label', src ? '放大播放《' + title + '》' : '放大查看' + title + '待映封面');
+    hint();
     if (!drag) syncPreview();
   }
 
@@ -201,11 +287,12 @@
   }
   function moveTo(index) {
     target = index;
+    if (!animation) {
+      lastFrame = performance.now();
+      animation = requestAnimationFrame(settle);
+    }
     if (selected === entries[wrap(target)]) syncPreview();
     else select(target);
-    if (animation) return;
-    lastFrame = performance.now();
-    animation = requestAnimationFrame(settle);
   }
   function step(direction) {
     if (!drag) moveTo(target + direction);
@@ -281,6 +368,9 @@
   list.addEventListener('pointerup', release);
   list.addEventListener('pointercancel', release);
   list.addEventListener('lostpointercapture', release);
+  window.addEventListener('blur', () => {
+    if (drag) release({pointerId:drag.id, type:'pointercancel'});
+  });
   list.addEventListener('click', event => {
     // Screen readers and switch input can activate an option without a pointer.
     const entry = event.target.closest('[role="option"]');
@@ -294,7 +384,7 @@
     player.querySelector('.screening-now-kind').textContent = src ? (kind || '展映作品') : '待映';
     player.querySelector('#screening-now-title').textContent = title;
     error.hidden = true;
-    clearTimeout(previewTimer);
+    cancelPreview();
     if (!src) {
       still.src = cover.src;
       still.alt = title + '待映封面';
@@ -303,7 +393,6 @@
       return;
     }
     error.querySelector('a').href = src;
-    if (!video.hasAttribute('src') || video.error) alternatives = sourcesFor(entry);
     player.showModal();
     // Keep the same looping video and playback position in all three views.
     error.before(video);
@@ -320,7 +409,14 @@
     startFilm();
   }
 
-  screen.addEventListener('click', () => play(selected, screen));
+  screen.addEventListener('click', () => {
+    if (['failed','blocked'].includes(screen.dataset.playback)) {
+      if (screen.dataset.playback === 'failed' && !video.error) video.load();
+      attempts = 0;
+      hint();
+      startFilm();
+    } else play(selected, screen);
+  });
   function isExpanded() {
     return player.contains(document.fullscreenElement) || player.classList.contains('is-expanded');
   }

@@ -734,12 +734,10 @@ body:has(.portfolio-nav [data-collection="packaging"][aria-current="location"])
   visibility: hidden;
   pointer-events: none;
 }
-body:has(#pkg-product:not(.flat, .working) #pkg-stage:hover) #magic-cursor,
-body:has(#pkg-stage.drag) #magic-cursor {
-  visibility: hidden;
-}
-html.magic-cursor-visible #pkg-product:is(.flat, .working) #pkg-stage {
-  cursor: none;
+@media (any-hover:hover) and (any-pointer:fine) and (forced-colors:none) {
+  #pkg-product:is(.flat, .working) #pkg-stage {
+    cursor: url(assets/cursor-arrow-entry.png) 1 1, auto;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   #packaging *,
