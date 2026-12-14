@@ -47,7 +47,7 @@
   // Store one version per path. A changed digest invalidates just that file.
   const cacheReady = Promise.resolve().then(() => window.isSecureContext && 'caches' in window
     ? caches.open('sivan-media-v1') : null).catch(() => null);
-  async function download(item) {
+  async function download(item, early) {
     const {url, size, digest} = item;
     const cache = digest && await cacheReady;
     if (cache) {
@@ -63,6 +63,9 @@
         }
       } catch { /* Storage is optional, including in private browsing. */ }
     }
+    // Warm media is usable immediately. Only one small hero clip may
+    // compete with the page itself, at the browser's lowest priority.
+    if (!early) await panel.entered;
     const controller = new AbortController();
     let idle;
     function resetTimeout() {
@@ -73,7 +76,7 @@
       resetTimeout();
       const response = await fetch(url,{
         signal:controller.signal,
-        priority:item.rank === 0 ? 'high' : item.rank === 1 ? 'auto' : 'low',
+        priority:early ? 'low' : item.rank === 0 ? 'high' : item.rank === 1 ? 'auto' : 'low',
         cache:cache ? 'no-store' : 'default'
       });
       if (response.status !== 200 || /^text\/html/i.test(response.headers.get('content-type'))) throw Error('Resource unavailable');
@@ -135,26 +138,29 @@
         pending.set(item.url,new Promise(resolve => { item.notify = resolve; }));
       }
     }
-    // Resource Timing only credits successful, complete page requests.
-    const complete = new Set();
+    // Credit the browser's own page requests as they complete, without
+    // starting a competing fetch or counting the same bytes twice.
+    const images = items.filter(item => !item.digest);
+    const waiting = new Map(images.map(item => [item.url,item]));
     const collect = entries => {
       for (const r of entries) {
-        if (r.decodedBodySize > 0 && r.responseStatus === 200) complete.add(r.name);
+        const item = waiting.get(r.name);
+        if (item && r.decodedBodySize === item.size && r.responseStatus === 200) {
+          waiting.delete(r.name);
+          update(item,item.size);
+        }
       }
     };
     collect(performance.getEntriesByType('resource'));
     const observer = new PerformanceObserver(list => collect(list.getEntries()));
     observer.observe({entryTypes:['resource']});
-    async function worker(queue) {
+    async function worker(queue, early) {
       while (queue.length) {
         const item = queue.shift();
-        if (!item.digest && complete.has(item.url)) {
-          update(item,item.size);
-          continue;
-        }
+        if (!item.digest && !waiting.delete(item.url)) continue;
         for (let attempt=0;attempt<2;attempt++) {
           try {
-            await download(item);
+            await download(item,item === early && attempt === 0);
             break;
           } catch {
             update(item,0);
@@ -170,11 +176,17 @@
         }
       }
     }
-    const images = items.filter(item => !item.digest);
     const films = items.filter(item => item.digest);
-    const jobs = (n,queue) => Array.from({length:n},()=>worker(queue));
+    films.sort((a,b)=>a.rank-b.rank || a.size-b.size);
+    const home = !location.hash || location.hash === '#home';
+    const first = home && films[0]?.notify ? films[0] : null;
     const slow = /(^|-)2g|3g/.test(navigator.connection?.effectiveType || '');
-    await Promise.all([...jobs(slow?2:5,images),...jobs(slow?1:2,films),panel.ready]);
+    const mediaJobs = [worker(films,first)];
+    if (!slow) mediaJobs.push(worker(films));
+    await panel.entered;
+    collect(observer.takeRecords());
+    const imageJobs = Array.from({length:slow?1:3},()=>worker(images));
+    await Promise.all([...imageJobs,...mediaJobs,panel.ready]);
     observer.disconnect();
     if (panel.pageError) {
       problem('页面资源不全',()=>location.reload());
@@ -209,7 +221,7 @@
       items.sort((a,b)=>a.rank-b.rank);
       total = items.reduce((sum,item)=>sum+item.size,0);
       if (!total) throw Error('No resources');
-      state.textContent = panel.classList.contains('fl-small') ? '后台加载' : '作品集加载中';
+      state.textContent = panel.classList.contains('fl-small') ? '后台加载' : '全站资源加载中';
       draw();
       await load(items);
     } catch {
