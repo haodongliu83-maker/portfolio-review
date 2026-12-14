@@ -428,7 +428,7 @@
     const grid = renderStage.querySelector('.render-grid');
     const tiles = [...grid.querySelectorAll('.render-tile')];
     const products = [
-      {name:title.textContent, folder:'', preview:true, poster:'turntable-poster.webp', posterRevision:'stand-surface2', orbit:'-50deg 80deg 104%',
+      {name:title.textContent, folder:'', preview:true, revision:'stand-arm3', poster:'turntable-poster.webp', posterRevision:'stand-arm3', orbit:'-50deg 80deg 104%',
         viewsRevision:'arm-studio1', views:tiles.map(tile => tile.getAttribute('aria-label'))},
       {name:'航拍无人机', folder:'drone/', revision:'optics1', posterRevision:'optics1', environment:'studio.hdr', viewsRevision:'drone-field1',
         orbit:'27deg 70deg 100%', animation:'PropellerLoop',
