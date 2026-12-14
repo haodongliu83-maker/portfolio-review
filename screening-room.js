@@ -63,6 +63,7 @@
 
   function canPreview() {
     return desktop.matches && screenVisible && !room.hidden && !document.hidden &&
+      !document.documentElement.hasAttribute('data-portfolio-loading') &&
       !player.open && !drag && selected?.dataset.src;
   }
   // Use the film's clock, including buffering, native seeking and loop wrap.
@@ -115,7 +116,8 @@
         if (player.open) error.hidden = false;
         return;
       }
-      video.src = alternatives.shift();
+      const path = alternatives.shift();
+      video.src = window.portfolioMedia?.(path) || path;
     }
     // The cover and full player controls remain available if autoplay is blocked.
     video.play().catch(() => {});
@@ -152,6 +154,7 @@
   }, {threshold:.55}).observe(screen);
   document.addEventListener('visibilitychange', syncPreview);
   window.addEventListener('pageshow', syncPreview);
+  window.addEventListener('portfolio:enter', syncPreview, {once:true});
 
   function select(index) {
     const entry = entries[wrap(index)];

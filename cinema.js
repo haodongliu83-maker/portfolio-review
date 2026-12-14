@@ -100,7 +100,8 @@
     nextFrame = 0;
     lastDraw = 0;
     stage.hidden = !desktop.matches;
-    const animating = visible && !document.hidden && !paused && !covered();
+    const animating = visible && !document.hidden && !paused && !covered() &&
+      !document.documentElement.hasAttribute('data-portfolio-loading');
     if (!animating) setDepth();
     if (visible) shards ??= mountHeroShards();
     shards?.setActive(animating);
@@ -111,6 +112,8 @@
       (hero.dataset.renderer === 'canvas2d' ? 1 / 30 : 1 / 72);
     if (!paused) nextFrame = requestAnimationFrame(step);
   }
+
+  window.addEventListener('portfolio:enter',syncMotion,{once:true});
 
   function updateControls() {
     const label = paused ? '开启动效' : '暂停动效';

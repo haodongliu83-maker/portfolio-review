@@ -147,7 +147,8 @@
       }
     }
 
-    const active = motion.matches && inView && !document.hidden;
+    const active = motion.matches && inView && !document.hidden &&
+      !document.documentElement.hasAttribute('data-portfolio-loading');
     section.classList.toggle('overview-awaiting', motion.matches && !entered);
     section.classList.toggle('overview-motion-active', active);
     syncDepth();
@@ -169,6 +170,7 @@
     }
   }
 
+  window.addEventListener('portfolio:enter',sync,{once:true});
   const resize = new ResizeObserver(() => {
     needsResize = true;
     if (!desktop.matches || !inView || document.hidden) return;

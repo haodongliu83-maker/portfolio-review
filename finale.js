@@ -14,13 +14,15 @@
   }
   function sync() {
     if (reduced.matches) delete stage.dataset.playing;
-    if (!inView || document.hidden || reduced.matches || document.querySelector('dialog[open]')) {
+    if (!inView || document.hidden || reduced.matches || document.querySelector('dialog[open]') ||
+        document.documentElement.hasAttribute('data-portfolio-loading')) {
       stop();
       return;
     }
     if (!march.hasAttribute('src')) {
       march.muted = true;
-      march.src = 'assets/finale/march-v2.mp4';
+      const path = 'assets/finale/march-v2.mp4';
+      march.src = window.portfolioMedia?.(path) || path;
     }
     if (march.paused && !march.error) {
       // Keep the matching first frame in place when autoplay is unavailable.
@@ -78,6 +80,7 @@
   window.addEventListener('resize',check,{passive:true});
   window.addEventListener('pageshow',()=>{check();sync()});
   window.addEventListener('pagehide',stop);
+  window.addEventListener('portfolio:enter',sync,{once:true});
   document.addEventListener('visibilitychange',sync);
   const dialogs = new MutationObserver(sync);
   for (const dialog of document.querySelectorAll('dialog')) {

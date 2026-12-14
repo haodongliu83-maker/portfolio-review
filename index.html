@@ -25,6 +25,124 @@
   <link rel="preload" as="image" media="(min-width:701px) and (any-hover:hover) and (any-pointer:fine) and (forced-colors:none)" href="assets/cursor-crystal-open.png">
   <link rel="preload" as="image" media="(min-width:701px) and (any-hover:hover) and (any-pointer:fine) and (forced-colors:none)" href="assets/cursor-crystal-grip.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%230b101b'/%3E%3Cpath d='M47 14H22l-8 17 25 5-5 10H14l-4 7h28l10-22-25-5 3-5h18z' fill='%23dce8fe'/%3E%3C/svg%3E">
+  <link rel="preload" href="preload-map.json?v=e275d8f78c" as="fetch" crossorigin>
+  <link rel="preload" href="assets/BarlowCondensed-ExtraBold.ttf" as="font" type="font/ttf" crossorigin>
+  <style>
+    #folio-load[hidden],#folio-load [hidden]{display:none!important}
+    #folio-load{
+      position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;
+      isolation:isolate;overflow:hidden;background:#040710;color:#edeffd;
+      font:500 14px/1.4 "Segoe UI","Microsoft YaHei",sans-serif;
+      font-variant-numeric:tabular-nums;touch-action:none;
+    }
+    #folio-load:not(.fl-small)::before,#folio-load:not(.fl-small)::after{
+      content:"";position:absolute;inset:-24%;z-index:-1;
+      background:radial-gradient(ellipse at 17% 65%,#1845774f,transparent 37%),
+        radial-gradient(ellipse at 80% 37%,#57348250,transparent 37%),
+        linear-gradient(128deg,transparent 19%,#489df31a 27%,#aab9ff25 27.2%,transparent 28% 70%,#8f73ff12 75%,transparent 84%);
+      animation:fl-air 10s ease-in-out infinite alternate;
+    }
+    #folio-load:not(.fl-small)::after{
+      background:url("assets/crystal-optics.webp") center/cover no-repeat;
+      mix-blend-mode:screen;opacity:.32;filter:blur(4px);mask-image:radial-gradient(ellipse,transparent 22%,#000 73%);
+      animation-direction:alternate-reverse;
+    }
+    @keyframes fl-air{to{transform:translate3d(1.8%,-2.6%,0) scale(1.07)}}
+    #folio-load .fl-body{width:min(76vw,500px);text-align:left}
+    #folio-load .fl-title{font:italic 800 clamp(68px,7vw,100px)/1 Barlow,"Arial Black",sans-serif;letter-spacing:-.05em;
+      padding:0 .17em .08em 0;display:inline-block;
+      background:linear-gradient(122deg,#94deff,#fff 38%,#bcbcf6 78%,#f5cdf3);color:transparent;background-clip:text}
+    #folio-load .fl-row{display:flex;align-items:baseline;gap:.5em;margin-top:24px}
+    #folio-load .fl-state{letter-spacing:.12em;font-size:14px}
+    #folio-load .fl-bytes{color:#abb6d3;font:12px/1.3 Consolas,monospace}
+    #folio-load .fl-amount{margin-left:auto;font:500 25px/1.2 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+    #folio-load .fl-track{position:relative;margin:14px 0 12px;background:#454f6a85;height:3px}
+    #folio-load .fl-fill{display:block;position:relative;width:0;height:100%;background:linear-gradient(90deg,#8fcbff,#f4faff 52%,#c6aaff);box-shadow:0 0 13px #89bafba6}
+    #folio-load .fl-track:not([aria-valuenow="0"]) .fl-fill::after{content:"";position:absolute;right:-3px;top:-2px;width:7px;height:7px;transform:rotate(45deg);background:#fff;box-shadow:0 0 8px 2px #c5adff}
+    #folio-load button{appearance:none;border:0;color:#c6d2f3;background:transparent;font:inherit;letter-spacing:.06em;padding:10px 0;cursor:pointer}
+    #folio-load button:hover{color:#fff}
+    #folio-load .fl-base{display:flex;align-items:center;justify-content:space-between;min-height:40px}
+    #folio-load.fl-small{inset:0 auto auto 0;width:auto;display:block;pointer-events:none;
+      background:linear-gradient(110deg,#060b1ade,transparent);padding:3px 32px 5px 12px;touch-action:auto}
+    #folio-load.fl-small .fl-body{width:145px}
+    #folio-load.fl-small .fl-title,#folio-load.fl-small .fl-base{display:none}
+    #folio-load.fl-small .fl-row{margin:0;align-items:center}
+    #folio-load.fl-small :is(.fl-state,.fl-amount,button){font-size:11px;letter-spacing:.03em}
+    #folio-load.fl-small .fl-track{height:2px;margin:3px 0 0}
+    #folio-load.fl-small button{pointer-events:auto;padding:4px 0}
+    #folio-load.fl-small .fl-track .fl-fill::after{display:none}
+    #folio-load.fl-done{opacity:0;pointer-events:none;transition:opacity .32s}
+    html[data-portfolio-loading] body>:not(#folio-load){interactivity:inert}
+    @media(max-width:700px){
+      #folio-load.fl-small{inset:0 0 auto auto;padding:1px 8px 4px 16px}
+      #folio-load.fl-small .fl-body{width:114px}
+    }
+    @media(prefers-reduced-motion:reduce){
+      #folio-load::before,#folio-load::after{animation:none!important}
+      #folio-load.fl-done{transition:none}
+    }
+  </style>
+</head>
+<body>
+  <div id="folio-load" hidden>
+    <div class="fl-body">
+      <div class="fl-title" aria-hidden="true">Sivan.</div>
+      <div class="fl-row">
+        <span class="fl-state" role="status">正在准备作品集</span>
+        <span class="fl-amount">0%</span>
+        <button type="button" class="fl-retry" hidden>重试</button>
+      </div>
+      <div class="fl-track" role="progressbar" aria-label="作品资源加载进度" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><i class="fl-fill"></i></div>
+      <div class="fl-base"><span class="fl-bytes"></span><button class="fl-enter" type="button">先看作品 ↗</button></div>
+    </div>
+  </div>
+  <script>
+    // Independent of the asset queue, including when its script or map cannot load.
+    (() => {
+      const root = document.documentElement;
+      const panel = document.getElementById('folio-load');
+      const enter = panel.querySelector('.fl-enter');
+      const lock = new AbortController();
+      const watch = new AbortController();
+      panel.entered = new Promise(resolve => lock.signal.addEventListener('abort',resolve,{once:true}));
+      document.addEventListener('error',e => {
+        if (e.target.matches?.('script[src],link[rel="stylesheet"]')) panel.pageError = true;
+      },{capture:true,signal:watch.signal});
+      panel.ready = new Promise(resolve => document.addEventListener('DOMContentLoaded',() => {
+        watch.abort();
+        resolve();
+      },{once:true}));
+      panel.hidden = false;
+      root.dataset.portfolioLoading = '';
+      function release() {
+        if (lock.signal.aborted) return;
+        lock.abort();
+        delete root.dataset.portfolioLoading;
+        panel.classList.add('fl-small');
+        if (!panel.classList.contains('fl-done')) panel.querySelector('.fl-state').textContent = '后台加载';
+        if (enter === document.activeElement) enter.blur();
+        window.dispatchEvent(new Event('portfolio:enter'));
+      }
+      panel.release = release;
+      enter.onclick = release;
+      const options = {capture:true,passive:false,signal:lock.signal};
+      window.addEventListener('wheel', e => {
+        if (!e.ctrlKey) {e.stopImmediatePropagation();e.preventDefault();}
+      },options);
+      window.addEventListener('keydown', e => {
+        if (e.key === 'Escape') release();
+        else if (e.key === 'Tab') enter.focus({preventScroll:true});
+        else if (!['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' '].includes(e.key) || e.target === enter) return;
+        e.stopImmediatePropagation();
+        e.preventDefault();
+      },options);
+      setTimeout(() => {
+        release();
+        if (!panel.started && !panel.pageError) panel.hidden = true;
+      },Math.max(0,8000-performance.now()));
+    })();
+  </script>
+  <script async src="preload.js?v=ready2" onerror="const box=document.getElementById('folio-load');box.hidden=true;box.release()"></script>
   <link rel="stylesheet" href="style.css?v=marks1">
   <link rel="stylesheet" href="music-wizard.css?v=doll3">
   <link rel="stylesheet" href="projects.css?v=13">
@@ -45,12 +163,12 @@
   <link rel="stylesheet" href="domestic-work.css?v=marks1" media="(min-width:701px)">
   <link rel="stylesheet" href="domestic-transition.css?v=85" media="(min-width:701px)">
   <link rel="stylesheet" href="prism-stage.css?v=encounter1" media="(min-width:701px)">
-  <script defer src="soundtrack.js?v=duet2"></script>
-  <script defer src="music-wizard.js?v=doll-finale1"></script>
+  <script defer src="soundtrack.js?v=duet-ready1"></script>
+  <script defer src="music-wizard.js?v=doll-ready1"></script>
   <script defer src="app.js?v=steady2"></script>
   <script defer src="packaging.js?v=fold-depth3"></script>
-  <script defer src="manuals.js?v=once3"></script>
-  <script defer src="screening-room.js?v=film-loop1"></script>
+  <script defer src="manuals.js?v=once-ready1"></script>
+  <script defer src="screening-room.js?v=film-ready1"></script>
   <script defer src="domestic-folds.js?v=82"></script>
   <script defer src="domestic-prism.js?v=duet2"></script>
   <script defer src="domestic-sky.js?v=encounter1"></script>
@@ -60,18 +178,16 @@
   <script defer src="overview-inflow.js?v=steady-flow1"></script>
   <script defer src="overview-radiance.js?v=duet2"></script>
   <script defer src="overview-atmosphere.js?v=steady-flow1"></script>
-  <script defer src="overview-motion.js?v=steady-flow1"></script>
+  <script defer src="overview-motion.js?v=flow-ready1"></script>
   <script defer src="splinter-light.js?v=19"></script>
   <script defer src="crystal-light.js?v=duet2"></script>
-  <script defer src="hero-shards.js?v=31"></script>
-  <script defer src="cinema.js?v=duet-finale1"></script>
+  <script defer src="hero-shards.js?v=ready2"></script>
+  <script defer src="cinema.js?v=duet-ready1"></script>
   <script defer src="greeting.js"></script>
   <script defer src="cursor-effects.js?v=85"></script>
   <script defer src="magic-cursor.js?v=grip2"></script>
   <link rel="stylesheet" href="finale.css?v=prismatic14" media="(min-width:701px)">
-  <script defer src="finale.js?v=prismatic14"></script>
-</head>
-<body>
+  <script defer src="finale.js?v=prismatic-ready1"></script>
   <a class="skip-nav" href="#work">跳到作品</a>
   <header class="portfolio-header">
     <nav class="portfolio-nav" aria-label="作品集导航">

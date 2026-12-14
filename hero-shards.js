@@ -421,7 +421,19 @@ function mountHeroShards() {
           video.pause();
           continue;
         }
-        if(!video.hasAttribute('src')) video.src=video.dataset.src;
+        if(!video.hasAttribute('src')) {
+          const path=video.dataset.src;
+          const pending=window.portfolioHeroFilm?.(path);
+          if(pending) {
+            pending.then(url=>{
+              if(!active || video.hasAttribute('src')) return;
+              video.src=url;
+              video.play().catch(()=>{});
+            });
+            continue;
+          }
+          video.src=window.portfolioMedia?.(path) || path;
+        }
         video.play().catch(()=>{});
       }
       syncFilm();

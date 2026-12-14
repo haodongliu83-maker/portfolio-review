@@ -279,7 +279,8 @@
         const generation=++replay;
         const firstArt=pick('.mp-hero img',stack);
         const ready=firstArt.decode?.().catch(()=>{}) || Promise.resolve();
-        Promise.race([ready,new Promise(resolve=>setTimeout(resolve,680))]).then(()=>{
+        const artReady = Promise.race([ready,new Promise(resolve=>setTimeout(resolve,680))]);
+        Promise.all([artReady,document.getElementById('folio-load')?.entered]).then(()=>{
           if(generation===replay && visible && !reader.open) unfold();
         });
       } else if(fraction<.09 && visible) {

@@ -243,7 +243,7 @@
     closeTip();
   }
   function updateChapter() {
-    if (!desktop.matches || document.hidden) return;
+    if (!desktop.matches || document.hidden || document.documentElement.hasAttribute('data-portfolio-loading')) return;
     const next = current();
     if (next !== chapter) {
       closeTip();
@@ -320,6 +320,7 @@
   popups.observe(panel);
   dock();
   window.addEventListener('DOMContentLoaded', updateChapter, {once:true});
+  window.addEventListener('portfolio:enter', updateChapter, {once:true});
 
   figureButton.addEventListener('click', () => animateReaction('tap'));
   playButton.addEventListener('click', () => {

@@ -88,6 +88,9 @@ const portfolioSoundtrack = (() => {
 
   function start() {
     if (state === 'playing' || state === 'loading') return;
+    if (!audio.currentTime && !audio.currentSrc && window.portfolioMedia) {
+      audio.src = window.portfolioMedia(audio.src);
+    }
     const ticket = ++attempt;
     const reload = !!audio.error || state === 'failed';
     loadLights();

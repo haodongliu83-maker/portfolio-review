@@ -1,0 +1,222 @@
+(() => {
+  'use strict';
+  const panel = document.getElementById('folio-load');
+  const state = panel.querySelector('.fl-state');
+  const number = panel.querySelector('.fl-amount');
+  const bytes = panel.querySelector('.fl-bytes');
+  const bar = panel.querySelector('.fl-track');
+  const fill = bar.firstElementChild;
+  const retry = panel.querySelector('.fl-retry');
+  const desktop = matchMedia('(min-width:701px)').matches;
+  const media = new Map();
+  const pending = new Map();
+  const absolute = path => new URL(path,document.baseURI).href;
+  // Native range requests must not re-download a movie already held by this page.
+  // If someone enters early, keep normal streaming and synchronous audio playback.
+  window.portfolioMedia = path => media.get(absolute(path)) || path;
+  window.portfolioHeroFilm = path => pending.get(absolute(path));
+
+  let total = 0, received = 0, repaint;
+  function draw(done = false) {
+    clearTimeout(repaint);
+    repaint = 0;
+    const ratio = done ? 100 : Math.min(99.9, Math.floor(1000*received/total)/10);
+    number.textContent = ratio + '%';
+    fill.style.width = ratio + '%';
+    bar.setAttribute('aria-valuenow',String(ratio));
+    bytes.textContent = (received/1e6).toFixed(1) + ' / ' + (total/1e6).toFixed(1) + ' MB';
+  }
+  function update(item,value) {
+    received += value - item.loaded;
+    item.loaded = value;
+    if (!repaint) repaint = setTimeout(draw,70);
+  }
+  function problem(label,again) {
+    panel.started = true;
+    panel.release();
+    panel.hidden = false;
+    state.textContent = label;
+    retry.hidden = false;
+    retry.onclick = () => {
+      retry.hidden = true;
+      state.textContent = '后台加载';
+      again();
+    };
+  }
+  // Only the heavy, immutable media needs a persistent copy beyond HTTP cache expiry.
+  // Store one version per path. A changed digest invalidates just that file.
+  const cacheReady = Promise.resolve().then(() => window.isSecureContext && 'caches' in window
+    ? caches.open('sivan-media-v1') : null).catch(() => null);
+  async function download(item) {
+    const {url, size, digest} = item;
+    const cache = digest && await cacheReady;
+    if (cache) {
+      try {
+        const stored = await cache.match(url);
+        if (stored?.headers.get('x-portfolio-id') === digest) {
+          const blob = await stored.blob();
+          if (blob.size === size) {
+            media.set(url,URL.createObjectURL(blob));
+            update(item,size);
+            return;
+          }
+        }
+      } catch { /* Storage is optional, including in private browsing. */ }
+    }
+    const controller = new AbortController();
+    let idle;
+    function resetTimeout() {
+      clearTimeout(idle);
+      idle = setTimeout(() => controller.abort(),30000);
+    }
+    try {
+      resetTimeout();
+      const response = await fetch(url,{
+        signal:controller.signal,
+        priority:item.rank === 0 ? 'high' : item.rank === 1 ? 'auto' : 'low',
+        cache:cache ? 'no-store' : 'default'
+      });
+      if (response.status !== 200 || /^text\/html/i.test(response.headers.get('content-type'))) throw Error('Resource unavailable');
+      let count = 0;
+      let body = response;
+      if (response.body && typeof TransformStream === 'function') {
+        const stream = response.body.pipeThrough(new TransformStream({
+          transform(chunk,output) {
+            resetTimeout();
+            count += chunk.byteLength;
+            update(item,Math.min(size,count));
+            output.enqueue(chunk);
+          }
+        }));
+        body = new Response(stream,{headers:{'Content-Type':response.headers.get('content-type') || ''}});
+      }
+      const blob = await body.blob();
+      if (!blob.size || (blob.size !== size && !/\.(svg|js|score)(\?|$)/.test(url))) throw Error('Incomplete file');
+      if (digest) {
+        media.set(url,URL.createObjectURL(blob));
+        if (cache) {
+          const entry = new Response(blob,{headers:{'x-portfolio-id':digest}});
+          cache.put(url,entry).catch(() => {});
+        }
+      }
+      update(item,size);
+    } finally {
+      clearTimeout(idle);
+    }
+  }
+
+  function priority(path) {
+    const hash = location.hash;
+    if (hash === '#portfolio-end' && path.includes('/finale/')) return 0;
+    if (hash.startsWith('#/work/3d') && /vendor\/|render-framing|\/render\/[^/]+$/.test(path)) return 0;
+    if (hash.startsWith('#/work/packaging') && path.includes('/packaging/')) return 0;
+    if (hash.startsWith('#/work/manuals') && path.includes('/manuals/')) return 0;
+    if (hash.startsWith('#/work/ai-video') && path.includes('/screening/')) {
+      const film = Number(new URLSearchParams(location.search).get('film')) || 1;
+      return document.querySelectorAll('.screening-lineup [data-src]')[film-1]?.dataset.src === path ? 0 : 1;
+    }
+    if (hash.startsWith('#/work/2d/') && path.includes('/2d/') &&
+        hash.endsWith('crossborder') === path.includes('/crossborder/')) return 0;
+    if (/^assets\/(crystal-|prism-|sivan-mark|music-wizard|Barlow|cursor-)/.test(path)) return 1;
+    if (path.endsWith('poison-girl-2k.mp4')) return 3;
+    if (/overview-|profile-type|portal-ring|splinter-|sivan-|arrival-/.test(path)) return 2;
+    if (/vendor\/|render-framing|\/render\/[^/]+$|\/screening\/.*webp|thumb-/.test(path)) return 3;
+    if (path.includes('/2d/') || path.includes('/screening/')) return 4;
+    return 5;
+  }
+  async function load(items) {
+    panel.started = true;
+    panel.hidden = false;
+    const failed = [];
+    // Let a slow first visit show the stills while the four crystal clips
+    // continue the same transfers. Never start a second set on entry.
+    for (const item of items) {
+      if (item.digest && item.url.includes('/assets/crystal-')) {
+        pending.set(item.url,new Promise(resolve => { item.notify = resolve; }));
+      }
+    }
+    // Resource Timing only credits successful, complete page requests.
+    const complete = new Set();
+    const collect = entries => {
+      for (const r of entries) {
+        if (r.decodedBodySize > 0 && r.responseStatus === 200) complete.add(r.name);
+      }
+    };
+    collect(performance.getEntriesByType('resource'));
+    const observer = new PerformanceObserver(list => collect(list.getEntries()));
+    observer.observe({entryTypes:['resource']});
+    async function worker(queue) {
+      while (queue.length) {
+        const item = queue.shift();
+        if (!item.digest && complete.has(item.url)) {
+          update(item,item.size);
+          continue;
+        }
+        for (let attempt=0;attempt<2;attempt++) {
+          try {
+            await download(item);
+            break;
+          } catch {
+            update(item,0);
+            if (attempt || !navigator.onLine) {
+              failed.push(item);
+              break;
+            }
+          }
+        }
+        if (item.notify) {
+          item.notify(media.get(item.url) || item.url);
+          pending.delete(item.url);
+        }
+      }
+    }
+    const images = items.filter(item => !item.digest);
+    const films = items.filter(item => item.digest);
+    const jobs = (n,queue) => Array.from({length:n},()=>worker(queue));
+    const slow = /(^|-)2g|3g/.test(navigator.connection?.effectiveType || '');
+    await Promise.all([...jobs(slow?2:5,images),...jobs(slow?1:2,films),panel.ready]);
+    observer.disconnect();
+    if (panel.pageError) {
+      problem('页面资源不全',()=>location.reload());
+      return;
+    }
+    if (failed.length) {
+      draw();
+      problem(failed.length+' 项未加载',()=>load(failed));
+      return;
+    }
+    draw(true);
+    state.textContent = '加载完成';
+    setTimeout(() => {
+      panel.classList.add('fl-done');
+      setTimeout(() => {
+        panel.release();
+        panel.hidden = true;
+      },330);
+    },170);
+  }
+
+  async function begin() {
+    const controller = new AbortController();
+    const timeout = setTimeout(()=>controller.abort(),16000);
+    try {
+      const map = document.querySelector('link[href^="preload-map.json"]');
+      const response = await fetch(map.href,{signal:controller.signal});
+      if (!response.ok) throw Error('Map unavailable');
+      const rows = await response.json();
+      const items = rows.filter(row => desktop || row[2]).map(([path,size,,digest]) =>
+        ({url:absolute(path),size,digest,loaded:0,rank:priority(path)}));
+      items.sort((a,b)=>a.rank-b.rank);
+      total = items.reduce((sum,item)=>sum+item.size,0);
+      if (!total) throw Error('No resources');
+      state.textContent = panel.classList.contains('fl-small') ? '后台加载' : '作品集加载中';
+      draw();
+      await load(items);
+    } catch {
+      problem('加载中断',()=>location.reload());
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  begin();
+})();
