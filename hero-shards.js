@@ -194,10 +194,23 @@ function mountHeroShards() {
         piece.style.setProperty('--angle',spec.angle+'deg');
         piece.style.setProperty('--float-time',spec.period+'s');
         piece.style.setProperty('--float-delay',spec.delay+'s');
-        piece.style.setProperty('--facet','url("'+url+'")');
-        const image = document.createElement('img');
-        image.alt = ''; image.draggable = false; image.src = url;
-        piece.append(image);
+      }
+      // One small atlas on mobile, keeping the exact outlines of the desktop cuts.
+      if (piece.dataset.sheet !== String(phone)) {
+        piece.dataset.sheet = String(phone);
+        if (phone) {
+          const cell = spec.art - (spec.art > 6 ? 2 : 1);
+          piece.style.setProperty('--cell', (cell % 5) * 25 + '% ' + Math.floor(cell / 5) * 50 + '%');
+          piece.style.removeProperty('--facet');
+          const tile = document.createElement('span');
+          tile.className = 'facet-tile';
+          piece.replaceChildren(tile);
+        } else {
+          piece.style.setProperty('--facet','url("'+url+'")');
+          const image = document.createElement('img');
+          image.alt = ''; image.draggable = false; image.src = url;
+          piece.replaceChildren(image);
+        }
       }
       piece.style.left=x+'px'; piece.style.top=y+'px';
       piece.style.height=length+'px'; piece.style.width=(length*spec.ratio)+'px';
@@ -278,26 +291,27 @@ function mountHeroShards() {
     return {surface:detail, outline};
   }
 
-  function makeSurface(plate, video) {
+  function makeSurface(plate, video, tile = null) {
     const media = video.parentElement;
     const canvas = document.createElement('canvas');
-    canvas.className = 'crystal-film';
+    const tiled = tile !== null;
+    canvas.className = tiled ? 'hero-tile' : 'crystal-film';
     const ctx = canvas.getContext('2d');
     if(!ctx) return () => {};
     media.append(canvas);
     let lastTime = -1;
     let lastWidth = 0, lastHeight = 0;
     let geometry;
-    function frame() {
-      if (video.readyState<2 || !video.videoWidth || !video.videoHeight) return;
-      const fit = Math.min(devicePixelRatio,1.18,670/Math.max(1,plate.clientWidth));
+    function frame(source = video) {
+      if (source.readyState < 2 || !source.videoWidth || !source.videoHeight) return;
+      const fit = Math.min(devicePixelRatio,tiled ? 2 : 1.18,(tiled ? 360 : 670)/Math.max(1,plate.clientWidth));
       const w = Math.max(1,Math.round(plate.clientWidth*fit)), h = Math.max(1,Math.round(plate.clientHeight*fit));
       if(lastWidth!==w || lastHeight!==h) {
         canvas.width=w;
         canvas.height=h;
         lastWidth=w;
         lastHeight=h;
-        const vw=video.videoWidth, vh=video.videoHeight;
+        const vw=source.videoWidth/(tiled ? 2 : 1), vh=source.videoHeight/(tiled ? 2 : 1);
         const fitInside=Math.min(w/vw,h/vh);
         const iw=Math.max(1,Math.round(vw*fitInside)), ih=Math.max(1,Math.round(vh*fitInside));
         const padX=(w-iw)/2,padY=(h-ih)/2;
@@ -310,24 +324,28 @@ function mountHeroShards() {
         geometry={iw,ih,padX,padY,vw,vh,shade};
         lastTime=-1;
       }
-      if(lastTime===video.currentTime) return;
-      lastTime=video.currentTime;
+      if (lastTime === source.currentTime) return;
+      lastTime=source.currentTime;
       const {iw,ih,padX,padY,vw,vh,shade}=geometry;
       // Keep the center at its source aspect ratio. Extend only the outermost
       // pixels into the facets so a product or subtitle is never painted twice.
-      ctx.drawImage(video,padX,padY,iw,ih);
+      const sx=tiled ? (tile%2)*vw : 0, sy=tiled ? (tile>>1)*vh : 0;
+      ctx.drawImage(source,sx,sy,vw,vh,padX,padY,iw,ih);
       if(padY>0) {
-        ctx.drawImage(video,0,0,vw,1,0,0,w,padY+.5);
-        ctx.drawImage(video,0,vh-1,vw,1,0,padY+ih-.5,w,padY+.5);
+        ctx.drawImage(source,sx,sy,vw,1,0,0,w,padY+.5);
+        ctx.drawImage(source,sx,sy+vh-1,vw,1,0,padY+ih-.5,w,padY+.5);
       } else if(padX>0) {
-        ctx.drawImage(video,0,0,1,vh,0,0,padX+.5,h);
-        ctx.drawImage(video,vw-1,0,1,vh,padX+iw-.5,0,padX+.5,h);
+        ctx.drawImage(source,sx,sy,1,vh,0,0,padX+.5,h);
+        ctx.drawImage(source,sx+vw-1,sy,1,vh,padX+iw-.5,0,padX+.5,h);
       }
       ctx.fillStyle=shade;
       ctx.fillRect(0,0,w,h);
-      media.classList.add('is-composited');
+      if (tiled) {
+        canvas.classList.add('ready');
+        media.classList.add('has-tile');
+      } else media.classList.add('is-composited');
     }
-    video.addEventListener('loadeddata',()=>{if(!narrow.matches)frame()});
+    if (!tiled) video.addEventListener('loadeddata',()=>{if(!narrow.matches)frame()});
     return frame;
   }
 
@@ -380,19 +398,16 @@ function mountHeroShards() {
   function createMosaic() {
     mosaic = document.createElement('video');
     mosaic.className = 'hero-mosaic';
-    mosaic.dataset.src = 'assets/mobile/hero-glass.mp4';
+    mosaic.dataset.src = 'assets/mobile/hero-glass.mp4?v=glass2';
+    mosaic.setAttribute('muted','');
+    mosaic.setAttribute('playsinline','');
+    mosaic.setAttribute('x5-video-player-type','h5-page');
+    mosaic.disablePictureInPicture = true;
     mosaic.muted = mosaic.defaultMuted = mosaic.loop = mosaic.playsInline = true;
     mosaic.setAttribute('webkit-playsinline','');
     mosaic.setAttribute('x5-playsinline','');
     stage.append(mosaic);
-    tiles = videos.map(video => {
-      const canvas = document.createElement('canvas');
-      canvas.className = 'hero-tile';
-      canvas.width = 296;
-      canvas.height = 168;
-      video.after(canvas);
-      return canvas.getContext('2d',{alpha:false});
-    });
+    tiles = plates.map((plate,i)=>makeSurface(plate,videos[i],i));
     mosaic.addEventListener('playing', scheduleTile);
     mosaic.addEventListener('pause', stopTile);
     function retry() {
@@ -401,6 +416,8 @@ function mountHeroShards() {
     }
     window.addEventListener('touchend', retry, {passive:true});
     window.addEventListener('pageshow',retry);
+    window.addEventListener('online',retry);
+    document.addEventListener('visibilitychange',()=>{if (!document.hidden) retry()});
   }
   function stopTile() {
     if (tickId == null) return;
@@ -418,16 +435,7 @@ function mountHeroShards() {
     if (!active || !narrow.matches || mosaic.paused) return;
     if (mosaic.readyState >= 2 && mosaic.currentTime !== lastTileTime) {
       lastTileTime = mosaic.currentTime;
-      const w = mosaic.videoWidth / 2, h = mosaic.videoHeight / 2;
-      tiles.forEach((ctx,i) => {
-        if (!ctx) return;
-        const c = ctx.canvas;
-        ctx.drawImage(mosaic,(i%2)*w,(i>>1)*h,w,h,0,0,c.width,c.height);
-        if (!c.classList.contains('ready')) {
-          c.classList.add('ready');
-          c.parentElement.classList.add('has-tile');
-        }
-      });
+      for (const paint of tiles) paint(mosaic);
     }
     scheduleTile();
   }

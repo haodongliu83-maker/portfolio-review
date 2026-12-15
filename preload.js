@@ -49,6 +49,20 @@
     ? caches.open('sivan-media-v1') : null).catch(() => null);
   async function download(item, early) {
     const {url, size, digest} = item;
+    // Match the phone's CSS and Image requests so the browser shares pending
+    // transfers even when the HTTP cache is cold. Count each completed image once.
+    if (panel.onDemand && !desktop && !digest && url.endsWith('.webp')) {
+      await new Promise((resolve,reject) => {
+        const picture = new Image();
+        const timeout = setTimeout(() => reject(Error('Image timed out')),30000);
+        picture.onload = () => { clearTimeout(timeout); resolve(); };
+        picture.onerror = () => { clearTimeout(timeout); reject(Error('Image unavailable')); };
+        picture.fetchPriority = 'low';
+        picture.src = url;
+      });
+      update(item,size);
+      return;
+    }
     const cache = digest && await cacheReady;
     if (cache) {
       try {
@@ -114,10 +128,12 @@
   const homeEntry = !location.hash || location.hash === '#home';
   function baseAsset(path) {
     if (/^assets\/(Barlow|music-wizard|cursor-arrow|prism-nocturne)/.test(path)) return true;
-    if (/^assets\/(crystal-.*\.webp$|splinter-)/.test(path)) return homeEntry;
+    if (path === 'assets/mobile/facets.webp') return !desktop && homeEntry;
+    if (path.startsWith('assets/splinter-')) return desktop && homeEntry;
+    if (/^assets\/crystal-.*\.webp$/.test(path)) return homeEntry;
     if (!homeEntry && location.hash !== '#overview') return false;
     if (path === 'assets/mobile/profile.webp') return !desktop;
-    if (/^assets\/(overview-|2d\/portal-ring-)/.test(path)) return true;
+    if (/^assets\/(overview-|2d\/portal-ring-)/.test(path)) return desktop;
     if (path.startsWith('assets/profile-type-')) {
       const large = matchMedia('(min-width:1921px) and (min-height:1037px)').matches;
       return path.endsWith(large ? '-2x.png' : '-1x.png');
@@ -150,7 +166,7 @@
     // Let a slow first visit show the stills while the four crystal clips
     // continue the same transfers. Never start a second set on entry.
     for (const item of items) {
-      if (item.digest && (item.url.includes('/assets/crystal-') || item.url.endsWith('/mobile/hero-glass.mp4'))) {
+      if (item.digest && (item.url.includes('/assets/crystal-') || item.url.includes('/mobile/hero-glass.mp4'))) {
         pending.set(item.url,new Promise(resolve => { item.notify = resolve; }));
       }
     }
@@ -162,7 +178,7 @@
     const collect = entries => {
       for (const r of entries) {
         const item = waiting.get(r.name);
-        if (item && r.decodedBodySize === item.size && r.responseStatus === 200) {
+        if (item && r.decodedBodySize === item.size && (!r.responseStatus || r.responseStatus === 200 || r.responseStatus === 304)) {
           waiting.delete(r.name);
           update(item,item.size);
         }
@@ -233,7 +249,8 @@
       if (!response.ok) throw Error('Map unavailable');
       const rows = await response.json();
       const items = rows.filter(([path,,phone]) => panel.onDemand ? (desktop || phone) && baseAsset(path) :
-        (desktop ? !path.startsWith('assets/mobile/') : !/^assets\/(?:finale\/|crystal-).*\.mp4$/.test(path))).map(([path,size,,digest]) =>
+        (desktop ? !/^assets\/(?:mobile\/|manuals\/small-)/.test(path) :
+          !/^assets\/(?:splinter-|screening\/.*-2k\.webp$|(?:finale\/|crystal-).*\.mp4$)/.test(path))).map(([path,size,,digest]) =>
         ({url:absolute(path),size,digest,loaded:0,rank:priority(path)}));
       items.sort((a,b)=>a.rank-b.rank);
       total = items.reduce((sum,item)=>sum+item.size,0);

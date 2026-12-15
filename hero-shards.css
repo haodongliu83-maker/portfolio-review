@@ -262,12 +262,16 @@
     --tip-primary: 0% 63%; --tip-secondary: 100% 0%;
     bottom:-6.6%;
   }
+  .crystal-window.is-composited video { opacity:0; }
+}
 
+/* Use the entire stone as the film surface on both layouts. The artwork
+   supplies the refraction at the tips, while the film keeps its aspect ratio. */
+@media screen {
   .crystal-lens { clip-path:var(--cut); }
   .crystal-window { inset:0; width:100%; height:100%; }
   .crystal-window video { mask-image:none; opacity:.85; }
-  .crystal-window.is-composited video { opacity:0; }
-  .crystal-film {
+  .crystal-film, .hero-tile {
     display:block;
     position:absolute;
     inset:0;
@@ -329,10 +333,10 @@
 
 @media (max-width: 700px) {
   .crystal-plate {--return-x:0px;--return-y:0px;--return-turn:0deg;--rim-time:15s;--rim-delay:var(--delay)}
-  .crystal-plate--renxia {--plate-size:min(54vw,25svh);left:-8%;top:calc(var(--portfolio-nav-clearance) - 29px);mask-image:linear-gradient(146deg,transparent 7%,#000 21%)}
-  .crystal-plate--assemble {--plate-size:min(40vw,19svh);right:-2.5%;top:17%}
-  .crystal-plate--s1113 {--plate-size:min(38vw,19svh);left:-2%;bottom:19%}
-  .crystal-plate--airfryer {--plate-size:min(51vw,24svh);right:-7%;bottom:12%}
+  .crystal-plate--renxia {--tip-primary:10% 100%;--tip-secondary:100% 47%;--plate-size:min(54vw,25svh);left:-8%;top:calc(var(--portfolio-nav-clearance) - 29px);mask-image:linear-gradient(146deg,transparent 7%,#000 21%)}
+  .crystal-plate--assemble {--tip-primary:100% 0%;--tip-secondary:0% 100%;--plate-size:min(40vw,19svh);right:-2.5%;top:17%}
+  .crystal-plate--s1113 {--tip-primary:0% 0%;--tip-secondary:86% 100%;--plate-size:min(38vw,19svh);left:-2%;bottom:19%}
+  .crystal-plate--airfryer {--tip-primary:0% 63%;--tip-secondary:100% 0%;--plate-size:min(51vw,24svh);right:-7%;bottom:12%}
   .crystal-edge-light {opacity:.78;filter:drop-shadow(0 0 4px #96aaffac)}
   .crystal-title-shade {background:radial-gradient(ellipse 63% 24% at 50% 49%,#020614bd,transparent)}
 }

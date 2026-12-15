@@ -467,6 +467,16 @@ function whenSectionSettles(element, run, delay = 160) {
     // replacement viewers created when a visitor changes products.
     window.ModelViewerElement ??= {};
     window.ModelViewerElement.dracoDecoderLocation = new URL('vendor/draco-gltf/', document.baseURI).href;
+    // Fetch the viewer on the preceding chapter. Evaluation and WebGL
+    // initialization still wait until the visitor stops on the model.
+    if (handheldView.matches && !navigator.connection?.saveData &&
+        !document.querySelector('link[rel="modulepreload"][href$="/model-viewer.min.js"]')) {
+      const link = document.createElement('link');
+      link.rel = 'modulepreload';
+      link.href = 'vendor/model-viewer-4.1.0/model-viewer.min.js';
+      link.fetchPriority = 'low';
+      document.head.append(link);
+    }
     const modules = new Promise(resolve=>whenSectionSettles(renderStage,resolve,420)).then(()=>Promise.all([
       import('./vendor/model-viewer-4.1.0/model-viewer.min.js'),
       import('./render-framing.js?v=progressive1')
@@ -617,7 +627,7 @@ function whenSectionSettles(element, run, delay = 160) {
     if (renderStage.hidden || !entries.some(entry => entry.intersectionRatio >= .12)) return;
     studioObserver.disconnect();
     mountRenderStudio();
-  }, {rootMargin:handheldView.matches ? '0px 0px 75% 0px' : '0px 0px 96px 0px',threshold:.12});
+  }, {rootMargin:handheldView.matches ? '0px 0px ' + Math.ceil(innerHeight * 1.18) + 'px 0px' : '0px 0px 96px 0px',threshold:.12});
   studioObserver.observe(renderStage);
 
   function setMarket(portal, isCommerce) {

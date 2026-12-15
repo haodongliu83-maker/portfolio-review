@@ -41,6 +41,9 @@
     entry.setAttribute('aria-selected', 'false');
     const frame = document.createElement('span');
     frame.className = 'screening-frame';
+    if (smallScreen.matches && entry.dataset.mobile && entry.dataset.poster) {
+      entry.dataset.poster = entry.dataset.mobile.replace('-720.mp4','-poster.webp');
+    }
     if (entry.dataset.poster) {
       const thumbnail = new Image();
       thumbnail.alt = '';
@@ -237,7 +240,8 @@
   function checkView(force = false) {
     const rect = screen.getBoundingClientRect();
     const height = innerHeight;
-    const near = rect.height > 0 && rect.top < height * 2.4 && rect.bottom > -height;
+    // Give the first mobile film a head start as the visitor arrives at 3D.
+    const near = rect.height > 0 && rect.top < height * (smallScreen.matches ? 2.8 : 2.4) && rect.bottom > -height;
     const visibleHeight = Math.min(rect.bottom, height) - Math.max(0, rect.top);
     const visible = near && visibleHeight >= Math.min(rect.height, height) * .35;
     if (force !== true && screenVisible === visible && nearby === near) return;

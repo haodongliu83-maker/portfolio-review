@@ -31,7 +31,11 @@
   const phrasing = ['travel','relay'];
   const notes = ['left','pearl','right'];
   const pointer = {x: frame.x, y: frame.y};
-  let paused = reduce.matches || Boolean(navigator.connection?.saveData);
+  // The phone starts its visual layer independently from audio and video.
+  // Reduced motion still suppresses spatial CSS transitions and parallax.
+  const defaultPause = () => !handheldView.matches && (reduce.matches || !!navigator.connection?.saveData);
+  let paused = defaultPause();
+  let manualPause = false;
   const initialHero = hero.getBoundingClientRect();
   let visible = initialHero.height > 0 && initialHero.bottom > 0 && initialHero.top < innerHeight;
   let nextFrame = 0;
@@ -98,7 +102,7 @@
     if (covered() || document.hidden) return;
     drawFoil();
     frameInterval = lowPower || !desktop.matches ? 1 / 30 : 1 / 72;
-    if (!paused) nextFrame = requestAnimationFrame(step);
+    if (!paused && !(handheldView.matches && reduce.matches)) nextFrame = requestAnimationFrame(step);
   }
 
   window.addEventListener('portfolio:enter',syncMotion,{once:true});
@@ -112,15 +116,19 @@
   }
 
   transport.addEventListener('click', () => {
+    manualPause = true;
     paused = !paused;
     updateControls();
     syncMotion();
   });
-  reduce.addEventListener('change', () => {
-    paused = reduce.matches;
+  function syncPreferences() {
+    if (!manualPause) paused = defaultPause();
     updateControls();
     syncMotion();
-  });
+  }
+  reduce.addEventListener('change', syncPreferences);
+  handheldView.addEventListener('change', syncPreferences);
+  window.addEventListener('pageshow', syncMotion);
   hero.addEventListener('pointermove', event => {
     if (event.pointerType !== 'mouse' || paused) { setDepth(); return; }
     if (desktop.matches) {

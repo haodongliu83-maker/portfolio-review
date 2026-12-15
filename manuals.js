@@ -153,7 +153,8 @@
     root.dataset.model = item.model;
     root.lang = item.lang;
   }
-  function panel(item, number) {
+  function panel(item, number, preview = false) {
+    const hero = preview && handheldView.matches ? 'small-' + item.hero.replace(/\.jpg$/, '') : item.hero;
     const inside = number ? item.pages[number-1] : null;
     const label = abbreviations[item.lang];
     const head = '<span class="mp-head"><b>' + (number ? item.model : item.brand) +
@@ -161,7 +162,7 @@
     const content = number ?
       '<strong class="mp-title">' + inside[0] + '</strong>' + inside[1] :
       '<strong class="mp-product">' + item.title + '</strong><span class="mp-hero">' +
-      photo(item.hero,item.name) + '</span><span class="mp-bottom"><b>' +
+      photo(hero,item.name) + '</span><span class="mp-bottom"><b>' +
       (['4K','TERRA'].includes(item.model) ? item.model === '4K' ? '3840 × 2160' : 'PSYRON' : item.model) +
       '</b><span>' + item.subtitle + '</span></span>';
     return '<span class="mp-art" data-part="' + number + '">' + head + content + '</span>';
@@ -175,7 +176,7 @@
         '</b><small>' + item.language + ' · ' + item.topic + '</small></span>';
       const mini = btn.firstElementChild;
       design(mini, item);
-      mini.innerHTML = panel(item,0);
+      mini.innerHTML = panel(item,0,true);
       btn.onclick = () => show(i);
       list.append(btn);
     }
@@ -197,7 +198,7 @@
     // share one transform hierarchy, including the front cover.
     let sheet = '';
     for (let k=3; k>=0; k--) {
-      sheet = '<span class="manual-joint"><span class="manual-side">' + panel(item,k) +
+      sheet = '<span class="manual-joint"><span class="manual-side">' + panel(item,k,true) +
         '</span><span class="manual-back"></span>' + sheet + '</span>';
     }
     stack.innerHTML = sheet;
@@ -268,7 +269,7 @@
       mount();
       near.disconnect();
     }
-  },{rootMargin:'85% 0px'});
+  },{rootMargin:handheldView.matches ? Math.ceil(innerHeight * 1.08) + 'px 0px' : '85% 0px'});
   near.observe(stage);
   const viewing = new IntersectionObserver(entries=>{
     for(const e of entries) {

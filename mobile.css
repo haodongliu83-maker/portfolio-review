@@ -61,16 +61,23 @@
   #menu .menu-signature {padding:8px 0; border:0}
   /* Keep the moving layer composited. Backdrop reads under every fragment
      and animated gradient repaints are especially expensive in WebViews. */
-  #home .small-crystal::before {backdrop-filter:none;animation:none;background-position:50% 68%}
-  #home .small-crystal img {animation:facet-sheen var(--float-time) var(--float-delay) ease-in-out infinite alternate}
-  #home .small-crystal--clear img {animation-name:none}
+  #home .small-crystal {--cut-art:url(assets/mobile/facets.webp) var(--cell) / 500% 300% no-repeat}
+  #home .small-crystal::before {content:none}
+  #home .small-crystal::after {background:var(--cut-art)}
+  #home .facet-tile {display:block;width:100%;height:100%;background:var(--cut-art);
+    animation:facet-sheen var(--float-time) var(--float-delay) ease-in-out infinite alternate}
+  #home .small-crystal--clear .facet-tile {animation:none;opacity:.97}
   @keyframes facet-sheen {from{opacity:.32}to{opacity:.61}}
   #home .crystal-rim {animation:none;background:linear-gradient(145deg,#fff8,#a8b6ff70 39%,#c79aff80 68%,#ffe9d9)}
   #home .crystal-plate .crystal-edge-light {animation:rim-breathe var(--rim-time) var(--rim-delay) ease-in-out infinite alternate}
   @keyframes rim-breathe {from{opacity:.4}to{opacity:1}}
-  #home .crystal-window canvas {width:100%;height:100%;position:absolute;inset:0;
-    mask-image:linear-gradient(var(--light-angle),#0005,#000e 24%,#000 41% 72%,#0006 100%);opacity:.84}
-  #home .crystal-window canvas:not(.ready) {display:none}
+  #home .crystal-window .hero-tile:not(.ready), #home .crystal-film {display:none}
+  #home .crystal-stone::after {content:none}
+  #home .crystal-plate {animation-name:crystal-float-desktop; animation-duration:calc(var(--drift-time) * .45)}
+  /* Retain light changes only when the device requests less movement. */
+  @media (prefers-reduced-motion:reduce) {
+    body:not(.beyond-hero) #home .hero:not(.motion-paused) .crystal-edge-light {animation:rim-breathe 7s ease-in-out infinite alternate !important}
+  }
   #home .crystal-window.has-tile video {visibility:hidden}
   .hero-mosaic {position:absolute;top:50%;left:50%;width:2px;height:2px;opacity:.001;pointer-events:none}
   #home .motion-paused .hero-shards *,body.beyond-hero #home .hero-shards * {animation-play-state:paused}
@@ -91,6 +98,7 @@
   .overview-core {background:url(assets/mobile/profile.webp) center/100% 100% no-repeat;
     mask:url(assets/mobile/profile.webp) center/100% 100% no-repeat;overflow:hidden}
   .overview-core::before {content:"";position:absolute;inset:0;
+    mask-image:radial-gradient(ellipse closest-side,#000 55%,transparent);
     background:linear-gradient(127deg,transparent 31%,#acdbff18 39%,#b9dfff66 45%,#dfd5ff1c 46%,transparent 54%);
     mix-blend-mode:screen; animation:profile-glaze 13s ease-in-out infinite alternate}
   @keyframes profile-glaze {from{transform:translate3d(-70%,40%,0)}to{transform:translate3d(82%,-45%,0)}}

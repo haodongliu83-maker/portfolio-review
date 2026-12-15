@@ -1292,7 +1292,7 @@
       stage.style.background = 'url("' + previewFor(data[0]) + '") center / contain no-repeat';
     }
     whenSectionSettles(root,mount,340);
-  }, { rootMargin: '320px 0px' });
+  }, { rootMargin: handheldView.matches ? Math.ceil(innerHeight * 1.05) + 'px 0px' : '320px 0px' });
   prepare.observe(root);
   new IntersectionObserver(
     (entries) => {
