@@ -408,6 +408,25 @@ function mountHeroShards() {
     mosaic.setAttribute('x5-playsinline','');
     stage.append(mosaic);
     tiles = plates.map((plate,i)=>makeSurface(plate,videos[i],i));
+    // If even the MP4 header never arrives, retry once on a fresh request.
+    // Never discard buffered footage or override an explicit pause or autoplay refusal.
+    let headerTimer, retried = false;
+    function tryFreshSource() {
+      if (retried || !active || !narrow.matches || document.hidden || mosaic.readyState ||
+          (mosaic.paused && !mosaic.error) || !mosaic.src.startsWith('http')) return;
+      retried = true;
+      stopTile();
+      const replacement = new URL(mosaic.src);
+      replacement.searchParams.set('retry','1');
+      mosaic.src = replacement.href;
+      mosaic.play().catch(()=>{});
+    }
+    mosaic.addEventListener('play', () => {
+      clearTimeout(headerTimer);
+      if (!retried && !mosaic.readyState) headerTimer = setTimeout(tryFreshSource,4500);
+    });
+    mosaic.addEventListener('loadedmetadata', () => clearTimeout(headerTimer));
+    mosaic.addEventListener('error', tryFreshSource);
     mosaic.addEventListener('playing', scheduleTile);
     mosaic.addEventListener('pause', stopTile);
     function retry() {

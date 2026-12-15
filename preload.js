@@ -47,18 +47,26 @@
   // Store one version per path. A changed digest invalidates just that file.
   const cacheReady = Promise.resolve().then(() => !panel.onDemand && window.isSecureContext && 'caches' in window
     ? caches.open('sivan-media-v1') : null).catch(() => null);
-  async function download(item, early) {
+  async function download(item, early, retrying) {
     const {url, size, digest} = item;
     // Match the phone's CSS and Image requests so the browser shares pending
     // transfers even when the HTTP cache is cold. Count each completed image once.
     if (panel.onDemand && !desktop && !digest && url.endsWith('.webp')) {
       await new Promise((resolve,reject) => {
         const picture = new Image();
-        const timeout = setTimeout(() => reject(Error('Image timed out')),30000);
+        const atlas = url.endsWith('/mobile/facets.webp');
+        const timeout = setTimeout(() => {
+          picture.removeAttribute('src');
+          reject(Error('Image timed out'));
+        },atlas && !retrying ? 4500 : 30000);
         picture.onload = () => { clearTimeout(timeout); resolve(); };
         picture.onerror = () => { clearTimeout(timeout); reject(Error('Image unavailable')); };
         picture.fetchPriority = 'low';
-        picture.src = url;
+        if (atlas && retrying) {
+          // Don't join the same stalled transfer that the CSS is waiting for.
+          picture.src = url + '?retry=1';
+          document.documentElement.style.setProperty('--mobile-facets','url("' + picture.src + '")');
+        } else picture.src = url;
       });
       update(item,size);
       return;
@@ -193,7 +201,7 @@
         if (!item.digest && !waiting.delete(item.url)) continue;
         for (let attempt=0;attempt<2;attempt++) {
           try {
-            await download(item,item === early && attempt === 0);
+            await download(item,item === early && attempt === 0,attempt > 0);
             break;
           } catch {
             update(item,0);

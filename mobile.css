@@ -61,7 +61,7 @@
   #menu .menu-signature {padding:8px 0; border:0}
   /* Keep the moving layer composited. Backdrop reads under every fragment
      and animated gradient repaints are especially expensive in WebViews. */
-  #home .small-crystal {--cut-art:url(assets/mobile/facets.webp) var(--cell) / 500% 300% no-repeat}
+  #home .small-crystal {--cut-art:var(--mobile-facets,url(assets/mobile/facets.webp)) var(--cell) / 500% 300% no-repeat}
   #home .small-crystal::before {content:none}
   #home .small-crystal::after {background:var(--cut-art)}
   #home .facet-tile {display:block;width:100%;height:100%;background:var(--cut-art);
