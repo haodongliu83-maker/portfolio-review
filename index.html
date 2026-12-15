@@ -102,10 +102,11 @@
       const root = document.documentElement;
       const panel = document.getElementById('folio-load');
       const enter = panel.querySelector('.fl-enter');
-      // Shared visits stream the original media. The regular review link
-      // still prepares the complete catalogue in the background.
-      panel.onDemand = new URLSearchParams(location.search).has('share') || !!navigator.connection?.saveData;
-      // On the full review link the bundle may start before the async
+      // Only an explicit review request may preload the entire catalogue.
+      // Shared links and data-saving connections always stream on demand.
+      const params = new URLSearchParams(location.search);
+      panel.onDemand = params.get('preload') !== 'all' || params.has('share') || !!navigator.connection?.saveData;
+      // In full review mode the bundle may start before the async
       // manifest. Join its transfers without delaying page interaction.
       if (!panel.onDemand) {
         const mediaReady = new Promise(resolve => { panel.bindHero = resolve; });
