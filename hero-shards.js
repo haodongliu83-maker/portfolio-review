@@ -81,7 +81,8 @@ function mountHeroShards() {
     const phone = narrow.matches;
     const w = stage.clientWidth, h = stage.clientHeight;
     if (!w || !h) return;
-    const unit = Math.min(w/1440,h/900,1.35);
+    const shortScreen = h < w && (phone || matchMedia('(max-height:500px) and (pointer:coarse)').matches);
+    const unit = Math.min(w/1440,h/(shortScreen ? 1300 : 900),1.35);
     const clearanceX = phone ? 9 : Math.max(28,Math.min(53,innerWidth*.0345));
     const clearanceY = phone ? 9 : Math.max(20,Math.min(35,innerHeight*.0365));
     const travel = phone ? .38 : Math.min(1,Math.max(.65,unit));
@@ -92,7 +93,8 @@ function mountHeroShards() {
     cluster.style.setProperty('--drift-y',2*driftY+'px');
     const fixedObstacles = plates.map(plateSweep);
     const stageBox = stage.getBoundingClientRect();
-    for (const el of document.querySelectorAll('.greet-word,.greet-line .english-caption,.greeting .overline,.greeting .manifesto,.portfolio-nav,.signature--mobile,#menu-open,#header-sound,.signature--desktop,.hero-bottom .explore,#transport')) {
+    for (const el of document.querySelectorAll('.greet-word,.greet-line .english-caption,.greeting .overline,.greeting .manifesto,.portfolio-nav,.portfolio-header,#header-sound,.signature--desktop,.hero-bottom .explore,#transport')) {
+      if (!phone && el.classList.contains('portfolio-header')) continue;
       const box = el.getBoundingClientRect();
       if (!box.width) continue;
       const y = el.closest('.portfolio-header,.music-wizard') ? box.top : box.top-stageBox.top;

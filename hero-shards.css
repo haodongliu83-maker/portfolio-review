@@ -336,3 +336,10 @@
   .crystal-edge-light {opacity:.78;filter:drop-shadow(0 0 4px #96aaffac)}
   .crystal-title-shade {background:radial-gradient(ellipse 63% 24% at 50% 49%,#020614bd,transparent)}
 }
+
+@media (max-width:700px) and (orientation:landscape) {
+  .crystal-plate--renxia {--plate-size:min(31vw,49svh);left:-2%;top:6%}
+  .crystal-plate--assemble {--plate-size:min(27vw,41svh);right:-1%;top:11%}
+  .crystal-plate--s1113 {--plate-size:min(22vw,29svh);left:1%;bottom:max(20%,78px)}
+  .crystal-plate--airfryer {--plate-size:min(29vw,35svh);right:-2%;bottom:max(18%,78px)}
+}
