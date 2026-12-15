@@ -374,9 +374,94 @@ function mountHeroShards() {
     for(const surface of surfaces) surface();
     if(active) frameId=requestAnimationFrame(drawFilm);
   }
+  // One hardware decoder for the four mobile facets. The poster stays visible
+  // until the first frame, including on browsers that require a user gesture.
+  let mosaic, tiles, tickId, lastTileTime;
+  function createMosaic() {
+    mosaic = document.createElement('video');
+    mosaic.className = 'hero-mosaic';
+    mosaic.dataset.src = 'assets/mobile/hero-glass.mp4';
+    mosaic.muted = mosaic.defaultMuted = mosaic.loop = mosaic.playsInline = true;
+    mosaic.setAttribute('webkit-playsinline','');
+    mosaic.setAttribute('x5-playsinline','');
+    stage.append(mosaic);
+    tiles = videos.map(video => {
+      const canvas = document.createElement('canvas');
+      canvas.className = 'hero-tile';
+      canvas.width = 296;
+      canvas.height = 168;
+      video.after(canvas);
+      return canvas.getContext('2d',{alpha:false});
+    });
+    mosaic.addEventListener('playing', scheduleTile);
+    mosaic.addEventListener('pause', stopTile);
+    function retry() {
+      if (active && narrow.matches && mosaic.paused && mosaic.hasAttribute('src'))
+        mosaic.play().catch(()=>{});
+    }
+    window.addEventListener('touchend', retry, {passive:true});
+    window.addEventListener('pageshow',retry);
+  }
+  function stopTile() {
+    if (tickId == null) return;
+    if (mosaic.cancelVideoFrameCallback) mosaic.cancelVideoFrameCallback(tickId);
+    else cancelAnimationFrame(tickId);
+    tickId = null;
+  }
+  function scheduleTile() {
+    if (tickId != null || !active || !narrow.matches || mosaic.paused) return;
+    tickId = mosaic.requestVideoFrameCallback ? mosaic.requestVideoFrameCallback(paintTiles) :
+      requestAnimationFrame(paintTiles);
+  }
+  function paintTiles() {
+    tickId = null;
+    if (!active || !narrow.matches || mosaic.paused) return;
+    if (mosaic.readyState >= 2 && mosaic.currentTime !== lastTileTime) {
+      lastTileTime = mosaic.currentTime;
+      const w = mosaic.videoWidth / 2, h = mosaic.videoHeight / 2;
+      tiles.forEach((ctx,i) => {
+        if (!ctx) return;
+        const c = ctx.canvas;
+        ctx.drawImage(mosaic,(i%2)*w,(i>>1)*h,w,h,0,0,c.width,c.height);
+        if (!c.classList.contains('ready')) {
+          c.classList.add('ready');
+          c.parentElement.classList.add('has-tile');
+        }
+      });
+    }
+    scheduleTile();
+  }
+  function playClip(video) {
+    if (!video.hasAttribute('src')) {
+      const path = video.dataset.src;
+      const pending = window.portfolioHeroFilm?.(path);
+      if (pending) {
+        pending.then(url=>{
+          if(!active || narrow.matches !== (video === mosaic) || video.hasAttribute('src')) return;
+          video.src = url;
+          video.play().catch(()=>{});
+        });
+        return;
+      }
+      video.src = window.portfolioMedia?.(path) || path;
+    }
+    video.play().catch(()=>{});
+  }
+  function syncClips() {
+    if (active && narrow.matches && !mosaic) createMosaic();
+    if (mosaic) {
+      if (active && narrow.matches) playClip(mosaic);
+      else { stopTile(); mosaic.pause(); }
+    }
+    for (const video of videos) {
+      if (active && !narrow.matches) playClip(video);
+      else video.pause();
+    }
+    syncFilm();
+  }
   narrow.addEventListener('change',()=>{
     placeSplinters();
-    syncFilm();
+    syncClips();
   });
   window.addEventListener('resize',()=>{
     if(!active && !narrow.matches) for(const surface of surfaces) surface();
@@ -387,27 +472,7 @@ function mountHeroShards() {
     setActive(next) {
       if (active===next) return;
       active=next;
-      for(const video of videos) {
-        if(!active) {
-          video.pause();
-          continue;
-        }
-        if(!video.hasAttribute('src')) {
-          const path=video.dataset.src;
-          const pending=window.portfolioHeroFilm?.(path);
-          if(pending) {
-            pending.then(url=>{
-              if(!active || video.hasAttribute('src')) return;
-              video.src=url;
-              video.play().catch(()=>{});
-            });
-            continue;
-          }
-          video.src=window.portfolioMedia?.(path) || path;
-        }
-        video.play().catch(()=>{});
-      }
-      syncFilm();
+      syncClips();
     }
   };
 }

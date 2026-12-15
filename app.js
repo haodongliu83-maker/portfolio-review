@@ -1,3 +1,29 @@
+// Schedule expensive setup outside an active touch scroll. Nothing here
+// cancels touch events or drives scrollTop. Native scroll snap owns the motion.
+const handheldView = matchMedia('(max-width:700px), (max-height:500px) and (pointer:coarse)');
+function whenSectionSettles(element, run, delay = 160) {
+  if (!handheldView.matches) { run(); return; }
+  let timer;
+  const observer = new IntersectionObserver(([entry])=>{
+    if (entry.isIntersecting) schedule();
+    else clearTimeout(timer);
+  }, {threshold:[0,.15,.4,.6]});
+  function schedule() {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const box = element.getBoundingClientRect();
+      const visible = Math.min(innerHeight,box.bottom) - Math.max(0,box.top);
+      if (!box.height || visible < Math.min(innerHeight,box.height)*.35) return;
+      observer.disconnect();
+      window.removeEventListener('scroll',schedule);
+      window.removeEventListener('resize',schedule);
+      run();
+    },delay);
+  }
+  observer.observe(element);
+  window.addEventListener('scroll',schedule,{passive:true});
+  window.addEventListener('resize',schedule,{passive:true});
+}
 (() => {
   const work = document.querySelector('#work');
   const chapters = [...work.querySelectorAll('[data-project]')];
@@ -441,10 +467,10 @@
     // replacement viewers created when a visitor changes products.
     window.ModelViewerElement ??= {};
     window.ModelViewerElement.dracoDecoderLocation = new URL('vendor/draco-gltf/', document.baseURI).href;
-    const modules = Promise.all([
+    const modules = new Promise(resolve=>whenSectionSettles(renderStage,resolve,420)).then(()=>Promise.all([
       import('./vendor/model-viewer-4.1.0/model-viewer.min.js'),
       import('./render-framing.js?v=progressive1')
-    ]);
+    ]));
     let current = 0;
     let activeModel;
     let releaseFit;
@@ -453,9 +479,14 @@
     let slides;
     let transitions = [];
 
+    let onScreen = true;
+    new IntersectionObserver(entries=>{
+      onScreen = entries.at(-1).intersectionRatio > .02;
+      syncPlayback();
+    },{threshold:[0,.02,.05]}).observe(renderStage);
     function syncPlayback() {
       if (!products[current].animation || !activeModel?.loaded) return;
-      if (reducedMotion.matches || document.hidden) activeModel.pause();
+      if (!onScreen || reducedMotion.matches || document.hidden) activeModel.pause();
       else activeModel.play();
     }
     reducedMotion.addEventListener('change', syncPlayback);
@@ -500,6 +531,7 @@
       model.setAttribute('src', usePreview ? base + 'preview.glb?v=' + (product.revision || 'compact1') : detailURL);
       model.setAttribute('alt', product.name + '三维模型，可按住拖动旋转');
       model.setAttribute('camera-orbit', product.orbit);
+      if (handheldView.matches) model.setAttribute('shadow-intensity','0');
       if (product.environment) model.setAttribute('environment-image', base + product.environment);
       if (product.animation) model.setAttribute('animation-name', product.animation);
       function showPoster() {
@@ -521,7 +553,7 @@
         syncPlayback();
         if (model.getAttribute('src') === detailURL) {
           loadedDetails.add(detailURL);
-        } else {
+        } else if (!handheldView.matches) {
           modules.then(([, framing]) => {
             if (activeModel !== model) return;
             cancelUpgrade = framing.upgradeRenderPreview(model, detailURL, frame, isStand, (detail, stopFit) => {
@@ -585,7 +617,7 @@
     if (renderStage.hidden || !entries.some(entry => entry.intersectionRatio >= .12)) return;
     studioObserver.disconnect();
     mountRenderStudio();
-  }, {rootMargin:'0px 0px 96px 0px',threshold:.12});
+  }, {rootMargin:handheldView.matches ? '0px 0px 75% 0px' : '0px 0px 96px 0px',threshold:.12});
   studioObserver.observe(renderStage);
 
   function setMarket(portal, isCommerce) {
@@ -1050,7 +1082,7 @@
       const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - tolerance;
       const halfway = window.innerHeight * .5;
       const collection = work.hasAttribute('data-render-sequence') ?
-        (stageRoutes.findLast(stage => stage.page.getBoundingClientRect().top < halfway)?.link || defaultCollection) :
+        ([...stageRoutes].reverse().find(stage => stage.page.getBoundingClientRect().top < halfway)?.link || defaultCollection) :
         collections.find(link => link.dataset.collection === work.dataset.collection);
       const market = portalLinks.find(link => link.dataset.market === work.dataset.market);
       let hash = '#home';

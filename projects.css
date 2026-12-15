@@ -2,8 +2,8 @@
   --work-bar: 74px;
 }
 
-html.in-work {
-  scroll-snap-type: y proximity;
+@media (min-width:701px) {
+  html.in-work { scroll-snap-type: y proximity; }
 }
 
 #work {
@@ -353,6 +353,6 @@ html.in-work {
   .case-analysis h3 { margin-bottom: 1.2rem; }
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (min-width:701px) and (prefers-reduced-motion: reduce) {
   html.in-work { scroll-snap-type: none; }
 }

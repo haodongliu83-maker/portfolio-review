@@ -300,7 +300,7 @@ function createPrismStage(stage, redraw) {
     const budget = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4 ? 650000 : 1650000;
     function resize() {
       const w = stage.clientWidth, h = stage.clientHeight;
-      const scale = Math.min(1,Math.sqrt(budget / Math.max(1, w*h)));
+      const scale = Math.min(1,Math.sqrt((handheldView.matches ? 165000 : budget) / Math.max(1, w*h)));
       const width = Math.max(1,Math.round(w*scale)), height = Math.max(1,Math.round(h*scale));
       if (canvas.width !== width) canvas.width = width;
       if (canvas.height !== height) canvas.height = height;

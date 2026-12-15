@@ -17,6 +17,8 @@
   let frame = 0, previous = 0, time = 0;
   let renderQuality = 1, sampleTime = 0, sampleFrames = 0;
   let smoke, smokeRequested = false;
+  let prepared = !handheldView.matches;
+  if (!prepared) whenSectionSettles(stage,()=>{prepared=true;sync()});
   for (const gate of gates) {
     function follow(event) {
       if (event.pointerType === 'touch') return;
@@ -361,6 +363,7 @@
     function draw(t) {
       if (!positions.length) return;
       if (program && !failed && mesh===undefined) mesh=smokeMesh(ribbons,material);
+      if (handheldView.matches && !mesh) return;
       if (program && !failed && mesh) {
         layer.hidden=true;
         mesh(positions,layer.width,layer.height,t);
@@ -446,7 +449,7 @@
   // A small periodic noise tile supplies independent, smoothly interpolated currents.
   // Baking the octaves once keeps each display frame to a few texture lookups.
   function makeCurrentTexture() {
-    const size = 128;
+    const size = handheldView.matches ? 64 : 128;
     const pixels = new Uint8Array(size*size*4);
     let seed = 71023;
     const grids = [4,8,16,32].map(count => {
@@ -501,7 +504,8 @@
     const rects=gates.map(gate=>gate.art.getBoundingClientRect());
     smoke?.resize(area,rects);
     if (!program) return;
-    const scale = renderQuality*Math.min(devicePixelRatio || 1, 1.35, 2280/area.width, Math.sqrt(2100000/(area.width*area.height)));
+    const phone = handheldView.matches;
+    const scale = renderQuality*Math.min(devicePixelRatio || 1, phone ? 1 : 1.35, 2280/area.width, Math.sqrt((phone ? 380000 : 2100000)/(area.width*area.height)));
     const w = Math.round(area.width*scale), h = Math.round(area.height*scale);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     gates.forEach((gate,index) => {
@@ -514,14 +518,14 @@
   }
   function draw(now) {
     frame = requestAnimationFrame(draw);
-    if (innerWidth <= 700 && previous && now - previous < 32) return;
+    if (handheldView.matches && previous && now - previous < 32) return;
     const delta = previous ? Math.min((now-previous)/1000,.1) : 0;
     time += delta; previous = now;
     if (!program || failed) { smoke?.draw(time); return; }
     // Favour fluid motion on integrated GPUs. Only the artwork resolution changes.
     sampleTime += delta; sampleFrames++;
     if (sampleTime >= 1.5) {
-      if (sampleFrames/sampleTime < (innerWidth <= 700 ? 24 : 49) && renderQuality > .64) {
+      if (sampleFrames/sampleTime < (handheldView.matches ? 24 : 49) && renderQuality > .64) {
         renderQuality = Math.max(.64,renderQuality*.83); resize();
       }
       sampleTime = 0; sampleFrames = 0;
@@ -616,6 +620,7 @@
       stage.classList.remove('portal-live');
       return;
     }
+    if (!prepared) return;
     if (!smokeRequested && !navigator.connection?.saveData) loadSmoke();
     if (!program && !failed && !loading) initialize();
     if (!program) stage.classList.remove('portal-live');

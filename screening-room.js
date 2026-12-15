@@ -199,6 +199,10 @@
     if (animation && !video.hasAttribute('src')) previewTimer = setTimeout(startFilm, 120);
     else startFilm();
   }
+  // Some embedded browsers require a real touch after the preview comes into view.
+  window.addEventListener('touchend', () => {
+    if (screen.dataset.playback === 'blocked' && canPreview() && !player.open) startFilm();
+  }, {passive:true});
   video.addEventListener('waiting', waiting);
   video.addEventListener('progress', watchBuffer);
   video.addEventListener('canplay', () => {

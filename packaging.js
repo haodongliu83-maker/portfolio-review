@@ -303,7 +303,9 @@
       fh = h * Math.cos(p) + Math.sin(p) * (w * Math.abs(Math.sin(a)) + d * Math.abs(Math.cos(a)));
     return Math.min(0.91 * width / fw, 0.88 * height / fh);
   }
+  const previewFor = work => pathsFor('box') + work.id + '.webp';
   function makeChoices() {
+    if ($('#pkg-works').childElementCount) return;
     data.forEach((w, i) => {
       const b = add($('#pkg-works'), 'choice', 'button');
       const thumb = add(b, 'thumb');
@@ -311,15 +313,28 @@
       const label = add(b, '', 'b');
       label.textContent = w.name;
       add(label, '', 'small').textContent = w.code;
-      b.onclick = () => choose(i);
+      b.onclick = () => { if (mounted) choose(i); else mount(i); };
     });
   }
   function thumbs() {
-    all('.thumb').forEach((el, i) => {
+    const slots = all('.thumb');
+    if (handheldView.matches) {
+      slots.forEach((el, i) => {
+        if (el.firstElementChild?.tagName === 'IMG') return;
+        const image = new Image();
+        image.alt = '';
+        image.decoding = 'async';
+        image.src = previewFor(data[i]);
+        el.replaceChildren(image);
+      });
+      return;
+    }
+    const bounds = slots.map(el => [el.clientWidth, el.clientHeight]);
+    slots.forEach((el, i) => {
       el.replaceChildren();
       const model = add(el, 'mini');
       model.style.transform = rotation(...data[i].angle);
-      thumbnail(model, data[i], thumbnailScale(data[i], el.clientWidth, el.clientHeight));
+      thumbnail(model, data[i], thumbnailScale(data[i], ...bounds[i]));
     });
   }
   let surface, pending = false, wanted = 0, turnId = 0, resetId = 0;
@@ -371,8 +386,14 @@
     surface.upload(atlas);
     rig = makeRig(work);
     turn();
-    drawPlan(work);
+    stage.style.removeProperty('background');
     root.dataset.current = work.code;
+    showCartonLabels(i);
+    warmNeighbours(i);
+  }
+  function showCartonLabels(i) {
+    const work = data[i];
+    drawPlan(work);
     $('.pool').style.color = work.tint;
     all('.choice').forEach((b, j) => b.setAttribute('aria-current', String(i === j)));
     const rail = $('#pkg-works');
@@ -386,7 +407,6 @@
     $('#pkg-name').textContent =
       (work.brand === 'PHILIPS' ? '飞利浦' : work.brand === 'usmile' ? '笑容加' : '') + work.name;
     $('#pkg-dims').textContent = work.size.join(' × ') + ' mm';
-    warmNeighbours(i);
   }
   async function choose(i, force = false) {
     i = wrap(i);
@@ -521,6 +541,7 @@
   $('#pkg-toggle').onclick = unfold;
   stage.onpointerdown = (e) => {
     if (!e.isPrimary || e.button !== 0 || gesture || progress || endpoint) return;
+    if (!mounted && e.pointerType === 'touch') return;
     mount();
     if (!rig || pending) return;
     stage.setPointerCapture(e.pointerId);
@@ -679,7 +700,7 @@
       const atlas = document.createElement('canvas');
       const [w, h] = sizes[id];
       const { left, top, width, height } = regions[id];
-      const density = Math.min(image.naturalWidth / w, 2688 / width, 1536 / height);
+      const density = Math.min(image.naturalWidth / w, (handheldView.matches ? 1440 : 2688) / width, (handheldView.matches ? 960 : 1536) / height);
       atlas.width = Math.round(width * density);
       atlas.height = Math.round(height * density);
       const ctx = atlas.getContext('2d');
@@ -1241,14 +1262,14 @@
   // Defer print decoding and graphics allocation until the chapter is near.
   let mounted = false,
     visible = false;
-  function mount() {
+  function mount(first = 0) {
     if (mounted) return;
     mounted = true;
     prepare.disconnect();
     surface = makeSurface();
     makeChoices();
     thumbs();
-    choose(0, true);
+    choose(first, true);
     let width = stage.clientWidth, height = stage.clientHeight;
     new ResizeObserver(() => {
       if (!stage.clientWidth || !stage.clientHeight) return;
@@ -1261,7 +1282,16 @@
     }).observe(stage);
   }
   const prepare = new IntersectionObserver((entries) => {
-    if (entries.at(-1).isIntersecting && !root.hidden) mount();
+    if (!entries.at(-1).isIntersecting || root.hidden) return;
+    prepare.disconnect();
+    // Stills from the same folded meshes keep fast swipes free of blank frames.
+    if (handheldView.matches && !mounted) {
+      makeChoices();
+      thumbs();
+      showCartonLabels(0);
+      stage.style.background = 'url("' + previewFor(data[0]) + '") center / contain no-repeat';
+    }
+    whenSectionSettles(root,mount,340);
   }, { rootMargin: '320px 0px' });
   prepare.observe(root);
   new IntersectionObserver(

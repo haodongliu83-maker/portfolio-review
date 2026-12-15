@@ -150,7 +150,7 @@
     // Let a slow first visit show the stills while the four crystal clips
     // continue the same transfers. Never start a second set on entry.
     for (const item of items) {
-      if (item.digest && item.url.includes('/assets/crystal-')) {
+      if (item.digest && (item.url.includes('/assets/crystal-') || item.url.endsWith('/mobile/hero-glass.mp4'))) {
         pending.set(item.url,new Promise(resolve => { item.notify = resolve; }));
       }
     }
@@ -233,7 +233,7 @@
       if (!response.ok) throw Error('Map unavailable');
       const rows = await response.json();
       const items = rows.filter(([path,,phone]) => panel.onDemand ? (desktop || phone) && baseAsset(path) :
-        (desktop ? !path.startsWith('assets/mobile/') : !/^assets\/finale\/.*\.mp4$/.test(path))).map(([path,size,,digest]) =>
+        (desktop ? !path.startsWith('assets/mobile/') : !/^assets\/(?:finale\/|crystal-).*\.mp4$/.test(path))).map(([path,size,,digest]) =>
         ({url:absolute(path),size,digest,loaded:0,rank:priority(path)}));
       items.sort((a,b)=>a.rank-b.rank);
       total = items.reduce((sum,item)=>sum+item.size,0);
