@@ -1,6 +1,5 @@
 function mountHeroShards() {
   const stage = document.querySelector('.hero-shards');
-  const debris = stage.querySelector('.crystal-debris');
   const plates = [...stage.querySelectorAll('.crystal-plate')];
   const videos = plates.map(plate => plate.querySelector('video'));
   const narrow = matchMedia('(max-width: 700px)');
@@ -79,13 +78,13 @@ function mountHeroShards() {
 
   let layoutStamp = '';
   function placeSplinters() {
-    if (narrow.matches) { cluster.remove(); layoutStamp = ''; return; }
+    const phone = narrow.matches;
     const w = stage.clientWidth, h = stage.clientHeight;
     if (!w || !h) return;
     const unit = Math.min(w/1440,h/900,1.35);
-    const clearanceX = Math.max(28,Math.min(53,innerWidth*.0345));
-    const clearanceY = Math.max(20,Math.min(35,innerHeight*.0365));
-    const travel = Math.min(1,Math.max(.65,unit));
+    const clearanceX = phone ? 9 : Math.max(28,Math.min(53,innerWidth*.0345));
+    const clearanceY = phone ? 9 : Math.max(20,Math.min(35,innerHeight*.0365));
+    const travel = phone ? .38 : Math.min(1,Math.max(.65,unit));
     const driftX = 14*travel, driftY = 8*travel;
     cluster.style.left = -driftX+'px';
     cluster.style.top = -driftY+'px';
@@ -93,7 +92,7 @@ function mountHeroShards() {
     cluster.style.setProperty('--drift-y',2*driftY+'px');
     const fixedObstacles = plates.map(plateSweep);
     const stageBox = stage.getBoundingClientRect();
-    for (const el of document.querySelectorAll('.greet-word,.greet-line .english-caption,.greeting .overline,.greeting .manifesto,.portfolio-nav,#header-sound,.signature--desktop,.hero-bottom .explore,#transport')) {
+    for (const el of document.querySelectorAll('.greet-word,.greet-line .english-caption,.greeting .overline,.greeting .manifesto,.portfolio-nav,.signature--mobile,#menu-open,#header-sound,.signature--desktop,.hero-bottom .explore,#transport')) {
       const box = el.getBoundingClientRect();
       if (!box.width) continue;
       const y = el.closest('.portfolio-header,.music-wizard') ? box.top : box.top-stageBox.top;
@@ -111,6 +110,7 @@ function mountHeroShards() {
       [[x-driftX,y-driftY],[x+driftX,y+driftY]])));
     const step = Math.max(5,Math.min(10,h/130));
     const result = [];
+    // Keep the same facets and outline anchors on every screen.
     for (const spec of splinters) {
       const plate = plates[spec.parent];
       const tx = plate.offsetLeft+plate.offsetWidth*spec.x;
@@ -334,41 +334,12 @@ function mountHeroShards() {
     for(const [key,value] of Object.entries(attributes)) element.setAttribute(key,value);
     return element;
   }
-  function drawMobileDebris() {
-    if (!narrow.matches) {
-      debris.replaceChildren();
-      return;
-    }
-    const clusters=[[.17,.30,.13,.04,8],[.88,.29,.11,.08,9],[.17,.69,.11,.09,9],[.87,.73,.12,.08,8]];
-    const colors=['#eac9ff','#b3e6ff','#ffe6ba','#aeabef'];
-    const group=svg('g',{});
-    let seed=32011;
-    const random=()=>((seed=(seed*16807)%2147483647)/2147483647);
-    for(const [cx,cy,dx,dy,count] of clusters){
-      for(let i=0;i<count;i++){
-        const x=(cx+(random()-.5)*dx*2)*1000,y=(cy+(random()-.5)*dy*2)*1000;
-        const extent=1.6+random()**2*9, angle=random()*6.28;
-        const tint=colors[Math.floor(random()*colors.length)];
-        const path=svg('path',{
-          d:`M${-extent} ${extent*.23}L${extent*.02} ${-extent*.49}L${extent*.87} ${-extent*.04}L${extent*.12} ${extent*.49}Z`,
-          fill:tint,'fill-opacity':.17,stroke:tint,'stroke-width':.55,'stroke-opacity':.65,
-          'vector-effect':'non-scaling-stroke',transform:`translate(${x} ${y}) rotate(${angle*180/Math.PI})`
-        });
-        const chip=svg('g',{class:'crystal-chip'});
-        chip.style.setProperty('--chip-time',12+random()*19+'s');
-        chip.style.setProperty('--chip-delay',-random()*28+'s');
-        chip.append(path);
-        group.append(chip);
-      }
-    }
-    debris.replaceChildren(group);
-  }
   const lightSurfaces = plates.map((plate,index)=>preparePlate(plate,optics[index]));
   const light = createCrystalLight(stage.querySelector('#crystal-light'),lightSurfaces,cluster);
   placeSplinters();
   let pendingLayout = 0;
   function queueLayout() {
-    if (!narrow.matches && !pendingLayout) pendingLayout = requestAnimationFrame(() => {
+    if (!pendingLayout) pendingLayout = requestAnimationFrame(() => {
       pendingLayout = 0;
       placeSplinters();
     });
@@ -377,7 +348,6 @@ function mountHeroShards() {
   layoutObserver.observe(stage);
   layoutObserver.observe(document.querySelector('.greet-composition'));
   document.fonts.ready.then(queueLayout);
-  drawMobileDebris();
   stage.classList.add('is-ready');
 
   let active;
@@ -404,7 +374,6 @@ function mountHeroShards() {
   }
   narrow.addEventListener('change',()=>{
     placeSplinters();
-    drawMobileDebris();
     syncFilm();
   });
   window.addEventListener('resize',()=>{

@@ -6,9 +6,10 @@
   <meta name="theme-color" content="#080b11">
   <meta name="description" content="刘浩东的产品视觉设计作品集。电商视觉、3D 产品渲染与产品叙事。">
   <title>Sivan 刘浩东 · 视觉设计作品集</title>
+  <link rel="preload" as="image" media="(max-width:700px)" href="assets/mobile/profile.webp">
   <link id="overview-material" as="image" media="(min-width:701px)" href="assets/overview-natural-cleavage.webp">
   <script>
-    if (location.hash === '#/work/3d' && matchMedia('(min-width:701px)').matches) {
+    if (location.hash === '#/work/3d') {
       const poster = document.createElement('link');
       poster.rel = 'preload';
       poster.as = 'image';
@@ -25,7 +26,7 @@
   <link rel="preload" as="image" media="(min-width:701px) and (any-hover:hover) and (any-pointer:fine) and (forced-colors:none)" href="assets/cursor-crystal-open.png">
   <link rel="preload" as="image" media="(min-width:701px) and (any-hover:hover) and (any-pointer:fine) and (forced-colors:none)" href="assets/cursor-crystal-grip.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%230b101b'/%3E%3Cpath d='M47 14H22l-8 17 25 5-5 10H14l-4 7h28l10-22-25-5 3-5h18z' fill='%23dce8fe'/%3E%3C/svg%3E">
-  <link rel="preload" href="preload-map.json?v=76b6526d95" as="fetch" crossorigin>
+  <link rel="preload" href="preload-map.json?v=432a1c84a1" as="fetch" crossorigin>
   <link rel="preload" href="assets/BarlowCondensed-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
   <style>
     #folio-load[hidden],#folio-load [hidden]{display:none!important}
@@ -160,11 +161,13 @@
       },Math.max(0,8000-performance.now()));
     })();
   </script>
-  <link rel="stylesheet" href="folio.min.css?v=a3730b5e0bf1">
-  <script defer src="folio.min.js?v=f7823c4ae805"></script>
-  <script async src="preload.js?v=share2" onerror="const box=document.getElementById('folio-load');box.bindHero?.();box.hidden=true;box.release()"></script>
+  <link rel="stylesheet" href="folio.min.css?v=f728bcffe892">
+  <script defer src="folio.min.js?v=4764f3169d4c"></script>
+  <script async src="preload.js?v=phone1" onerror="const box=document.getElementById('folio-load');box.bindHero?.();box.hidden=true;box.release()"></script>
   <a class="skip-nav" href="#work">跳到作品</a>
   <header class="portfolio-header">
+    <a href="#home" class="signature--mobile panel-sign" aria-label="Sivan，回到首页">Sivan.</a>
+    <button id="menu-open" type="button" aria-haspopup="dialog" aria-controls="menu" aria-label="打开作品集导航"><span id="menu-section">首页</span><span class="menu-lines" aria-hidden="true"><i></i><i></i></span></button>
     <nav class="portfolio-nav" aria-label="作品集导航">
       <a href="#home" aria-current="location">首页</a>
       <a href="#overview">自我概述</a>
@@ -249,13 +252,10 @@
             </div></div>
           </div>
         </div>
-        <svg class="crystal-debris" viewBox="0 0 1000 1000" preserveAspectRatio="none" focusable="false"></svg>
         <canvas id="crystal-light" aria-hidden="true"></canvas>
         <div class="crystal-title-shade"></div>
       </div>
       <header class="masthead">
-        <a class="signature signature--mobile" href="#home" aria-label="Sivan 刘浩东，回到首页"><b lang="en">Sivan<span>.</span></b><span class="identity-name">刘浩东</span></a>
-        <nav class="masthead-menu" aria-label="主导航"><button id="menu-open" type="button" aria-haspopup="dialog" aria-controls="menu">菜单<span class="menu-lines" aria-hidden="true"><i></i><i></i></span></button></nav>
         <a class="signature signature--desktop" href="#home" aria-label="Sivan，回到首页">
           <span class="panel-sign" lang="en" aria-hidden="true">
             <span class="signature-word">Sivan</span>
@@ -283,7 +283,7 @@
       </header>
       <div class="greeting">
         <div class="greet-composition">
-          <p class="overline"><span class="desktop-copy">视觉&amp;AI-设计展示</span><span class="mobile-copy">视觉设计作品集</span></p>
+          <p class="overline"><span class="desktop-copy">视觉&amp;AI-设计展示</span><span class="mobile-copy">视觉&amp;AI-设计展示</span></p>
           <h1 id="welcome" class="greet-title">
             <span class="greet-line greet-first">
               <span class="greet-word"><span><i>很</i></span><span><i>高</i></span><span><i>兴</i></span></span>
@@ -293,11 +293,11 @@
               <span class="english-caption" lang="en" aria-hidden="true">It’s a pleasure to meet you</span>
             </span>
           </h1>
-          <p class="manifesto"><span class="desktop-copy">从创意构想到完整的视觉落地</span><span class="mobile-copy">从创意构想到完整的视觉体验。</span><span class="english-caption" lang="en">From concept to finished visuals</span></p>
+          <p class="manifesto"><span class="desktop-copy">从创意构想到完整的视觉落地</span><span class="mobile-copy">从创意构想到完整的视觉落地</span><span class="english-caption" lang="en">From concept to finished visuals</span></p>
         </div>
       </div>
       <div class="hero-bottom">
-        <span class="explore"><span class="down" aria-hidden="true">↓</span><span>向下探索我的作品</span></span>
+        <a class="explore" href="#overview"><span class="down" aria-hidden="true">↓</span><span>向下探索我的作品</span></a>
         <div class="controls" role="group" aria-label="背景动效与音乐">
           <div id="sound-tip" class="sound-tip" role="group" aria-label="背景音乐提示" hidden>
             <p>要听着音乐逛作品集吗？</p>
@@ -479,21 +479,21 @@
             </div>
             <ol id="screening-list" role="listbox" tabindex="0" aria-labelledby="screening-list-title" aria-orientation="vertical">
               <li role="option" data-kind="Dior · AI 概念片" data-duration="00:15"
-                  data-src="assets/screening/poison-girl-2k.mp4" data-poster="assets/screening/poison-girl-2k.webp">暗夜香氛</li>
+                  data-src="assets/screening/poison-girl-2k.mp4" data-mobile="assets/mobile/poison-girl-720.mp4" data-poster="assets/screening/poison-girl-2k.webp">暗夜香氛</li>
               <li role="option" data-kind="iPhone · AI 概念片" data-duration="00:15"
-                  data-src="assets/screening/liquid-gold-2k.mp4" data-poster="assets/screening/liquid-gold-2k.webp">流金手机</li>
+                  data-src="assets/screening/liquid-gold-2k.mp4" data-mobile="assets/mobile/liquid-gold-720.mp4" data-poster="assets/screening/liquid-gold-2k.webp">流金手机</li>
               <li role="option" data-kind="New Balance · AI 概念片" data-duration="00:15"
-                  data-src="assets/screening/silver-motion-2k.mp4" data-poster="assets/screening/silver-motion-2k.webp">银色跑鞋</li>
+                  data-src="assets/screening/silver-motion-2k.mp4" data-mobile="assets/mobile/silver-motion-720.mp4" data-poster="assets/screening/silver-motion-2k.webp">银色跑鞋</li>
               <li role="option" data-kind="Harman Kardon · AI 概念片" data-duration="00:30"
-                  data-src="assets/screening/luminous-sound-2k.mp4" data-poster="assets/screening/luminous-sound-2k.webp">光纤织声</li>
+                  data-src="assets/screening/luminous-sound-2k.mp4" data-mobile="assets/mobile/luminous-sound-720.mp4" data-poster="assets/screening/luminous-sound-2k.webp">光纤织声</li>
               <li role="option" data-kind="COOLKILLER · AI 概念片" data-duration="00:30"
-                  data-src="assets/screening/clear-switch-2k.mp4" data-poster="assets/screening/clear-switch-2k.webp">透明键盘</li>
+                  data-src="assets/screening/clear-switch-2k.mp4" data-mobile="assets/mobile/clear-switch-720.mp4" data-poster="assets/screening/clear-switch-2k.webp">透明键盘</li>
               <li role="option" data-kind="山泽 HDMI · AI 概念片" data-duration="00:30"
-                  data-src="assets/screening/signal-2k.mp4" data-poster="assets/screening/signal-2k.webp">高速传输</li>
+                  data-src="assets/screening/signal-2k.mp4" data-mobile="assets/mobile/signal-720.mp4" data-poster="assets/screening/signal-2k.webp">高速传输</li>
               <li role="option" data-kind="电脑显示屏支架 · AI 概念片" data-duration="00:30"
-                  data-src="assets/screening/balanced-arms-2k.mp4" data-poster="assets/screening/balanced-arms-2k.webp">双臂之间</li>
+                  data-src="assets/screening/balanced-arms-2k.mp4" data-mobile="assets/mobile/balanced-arms-720.mp4" data-poster="assets/screening/balanced-arms-2k.webp">双臂之间</li>
               <li role="option" data-kind="旅行自行车 · AI 概念片" data-duration="00:30"
-                  data-src="assets/screening/alpine-ride-2k.mp4" data-poster="assets/screening/alpine-ride-2k.webp">向湖而行</li>
+                  data-src="assets/screening/alpine-ride-2k.mp4" data-mobile="assets/mobile/alpine-ride-720.mp4" data-poster="assets/screening/alpine-ride-2k.webp">向湖而行</li>
             </ol>
             <div class="screening-progress" hidden>
               <input type="range" min="0" max="1" step="any" value="0" aria-label="影片播放进度">
@@ -982,6 +982,7 @@
     <div class="screening-player-shell">
       <header class="screening-player-head">
         <div><span class="screening-now-kind"></span><h2 id="screening-now-title"></h2></div>
+        <button type="button" class="screening-quality" hidden aria-label="切换到 2K 原片">2K 原片</button>
         <button type="button" class="screening-fullscreen" title="全屏查看，按 Esc 退出全屏">
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 3H3v5m0 4v5h5m4 0h5v-5m0-4V3h-5"/></svg>
           <span>全屏</span>
@@ -995,8 +996,6 @@
   <dialog id="menu" aria-labelledby="menu-title">
     <header><span id="menu-title">导航</span><button type="button" id="menu-close" aria-label="关闭菜单">关闭 <span aria-hidden="true">×</span></button></header>
     <nav aria-label="全屏导航">
-      <a href="#home">首页<span aria-hidden="true">↖</span></a>
-      <a href="#work">精选作品<span aria-hidden="true">↓</span></a>
       <button type="button" data-menu-about>关于我<span aria-hidden="true">↗</span></button>
     </nav>
     <div class="menu-signature"><b>Sivan.</b><span>刘浩东</span></div>

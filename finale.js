@@ -5,7 +5,6 @@
   const stage = end.querySelector('.ep-world');
   const march = stage.querySelector('video');
   const credits = end.querySelector('.ep-credits');
-  const desktop = matchMedia('(min-width:701px)');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
   let inView = false, warm = false, here = false, toast, retry, attempts = 0;
@@ -27,7 +26,8 @@
     if (!march.hasAttribute('src') || (inView && march.error && attempts <= 2)) {
       march.muted = true;
       march.preload = 'auto';
-      const path = 'assets/finale/march-v2.mp4';
+      const path = attempts === 0 && matchMedia('(max-width:700px), (pointer:coarse) and (max-height:500px)').matches
+        ? 'assets/mobile/march-v2-720.mp4' : 'assets/finale/march-v2.mp4';
       march.src = window.portfolioMedia?.(path) || path;
     }
     if (inView && march.paused && !march.error) {
@@ -48,13 +48,13 @@
 
   function check() {
     const rect = end.getBoundingClientRect();
-    const visible = desktop.matches && !main.hidden && rect.height > 0;
+    const visible = !main.hidden && rect.height > 0;
     main.toggleAttribute('data-finale-cover',visible && rect.top<=1 && rect.bottom>=innerHeight-1);
     // Contacts are independent of media readiness, including on a direct footer link.
     const near = visible && rect.top < innerHeight * 1.5;
     if (near && !end.hasAttribute('data-near')) end.dataset.near = '';
     stage.toggleAttribute('hidden', !near);
-    credits.toggleAttribute('hidden', !desktop.matches);
+    credits.hidden = false;
 
     const active = visible && rect.top <= innerHeight * (here ? .19 : .12);
     if (active !== here) {
@@ -104,7 +104,6 @@
   }
   new MutationObserver(check).observe(main,{attributes:true,attributeFilter:['hidden']});
   new IntersectionObserver(check,{threshold:[0,.8,.9,1]}).observe(end);
-  desktop.addEventListener('change',check);
   reduced.addEventListener('change',sync);
   check();
 })();

@@ -162,7 +162,7 @@
   }
 
   // Keep native image clicks (including the exposed cards) until the pointer actually drags.
-  function enableSlideDrag(surface, step, {ignore, touch = false} = {}) {
+  function enableSlideDrag(surface, step, {ignore} = {}) {
     let suppressClick = false;
     surface.addEventListener('click', event => {
       if (!suppressClick || !event.detail) return;
@@ -172,8 +172,7 @@
     }, true);
 
     surface.addEventListener('pointerdown', down => {
-      if (down.pointerType !== 'mouse' && !touch) return;
-      if (down.button !== 0 || !down.isPrimary || !desktop.matches) return;
+      if (down.button !== 0 || !down.isPrimary) return;
       suppressClick = false;
       if (ignore && down.target.closest(ignore)) return;
       if (down.ctrlKey || down.metaKey || down.altKey || down.shiftKey) return;
@@ -412,7 +411,7 @@
 
     if (total > 1) enableSlideDrag(deck, step);
     deck.addEventListener('click', event => {
-      if (!desktop.matches || activeScene !== scene || viewer.open) return;
+      if (activeScene !== scene || viewer.open) return;
       const picked = event.target.closest('.deck-sheet');
       const start = picked ? Number(picked.dataset.slide) : index;
       returnFocus = deck;
@@ -559,7 +558,7 @@
     displayProduct(0);
     renderStage.querySelector('.render-prev').addEventListener('click', () => step(-1));
     renderStage.querySelector('.render-next').addEventListener('click', () => step(1));
-    enableSlideDrag(renderStage, step, {ignore:'.render-turntable, .render-arrow', touch:true});
+    enableSlideDrag(renderStage, step, {ignore:'.render-turntable, .render-arrow'});
     renderStage.addEventListener('keydown', event => {
       if (event.target.closest('.render-turntable') || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
       event.preventDefault();
@@ -571,8 +570,19 @@
     }));
   }
 
+  // The control axis follows the model, even if a translated title wraps.
+  const turntable = renderStage.querySelector('.render-turntable');
+  const alignArrows = () => {
+    if (desktop.matches || renderStage.hidden) return;
+    const rect = turntable.getBoundingClientRect();
+    renderStage.style.setProperty('--axis', rect.top - renderStage.getBoundingClientRect().top + rect.height / 2 + 'px');
+  };
+  const modelLayout = new ResizeObserver(alignArrows);
+  modelLayout.observe(turntable);
+  modelLayout.observe(renderStage);
+  modelLayout.observe(renderStage.querySelector('.render-heading'));
   const studioObserver = new IntersectionObserver(entries => {
-    if (!desktop.matches || renderStage.hidden || !entries.some(entry => entry.intersectionRatio >= .12)) return;
+    if (renderStage.hidden || !entries.some(entry => entry.intersectionRatio >= .12)) return;
     studioObserver.disconnect();
     mountRenderStudio();
   }, {rootMargin:'0px 0px 96px 0px',threshold:.12});
@@ -605,9 +615,13 @@
     present('about', title);
   }
 
+  const mobileSection = document.querySelector('#menu-section');
   function setCurrentLink(hash) {
     for (const link of navLinks) {
-      if (link.hash === hash) link.setAttribute('aria-current', 'location');
+      if (link.hash === hash) {
+        link.setAttribute('aria-current', 'location');
+        mobileSection.textContent = link.textContent;
+      }
       else link.removeAttribute('aria-current');
     }
   }
@@ -675,27 +689,27 @@
     cancelPortalEntry();
     returningFromMarket = false;
     let hash = location.hash || '#home';
-    if (manualReader?.open && (!desktop.matches || hash !== manualCollection?.hash)) manualReader.close();
-    if (packagingReader?.open && (!desktop.matches || hash !== packagingCollection?.hash)) packagingReader.close();
-    if (deckVisit && (!desktop.matches || deckVisit.hash !== hash)) {
+    if (manualReader?.open && hash !== manualCollection?.hash) manualReader.close();
+    if (packagingReader?.open && hash !== packagingCollection?.hash) packagingReader.close();
+    if (deckVisit && deckVisit.hash !== hash) {
       deckVisit = null;
       returnFocus = null;
       if (viewer.open) viewer.close();
     }
     // Cached editions use the market gallery until their HTML is refreshed.
     if (!marketScenes.length) { renderPortfolioRoute(hash); return; }
-    if (desktop.matches && domesticScene && hash.startsWith('#/2d/') && formerDomesticCases.has(hash.slice(5))) {
+    if (domesticScene && hash.startsWith('#/2d/') && formerDomesticCases.has(hash.slice(5))) {
       hash = domesticScene.portal.hash;
       history.replaceState(history.state, '', hash);
-    } else if (desktop.matches && activeScene && hash === '#work') {
+    } else if (hash === '#work') {
       hash = defaultCollection.hash;
       history.replaceState(history.state, '', hash);
     }
-    const detail = desktop.matches && galleryLinks.find(link => link.hash === hash);
+    const detail = galleryLinks.find(link => link.hash === hash);
     const detailMarket = detail && detail.closest('.gallery-card').dataset.market;
-    const nextScene = desktop.matches ? marketScenes.find(scene =>
+    const nextScene = marketScenes.find(scene =>
       scene.portal.hash === hash || scene.market === detailMarket ||
-      (scene === domesticScene && hash === portraitRoute)) || null : null;
+      (scene === domesticScene && hash === portraitRoute)) || null;
     const enter = Boolean(nextScene);
     if (sceneChange) {
       if (sceneChange.hash === hash && sceneChange.enter === enter) return;
@@ -731,53 +745,44 @@
     } else {
       document.title = initialTitle;
       renderPortfolioRoute(hash);
-      if (desktop.matches && hash === defaultCollection.hash) {
+      if (hash === defaultCollection.hash) {
         work.scrollIntoView({behavior:'instant'});
         scene.portal.focus({preventScroll:true});
-      } else if (!desktop.matches) {
-        window.scrollTo({top:0, behavior:'instant'});
       }
     }
   }
 
   function renderPortfolioRoute(hash) {
     const chapter = chapters.find(item => item.querySelector('a').hash === hash);
-    const galleryLink = desktop.matches && galleryLinks.find(link => link.hash === hash);
-    if (desktop.matches && ((hash.startsWith('#/2d/') && !galleryLink) || chapter?.dataset.group === 'commerce')) {
+    const galleryLink = galleryLinks.find(link => link.hash === hash);
+    if ((hash.startsWith('#/2d/') && !galleryLink) || chapter?.dataset.group === 'commerce') {
       history.replaceState(history.state, '', defaultCollection.hash);
       return syncProjectRoute();
     }
     const collectionRoute = collections.find(link => link.hash === hash);
-    const marketRoute = desktop.matches && portalLinks.find(link => link.hash === hash);
+    const marketRoute = portalLinks.find(link => link.hash === hash);
     const remembered = collections.find(link => link.hash === history.state?.sivanCollection) ||
       collections.find(link => link.dataset.collection === work.dataset.collection);
     const projectCollection = marketRoute || galleryLink ? defaultCollection :
       chapter && collections.find(link => link.dataset.collection === chapter.dataset.group);
-    const collection = desktop.matches ? collectionRoute || projectCollection ||
-      (hash === '#portfolio-end' && remembered) || defaultCollection : null;
-    if (collection && hash === '#portfolio-end' && !history.state?.sivanCollection) {
+    const collection = collectionRoute || projectCollection ||
+      (hash === '#portfolio-end' && remembered) || defaultCollection;
+    if (hash === '#portfolio-end' && !history.state?.sivanCollection) {
       history.replaceState({...history.state, sivanCollection:collection.hash}, '');
     }
-    const hadCollection = Boolean(work.dataset.collection);
-    if (collection) {
-      work.dataset.collection = collection.dataset.collection;
-      workTitle.textContent = collection.textContent;
-    } else {
-      delete work.dataset.collection;
-      workTitle.textContent = '精选作品';
-    }
+    work.dataset.collection = collection.dataset.collection;
+    workTitle.textContent = collection.textContent;
     const lastMarket = work.dataset.market;
     const market = marketRoute || (galleryLink && portalLinks.find(link =>
       link.dataset.market === galleryLink.closest('.gallery-card').dataset.market)) ||
       (hash === '#portfolio-end' && portalLinks.find(link => !marketScenes.some(scene => scene.portal === link) &&
         link.dataset.market === history.state?.sivanMarket));
-    const sequence = desktop.matches && !market && !galleryLink && stageRoutes.some(stage => stage.link === collection);
+    const sequence = !market && !galleryLink && stageRoutes.some(stage => stage.link === collection);
     work.toggleAttribute('data-render-sequence', sequence);
     for (const {page} of stageRoutes) {
       if (page !== work) page.hidden = !sequence;
     }
-    const filter = collection?.dataset.collection || history.state?.sivanFilter;
-    if (filter || desktop.matches || hadCollection) applyFilter(filter || 'all');
+    applyFilter(collection.dataset.collection);
     setMarket(market, collection === defaultCollection || sequence);
     work.setAttribute('aria-labelledby', !gallery.hidden ? 'gallery-title' :
       sequence || collection === defaultCollection ? 'commerce-nav' : 'work-title');
@@ -793,10 +798,10 @@
       if (marketRoute) galleryTitle.focus({ preventScroll: true });
       else if (collectionRoute === defaultCollection && lastMarket)
         portalLinks.find(link => link.dataset.market === lastMarket)?.focus({ preventScroll: true });
-    } else if (desktop.matches && hash === '#portfolio-end' && hash !== previousHash) {
+    } else if (hash === '#portfolio-end' && hash !== previousHash) {
       destination = null;
       tail.scrollIntoView({ behavior: 'instant', block: 'end' });
-    } else if (desktop.matches && previousHash !== null && hash !== previousHash &&
+    } else if (previousHash !== null && hash !== previousHash &&
         (hash === '#home' || (hash === '#overview' && overview))) {
       destination = null;
       (hash === '#home' ? home : overview).scrollIntoView({ behavior: 'instant' });
@@ -871,7 +876,7 @@
   function finishPortalEntry() {
     if (!portalEntry) return;
     const { link, origin } = portalEntry;
-    if (marketScenes.some(scene => scene.portal === link) && desktop.matches && !portals.hidden && location.href === origin) {
+    if (marketScenes.some(scene => scene.portal === link) && !portals.hidden && location.href === origin) {
       // Preserve the wave as the door hands off to the incoming page.
       clearTimeout(portalEntry.timer);
       portalEntry = null;
@@ -879,7 +884,7 @@
       return;
     }
     cancelPortalEntry();
-    if (desktop.matches && !portals.hidden && location.href === origin) location.assign(link.href);
+    if (!portals.hidden && location.href === origin) location.assign(link.href);
   }
 
   portals.addEventListener('click', event => {
@@ -887,8 +892,8 @@
     if (!link || event.defaultPrevented || event.button !== 0 ||
         event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
         link.hasAttribute('download') || (link.target && link.target !== '_self') ||
-        !desktop.matches || portals.hidden) return;
-    if (reducedMotion.matches || document.hidden) {
+        portals.hidden) return;
+    if (!desktop.matches || reducedMotion.matches || document.hidden) {
       if (marketScenes.some(scene => scene.portal === link)) { event.preventDefault(); enterMarket(link); }
       return;
     }
@@ -996,12 +1001,7 @@
   });
   window.addEventListener('popstate', syncProjectRoute);
   window.addEventListener('hashchange', syncProjectRoute);
-  desktop.addEventListener('change', () => {
-    finishSceneChange();
-    // These routes have a dedicated desktop section and share the mobile index.
-    if (stageRoutes.some(stage => stage.page !== work && stage.link.hash === location.hash)) previousHash = null;
-    syncProjectRoute();
-  });
+  desktop.addEventListener('change', finishSceneChange);
   syncProjectRoute();
 
   if (overview) {
@@ -1041,7 +1041,7 @@
     }
 
     function syncVisibleSection() {
-      if (!desktop.matches || activeScene || sceneChange || marketScenes.some(scene => scene.portal.hash === location.hash) ||
+      if (activeScene || sceneChange || marketScenes.some(scene => scene.portal.hash === location.hash) ||
           document.querySelector('dialog[open]')) return;
       // A click on a table of contents link or an intercepted turn can still
       // be animating when an earlier scrollend is delivered.

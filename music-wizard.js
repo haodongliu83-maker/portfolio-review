@@ -298,8 +298,8 @@
     else if (kind === 'flat') closeTip();
   }).observe(fold, {attributes:true, attributeFilter:['aria-pressed']});
   window.addEventListener('scroll', () => {
-    if (!desktop.matches) return;
     if (!panel.hidden) toggle(false);
+    if (!desktop.matches) return;
     if (current() !== chapter) closeTip();
     schedule();
   }, {passive:true});

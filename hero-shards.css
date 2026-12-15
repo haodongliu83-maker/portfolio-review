@@ -10,7 +10,7 @@
 .hero-shards.is-ready { opacity: 1; }
 #crystal-light { display:none; }
 
-.crystal-plates, .crystal-debris, .small-crystals, .crystal-title-shade, .crystal-lens,
+.crystal-plates, .small-crystals, .crystal-title-shade, .crystal-lens,
 .crystal-plate::before, .crystal-plate::after {
   position: absolute;
   inset: 0;
@@ -104,8 +104,6 @@
   right: -2.9%; bottom: -5.6%;
 }
 
-.crystal-debris { overflow: visible; }
-.crystal-chip { animation: chip-waver var(--chip-time) var(--chip-delay) ease-in-out infinite alternate; }
 .crystal-edge-light,.crystal-film,.crystal-stone,.small-crystals { display:none; }
 
 .crystal-title-shade {
@@ -130,10 +128,6 @@
   to { transform: translate(9%,6%); opacity: .68; }
 }
 
-@keyframes chip-waver {
-  from { opacity: .68; transform: translate(0,0); }
-  to { opacity: .31; transform: translate(2px,-2px); }
-}
 
 @property --rim-angle {
   syntax: "<angle>";
@@ -188,7 +182,8 @@
     mix-blend-mode:screen;
   }
   .crystal-title-shade { z-index:2; }
-  .crystal-debris { display:none; }
+}
+@media screen {
   .small-crystals {
     display:block;
     z-index:3;
@@ -230,6 +225,8 @@
   .motion-paused .small-crystal::before,
   .beyond-hero .small-crystal::before { animation-play-state:paused; }
 
+}
+@media (min-width:701px) {
   .crystal-plate { --drift-speed:1.872; animation-name:crystal-float-desktop; transform-origin:52% 56%; }
   .crystal-plate--renxia {
     --plate-size:min(44vw, calc(78svh - 41px));
@@ -302,6 +299,8 @@
     opacity:.36;
   }
   .crystal-stone svg { width:100%; height:100%; mix-blend-mode:screen; }
+}
+@media screen {
   .crystal-edge-light {
     display:block;
     position:absolute;
@@ -329,13 +328,11 @@
 }
 
 @media (max-width: 700px) {
-  .crystal-plate--renxia { --plate-size: min(66vw,37svh); left: -11%; top: -3%; }
-  .crystal-plate--assemble { --plate-size: min(54vw,32svh); right: -4.4%; top: 11.6%; }
-  .crystal-plate--s1113 { --plate-size: min(57vw,31svh); left: -5%; bottom: 14%; }
-  .crystal-plate--airfryer { --plate-size: min(66vw,39svh); right: -10%; bottom: 7%; }
-  .crystal-title-shade {
-    background:
-      radial-gradient(ellipse 49% 11% at 10% 1%, #02050c8a, transparent 91%),
-      radial-gradient(ellipse 72% 30% at 50% 50%, #02050cf4 39%, #02050cda 62%, #02050c65 83%, transparent 100%);
-  }
+  .crystal-plate {--return-x:0px;--return-y:0px;--return-turn:0deg;--rim-time:15s;--rim-delay:var(--delay)}
+  .crystal-plate--renxia {--plate-size:min(54vw,25svh);left:-8%;top:calc(var(--portfolio-nav-clearance) - 29px);mask-image:linear-gradient(146deg,transparent 7%,#000 21%)}
+  .crystal-plate--assemble {--plate-size:min(40vw,19svh);right:-2.5%;top:17%}
+  .crystal-plate--s1113 {--plate-size:min(38vw,19svh);left:-2%;bottom:19%}
+  .crystal-plate--airfryer {--plate-size:min(51vw,24svh);right:-7%;bottom:12%}
+  .crystal-edge-light {opacity:.78;filter:drop-shadow(0 0 4px #96aaffac)}
+  .crystal-title-shade {background:radial-gradient(ellipse 63% 24% at 50% 49%,#020614bd,transparent)}
 }

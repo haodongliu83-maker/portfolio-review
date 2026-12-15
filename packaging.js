@@ -2,7 +2,6 @@
 (() => {
   const root = document.getElementById('packaging');
   const reader = document.getElementById('packaging-reader');
-  const desktop = matchMedia('(min-width:701px)');
   const reducedMotion = matchMedia('(prefers-reduced-motion:reduce)');
   const $ = (s) => root.querySelector(s) || reader.querySelector(s);
   const all = (s) => [...root.querySelectorAll(s), ...reader.querySelectorAll(s)];
@@ -376,6 +375,11 @@
     root.dataset.current = work.code;
     $('.pool').style.color = work.tint;
     all('.choice').forEach((b, j) => b.setAttribute('aria-current', String(i === j)));
+    const rail = $('#pkg-works');
+    if (rail.scrollWidth > rail.clientWidth) {
+      const tab = rail.children[i];
+      rail.scrollTo({left:tab.offsetLeft - (rail.clientWidth - tab.offsetWidth)/2, behavior:reducedMotion.matches ? 'instant' : 'smooth'});
+    }
     $('#pkg-num').textContent = String(i + 1).padStart(2, '0');
     $('#pkg-structure').textContent = work.type;
     $('#pkg-brand').textContent = work.code;
@@ -1216,7 +1220,7 @@
 
   // Only the visible gallery owns the arrow keys. Home/End remain page navigation.
   window.addEventListener('keydown', (e) => {
-    if (!mounted || !desktop.matches || e.altKey || e.metaKey || e.ctrlKey || e.defaultPrevented) return;
+    if (!mounted || e.altKey || e.metaKey || e.ctrlKey || e.defaultPrevented) return;
     if (
       !dialog.open &&
       (!visible ||
@@ -1247,7 +1251,7 @@
     choose(0, true);
     let width = stage.clientWidth, height = stage.clientHeight;
     new ResizeObserver(() => {
-      if (!stage.clientWidth || !stage.clientHeight || !desktop.matches) return;
+      if (!stage.clientWidth || !stage.clientHeight) return;
       if (width === stage.clientWidth && height === stage.clientHeight) return;
       endTurn();
       width = stage.clientWidth;
@@ -1257,7 +1261,7 @@
     }).observe(stage);
   }
   const prepare = new IntersectionObserver((entries) => {
-    if (entries.at(-1).isIntersecting && desktop.matches && !root.hidden) mount();
+    if (entries.at(-1).isIntersecting && !root.hidden) mount();
   }, { rootMargin: '320px 0px' });
   prepare.observe(root);
   new IntersectionObserver(

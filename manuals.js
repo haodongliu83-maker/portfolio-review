@@ -4,7 +4,6 @@
   const reader = document.querySelector('#manual-reader');
   if (!stage || !reader) return;
 
-  const media = matchMedia('(min-width:701px)');
   const reduce = matchMedia('(prefers-reduced-motion:reduce)');
   const pick = (s, root = stage) => root.querySelector(s);
   const get = s => pick(s, reader);
@@ -190,6 +189,10 @@
     pick('#manual-name').textContent = item.name;
     pick('#manual-summary').textContent = item.text;
     Array.from(list.children).forEach((b,i) => b.setAttribute('aria-pressed',i===current));
+    if (list.scrollWidth > list.clientWidth) {
+      const tab = list.children[current];
+      list.scrollTo({left:tab.offsetLeft - list.offsetLeft - (list.clientWidth - tab.offsetWidth)/2, behavior:reduce.matches ? 'instant' : 'smooth'});
+    }
     // The right edge of each part is the pivot for the next. All four parts
     // share one transform hierarchy, including the front cover.
     let sheet = '';
@@ -261,7 +264,7 @@
   }
   // Only instantiate the print artwork as the visitor approaches this screen.
   const near = new IntersectionObserver(entries=>{
-    if(entries.some(e=>e.isIntersecting) && media.matches) {
+    if(entries.some(e=>e.isIntersecting)) {
       mount();
       near.disconnect();
     }
@@ -272,7 +275,7 @@
       // On short windows the 400px spread is taller than the viewport.
       const height = Math.min(e.boundingClientRect.height, innerHeight);
       const fraction = height > 0 ? e.intersectionRect.height / height : 0;
-      if(fraction>=.58 && media.matches && !visible) {
+      if(fraction>=.58 && !visible) {
         visible=true;
         mount();
         if (seen.has(current)) continue;
@@ -363,7 +366,7 @@
       b.onclick=()=>seek(i-1);
       chapters.appendChild(b);
     });
-    focusFold=-1;
+    focusFold=innerWidth<=700 ? 0 : -1;
     resize();
   }
   function resize(){
@@ -380,7 +383,7 @@
   }
   function seek(n, animate=true){
     focusFold=n;
-    viewScale=n<0?1:Math.min(3.8,Math.max(1.8,viewport.clientWidth*2.26/width));
+    viewScale=n<0?1:Math.min(3.8,Math.max(1.8,viewport.clientWidth*(innerWidth<=700 ? 3.55 : 2.26)/width));
     dx=n<0?0:(1.5-n)*width*.25*viewScale;
     dy=n<0?0:Math.max(0,(viewScale*height-viewport.clientHeight)*.5);
     position(animate);
@@ -436,7 +439,7 @@
   };
   viewport.onpointercancel=()=>{drag=null;};
   window.addEventListener('keydown',e=>{
-    if(!media.matches || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey)return;
+    if(e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey)return;
     if(!reader.open && (!visible || document.querySelector('dialog[open]') ||
         e.target.closest('input,textarea,[role="slider"],[contenteditable=true],.music-wizard')))return;
     if(e.key==='ArrowRight'||e.key==='ArrowLeft') {

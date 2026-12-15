@@ -3,7 +3,6 @@
   const player = document.getElementById('screening-player');
   if (!room || !player) return;
 
-  const desktop = matchMedia('(min-width:701px)');
   const reducedMotion = matchMedia('(prefers-reduced-motion:reduce)');
   const lineup = room.querySelector('.screening-lineup');
   const list = document.getElementById('screening-list');
@@ -19,6 +18,9 @@
   const actionLabel = screen.querySelector('.screening-play span');
   const still = player.querySelector('.screening-still');
   const fullscreen = player.querySelector('.screening-fullscreen');
+  const quality = player.querySelector('.screening-quality');
+  const smallScreen = matchMedia('(max-width:700px), (pointer:coarse) and (max-height:500px)');
+  let useLightFilm = false;
   const error = player.querySelector('.screening-error');
   const score = document.getElementById('soundtrack');
   let selected, screenVisible = false, nearby = false, previewTimer, retryTimer, hintTimer;
@@ -55,7 +57,7 @@
   });
 
   function canPreview() {
-    return desktop.matches && screenVisible && !room.hidden && !document.hidden &&
+    return screenVisible && !room.hidden && !document.hidden &&
       !document.documentElement.hasAttribute('data-portfolio-loading') &&
       !player.open && !drag && selected?.dataset.src;
   }
@@ -139,7 +141,7 @@
     video.load();
   }
   function prepareFilm() {
-    const path = selected.dataset.src;
+    const path = useLightFilm ? selected.dataset.mobile : selected.dataset.src;
     video.preload = 'auto';
     if (!video.hasAttribute('src') || video.error) video.src = window.portfolioMedia?.(path) || path;
   }
@@ -218,13 +220,20 @@
   video.addEventListener('error', () => {
     if (!video.error || !video.hasAttribute('src')) return;
     screen.classList.remove('is-showing');
+    if (useLightFilm) {
+      useLightFilm = false;
+      quality.hidden = true;
+      prepareFilm();
+      if (player.open || canPreview()) startFilm();
+      return;
+    }
     if (player.open) error.hidden = false;
     else retryPreview();
   });
   function checkView(force = false) {
     const rect = screen.getBoundingClientRect();
     const height = innerHeight;
-    const near = desktop.matches && rect.height > 0 && rect.top < height * 2.4 && rect.bottom > -height;
+    const near = rect.height > 0 && rect.top < height * 2.4 && rect.bottom > -height;
     const visibleHeight = Math.min(rect.bottom, height) - Math.max(0, rect.top);
     const visible = near && visibleHeight >= Math.min(rect.height, height) * .35;
     if (force !== true && screenVisible === visible && nearby === near) return;
@@ -249,6 +258,7 @@
     clearPreview();
     selected?.setAttribute('aria-selected', 'false');
     selected = entry;
+    useLightFilm = smallScreen.matches && !!selected.dataset.mobile;
     entry.setAttribute('aria-selected', 'true');
     seek.setAttribute('aria-label', '《' + entry.dataset.title + '》播放进度');
     list.setAttribute('aria-activedescendant', entry.id);
@@ -341,14 +351,16 @@
     if (!entry) return;
     cancelAnimationFrame(animation);
     animation = 0;
-    drag = {id:event.pointerId, y:event.clientY, start:position, entry,
+    // Phone users can scroll the page directly over the playlist. Swipe sideways to browse films.
+    const sideways = event.pointerType === 'touch' && innerWidth <= 700;
+    drag = {id:event.pointerId, sideways, x:event.clientX, y:event.clientY, start:position, entry,
       height:entry.getBoundingClientRect().height, moved:false};
     list.setPointerCapture(event.pointerId);
     list.focus({preventScroll:true});
   });
   list.addEventListener('pointermove', event => {
     if (drag?.id !== event.pointerId) return;
-    const dy = drag.y - event.clientY;
+    const dy = drag.sideways ? drag.x - event.clientX : drag.y - event.clientY;
     if (!drag.moved && Math.abs(dy) < 5) return;
     drag.moved = true;
     position = drag.start + dy / drag.height;
@@ -378,12 +390,13 @@
   });
 
   function play(entry, control) {
-    if (!entry || !desktop.matches || room.hidden || player.open || opener) return;
+    if (!entry || room.hidden || player.open || opener) return;
     opener = control;
     const {title, kind, src} = entry.dataset;
     player.querySelector('.screening-now-kind').textContent = src ? (kind || '展映作品') : '待映';
     player.querySelector('#screening-now-title').textContent = title;
     error.hidden = true;
+    quality.hidden = !useLightFilm;
     cancelPreview();
     if (!src) {
       still.src = cover.src;
@@ -417,6 +430,15 @@
       startFilm();
     } else play(selected, screen);
   });
+  quality.addEventListener('click', () => {
+    const time = video.currentTime;
+    useLightFilm = false;
+    quality.hidden = true;
+    video.removeAttribute('src');
+    prepareFilm();
+    video.currentTime = time;
+    startFilm();
+  });
   function isExpanded() {
     return player.contains(document.fullscreenElement) || player.classList.contains('is-expanded');
   }
@@ -433,6 +455,9 @@
         await media.requestFullscreen();
         return;
       } catch { /* A host may restrict fullscreen to the current window. */ }
+    }
+    if (media.webkitEnterFullscreen && media.readyState >= 1) {
+      try { media.webkitEnterFullscreen(); return; } catch { /* Keep the in-page option. */ }
     }
     if (player.open) {
       player.classList.add('is-expanded');
@@ -476,5 +501,4 @@
   function closePlayer() { if (player.open) player.close(); }
   window.addEventListener('hashchange', closePlayer);
   window.addEventListener('pagehide', closePlayer);
-  desktop.addEventListener('change', () => { if (!desktop.matches) closePlayer(); });
 })();

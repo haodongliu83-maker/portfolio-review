@@ -9,7 +9,7 @@
     pointer: null, lightX: 0, lightY: -1, targetX: 0, targetY: -1
   }));
   if (gates.some(gate => !gate.art)) return;
-  const motion = matchMedia('(min-width:701px) and (prefers-reduced-motion:no-preference)');
+  const motion = matchMedia('(prefers-reduced-motion:no-preference)');
   const canvas = document.createElement('canvas');
   canvas.className = 'portal-flow';
   canvas.setAttribute('aria-hidden', 'true');
@@ -514,13 +514,14 @@
   }
   function draw(now) {
     frame = requestAnimationFrame(draw);
+    if (innerWidth <= 700 && previous && now - previous < 32) return;
     const delta = previous ? Math.min((now-previous)/1000,.1) : 0;
     time += delta; previous = now;
     if (!program || failed) { smoke?.draw(time); return; }
     // Favour fluid motion on integrated GPUs. Only the artwork resolution changes.
     sampleTime += delta; sampleFrames++;
     if (sampleTime >= 1.5) {
-      if (sampleFrames/sampleTime < 49 && renderQuality > .64) {
+      if (sampleFrames/sampleTime < (innerWidth <= 700 ? 24 : 49) && renderQuality > .64) {
         renderQuality = Math.max(.64,renderQuality*.83); resize();
       }
       sampleTime = 0; sampleFrames = 0;
@@ -615,7 +616,7 @@
       stage.classList.remove('portal-live');
       return;
     }
-    if (!smokeRequested) loadSmoke();
+    if (!smokeRequested && !navigator.connection?.saveData) loadSmoke();
     if (!program && !failed && !loading) initialize();
     if (!program) stage.classList.remove('portal-live');
     if (!program && !smoke) return;

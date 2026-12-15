@@ -7,14 +7,12 @@
   const transport = document.querySelector('#transport');
   const transportText = document.querySelector('#transport-text');
   const transportGlyph = transport.querySelector('.transport-glyph');
-  const sound = document.querySelector('#sound');
-  const soundHome = sound.parentElement;
   const desktop = matchMedia('(min-width: 701px)');
   const finePointer = matchMedia('(any-hover: hover) and (any-pointer: fine)');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const main = document.querySelector('#portfolio-main');
   const stage = document.querySelector('#prism-stage');
-  let surface, prism;
+  let prism;
   const lowPower = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
   let shards;
   const crystalStage = hero.querySelector('.hero-shards');
@@ -42,19 +40,14 @@
   let frameInterval = 1 / 72;
 
   function covered() {
-    return main.hidden || (desktop.matches && (main.hasAttribute('data-finale-cover') ||
+    return main.hidden || main.hasAttribute('data-finale-cover') ||
       screeningPlayer?.open || manualReader?.open ||
-      packagingReader?.open || (viewer.open && viewer.dataset.view === 'gallery')));
+      packagingReader?.open || (viewer.open && viewer.dataset.view === 'gallery');
   }
 
   function drawFoil() {
-    if (desktop.matches) {
-      prism ??= createPrismStage(stage, refreshStill);
-      prism.draw(frame);
-    } else if (visible) {
-      surface ??= createRefraction(document.querySelector('#refraction'));
-      surface.draw(frame);
-    }
+    prism ??= createPrismStage(stage, refreshStill);
+    prism.draw(frame);
   }
 
   function refreshStill() {
@@ -63,7 +56,7 @@
 
   function step(now) {
     nextFrame = 0;
-    if ((!visible && !desktop.matches) || document.hidden || paused || covered()) return;
+    if (document.hidden || paused || covered()) return;
     const elapsed = (now - lastDraw) / 1000;
     if (!lastDraw || elapsed >= frameInterval - .001) {
       const dt = lastDraw ? Math.min(.12, elapsed) : 1 / 30;
@@ -75,14 +68,10 @@
         frame[band] += (target - frame[band]) * (1 - Math.exp(-dt * speed));
       }
       frame.swell += (frame.bass - frame.swell) * (1 - Math.exp(-dt * 3.2));
-      if (desktop.matches) {
-        for (const key of story) frame[key] += (sample[key] - frame[key]) * (1 - Math.exp(-dt * 5));
-        for (const key of phrasing) frame[key] += (sample[key] - frame[key]) * (1 - Math.exp(-dt * 18));
-        for (const key of notes) frame[key] += (sample[key] - frame[key]) * (1 - Math.exp(-dt * 36));
-        frame.time += dt * (.68 + frame.pace * .81 + frame.swell * .16);
-      } else {
-        frame.time += dt * (.61 + frame.mid * .50 + frame.swell * .17);
-      }
+      for (const key of story) frame[key] += (sample[key] - frame[key]) * (1 - Math.exp(-dt * 5));
+      for (const key of phrasing) frame[key] += (sample[key] - frame[key]) * (1 - Math.exp(-dt * 18));
+      for (const key of notes) frame[key] += (sample[key] - frame[key]) * (1 - Math.exp(-dt * 36));
+      frame.time += dt * (.68 + frame.pace * .81 + frame.swell * .16);
       frame.x += (pointer.x - frame.x) * (1 - Math.exp(-dt * 5));
       frame.y += (pointer.y - frame.y) * (1 - Math.exp(-dt * 5));
       drawFoil();
@@ -99,17 +88,16 @@
     cancelAnimationFrame(nextFrame);
     nextFrame = 0;
     lastDraw = 0;
-    stage.hidden = !desktop.matches;
+    stage.hidden = false;
     const animating = visible && !document.hidden && !paused && !covered() &&
       !document.documentElement.hasAttribute('data-portfolio-loading');
     if (!animating) setDepth();
     if (visible) shards ??= mountHeroShards();
     shards?.setActive(animating);
     if (!animating) shards?.light.clear();
-    if (covered() || (!visible && !desktop.matches) || document.hidden) return;
+    if (covered() || document.hidden) return;
     drawFoil();
-    frameInterval = desktop.matches ? (lowPower ? 1 / 30 : 1 / 72) :
-      (hero.dataset.renderer === 'canvas2d' ? 1 / 30 : 1 / 72);
+    frameInterval = lowPower || !desktop.matches ? 1 / 30 : 1 / 72;
     if (!paused) nextFrame = requestAnimationFrame(step);
   }
 
@@ -177,12 +165,6 @@
     pointer.y = event.clientY / innerHeight;
   }, {passive: true});
 
-  function positionSound() {
-    const dialog = document.querySelector('dialog[open]');
-    const parent = desktop.matches ? soundHome : dialog || (visible ? soundHome : document.body);
-    if (sound.parentNode !== parent) parent.append(sound);
-    sound.classList.toggle('floating-sound', parent !== soundHome);
-  }
 
   desktop.addEventListener('change', () => {
     releasePointer();
@@ -191,22 +173,19 @@
     lastPoint=null;
     particles.length=0;
     if (context) context.clearRect(0,0,canvas.width,canvas.height);
-    positionSound();
     syncMotion();
   });
   const observeDialogs = new MutationObserver(records => {
-    positionSound();
     if (records.some(record => record.target === viewer || record.target === screeningPlayer ||
         record.target === manualReader || record.target === packagingReader)) syncMotion();
   });
   document.querySelectorAll('dialog').forEach(dialog => {
     observeDialogs.observe(dialog, {attributes: true, attributeFilter: ['open', 'data-view']});
   });
-  // The desktop backdrop stays mounted between sections. Stop its clock behind full-page views.
+  // The backdrop stays mounted between sections. Stop its clock behind full-page views.
   function syncSurfaceVisibility(onScreen) {
     visible = onScreen;
     document.body.classList.toggle('beyond-hero', !visible);
-    positionSound();
     syncMotion();
   }
   if ('IntersectionObserver' in window) {
@@ -226,7 +205,7 @@
   }
   new MutationObserver(syncMotion).observe(main,{attributes:true,attributeFilter:['hidden','data-finale-cover']});
   window.addEventListener('scroll', () => {
-    if (paused && desktop.matches) refreshStill();
+    if (paused) refreshStill();
   }, {passive:true});
   document.addEventListener('visibilitychange', syncMotion);
   updateControls();
@@ -235,7 +214,27 @@
   const menu = document.querySelector('#menu');
   const menuOpen = document.querySelector('#menu-open');
   const menuClose = document.querySelector('#menu-close');
+  // Build the small-screen index from the same links as the desktop bar.
+  const sections = [...document.querySelectorAll('.portfolio-nav a')];
+  const links = sections.map((source, i) => {
+    const link = document.createElement('a');
+    link.href = source.hash;
+    const number = document.createElement('span');
+    number.textContent = String(i + 1).padStart(2, '0');
+    link.append(number, source.textContent);
+    link.addEventListener('click', event => {
+      event.preventDefault();
+      menu.close();
+      source.click();
+    });
+    return link;
+  });
+  menu.querySelector('nav').prepend(...links);
   menuOpen.addEventListener('click', () => {
+    links.forEach((link, i) => {
+      if (sections[i].hasAttribute('aria-current')) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
     menu.showModal();
     menuOpen.setAttribute('aria-expanded','true');
     menuClose.focus();
@@ -244,7 +243,6 @@
   menu.addEventListener('close', () => {
     menuOpen.setAttribute('aria-expanded','false');
   });
-  menu.querySelectorAll('a').forEach(link => link.addEventListener('click', () => menu.close()));
   menu.querySelector('[data-menu-about]').addEventListener('click', () => {
     menu.close();
     document.querySelector('footer [data-open="about"]').click();

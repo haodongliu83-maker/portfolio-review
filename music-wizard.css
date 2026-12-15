@@ -1,6 +1,6 @@
 .music-wizard { display: none; }
 
-@media (min-width: 701px) {
+@media screen {
   .music-wizard {
     --doll-atlas: url("assets/music-wizard-doll.webp");
     --wizard-size:clamp(48px,calc(5.3svh + 28px),76px);

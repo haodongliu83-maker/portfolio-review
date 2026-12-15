@@ -116,6 +116,7 @@
     if (/^assets\/(Barlow|music-wizard|cursor-arrow|prism-nocturne)/.test(path)) return true;
     if (/^assets\/(crystal-.*\.webp$|splinter-)/.test(path)) return homeEntry;
     if (!homeEntry && location.hash !== '#overview') return false;
+    if (path === 'assets/mobile/profile.webp') return !desktop;
     if (/^assets\/(overview-|2d\/portal-ring-)/.test(path)) return true;
     if (path.startsWith('assets/profile-type-')) {
       const large = matchMedia('(min-width:1921px) and (min-height:1037px)').matches;
@@ -231,7 +232,8 @@
       const response = await fetch(map.href,{signal:controller.signal});
       if (!response.ok) throw Error('Map unavailable');
       const rows = await response.json();
-      const items = rows.filter(([path,,phone]) => (desktop || phone) && (!panel.onDemand || baseAsset(path))).map(([path,size,,digest]) =>
+      const items = rows.filter(([path,,phone]) => panel.onDemand ? (desktop || phone) && baseAsset(path) :
+        (desktop ? !path.startsWith('assets/mobile/') : !/^assets\/finale\/.*\.mp4$/.test(path))).map(([path,size,,digest]) =>
         ({url:absolute(path),size,digest,loaded:0,rank:priority(path)}));
       items.sort((a,b)=>a.rank-b.rank);
       total = items.reduce((sum,item)=>sum+item.size,0);

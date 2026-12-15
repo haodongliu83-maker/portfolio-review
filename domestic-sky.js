@@ -105,7 +105,7 @@
   let accent=0;
   const edgeLight=new Image();
   edgeLight.decoding='async';
-  if (desktop.matches) edgeLight.src='assets/prism-nocturne.webp';
+  edgeLight.src='assets/prism-nocturne.webp';
   function paint() {
     ctx.clearRect(0, 0, width, height);
     // The existing folds stay visible in the collections and their large image viewer.
@@ -155,7 +155,7 @@
   function sync() {
     cancelAnimationFrame(frame);
     lastPaint = null;
-    if (!desktop.matches || document.hidden) return;
+    if (document.hidden) return;
     // Hand the existing phase to the open gallery and back to its collection.
     let canvas;
     if (viewer.open) {
@@ -171,7 +171,7 @@
     if (!w || !h) return;
     ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const scale = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(2800000 / (w * h)));
+    const scale = Math.min(devicePixelRatio || 1, desktop.matches ? 1.5 : 1, Math.sqrt(2800000 / (w * h)));
     const bitmapWidth = Math.round(w * scale);
     const bitmapHeight = Math.round(h * scale);
     if (canvas.width !== bitmapWidth) canvas.width = bitmapWidth;
