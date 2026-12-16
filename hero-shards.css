@@ -110,7 +110,7 @@
   background:
     radial-gradient(ellipse 14% 12% at 7% 2%, #02050c7a, transparent 91%),
     radial-gradient(ellipse 25% 13% at 94% 98%, #02050cbd, transparent 83%),
-    radial-gradient(ellipse 29% 43% at 50% 50%, #02050cf0 33%, #02050cca 56%, #02050c48 83%, transparent 100%);
+    radial-gradient(ellipse 29% 43% at 50% 50%, #02050ca8 25%, #02050c70 56%, #02050c35 83%, transparent 100%);
 }
 
 .motion-paused .hero-shards *,
@@ -338,7 +338,7 @@
   .crystal-plate--s1113 {--tip-primary:0% 0%;--tip-secondary:86% 100%;--plate-size:min(38vw,19svh);left:-2%;bottom:19%}
   .crystal-plate--airfryer {--tip-primary:0% 63%;--tip-secondary:100% 0%;--plate-size:min(51vw,24svh);right:-7%;bottom:12%}
   .crystal-edge-light {opacity:.78;filter:drop-shadow(0 0 4px #96aaffac)}
-  .crystal-title-shade {background:radial-gradient(ellipse 63% 24% at 50% 49%,#020614bd,transparent)}
+  .crystal-title-shade {background:radial-gradient(ellipse 63% 24% at 50% 49%,#02061491,transparent)}
 }
 
 @media (max-width:700px) and (orientation:landscape) {

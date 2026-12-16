@@ -1,4 +1,4 @@
-// A single optical scene follows the visitor across all desktop chapters.
+// One continuous optical scene across the desktop and phone chapters.
 // The first four numbers direct the edge light, the rest frame the glass and the model fill.
 function createPrismStage(stage, redraw) {
   const canvas = stage.querySelector('canvas');
@@ -40,19 +40,27 @@ function createPrismStage(stage, redraw) {
     renderer.paint(frame, i + progress);
   }
 
-  // The matching CSS still is already behind the canvas, even if WebGL is unavailable.
+  // Retain a lightweight moving reflection if the GPU is unavailable.
+  function useDiffuseLight() {
+    renderer = null;
+    stage.classList.remove('is-lit');
+    stage.classList.add('is-diffuse');
+  }
   const gl = canvas.getContext('webgl2', {
     alpha:false, depth:false, stencil:false, antialias:false, powerPreference:'low-power',
   });
-  if (!gl) return { draw };
+  if (!gl) {
+    useDiffuseLight();
+    return { draw };
+  }
   const image = new Image();
   image.decoding = 'async';
   image.onload = initialize;
+  image.onerror = useDiffuseLight;
   image.src = 'assets/prism-nocturne.webp';
   canvas.addEventListener('webglcontextlost', e => {
     e.preventDefault();
-    stage.classList.remove('is-lit');
-    renderer = null;
+    useDiffuseLight();
   });
   canvas.addEventListener('webglcontextrestored', initialize);
 
@@ -63,7 +71,8 @@ function createPrismStage(stage, redraw) {
       dirty = true;
       redraw();
     } catch (error) {
-      console.warn('Using the static prism backdrop.', error);
+      useDiffuseLight();
+      console.warn('Using the CSS prism backdrop.', error);
     }
   }
   function compile() {
@@ -87,6 +96,7 @@ function createPrismStage(stage, redraw) {
  precision highp float;
  uniform float t;
  uniform float section;
+ uniform float portrait;
  uniform sampler2D plate;
  uniform vec4 lamp;
  uniform vec4 camera;
@@ -102,6 +112,32 @@ function createPrismStage(stage, redraw) {
  float fall(vec2 p,vec2 scale){return exp2(-dot(p/scale,p/scale));}
  float noise(vec2 p){return fract(52.982*fract(.06711056*p.x+.00583715*p.y));}
  float nearLine(float d,float width){return 1./(1.+sq(d/width));}
+ // A refracted sheet seen edge-on. The soft side and its fine secondary
+ // reflection change width together as the virtual facet turns.
+ vec3 lightSheet(float x,float d,float bend,float hotspot,vec3 tint) {
+   float along=x-hotspot;
+   float pool=nearLine(along,.155);
+   float core=nearLine(along,.016);
+   float spread=.012+.105*bend*bend;
+   float width=.002+.003*abs(bend)+.004*abs(along);
+   float veil=nearLine(d-spread*.44,.036+spread*.58);
+   float ribbon=nearLine(d,.015+.29*spread)*(.34+.66*smoothstep(-.005,.004,d));
+   float seam=nearLine(d,width);
+   float echo=nearLine(d-spread,width*1.4);
+   vec3 edge=mix(tint,vec3(.87,.95,1.),.38*pool+.42*core);
+   vec3 fringe=mix(tint,vec3(.64,.32,1.),.58);
+   // A second, more open facet crosses the first. Its spectral fringe
+   // separates at the wide end, then tapers back to a single white point.
+   float fan=d+.115*bend+.12*along;
+   vec3 delta=vec3(fan)+vec3(-1.,0.,1.)*(.003+.009*abs(bend));
+   vec3 split=delta/(.004+.016*abs(along));
+   vec3 returnLight=(.22+.78*edge)/(1.+split*split);
+   returnLight=mix(returnLight,edge*dot(returnLight,vec3(.33)),.36);
+   float bloom=nearLine(along,.047)*nearLine(d,.022);
+   float pin=core*nearLine(d,.003)+nearLine(along+.48*d,.0025)*nearLine(d,.016);
+   return (.34+.66*pool)*(tint*(.098*veil+.19*ribbon)+fringe*.12*echo+
+          edge*(.22*seam+.18*bloom+.39*pin)+returnLight*.17);
+ }
  // A fold caustic has a very sharp cusp, and a softer tail on the illuminated side.
  vec3 focus(float d,float defocus,float spread) {
     vec3 r=vec3(d)+vec3(-1.,0.,1.)*spread;
@@ -201,12 +237,56 @@ function createPrismStage(stage, redraw) {
   col+=haze*(.11*phrase+.055*song)*opal*(ll*.82+rr);
   col+=glow*(.1+.17*bands.x)*spec*opal*mask;
   col+=glow*(.095*bands.z+.12*bands.w)*prismColor*sq(spec);
-  // Two separate paths through the bevel. Only the outside of the picture
-  // catches these rays. The screen centre stays on the quiet ambient pass.
   float margin=smoothstep(.40,.92,side);
   float refrain=chorus.x, reprise=chorus.y;
   float pulse=.42*bands.x+.23*bands.z+.35*bands.w;
   float strength=.34*pulse+.24*song+refrain*(.63+.38*song);
+  // Two broad paths from the glass into the negative space. On tall
+  // screens they run above and below the greeting rather than through it.
+  float home=1.-smoothstep(.02,.94,section);
+  float fill=home+(.11+.48*mask)*haze;
+  if(fill>.001){
+    float x=u+.024*pointer.x;
+    float drift=.034*sin(a*1.34)+.014*phrase+.015*pointer.y;
+    float slope=mix(.78,.32,portrait);
+    float lift=mix(.271,.241,portrait);
+    float turn=sin(b*.85+.53);
+    float upper=.49-lift-slope*(x-.5)+drift+.063*turn-.48*sq(x-.40);
+    float lower=.49+lift-slope*(x-.5)-.048*cos(a*1.24)-drift+.52*sq(x-.64);
+    float hitL=.37+.24*sin(b*1.18-.57);
+    float hitR=.61+.26*cos(a*1.55+.67);
+    float cutL=x*1.9-.69+.41*cos(b);
+    float cutR=1.29-x*1.8+.34*sin(a+.83);
+    vec3 aqua=mix(vec3(.14,.64,1.),vec3(.58,.39,1.),smoothstep(.12,.61,x));
+    vec3 amethyst=mix(vec3(.42,.33,1.),vec3(.95,.46,.73),smoothstep(.36,.90,x));
+    amethyst=mix(amethyst,vec3(1.,.72,.36),.42*reprise);
+    float text=fall(p-vec2(.50,.50),mix(vec2(.22,.32),vec2(.35,.15),portrait));
+    vec3 light=lightSheet(x,v-upper,cutL,hitL,aqua);
+    light+=lightSheet(x,lower-v,cutR,hitR,amethyst);
+    if(home>0.){
+      // Light grazing the two opposing stones fans into the title space.
+      // Use the same time as the other facets, including on pause and resume.
+      vec2 tip=vec2(.40+.065*portrait,.20-.066*portrait);
+      vec2 r=vec2(x,v)-tip;
+      vec2 h=vec2(.60-.065*portrait,.83-.033*portrait)-vec2(x,v);
+      float rayA=r.y+r.x*(.46+.53*sin(b))-.022*turn;
+      float rayB=h.y+h.x*(.27+.66*cos(b*.81))+.034*sin(a);
+      float reachA=fall(r,vec2(.21,.16));
+      float reachB=fall(h,vec2(.21,.14));
+      vec3 sky=mix(vec3(.28,.72,1.),vec3(.86,.58,1.),.5+.5*turn);
+      vec3 rose=mix(vec3(.56,.40,1.),vec3(1.,.64,.39),.45+.32*sin(a));
+      light+=home*reachA*sky*(.15*nearLine(rayA,.022+.35*abs(r.x))+
+        .14*nearLine(rayA-.53*r.x,.004+.07*abs(r.x))+.072*nearLine(rayA+.32*r.x,.012));
+      light+=home*reachB*rose*(.14*nearLine(rayB,.036+.36*abs(h.x))+
+        .17*nearLine(rayB+.58*h.x,.004+.10*abs(h.x)));
+    }
+    light*=1.-.55*text;
+    light+=.104*aqua*fall(p-vec2(.29+drift,.37+.09*turn),vec2(.24,.31));
+    light+=.092*amethyst*fall(p-vec2(.68-.06*turn,.63+drift),vec2(.23,.30));
+    float amount=fill*(1.+.18*song+.12*bands.x+.15*refrain);
+    col+=max(vec3(0.),.84-col)*light*amount/(1.+light*amount*.74);
+  }
+  // Keep the stronger musical highlights on the outer bevels.
   if(margin*(strength+.28*max(wake.x,max(wake.y,wake.z)))>.0005){
     float hand=u<.5?1.:-1.;
     vec2 local=u<.5?q:-z;
@@ -294,7 +374,7 @@ function createPrismStage(stage, redraw) {
     }
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
     const u = {};
-    for (const k of ['t','section','lamp','camera','bands','story','chorus','wake','notes','pointer']) {
+    for (const k of ['t','section','portrait','lamp','camera','bands','story','chorus','wake','notes','pointer']) {
       u[k] = gl.getUniformLocation(program,k);
     }
     const budget = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4 ? 650000 : 1650000;
@@ -305,6 +385,7 @@ function createPrismStage(stage, redraw) {
       if (canvas.width !== width) canvas.width = width;
       if (canvas.height !== height) canvas.height = height;
       gl.viewport(0,0,width,height);
+      gl.uniform1f(u.portrait,Math.max(0,Math.min(1,(1.47-width/height)/.89)));
     }
     function paint(frame, position) {
       gl.uniform1f(u.t,frame.time);
@@ -318,7 +399,10 @@ function createPrismStage(stage, redraw) {
       gl.uniform3f(u.notes,frame.left,frame.pearl,frame.right);
       gl.uniform2f(u.pointer,frame.x-.5,frame.y-.5);
       gl.drawArrays(gl.TRIANGLES,0,3);
-      if (!stage.classList.contains('is-lit')) stage.classList.add('is-lit');
+      if (!stage.classList.contains('is-lit')) {
+        stage.classList.remove('is-diffuse');
+        stage.classList.add('is-lit');
+      }
     }
     return { resize, paint };
   }

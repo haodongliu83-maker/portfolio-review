@@ -93,13 +93,15 @@
     nextFrame = 0;
     lastDraw = 0;
     stage.hidden = false;
-    const animating = visible && !document.hidden && !paused && !covered() &&
+    const obscured = document.hidden || covered();
+    stage.classList.toggle('hold-light',paused || obscured);
+    const animating = visible && !obscured && !paused &&
       !document.documentElement.hasAttribute('data-portfolio-loading');
     if (!animating) setDepth();
     if (visible) shards ??= mountHeroShards();
     shards?.setActive(animating);
     if (!animating) shards?.light.clear();
-    if (covered() || document.hidden) return;
+    if (obscured) return;
     drawFoil();
     frameInterval = lowPower || !desktop.matches ? 1 / 30 : 1 / 72;
     if (!paused && !(handheldView.matches && reduce.matches)) nextFrame = requestAnimationFrame(step);

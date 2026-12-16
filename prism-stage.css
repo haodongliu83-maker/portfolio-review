@@ -25,6 +25,24 @@
 }
 #prism-stage canvas { opacity:0; transition:opacity .42s ease-out; }
 #prism-stage.is-lit canvas { opacity:1; }
+#prism-stage.is-diffuse::after {
+  content:"";
+  position:absolute;
+  inset:-9%;
+  background:
+    radial-gradient(ellipse 33% 21% at 26% 37%,#489bff26,transparent),
+    radial-gradient(ellipse 32% 24% at 72% 67%,#bd75ff24,transparent),
+    linear-gradient(146deg,transparent 29%,#626cff0a 33%,#82ceff36 35%,#7797ff12 35.5%,transparent 42%,
+      transparent 60%,#af94fe16 65%,#ffc4dd29 67%,transparent 68%,#8662fe0f 70%,transparent 77%);
+}
+@media (prefers-reduced-motion:no-preference) {
+  #prism-stage.is-diffuse::after { animation:prism-drift 10s ease-in-out infinite alternate; }
+  #prism-stage.hold-light::after { animation-play-state:paused; }
+  @keyframes prism-drift {
+    from { transform:translate3d(-3%,2%,0) rotate(-3deg); opacity:.62; }
+    to { transform:translate3d(3%,-2%,0) rotate(3deg); opacity:1; }
+  }
+}
 #portfolio-main :is(.hero, #overview, .overview-scene, #work, #render-stage, #ai-screening, #manuals, #packaging) {
   background:transparent;
 }
