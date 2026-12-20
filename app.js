@@ -34,7 +34,12 @@ function whenSectionSettles(element, run, delay = 160) {
 // gesture until both fingers lift, so releasing one never changes slides.
 function bindArtPinch(surface, start) {
   const points = new Map();
-  let move, multi = false;
+  let move, multi = false, pending = 0;
+  // Both touch points can update in one frame. Apply their latest positions together.
+  function applyPair() {
+    pending = 0;
+    if (move && points.size === 2) move(pair());
+  }
   function pair() {
     const [a,b] = points.values();
     return {x:(a.clientX+b.clientX)/2, y:(a.clientY+b.clientY)/2,
@@ -42,7 +47,10 @@ function bindArtPinch(surface, start) {
   }
   surface.addEventListener('pointerdown', e => {
     if (e.pointerType !== 'touch') return;
-    if (e.isPrimary) { points.clear(); move=null; multi=false; }
+    if (e.isPrimary) {
+      cancelAnimationFrame(pending);
+      pending=0; points.clear(); move=null; multi=false;
+    }
     points.set(e.pointerId,e);
     if (points.size !== 2) return;
     multi=true;
@@ -53,9 +61,14 @@ function bindArtPinch(surface, start) {
   surface.addEventListener('pointermove', e => {
     if (!points.has(e.pointerId)) return;
     points.set(e.pointerId,e);
-    if (points.size===2 && move) move(pair());
+    if (points.size===2 && move && !pending) pending=requestAnimationFrame(applyPair);
   },true);
   function release(e) {
+    if (!points.has(e.pointerId)) return;
+    if (pending) {
+      cancelAnimationFrame(pending);
+      applyPair();
+    }
     if (points.delete(e.pointerId) && points.size<2) move=null;
   }
   for (const type of ['pointerup','pointercancel','lostpointercapture']) surface.addEventListener(type,release,true);
@@ -73,7 +86,7 @@ function pinchScrollableArt(surface, image, resize) {
     const x=(origin.x-initial.left)/initial.width, y=(origin.y-initial.top)/initial.height;
     return (factor,now)=>{
       if (art!==image()) return;
-      resize(initial.width*factor);
+      resize(initial.width*factor,frame.width);
       surface.scrollTo(x*art.clientWidth-(now.x-frame.left),y*art.clientHeight-(now.y-frame.top));
     };
   };
@@ -243,7 +256,7 @@ function pinchScrollableArt(surface, image, resize) {
   }
 
   // Keep native image clicks (including the exposed cards) until the pointer actually drags.
-  function enableSlideDrag(surface, step, {ignore} = {}) {
+  function enableSlideDrag(surface, step, {ignore, prepare} = {}) {
     let suppressClick = false;
     surface.addEventListener('click', event => {
       if (!suppressClick || !event.detail) return;
@@ -264,7 +277,7 @@ function pinchScrollableArt(surface, image, resize) {
       const scrollX = surface.scrollLeft, scrollY = surface.scrollTop;
       const listeners = new AbortController();
       const options = {signal:listeners.signal};
-      let dragging = false;
+      let dragging = false, prepared = 0;
       // Capture the hit sheet itself so a short click on an exposed spine keeps its target.
       if (down.isTrusted) capture.setPointerCapture(down.pointerId);
 
@@ -299,6 +312,11 @@ function pinchScrollableArt(surface, image, resize) {
           surface.scrollLeft = scrollX - dx;
           surface.scrollTop = scrollY - dy;
           return;
+        }
+        const direction = dx < 0 ? 1 : -1;
+        if (prepare && direction !== prepared && Math.abs(dx) >= threshold / 2) {
+          prepared = direction;
+          prepare(direction);
         }
         surface.dataset.pull = dx < 0 ? 'next' : 'prev';
         const limit = width * .46;
@@ -437,7 +455,7 @@ function pinchScrollableArt(surface, image, resize) {
     zoom.onclick = () => toggleZoom(!stage.classList.contains('is-zoomed'));
     stage.tabIndex = 0;
     stage.append(artwork);
-    bindArtPinch(stage,pinchScrollableArt(stage,()=>zoom.disabled ? null : artwork,width=>setScale(width/stage.clientWidth)));
+    bindArtPinch(stage,pinchScrollableArt(stage,()=>zoom.disabled ? null : artwork,(width,base)=>setScale(width/base)));
     enableSlideDrag(stage, direction => display(current + direction));
     table.append(prev, stage, next, retry);
     const header = node('div', '', 'gallery-view-title');
@@ -482,10 +500,12 @@ function pinchScrollableArt(surface, image, resize) {
       sheet.dataset.slide = String(i);
       const img = i ? new Image() : cover;
       if (i) {
-        img.loading = 'lazy';
         img.fetchPriority = 'low';
         img.alt = slide.alt;
-        if (!strip) img.src = slide.src;
+        if (!strip) {
+          img.loading = 'lazy';
+          img.src = slide.src;
+        }
         else img.hidden = true;
       }
       if (strip) sheet.style.background = slide.strip;
@@ -502,6 +522,17 @@ function pinchScrollableArt(surface, image, resize) {
     deck.replaceChildren(...sheets);
     let index = 0;
 
+    // The strip is visible until the original arrives. A hidden lazy image can
+    // wait forever for layout, so defer assigning src instead of deferring load.
+    function prepareFace(i) {
+      const img = sheets[i].firstElementChild;
+      if (!strip || img.hasAttribute('src')) return;
+      img.fetchPriority = 'high';
+      img.onload = () => { img.hidden = false; };
+      img.onerror = () => { img.removeAttribute('src'); };
+      img.src = slides[i].src;
+    }
+
     function select(at) {
       index = wrapSlide(at, total);
       delete deck.dataset.exitLeft;
@@ -512,10 +543,7 @@ function pinchScrollableArt(surface, image, resize) {
         sheet.dataset.state = state;
         const img = sheet.firstElementChild;
         img.fetchPriority = rank === 0 ? 'auto' : 'low';
-        if (rank === 0 && !img.hasAttribute('src')) {
-          img.onload = () => { img.hidden = false; };
-          img.src = slides[i].src;
-        }
+        if (rank === 0) prepareFace(i);
         sheet.toggleAttribute('data-next', rank === 1);
         sheet.toggleAttribute('data-prev', rank === total - 1);
         sheet.setAttribute('aria-hidden', String(i !== index));
@@ -541,7 +569,9 @@ function pinchScrollableArt(surface, image, resize) {
       step(event.key === 'ArrowRight' ? 1 : -1);
     });
 
-    if (total > 1) enableSlideDrag(deck, step);
+    if (total > 1) enableSlideDrag(deck, step, {
+      prepare: strip ? direction => prepareFace(wrapSlide(index + direction, total)) : null
+    });
     deck.addEventListener('click', event => {
       if (activeScene !== scene || viewer.open) return;
       const picked = event.target.closest('.deck-sheet');
