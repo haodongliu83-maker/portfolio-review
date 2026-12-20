@@ -24,6 +24,55 @@ function whenSectionSettles(element, run, delay = 160) {
   window.addEventListener('scroll',schedule,{passive:true});
   window.addEventListener('resize',schedule,{passive:true});
 }
+// Confine two-finger gestures to the open artwork. A pinch owns the
+// gesture until both fingers lift, so releasing one never changes slides.
+function bindArtPinch(surface, start) {
+  const points = new Map();
+  let move, multi = false;
+  function pair() {
+    const [a,b] = points.values();
+    return {x:(a.clientX+b.clientX)/2, y:(a.clientY+b.clientY)/2,
+      span:Math.max(8,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))};
+  }
+  surface.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch') return;
+    if (e.isPrimary) { points.clear(); move=null; multi=false; }
+    points.set(e.pointerId,e);
+    if (points.size !== 2) return;
+    multi=true;
+    const origin=pair();
+    const apply=start(origin);
+    if (apply) move=now=>apply(now.span/origin.span,now);
+  },true);
+  surface.addEventListener('pointermove', e => {
+    if (!points.has(e.pointerId)) return;
+    points.set(e.pointerId,e);
+    if (points.size===2 && move) move(pair());
+  },true);
+  function release(e) {
+    if (points.delete(e.pointerId) && points.size<2) move=null;
+  }
+  for (const type of ['pointerup','pointercancel','lostpointercapture']) surface.addEventListener(type,release,true);
+  surface.addEventListener('click',e=>{
+    if (multi && e.detail && e.pointerType !== 'mouse') { e.preventDefault(); e.stopImmediatePropagation(); }
+  },true);
+}
+
+// Anchor the same point on the image under the two fingertips as they move.
+function pinchScrollableArt(surface, image, resize) {
+  return origin => {
+    const art=image(), frame=surface.getBoundingClientRect();
+    if (!art?.naturalWidth || !art.clientWidth) return;
+    const initial=art.getBoundingClientRect();
+    const x=(origin.x-initial.left)/initial.width, y=(origin.y-initial.top)/initial.height;
+    return (factor,now)=>{
+      if (art!==image()) return;
+      resize(initial.width*factor);
+      surface.scrollTo(x*art.clientWidth-(now.x-frame.left),y*art.clientHeight-(now.y-frame.top));
+    };
+  };
+}
+
 (() => {
   const work = document.querySelector('#work');
   const chapters = [...work.querySelectorAll('[data-project]')];
@@ -252,6 +301,9 @@ function whenSectionSettles(element, run, delay = 160) {
         surface.style.setProperty('--drag-progress', String(Math.min(1, Math.abs(dx) / (threshold * 1.65))));
       }
       const cancel = event => finish(event, true);
+      window.addEventListener('pointerdown', event => {
+        if (event.pointerType === 'touch' && !event.isPrimary) finish({},true);
+      },options);
       window.addEventListener('pointermove', move, options);
       window.addEventListener('pointerup', event => finish(event, false), options);
       window.addEventListener('pointercancel', cancel, options);
@@ -295,8 +347,14 @@ function whenSectionSettles(element, run, delay = 160) {
       img.draggable = false;
       img.loading = 'lazy';
       img.decoding = 'async';
-      img.src = slide.thumbnail || slide.src;
-      button.append(img);
+      if (slide.strip) {
+        const frame = node('span', '', 'gallery-preview');
+        frame.style.background = slide.strip;
+        button.append(frame);
+      } else {
+        img.src = slide.thumbnail || slide.src;
+        button.append(img);
+      }
       button.onclick = () => display(i);
       rail.append(button);
       return button;
@@ -311,23 +369,47 @@ function whenSectionSettles(element, run, delay = 160) {
     }
     const prev = arrow('上一张', 'previous');
     const next = arrow('下一张', 'next');
+    const retry = node('button', '重新载入原图', 'gallery-retry');
+    retry.type = 'button';
     let current = start;
-    function toggleZoom(enabled) {
+    retry.onclick = () => display(current);
+    function setScale(scale) {
+      const enabled = scale > 1.01;
+      artwork.style.width = enabled ? Math.min(4,scale)*100+'%' : '';
+      if (stage.classList.contains('is-zoomed') === enabled) return;
       stage.classList.toggle('is-zoomed', enabled);
       zoom.textContent = enabled ? '适应窗口' : '放大细节';
       zoom.setAttribute('aria-pressed', String(enabled));
+    }
+    function toggleZoom(enabled) {
+      setScale(enabled ? 1.75 : 1);
       stage.scrollTo(enabled ? (stage.scrollWidth - stage.clientWidth) / 2 : 0,
         enabled ? (stage.scrollHeight - stage.clientHeight) / 2 : 0);
     }
     artwork.onload = () => {
+      if (!artwork.complete || !artwork.naturalWidth) return;
+      retry.hidden = true;
+      zoom.disabled = false;
+      artwork.style.visibility = '';
+      stage.style.background = '';
       table.style.setProperty('--art-ratio', artwork.naturalWidth / artwork.naturalHeight);
       if (!reducedMotion.matches) artwork.animate([{opacity:.68}, {opacity:1}], {duration:180});
+    };
+    artwork.onerror = () => {
+      if (artwork.complete && !artwork.naturalWidth) retry.hidden = false;
     };
     function display(index) {
       current = onSlide ? wrapSlide(index, total) : Math.max(0, Math.min(total - 1, index));
       toggleZoom(false);
-      artwork.src = slides[current].src;
-      artwork.alt = slides[current].alt;
+      // A slow image swap can otherwise show the previous photo under a new caption.
+      const slide = slides[current];
+      retry.hidden = true;
+      zoom.disabled = true;
+      artwork.style.visibility = 'hidden';
+      if (slide.ratio) table.style.setProperty('--art-ratio', slide.ratio);
+      stage.style.background = slide.strip || '';
+      artwork.src = slide.src;
+      artwork.alt = slide.alt;
       currentNumber.textContent = String(current + 1).padStart(2, '0');
       const description = slides[current].alt;
       caption.textContent = description === name || description === name + ' · 第 ' + (current + 1) + ' 张'
@@ -349,8 +431,9 @@ function whenSectionSettles(element, run, delay = 160) {
     zoom.onclick = () => toggleZoom(!stage.classList.contains('is-zoomed'));
     stage.tabIndex = 0;
     stage.append(artwork);
+    bindArtPinch(stage,pinchScrollableArt(stage,()=>zoom.disabled ? null : artwork,width=>setScale(width/stage.clientWidth)));
     enableSlideDrag(stage, direction => display(current + direction));
-    table.append(prev, stage, next);
+    table.append(prev, stage, next, retry);
     const header = node('div', '', 'gallery-view-title');
     const heading = node('div', '', 'gallery-heading');
     heading.append(node('span', category, 'gallery-category'), title);
@@ -377,17 +460,29 @@ function whenSectionSettles(element, run, delay = 160) {
     const stage = deck.parentElement;
     const template = stage.nextElementSibling;
     if (!cover || !template?.matches('template.deck-slides')) return;
-    // Set loading before cloning so offscreen stacks never start as eager requests.
-    const images = [cover, ...Array.from(template.content.querySelectorAll('img[src]'), img => {
-      img.loading = 'lazy';
-      img.fetchPriority = 'low';
-      return img.cloneNode();
-    })];
-    const slides = images.map(img => ({src:img.getAttribute('src'), alt:img.alt}));
-    const sheets = images.map((img, i) => {
+    // Native lazy loading regards every layer of a visible stack as visible.
+    // Keep the originals in the inert template until each face is requested.
+    const originals = [cover, ...template.content.querySelectorAll('img[src]')];
+    const strip = handheldView.matches && template.dataset.strip;
+    const ratio = Number(cover.getAttribute('width')) / Number(cover.getAttribute('height'));
+    const slides = originals.map((img, i) => ({
+      src:img.getAttribute('src'), alt:img.alt,
+      ratio:strip && Number.isFinite(ratio) && ratio,
+      strip:strip && 'url("' + strip + '") ' + (100*i/(originals.length-1)) + '% center / ' + (100*originals.length) + '% 100% no-repeat'
+    }));
+    const sheets = slides.map((slide, i) => {
       const sheet = document.createElement('span');
       sheet.className = 'deck-sheet';
       sheet.dataset.slide = String(i);
+      const img = i ? new Image() : cover;
+      if (i) {
+        img.loading = 'lazy';
+        img.fetchPriority = 'low';
+        img.alt = slide.alt;
+        if (!strip) img.src = slide.src;
+        else img.hidden = true;
+      }
+      if (strip) sheet.style.background = slide.strip;
       img.draggable = false;
       img.decoding = 'async';
       sheet.append(img);
@@ -409,7 +504,12 @@ function whenSectionSettles(element, run, delay = 160) {
         const state = rank === 0 ? 'front' : rank === total - 1 && total > 2 ? 'past' : rank <= 5 ? 'back' : 'far';
         sheet.style.setProperty('--depth', Math.min(rank, 6));
         sheet.dataset.state = state;
-        sheet.firstElementChild.fetchPriority = rank === 0 ? 'auto' : 'low';
+        const img = sheet.firstElementChild;
+        img.fetchPriority = rank === 0 ? 'auto' : 'low';
+        if (rank === 0 && !img.hasAttribute('src')) {
+          img.onload = () => { img.hidden = false; };
+          img.src = slides[i].src;
+        }
         sheet.toggleAttribute('data-next', rank === 1);
         sheet.toggleAttribute('data-prev', rank === total - 1);
         sheet.setAttribute('aria-hidden', String(i !== index));
@@ -658,11 +758,13 @@ function whenSectionSettles(element, run, delay = 160) {
   }
 
   const mobileSection = document.querySelector('#menu-section');
+  const header = mobileSection.closest('header');
   function setCurrentLink(hash) {
     for (const link of navLinks) {
       if (link.hash === hash) {
         link.setAttribute('aria-current', 'location');
-        mobileSection.textContent = link.textContent;
+        if (mobileSection.textContent !== link.textContent) mobileSection.textContent = link.textContent;
+        header.style.setProperty('--chapter', (navLinks.indexOf(link)+1) / navLinks.length);
       }
       else link.removeAttribute('aria-current');
     }
@@ -1053,6 +1155,23 @@ function whenSectionSettles(element, run, delay = 160) {
     const sequencePages = [home, overview, ...stageRoutes.map(stage => stage.page), tail];
     let turnTimeout;
 
+    // A full-screen reader suspends page snapping. Keep its source in view
+    // when rotation or the browser toolbars change the height of each chapter.
+    const player = document.getElementById('screening-player');
+    window.addEventListener('resize', () => {
+      if (activeScene) {
+        if (viewer.open && deckVisit && returnFocus?.isConnected) {
+          const rect = returnFocus.getBoundingClientRect();
+          deckVisit.scroll = window.scrollY + rect.top - Math.max(0, (innerHeight - rect.height) / 2);
+        }
+        return;
+      }
+      const anchor = player?.open ? screening : manualReader?.open ? manuals :
+        packagingReader?.open ? packaging :
+        viewer.open && viewer.dataset.market === 'render' ? renderStage : null;
+      if (anchor && !anchor.hidden) window.scrollTo({top:pageTop(anchor), behavior:'instant'});
+    }, {passive:true});
+
     // Only a full-page boundary can start a turn. Oversized pages keep their
     // entire middle available for native reading, including at browser zoom.
     function nextBoundary(direction) {
@@ -1105,6 +1224,18 @@ function whenSectionSettles(element, run, delay = 160) {
       previousHash = hash;
       if ((hash === '#overview' || hash === '#home') && (collection !== defaultCollection || market)) syncProjectRoute();
     }
+
+    // A finger can start a new gesture before the last pixel of snap settles.
+    // Reflect the visible chapter promptly without rewriting history mid-swipe.
+    const chapterObserver = new IntersectionObserver(entries => {
+      if (!handheldView.matches || activeScene || document.querySelector('dialog[open]')) return;
+      for (const entry of entries) {
+        if (entry.intersectionRatio < .55) continue;
+        const index = sequencePages.indexOf(entry.target);
+        if (index >= 0 && navLinks[index]) setCurrentLink(navLinks[index].hash);
+      }
+    },{threshold:.55});
+    sequencePages.forEach(page => chapterObserver.observe(page));
 
     // Passive scrolling updates the current entry instead of adding one
     // history step for every wheel movement. Links still create normal entries.

@@ -19,6 +19,8 @@
   const still = player.querySelector('.screening-still');
   const fullscreen = player.querySelector('.screening-fullscreen');
   const quality = player.querySelector('.screening-quality');
+  const reel = player.querySelector('.screening-reel');
+  const menu = document.getElementById('menu');
   const smallScreen = matchMedia('(max-width:700px), (pointer:coarse) and (max-height:500px)');
   let useLightFilm = false;
   const error = player.querySelector('.screening-error');
@@ -62,7 +64,7 @@
   function canPreview() {
     return screenVisible && !room.hidden && !document.hidden &&
       !document.documentElement.hasAttribute('data-portfolio-loading') &&
-      !player.open && !drag && selected?.dataset.src;
+      !menu.open && !player.open && !drag && selected?.dataset.src;
   }
   // Use the film's clock, including buffering, native seeking and loop wrap.
   // Only run a frame loop while the in-page preview is actually playing.
@@ -251,6 +253,7 @@
     syncPreview();
   }
   const resume = () => checkView(true);
+  new MutationObserver(resume).observe(menu,{attributes:true,attributeFilter:['open']});
   window.addEventListener('scroll', checkView, {passive:true});
   window.addEventListener('resize', checkView, {passive:true});
   new ResizeObserver(() => checkView()).observe(screen);
@@ -360,7 +363,7 @@
     cancelAnimationFrame(animation);
     animation = 0;
     // Phone users can scroll the page directly over the playlist. Swipe sideways to browse films.
-    const sideways = event.pointerType === 'touch' && innerWidth <= 700;
+    const sideways = event.pointerType === 'touch' && smallScreen.matches;
     drag = {id:event.pointerId, sideways, x:event.clientX, y:event.clientY, start:position, entry,
       height:entry.getBoundingClientRect().height, moved:false};
     list.setPointerCapture(event.pointerId);
@@ -394,27 +397,68 @@
   list.addEventListener('click', event => {
     // Screen readers and switch input can activate an option without a pointer.
     const entry = event.target.closest('[role="option"]');
-    if (entry && event.detail === 0) moveTo(entries.indexOf(entry));
+    if (entry && !drag && entry !== selected) moveTo(entries.indexOf(entry));
   });
 
-  function play(entry, control) {
-    if (!entry || room.hidden || player.open || opener) return;
-    opener = control;
+  // Reuse the existing posters. Only the selected movie gets a video source.
+  function updateReel() {
+    if (!player.open || !smallScreen.matches || !selected.dataset.src) return;
+    if (!reel.childElementCount) {
+      for (const [index,entry] of entries.entries()) {
+        if (!entry.dataset.src) continue;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = entry.dataset.title;
+        button.dataset.index = index;
+        const poster = entry.querySelector('img');
+        if (poster) button.prepend(poster.cloneNode());
+        button.onclick = () => {
+          if (selected === entry) return;
+          cancelAnimationFrame(animation);
+          animation = 0;
+          position = target = index;
+          layout();
+          showFilmInfo(entry);
+          video.poster = cover.src;
+          startFilm();
+        };
+        reel.append(button);
+      }
+    }
+    const current = entries.indexOf(selected);
+    player.style.setProperty('--film-poster','url("'+cover.src+'")');
+    for (const button of reel.children) {
+      const active = Number(button.dataset.index) === current;
+      button.setAttribute('aria-pressed',String(active));
+      if (active && reel.clientWidth)
+        reel.scrollTo({left:button.offsetLeft-(reel.clientWidth-button.offsetWidth)/2,
+          behavior:reducedMotion.matches ? 'instant' : 'smooth'});
+    }
+  }
+  function showFilmInfo(entry) {
     const {title, kind, src} = entry.dataset;
     player.querySelector('.screening-now-kind').textContent = src ? (kind || '展映作品') : '待映';
     player.querySelector('#screening-now-title').textContent = title;
     error.hidden = true;
     quality.hidden = !useLightFilm;
+    if (src) error.querySelector('a').href = src;
+    reel.hidden = !src;
+    updateReel();
+  }
+  window.addEventListener('resize',updateReel);
+  function play(entry, control) {
+    if (!entry || room.hidden || player.open || opener) return;
+    opener = control;
+    const {title, src} = entry.dataset;
     cancelPreview();
+    player.showModal();
+    showFilmInfo(entry);
     if (!src) {
       still.src = cover.src;
       still.alt = title + '待映封面';
       still.hidden = false;
-      player.showModal();
       return;
     }
-    error.querySelector('a').href = src;
-    player.showModal();
     // Keep the same looping video and playback position in all three views.
     error.before(video);
     video.className = 'screening-film';

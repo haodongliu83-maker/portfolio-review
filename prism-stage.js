@@ -53,6 +53,8 @@ function createPrismStage(stage, redraw) {
     useDiffuseLight();
     return { draw };
   }
+  // Give slow connections the moving optical fallback from the first paint.
+  stage.classList.add('is-diffuse');
   const image = new Image();
   image.decoding = 'async';
   image.onload = initialize;
@@ -244,7 +246,7 @@ function createPrismStage(stage, redraw) {
   // Two broad paths from the glass into the negative space. On tall
   // screens they run above and below the greeting rather than through it.
   float home=1.-smoothstep(.02,.94,section);
-  float fill=home+(.11+.48*mask)*haze;
+  float fill=home+(.14+.51*mask)*haze;
   if(fill>.001){
     float x=u+.024*pointer.x;
     float drift=.034*sin(a*1.34)+.014*phrase+.015*pointer.y;
@@ -279,6 +281,16 @@ function createPrismStage(stage, redraw) {
         .14*nearLine(rayA-.53*r.x,.004+.07*abs(r.x))+.072*nearLine(rayA+.32*r.x,.012));
       light+=home*reachB*rose*(.14*nearLine(rayB,.036+.36*abs(h.x))+
         .17*nearLine(rayB+.58*h.x,.004+.10*abs(h.x)));
+      // Sweep a band of split light from one crystal to its opposite.
+      // Keep the glints at the shoulders, dimming the veil behind the type.
+      float sweep=.52+.31*sin(.69*b);
+      float axis=v-.49+mix(.57,.37,portrait)*(x-.5)+.076*sin(a+.95*x);
+      float fold=.085*(x-sweep);
+      float shine=nearLine(x-sweep,.20)+.37*nearLine(x-1.+sweep,.14);
+      vec3 spectrum=mix(sky,rose,smoothstep(.14,.83,x));
+      light+=home*(.22+.78*smoothstep(.12,.68,side))*spectrum*
+        (.11*nearLine(axis,.075)+shine*(.21*nearLine(axis+fold,.009)+
+        .13*nearLine(axis-fold,.026)+.085*nearLine(axis-.12,.044)));
     }
     light*=1.-.55*text;
     light+=.104*aqua*fall(p-vec2(.29+drift,.37+.09*turn),vec2(.24,.31));

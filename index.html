@@ -26,7 +26,7 @@
   <link rel="preload" as="image" media="(min-width:701px) and (any-hover:hover) and (any-pointer:fine) and (forced-colors:none)" href="assets/cursor-crystal-open.png">
   <link rel="preload" as="image" media="(min-width:701px) and (any-hover:hover) and (any-pointer:fine) and (forced-colors:none)" href="assets/cursor-crystal-grip.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%230b101b'/%3E%3Cpath d='M47 14H22l-8 17 25 5-5 10H14l-4 7h28l10-22-25-5 3-5h18z' fill='%23dce8fe'/%3E%3C/svg%3E">
-  <link rel="preload" href="preload-map.json?v=c9f3cdf673" as="fetch" crossorigin>
+  <link rel="preload" href="preload-map.json?v=6bebc761db" as="fetch" crossorigin>
   <link rel="preload" href="assets/BarlowCondensed-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
   <style>
     #folio-load[hidden],#folio-load [hidden]{display:none!important}
@@ -75,8 +75,11 @@
     #folio-load.fl-done{opacity:0;pointer-events:none;transition:opacity .32s}
     html[data-portfolio-loading] body>:not(#folio-load){interactivity:inert}
     @media(max-width:700px){
-      #folio-load.fl-small{inset:0 0 auto auto;padding:1px 8px 4px 16px}
-      #folio-load.fl-small .fl-body{width:114px}
+      #folio-load.fl-small{inset:calc(env(safe-area-inset-top) + 62px) 6vw auto auto;padding:6px 12px 7px;
+        background:linear-gradient(110deg,#0c1732ec,#171229eb);border:1px solid #bdccf92b;border-radius:12px}
+      #folio-load.fl-small .fl-body{width:116px}
+      #folio-load.fl-small:has(.fl-retry:not([hidden])) .fl-body{width:162px}
+      #folio-load.fl-small .fl-retry{min-width:44px;min-height:42px;margin:-5px -8px -5px 0;color:#c1e3ff}
     }
     @media(prefers-reduced-motion:reduce){
       #folio-load::before,#folio-load::after{animation:none!important}
@@ -161,9 +164,9 @@
       },Math.max(0,8000-performance.now()));
     })();
   </script>
-  <link rel="stylesheet" fetchpriority="high" href="folio.min.css?v=63d60ab277f5">
-  <script defer fetchpriority="high" src="folio.min.js?v=228f5c5e60db"></script>
-  <script async src="preload.js?v=phone5" onerror="const box=document.getElementById('folio-load');box.bindHero?.();box.hidden=true;box.release()"></script>
+  <link rel="stylesheet" fetchpriority="high" href="folio.min.css?v=a46e99b6db91">
+  <script defer fetchpriority="high" src="folio.min.js?v=d9a92cd677fd"></script>
+  <script async src="preload.js?v=phone6" onerror="const box=document.getElementById('folio-load');box.bindHero?.();box.hidden=true;box.release()"></script>
   <a class="skip-nav" href="#work">跳到作品</a>
   <header class="portfolio-header">
     <a href="#home" class="signature--mobile panel-sign" aria-label="Sivan，回到首页">Sivan.</a>
@@ -543,6 +546,7 @@
           <button class="manual-desk" type="button" aria-haspopup="dialog" aria-controls="manual-reader" aria-label="点击放大说明书，左右拖动切换作品">
             <span class="manual-bed" aria-hidden="true"><span class="manual-shadow"></span><span class="manual-fold"></span></span>
           </button>
+          <button class="manual-read" type="button" aria-haspopup="dialog" aria-controls="manual-reader">放大阅读</button>
           <button class="manual-arrow" type="button" data-step="1" aria-label="下一份说明书"></button>
         </div>
       </div>
@@ -606,6 +610,7 @@
           <button type="button" data-copy="W986358201" title="复制微信号"><span>微信</span><b>W986358201</b></button>
           <button type="button" data-copy="986358201" title="复制 QQ 号"><span>QQ</span><b>986358201</b></button>
           <a href="mailto:986358201@qq.com"><span>邮箱</span><b>986358201@qq.com</b></a>
+          <button class="ep-copy-mail" type="button" data-copy="986358201@qq.com" aria-label="复制邮箱地址"></button>
         </div>
         <span class="ep-notice" role="status"></span>
       </div>
@@ -640,7 +645,7 @@
               <img class="domestic-frame deck-cover" src="assets/2d/philips-hx9996-xiao-zhan.webp?v=90" width="2508" height="2508" loading="lazy" decoding="async" alt="飞利浦 HX9996 钻石 AI 刷主视觉，左侧是午夜蓝牙刷，右侧是肖战人像和银白细线手写姓名字标">
             </button>
           </div>
-          <template class="deck-slides">
+          <template class="deck-slides" data-strip="assets/mobile/deck-0aee0ea5e9c8.webp">
             <img src="assets/2d/hx9996-control.webp" alt="一体式触控：午夜蓝机身与无缝控制区的近景">
             <img src="assets/2d/hx9996-flow.webp" alt="微泡水流：刷头带动水流进入齿间">
             <img src="assets/2d/hx9996-bristles.webp" alt="A3 三效刷头：不同形态的刷毛兼顾清洁、亮白与牙龈护理">
@@ -660,7 +665,7 @@
               <img class="domestic-frame deck-cover" src="assets/2d/philips-s716-jay-chou.webp" width="850" height="850" loading="lazy" decoding="async" alt="飞利浦 S716 剃须刀主视觉，周杰伦手持红黑配色的便携剃须刀">
             </button>
           </div>
-          <template class="deck-slides">
+          <template class="deck-slides" data-strip="assets/mobile/deck-50678e9ece81.webp">
             <img src="assets/2d/s716-motor.webp" alt="TurboMax 剃须引擎，黑红机身与双刀头传动剖面">
             <img src="assets/2d/s716-steady.webp" alt="剃须稳定性，振动曲线与刀锋结构对照">
             <img src="assets/2d/s716-portable.webp" alt="便携机身，掌心握持与口袋收纳细节">
@@ -680,7 +685,7 @@
               <img class="domestic-frame deck-cover" src="assets/2d/philips-hx5681-bi-wenjun.webp" width="1148" height="1148" loading="lazy" decoding="async" alt="飞利浦 HX5681 电动牙刷主视觉，毕雯珺与浅金色牙刷同框">
             </button>
           </div>
-          <template class="deck-slides">
+          <template class="deck-slides" data-strip="assets/mobile/deck-fbb7df230f77.webp">
             <img src="assets/2d/hx5681-navigation.webp" alt="360° 智能语音导航，展示刷前、刷中与刷后的提示">
             <img src="assets/2d/hx5681-flow.webp" alt="刷头运动与声波动力传导示意">
             <img src="assets/2d/hx5681-plaque.webp" alt="刷毛贴合牙面清洁牙菌斑">
@@ -700,7 +705,7 @@
               <img class="domestic-frame deck-cover" src="assets/2d/usmile-p10s-fan-zhendong.webp" width="1148" height="1148" loading="lazy" decoding="async" alt="usmile P10S 电动牙刷主视觉，樊振东身穿浅蓝外套，与白色电动牙刷同框">
             </button>
           </div>
-          <template class="deck-slides">
+          <template class="deck-slides" data-strip="assets/mobile/deck-f36d704fb67d.webp">
             <img loading="lazy" src="assets/2d/p20pros-grip.webp" alt="P20 PROS 冰河白机身的手持展示与握柄设计线稿">
             <img loading="lazy" src="assets/2d/p20pros-sensing.webp" alt="刷头感应咬合面和牙龈面的两种扫刷动作示意">
             <img loading="lazy" src="assets/2d/p20pros-drive.webp" alt="驱动芯片与智能 60° 大摆幅的动力系统示意">
@@ -720,7 +725,7 @@
               <img class="domestic-frame deck-cover" src="assets/2d/usmile-orange-cheng-yi.webp" width="680" height="680" loading="lazy" decoding="async" alt="usmile 雪涧橙花牙膏主视觉，成毅与橙花、牙膏和礼盒同框">
             </button>
           </div>
-          <template class="deck-slides">
+          <template class="deck-slides" data-strip="assets/mobile/deck-46474bb78ad9.webp">
             <img loading="lazy" src="assets/2d/fresh-breath-overview.jpg" alt="卓效清新牙膏的 12 小时清新主题原图">
             <img loading="lazy" src="assets/2d/fresh-breath-cooling.webp" alt="清新牙膏管身与环绕的冰蓝水带">
             <img loading="lazy" src="assets/2d/fresh-breath-probiotics.webp" alt="清透的水面与益生菌配方示意">
@@ -740,7 +745,7 @@
               <img class="domestic-frame deck-cover" src="assets/2d/usmile-ai-care-gift.webp" width="1148" height="1148" loading="lazy" decoding="async" alt="usmile AI 刷冲护理礼盒主视觉，蓝紫色礼盒与电动牙刷、冲牙器和替换刷头">
             </button>
           </div>
-          <template class="deck-slides">
+          <template class="deck-slides" data-strip="assets/mobile/deck-2a57de7f8540.webp">
             <img loading="lazy" src="assets/2d/y50-voice-companion.webp" alt="Y50 语音搭子陪刷、切换搭子和自定义声音的展示">
             <img loading="lazy" src="assets/2d/y50-voice-navigation.webp" alt="智能语音引导与漏刷提醒，配合刷牙场景和语音气泡">
             <img loading="lazy" src="assets/2d/y50-day-night.webp" alt="早晚双效刷牙与力度调节的日夜双人像示意">
@@ -822,7 +827,7 @@
               <img class="domestic-frame deck-cover" src="assets/2d/crossborder/endoscope/01.webp" width="1086" height="1448" loading="lazy" decoding="async" alt="工业内窥镜套装，显示器、探头和盘绕的线缆">
             </button>
           </div>
-          <template class="deck-slides">
+          <template class="deck-slides" data-strip="assets/mobile/deck-b49f0ec2b86c.webp">
             <img loading="lazy" src="assets/2d/crossborder/endoscope/02.webp" alt="4.3 英寸 IPS 屏幕展示检测画面">
             <img loading="lazy" src="assets/2d/crossborder/endoscope/03.webp" alt="探头镜片与八颗 LED 灯的结构特写">
             <img loading="lazy" src="assets/2d/crossborder/endoscope/04.webp" alt="细径探头和五米线缆的管道应用">
@@ -837,7 +842,7 @@
               <img class="domestic-frame deck-cover" src="assets/2d/crossborder/linear-drain/01.webp" width="1086" height="1448" loading="lazy" decoding="async" alt="水流汇入瓷砖地面上的细长隐形地漏">
             </button>
           </div>
-          <template class="deck-slides">
+          <template class="deck-slides" data-strip="assets/mobile/deck-a42310cf8776.webp">
             <img loading="lazy" src="assets/2d/crossborder/linear-drain/02.webp" alt="304 不锈钢盖板的拉丝表面">
             <img loading="lazy" src="assets/2d/crossborder/linear-drain/03.webp" alt="防臭阀的剖面与阻隔示意">
             <img loading="lazy" src="assets/2d/crossborder/linear-drain/04.webp" alt="毛发滤网与接水槽的拆解展示">
@@ -852,7 +857,7 @@
               <img class="domestic-frame deck-cover" src="assets/2d/crossborder/r134a-valves/01.webp" width="1086" height="1448" loading="lazy" decoding="async" alt="红蓝两只 R134a 高低压快接阀">
             </button>
           </div>
-          <template class="deck-slides">
+          <template class="deck-slides" data-strip="assets/mobile/deck-7c155a7ae8de.webp">
             <img loading="lazy" src="assets/2d/crossborder/r134a-valves/02.webp" alt="铝合金旋钮、密封圈和接口的特写">
             <img loading="lazy" src="assets/2d/crossborder/r134a-valves/03.webp" alt="红蓝旋钮对应的高压阀与低压阀">
             <img loading="lazy" src="assets/2d/crossborder/r134a-valves/04.webp" alt="接头螺纹、可拆连接和锁定结构">
@@ -867,7 +872,7 @@
               <img class="domestic-frame deck-cover" src="assets/2d/crossborder/clutch/01.webp?v=track1" width="1086" height="1448" loading="lazy" decoding="async" alt="越野摩托骑手在训练场压弯，前景展示离合器总成">
             </button>
           </div>
-          <template class="deck-slides">
+          <template class="deck-slides" data-strip="assets/mobile/deck-0c2c3a5cfea0.webp">
             <img loading="lazy" src="assets/2d/crossborder/clutch/02.webp?v=track1" alt="越野骑手在赛道过弯，展示离合器的骑行应用">
             <img loading="lazy" src="assets/2d/crossborder/clutch/03.webp?v=track1" alt="五只独立弹簧和压紧方向示意">
             <img loading="lazy" src="assets/2d/crossborder/clutch/04.webp?v=track1" alt="七片摩擦片分层悬浮，展示叠放结构">
@@ -882,7 +887,7 @@
               <img class="domestic-frame deck-cover" src="assets/2d/crossborder/work-04.webp" width="1086" height="1448" loading="lazy" decoding="async" alt="软木护照套在机场行李箱上的旅行场景">
             </button>
           </div>
-          <template class="deck-slides">
+          <template class="deck-slides" data-strip="assets/mobile/deck-5026fa734611.webp">
             <img loading="lazy" src="assets/2d/crossborder/passport-cover/02.webp" alt="展开护照套展示卡槽与证件夹层">
             <img loading="lazy" src="assets/2d/crossborder/passport-cover/03.webp" alt="弯折的软木面料与天然纹理特写">
             <img loading="lazy" src="assets/2d/crossborder/passport-cover/04.webp" alt="将轻薄护照套放入随身提包">
@@ -897,7 +902,7 @@
               <img class="domestic-frame deck-cover" src="assets/2d/crossborder/work-01.webp" width="1086" height="1448" loading="lazy" decoding="async" alt="黑金色调下模特侧脸佩戴金色流苏长耳饰">
             </button>
           </div>
-          <template class="deck-slides">
+          <template class="deck-slides" data-strip="assets/mobile/deck-29069a1e425c.webp">
             <img loading="lazy" src="assets/2d/crossborder/gold-earrings/02.webp?v=editorial1" alt="模特侧面佩戴金色长耳饰，标注总长 11.7 厘米、横杆宽 2.3 厘米">
             <img loading="lazy" src="assets/2d/crossborder/gold-earrings/03.webp?v=editorial1" alt="深色石面上的金色流苏微距，展示链条的细密编织纹理">
             <img loading="lazy" src="assets/2d/crossborder/gold-earrings/04.webp?v=editorial1" alt="暖光下弧形横杆与流苏连接处的金属细节">
@@ -912,7 +917,7 @@
               <img class="domestic-frame deck-cover" src="assets/2d/crossborder/amazon-usb/01.webp" width="1600" height="900" loading="lazy" decoding="async" alt="红色与石墨色金属 U 盘的拉丝外壳和一体挂孔">
             </button>
           </div>
-          <template class="deck-slides">
+          <template class="deck-slides" data-strip="assets/mobile/deck-e2512c23fab2.webp">
             <img loading="lazy" src="assets/2d/crossborder/amazon-usb/02.webp" alt="金属 U 盘的传输规格与产品细节">
             <img loading="lazy" src="assets/2d/crossborder/amazon-usb/03.webp" alt="石墨色 U 盘通过一体挂孔挂在钥匙圈上">
             <img loading="lazy" src="assets/2d/crossborder/amazon-usb/04.webp" alt="红色 U 盘的金属拉丝纹理与倒角特写">
@@ -925,7 +930,7 @@
               <img class="domestic-frame deck-cover" src="assets/2d/crossborder/amazon-mower/01.webp" width="1600" height="900" loading="lazy" decoding="async" alt="晨光草坪上的 PSYRON TERRA 智能割草机">
             </button>
           </div>
-          <template class="deck-slides">
+          <template class="deck-slides" data-strip="assets/mobile/deck-94bbc64905db.webp">
             <img loading="lazy" src="assets/2d/crossborder/amazon-mower/02.webp" alt="智能割草机的金属刀盘与刀刃细节">
             <img loading="lazy" src="assets/2d/crossborder/amazon-mower/03.webp" alt="草叶间的割草机轮胎与轮毂特写">
             <img loading="lazy" src="assets/2d/crossborder/amazon-mower/04.webp" alt="从上方俯瞰割草机与修剪后的草纹">
@@ -938,7 +943,7 @@
               <img class="domestic-frame deck-cover" src="assets/2d/crossborder/amazon-power/01.webp" width="1600" height="900" loading="lazy" decoding="async" alt="山间湖畔的 FOSSIBOT F2400 便携电源">
             </button>
           </div>
-          <template class="deck-slides">
+          <template class="deck-slides" data-strip="assets/mobile/deck-ecd4c51d0ff6.webp">
             <img loading="lazy" src="assets/2d/crossborder/amazon-power/02.webp" alt="F2400 电芯结构与电池循环寿命介绍">
             <img loading="lazy" src="assets/2d/crossborder/amazon-power/03.webp" alt="营地入夜后，电源的前置照明灯照亮地图">
             <img loading="lazy" src="assets/2d/crossborder/amazon-power/04.webp" alt="F2400 机身侧面一体提手与散热结构特写">
@@ -991,6 +996,7 @@
       </header>
       <img class="screening-still" hidden alt="">
       <p class="screening-error" role="status" hidden>影片暂时无法播放。<a>打开原片</a></p>
+      <div class="screening-reel" role="group" aria-label="切换影片"></div>
     </div>
   </dialog>
   <dialog id="menu" aria-labelledby="menu-title">

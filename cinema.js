@@ -43,9 +43,10 @@
   let lastBandUpdate = 0;
   let frameInterval = 1 / 72;
 
+  const menu = document.querySelector('#menu');
   function covered() {
     return main.hidden || main.hasAttribute('data-finale-cover') ||
-      screeningPlayer?.open || manualReader?.open ||
+      menu.open || screeningPlayer?.open || manualReader?.open ||
       packagingReader?.open || (viewer.open && viewer.dataset.view === 'gallery');
   }
 
@@ -103,7 +104,7 @@
     if (!animating) shards?.light.clear();
     if (obscured) return;
     drawFoil();
-    frameInterval = lowPower || !desktop.matches ? 1 / 30 : 1 / 72;
+    frameInterval = lowPower || handheldView.matches ? 1 / 30 : 1 / 72;
     if (!paused && !(handheldView.matches && reduce.matches)) nextFrame = requestAnimationFrame(step);
   }
 
@@ -186,7 +187,7 @@
     syncMotion();
   });
   const observeDialogs = new MutationObserver(records => {
-    if (records.some(record => record.target === viewer || record.target === screeningPlayer ||
+    if (records.some(record => record.target === menu || record.target === viewer || record.target === screeningPlayer ||
         record.target === manualReader || record.target === packagingReader)) syncMotion();
   });
   document.querySelectorAll('dialog').forEach(dialog => {
@@ -221,7 +222,6 @@
   updateControls();
   syncMotion();
 
-  const menu = document.querySelector('#menu');
   const menuOpen = document.querySelector('#menu-open');
   const menuClose = document.querySelector('#menu-close');
   // Build the small-screen index from the same links as the desktop bar.

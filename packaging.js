@@ -441,14 +441,27 @@
   const message = $('#pkg-message');
   const zoomButton = $('#pkg-zoom');
   let request = 0, pan = null, didPan = false;
+  function setSheetWidth(width) {
+    const fit = Math.min(desk.clientWidth, desk.clientHeight * sheet.naturalWidth / sheet.naturalHeight);
+    const big = width > fit * 1.01;
+    desk.classList.toggle('zoom',big);
+    sheet.style.width = big ? Math.min(width, Math.max(2400,fit*4))+'px' : '';
+    zoomButton.textContent = big ? '适合屏幕' : '放大查看';
+    zoomButton.setAttribute('aria-pressed', String(big));
+    return big;
+  }
+  bindArtPinch(desk, origin=>{
+    endPan();
+    didPan=true;
+    return pinchScrollableArt(desk,()=>sheet,setSheetWidth)(origin);
+  });
   function zoom(ev) {
     if (sheet.hidden || !sheet.naturalWidth) return;
     const start = sheet.getBoundingClientRect(),
       rx = ev ? (ev.clientX - start.left) / start.width : 0.5,
       ry = ev ? (ev.clientY - start.top) / start.height : 0.5;
-    const big = desk.classList.toggle('zoom');
-    zoomButton.textContent = big ? '适合屏幕' : '放大查看';
-    zoomButton.setAttribute('aria-pressed', String(big));
+    const width = handheldView.matches ? start.width * 2.4 : Math.max(2400,desk.clientWidth * 1.9);
+    const big = setSheetWidth(desk.classList.contains('zoom') ? 0 : width);
     desk.scrollTo(
       big ? rx * sheet.clientWidth - desk.clientWidth / 2 : 0,
       big ? ry * sheet.clientHeight - desk.clientHeight / 2 : 0
@@ -519,6 +532,7 @@
       return;
     }
     image.id = 'pkg-sheet';
+    image.style.removeProperty('width');
     image.draggable = false;
     image.alt = w.name + '包装印刷展开图';
     sheet.replaceWith(image);

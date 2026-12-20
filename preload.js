@@ -52,21 +52,39 @@
     // Match the phone's CSS and Image requests so the browser shares pending
     // transfers even when the HTTP cache is cold. Count each completed image once.
     if (panel.onDemand && !desktop && !digest && url.endsWith('.webp')) {
+      const atlas = url.endsWith('/mobile/facets.webp');
       await new Promise((resolve,reject) => {
-        const picture = new Image();
-        const atlas = url.endsWith('/mobile/facets.webp');
-        const timeout = setTimeout(() => {
-          picture.removeAttribute('src');
-          reject(Error('Image timed out'));
-        },atlas && !retrying ? 4500 : 30000);
-        picture.onload = () => { clearTimeout(timeout); resolve(); };
-        picture.onerror = () => { clearTimeout(timeout); reject(Error('Image unavailable')); };
-        picture.fetchPriority = 'low';
-        if (atlas && retrying) {
-          // Don't join the same stalled transfer that the CSS is waiting for.
-          picture.src = url + '?retry=1';
-          document.documentElement.style.setProperty('--mobile-facets','url("' + picture.src + '")');
-        } else picture.src = url;
+        const jobs = new Set();
+        let backup;
+        const timeout = setTimeout(() => finish(null), 18000);
+        function finish(winner) {
+          clearTimeout(timeout);
+          clearTimeout(backup);
+          for (const job of jobs) {
+            job.onload = job.onerror = null;
+            if (job !== winner) job.removeAttribute('src');
+          }
+          if (!winner) return reject(Error('Image unavailable'));
+          // A slow first response can still win. Never replace the CSS request
+          // with an unproven URL, or count two loads of the same atlas.
+          if (atlas && winner.src !== url)
+            document.documentElement.style.setProperty('--mobile-facets','url("' + winner.src + '")');
+          resolve();
+        }
+        function request(src) {
+          const picture = new Image();
+          jobs.add(picture);
+          picture.fetchPriority = 'low';
+          picture.onload = () => finish(picture);
+          picture.onerror = () => {
+            jobs.delete(picture);
+            if (!jobs.size) finish(null);
+          };
+          picture.src = src;
+        }
+        request(atlas && retrying ? url + '?retry=1' : url);
+        if (atlas && !retrying && !navigator.connection?.saveData)
+          backup = setTimeout(() => request(url + '?retry=1'), 4500);
       });
       update(item,size);
       return;

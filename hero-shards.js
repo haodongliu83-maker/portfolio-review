@@ -2,7 +2,8 @@ function mountHeroShards() {
   const stage = document.querySelector('.hero-shards');
   const plates = [...stage.querySelectorAll('.crystal-plate')];
   const videos = plates.map(plate => plate.querySelector('video'));
-  const narrow = matchMedia('(max-width: 700px)');
+  // A phone turned sideways still has the same decoder and bandwidth.
+  const narrow = handheldView;
   const artSize = [1672, 941];
   const ns = 'http://www.w3.org/2000/svg';
   const surfaces = [];
@@ -78,7 +79,7 @@ function mountHeroShards() {
 
   let layoutStamp = '';
   function placeSplinters() {
-    const phone = narrow.matches;
+    const phone = matchMedia('(max-width:700px)').matches;
     const w = stage.clientWidth, h = stage.clientHeight;
     if (!w || !h) return;
     const shortScreen = h < w && (phone || matchMedia('(max-height:500px) and (pointer:coarse)').matches);
@@ -421,10 +422,13 @@ function mountHeroShards() {
       mosaic.src = replacement.href;
       mosaic.play().catch(()=>{});
     }
-    mosaic.addEventListener('play', () => {
+    function watchHeader() {
       clearTimeout(headerTimer);
-      if (!retried && !mosaic.readyState) headerTimer = setTimeout(tryFreshSource,4500);
-    });
+      if (!retried && !mosaic.readyState && !mosaic.paused) headerTimer = setTimeout(tryFreshSource,4500);
+    }
+    mosaic.addEventListener('play', watchHeader);
+    mosaic.addEventListener('progress', watchHeader);
+    mosaic.addEventListener('pause', () => clearTimeout(headerTimer));
     mosaic.addEventListener('loadedmetadata', () => clearTimeout(headerTimer));
     mosaic.addEventListener('error', tryFreshSource);
     mosaic.addEventListener('playing', scheduleTile);

@@ -323,6 +323,7 @@
   };
   desk.onpointercancel=()=>{held=null;swipe=false;};
   desk.onclick=e=>{if(!swipe||!e.detail)open();swipe=false;};
+  pick('.manual-read').onclick = open;
   // A trackpad flick can keep sending deltas long past the first fold.
   // Keep vertical gestures available to the full-page scroll handler.
   let lastFlick = 0, travel = 0, flipped = false;
@@ -381,6 +382,9 @@
   window.addEventListener('resize',resize);
   function labelFold(){
     Array.from(chapters.children).forEach((b,i)=>b.setAttribute('aria-pressed',i-1===focusFold && (i>0||viewScale===1)));
+    const active=chapters.querySelector('[aria-pressed="true"]');
+    if (active && chapters.scrollWidth>chapters.clientWidth)
+      chapters.scrollLeft += active.getBoundingClientRect().left-chapters.getBoundingClientRect().left-(chapters.clientWidth-active.offsetWidth)/2;
   }
   function seek(n, animate=true){
     focusFold=n;
@@ -412,6 +416,19 @@
     labelFold();
   }
   fit.onclick=()=>seek(-1);
+  bindArtPinch(viewport,origin=>{
+    drag=null;
+    const rect=viewport.getBoundingClientRect(), cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
+    const scale=viewScale, x=(origin.x-cx-dx)/scale, y=(origin.y-cy-dy)/scale;
+    return (factor,now)=>{
+      viewScale=clamp(scale*factor,1,4.8);
+      dx=now.x-cx-x*viewScale;
+      dy=now.y-cy-y*viewScale;
+      focusFold=-1;
+      position(false);
+      labelFold();
+    };
+  });
   get('[data-zoom="out"]').onclick=()=>zoom(viewScale/1.28);
   get('[data-zoom="in"]').onclick=()=>zoom(viewScale*1.28);
   viewport.addEventListener('wheel',e=>{
@@ -421,7 +438,7 @@
   },{passive:false});
   viewport.onpointerdown=e=>{
     if(e.button!==0 || !e.isPrimary)return;
-    drag={x:e.clientX,y:e.clientY,dx,dy};
+    drag={x:e.clientX,y:e.clientY,dx,dy,touch:e.pointerType==='touch'};
     viewport.setPointerCapture(e.pointerId);
   };
   viewport.onpointermove=e=>{
@@ -432,10 +449,13 @@
   };
   viewport.onpointerup=e=>{
     if(!drag || !e.isPrimary)return;
-    const x=e.clientX-drag.x,y=e.clientY-drag.y;
+    const x=e.clientX-drag.x,y=e.clientY-drag.y,touch=drag.touch;
     drag=null;
     if(Math.hypot(x,y)<6) zoom(viewScale===1?2:1,e);
     else if(viewScale===1 && Math.abs(x)>46 && Math.abs(x)>Math.abs(y))show(current+(x<0?1:-1));
+    else if(touch && focusFold>=0 && Math.abs(x)>Math.abs(y) && Math.abs(x)>34)
+      seek(clamp(focusFold-Math.sign(x),0,3));
+    else if(touch && focusFold>=0 && Math.abs(x)>Math.abs(y))seek(focusFold);
     else if(Math.abs(x)>24){focusFold=-1;labelFold();}
   };
   viewport.onpointercancel=()=>{drag=null;};

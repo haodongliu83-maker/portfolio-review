@@ -74,17 +74,18 @@
   for (const button of credits.querySelectorAll('button[data-copy]')) {
     button.addEventListener('click',async()=>{
       const notice = credits.querySelector('.ep-notice');
+      const row = button.firstElementChild ? button : button.previousElementSibling;
       clearTimeout(toast);
       try {
         await navigator.clipboard.writeText(button.dataset.copy);
-        notice.textContent = button.firstElementChild.textContent+'已复制';
+        notice.textContent = row.firstElementChild.textContent+'已复制';
       } catch {
         const range=document.createRange();
-        range.selectNodeContents(button.lastElementChild);
+        range.selectNodeContents(row.lastElementChild);
         const selection=window.getSelection();
         selection.removeAllRanges();
         selection.addRange(range);
-        notice.textContent='已选中，按 Ctrl + C 复制';
+        notice.textContent=handheldView.matches?'已选中，长按复制':'已选中，按 Ctrl + C 复制';
       }
       toast=setTimeout(()=>{notice.textContent=''},1800);
     });
