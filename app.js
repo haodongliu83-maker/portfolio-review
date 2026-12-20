@@ -1,6 +1,12 @@
 // Schedule expensive setup outside an active touch scroll. Nothing here
 // cancels touch events or drives scrollTop. Native scroll snap owns the motion.
 const handheldView = matchMedia('(max-width:700px), (max-height:500px) and (pointer:coarse)');
+// Leave room for the compositor while two full-screen scenes overlap.
+let pageMovingUntil = 0;
+window.addEventListener('scroll', () => {
+  if (handheldView.matches) pageMovingUntil = performance.now() + 130;
+}, {passive:true});
+const movingOnPhone = now => now < pageMovingUntil && handheldView.matches;
 function whenSectionSettles(element, run, delay = 160) {
   if (!handheldView.matches) { run(); return; }
   let timer;
@@ -1174,9 +1180,8 @@ function pinchScrollableArt(surface, image, resize) {
 
     // Only a full-page boundary can start a turn. Oversized pages keep their
     // entire middle available for native reading, including at browser zoom.
-    function nextBoundary(direction) {
+    function nextBoundary(direction, y = window.scrollY) {
       const pages = work.hasAttribute('data-render-sequence') ? sequencePages : mainPages;
-      const y = window.scrollY;
       const lastTop = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
       for (let index = 1; index < pages.length; index++) {
         const top = pageTop(pages[index]);
@@ -1236,6 +1241,33 @@ function pinchScrollableArt(surface, image, resize) {
       }
     },{threshold:.55});
     sequencePages.forEach(page => chapterObserver.observe(page));
+
+    // Some embedded browsers lose the release velocity under load. Only help
+    // a long, vertical swipe from a settled boundary that fell short of halfway.
+    let finger;
+    window.addEventListener('touchstart', event => {
+      finger = null;
+      if (!handheldView.matches || activeScene || sceneChange || event.touches.length !== 1 ||
+          event.target.closest?.('dialog, [data-free-scroll], input, video, model-viewer, [role="slider"]') ||
+          window.visualViewport?.scale > 1.01) return;
+      const touch = event.touches[0];
+      finger = {x:touch.clientX, y:touch.clientY, top:scrollY, height:innerHeight};
+    }, {passive:true});
+    window.addEventListener('touchcancel', () => { finger = null; }, {passive:true});
+    window.addEventListener('touchend', event => {
+      const start = finger;
+      finger = null;
+      if (!start || event.touches.length || event.defaultPrevented || start.height !== innerHeight ||
+          activeScene || sceneChange || document.querySelector('dialog[open]')) return;
+      const touch = event.changedTouches[0];
+      const dy = start.y - touch.clientY;
+      if (Math.abs(dy) < innerHeight * .38 || Math.abs(dy) < 2 * Math.abs(start.x - touch.clientX)) return;
+      const dir = Math.sign(dy);
+      const moved = dir * (scrollY - start.top);
+      if (moved < innerHeight * .08 || moved > innerHeight * .54) return;
+      const target = nextBoundary(dir, start.top);
+      if (target !== null && Math.abs(Math.abs(target-start.top) - innerHeight) < tolerance) turnPage(target);
+    }, {passive:true});
 
     // Passive scrolling updates the current entry instead of adding one
     // history step for every wheel movement. Links still create normal entries.

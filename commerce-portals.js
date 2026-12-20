@@ -518,12 +518,13 @@
   }
   function draw(now) {
     frame = requestAnimationFrame(draw);
-    if (handheldView.matches && previous && now - previous < 32) return;
+    const moving = movingOnPhone(now);
+    if (handheldView.matches && previous && now - previous < (moving ? 64 : 32)) return;
     const delta = previous ? Math.min((now-previous)/1000,.1) : 0;
     time += delta; previous = now;
     if (!program || failed) { smoke?.draw(time); return; }
     // Favour fluid motion on integrated GPUs. Only the artwork resolution changes.
-    sampleTime += delta; sampleFrames++;
+    if (!moving) { sampleTime += delta; sampleFrames++; }
     if (sampleTime >= 1.5) {
       if (sampleFrames/sampleTime < (handheldView.matches ? 24 : 49) && renderQuality > .64) {
         renderQuality = Math.max(.64,renderQuality*.83); resize();

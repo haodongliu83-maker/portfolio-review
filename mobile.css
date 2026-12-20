@@ -128,9 +128,9 @@
     position:fixed; top:var(--portfolio-nav-top); left:var(--edge); right:var(--edge);
     display:flex; align-items:center; height:48px; z-index:10;
     border-radius:32px; border:1px solid #cedfff38;
-    background:linear-gradient(105deg,#131d34de,#111427cf);
+    background:linear-gradient(105deg,#131d34f5,#111427ef);
     box-shadow:0 5px 24px #0205163d,inset 0 1px #e1f0ff0d;
-    backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
+    backdrop-filter:none; -webkit-backdrop-filter:none;
   }
   .portfolio-header::after {
     content:"";position:absolute;bottom:-1px;inset-inline:23px;height:1px;pointer-events:none;

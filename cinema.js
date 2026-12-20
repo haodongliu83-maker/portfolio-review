@@ -63,7 +63,8 @@
     nextFrame = 0;
     if (document.hidden || paused || covered()) return;
     const elapsed = (now - lastDraw) / 1000;
-    if (!lastDraw || elapsed >= frameInterval - .001) {
+    const interval = movingOnPhone(now) ? 1 / 15 : frameInterval;
+    if (!lastDraw || elapsed >= interval - .001) {
       const dt = lastDraw ? Math.min(.12, elapsed) : 1 / 30;
       lastDraw = now;
       const sample = portfolioSoundtrack.read();
@@ -80,8 +81,8 @@
       frame.x += (pointer.x - frame.x) * (1 - Math.exp(-dt * 5));
       frame.y += (pointer.y - frame.y) * (1 - Math.exp(-dt * 5));
       drawFoil();
-      if (desktop.matches && visible) shards.light.draw(now,dt,frame);
-      if (visible && now - lastBandUpdate >= 40) {
+      if (desktop.matches && !handheldView.matches && visible) shards.light.draw(now,dt,frame);
+      if (visible && !handheldView.matches && now - lastBandUpdate >= 40) {
         for (const band of bands) hero.style.setProperty('--' + band, frame[band].toFixed(3));
         lastBandUpdate = now;
       }
@@ -195,6 +196,7 @@
   });
   // The backdrop stays mounted between sections. Stop its clock behind full-page views.
   function syncSurfaceVisibility(onScreen) {
+    if (visible === onScreen && document.body.classList.contains('beyond-hero') === !onScreen) return;
     visible = onScreen;
     document.body.classList.toggle('beyond-hero', !visible);
     syncMotion();

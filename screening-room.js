@@ -31,7 +31,7 @@
   const film = Number(new URLSearchParams(location.search).get('film'));
   const initial = Number.isInteger(film) && entries[film - 1]?.dataset.src ? film - 1 : 0;
   let position = initial, target = initial, animation = 0, lastFrame = 0;
-  let progressFrame = 0;
+  let progressFrame = 0, progressPaintedAt = -Infinity;
   let drag;
   const wrap = index => ((index % entries.length) + entries.length) % entries.length;
   // Five rows can be visible at once. Recycle the sixth just above the list.
@@ -68,7 +68,7 @@
   }
   // Use the film's clock, including buffering, native seeking and loop wrap.
   // Only run a frame loop while the in-page preview is actually playing.
-  function paintProgress() {
+  function paintProgress(now) {
     progressFrame = 0;
     const {duration, currentTime} = video;
     if (animation || drag?.moved || video.error || !video.hasAttribute('src') ||
@@ -76,6 +76,15 @@
       progress.hidden = true;
       return;
     }
+    const playing = !video.paused && !video.ended && !player.open && screenVisible && !document.hidden;
+    // The seek bar has far fewer pixels than a 120 Hz display has frames.
+    // Keep the media clock authoritative, including during a seek or loop.
+    if (playing && smallScreen.matches && !progress.hidden && !video.seeking &&
+        now - progressPaintedAt < (movingOnPhone(now) ? 65 : 32)) {
+      requestProgress();
+      return;
+    }
+    progressPaintedAt = now;
     if (progress.hidden || Number(seek.max) !== duration) {
       seek.max = duration;
       progress.hidden = false;
@@ -84,9 +93,7 @@
     const description = Math.floor(currentTime) + ' 秒，共 ' + Math.round(duration) + ' 秒';
     if (seek.getAttribute('aria-valuetext') !== description) seek.setAttribute('aria-valuetext', description);
     seek.value = currentTime;
-    if (!video.paused && !video.ended && !player.open && screenVisible && !document.hidden) {
-      requestProgress();
-    }
+    if (playing) requestProgress();
   }
   function requestProgress() {
     if (!progressFrame) progressFrame = requestAnimationFrame(paintProgress);

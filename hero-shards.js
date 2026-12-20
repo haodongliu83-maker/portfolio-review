@@ -303,10 +303,18 @@ function mountHeroShards() {
     let lastTime = -1;
     let lastWidth = 0, lastHeight = 0;
     let geometry;
-    function frame(source = video) {
+    let sizeDirty = true;
+    if (tiled) new ResizeObserver(() => { sizeDirty = true; }).observe(plate);
+    function frame(source = video, image = source) {
       if (source.readyState < 2 || !source.videoWidth || !source.videoHeight) return;
-      const fit = Math.min(devicePixelRatio,tiled ? 2 : 1.18,(tiled ? 360 : 670)/Math.max(1,plate.clientWidth));
-      const w = Math.max(1,Math.round(plate.clientWidth*fit)), h = Math.max(1,Math.round(plate.clientHeight*fit));
+      let w = lastWidth, h = lastHeight;
+      if (!tiled || sizeDirty) {
+        const width = plate.clientWidth;
+        const fit = Math.min(devicePixelRatio,tiled ? 2 : 1.18,(tiled ? source.videoWidth/2 : 670)/Math.max(1,width));
+        w = Math.max(1,Math.round(width*fit));
+        h = Math.max(1,Math.round(plate.clientHeight*fit));
+        sizeDirty = false;
+      }
       if(lastWidth!==w || lastHeight!==h) {
         canvas.width=w;
         canvas.height=h;
@@ -331,13 +339,13 @@ function mountHeroShards() {
       // Keep the center at its source aspect ratio. Extend only the outermost
       // pixels into the facets so a product or subtitle is never painted twice.
       const sx=tiled ? (tile%2)*vw : 0, sy=tiled ? (tile>>1)*vh : 0;
-      ctx.drawImage(source,sx,sy,vw,vh,padX,padY,iw,ih);
+      ctx.drawImage(image,sx,sy,vw,vh,padX,padY,iw,ih);
       if(padY>0) {
-        ctx.drawImage(source,sx,sy,vw,1,0,0,w,padY+.5);
-        ctx.drawImage(source,sx,sy+vh-1,vw,1,0,padY+ih-.5,w,padY+.5);
+        ctx.drawImage(image,sx,sy,vw,1,0,0,w,padY+.5);
+        ctx.drawImage(image,sx,sy+vh-1,vw,1,0,padY+ih-.5,w,padY+.5);
       } else if(padX>0) {
-        ctx.drawImage(source,sx,sy,1,vh,0,0,padX+.5,h);
-        ctx.drawImage(source,sx+vw-1,sy,1,vh,padX+iw-.5,0,padX+.5,h);
+        ctx.drawImage(image,sx,sy,1,vh,0,0,padX+.5,h);
+        ctx.drawImage(image,sx+vw-1,sy,1,vh,padX+iw-.5,0,padX+.5,h);
       }
       ctx.fillStyle=shade;
       ctx.fillRect(0,0,w,h);
@@ -395,7 +403,8 @@ function mountHeroShards() {
   }
   // One hardware decoder for the four mobile facets. The poster stays visible
   // until the first frame, including on browsers that require a user gesture.
-  let mosaic, tiles, tickId, lastTileTime;
+  let mosaic, tiles, tickId, lastTileTime, atlas;
+  let lastPaint = -Infinity;
   function createMosaic() {
     mosaic = document.createElement('video');
     mosaic.className = 'hero-mosaic';
@@ -408,6 +417,9 @@ function mountHeroShards() {
     mosaic.setAttribute('webkit-playsinline','');
     mosaic.setAttribute('x5-playsinline','');
     stage.append(mosaic);
+    // Convert the decoder frame once. The four faces and their eight edge
+    // extensions can then sample one RGB surface, including on Android WebView.
+    atlas = document.createElement('canvas').getContext('2d', {alpha:false});
     tiles = plates.map((plate,i)=>makeSurface(plate,videos[i],i));
     // If even the MP4 header never arrives, retry once on a fresh request.
     // Never discard buffered footage or override an explicit pause or autoplay refusal.
@@ -453,12 +465,19 @@ function mountHeroShards() {
     tickId = mosaic.requestVideoFrameCallback ? mosaic.requestVideoFrameCallback(paintTiles) :
       requestAnimationFrame(paintTiles);
   }
-  function paintTiles() {
+  function paintTiles(now) {
     tickId = null;
     if (!active || !narrow.matches || mosaic.paused) return;
-    if (mosaic.readyState >= 2 && mosaic.currentTime !== lastTileTime) {
+    if (mosaic.readyState >= 2 && mosaic.videoWidth && mosaic.currentTime !== lastTileTime &&
+        (!movingOnPhone(now) || now - lastPaint >= 74)) {
       lastTileTime = mosaic.currentTime;
-      for (const paint of tiles) paint(mosaic);
+      lastPaint = now;
+      if (atlas) {
+        if (atlas.canvas.width !== mosaic.videoWidth) atlas.canvas.width = mosaic.videoWidth;
+        if (atlas.canvas.height !== mosaic.videoHeight) atlas.canvas.height = mosaic.videoHeight;
+        atlas.drawImage(mosaic,0,0);
+      }
+      for (const paint of tiles) paint(mosaic, atlas?.canvas || mosaic);
     }
     scheduleTile();
   }
