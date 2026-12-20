@@ -92,6 +92,19 @@
 
   .domestic-work--portrait { grid-column: span 3; }
 
+  .domestic-poster {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: var(--deck-radius);
+    background: transparent;
+    touch-action: manipulation;
+    cursor: zoom-in;
+  }
+
+  .domestic-poster:focus-visible { outline: 2px solid #cbefff; outline-offset: 5px; }
+
   .domestic-frame {
     width: 100%;
     aspect-ratio: 1 / 1;

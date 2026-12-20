@@ -69,7 +69,8 @@ function bindArtPinch(surface, start) {
       cancelAnimationFrame(pending);
       applyPair();
     }
-    if (points.delete(e.pointerId) && points.size<2) move=null;
+    points.delete(e.pointerId);
+    if (points.size<2) move=null;
   }
   for (const type of ['pointerup','pointercancel','lostpointercapture']) surface.addEventListener(type,release,true);
   surface.addEventListener('click',e=>{
@@ -295,13 +296,15 @@ function pinchScrollableArt(surface, image, resize) {
         delete surface.dataset.pull;
         surface.style.removeProperty('--drag-x');
         surface.style.removeProperty('--drag-progress');
+        // A busy WebView can coalesce the last move into pointerup.
+        if (!cancelled && pan && (dragging || moved)) surface.scrollTo(scrollX - dx, scrollY - dy);
         if (!cancelled && !pan && (dragging || moved) && Math.abs(dx) > Math.abs(dy) &&
             (Math.abs(dx) >= threshold || flick)) step(direction);
       }
 
       function move(event) {
         if (event.pointerId !== down.pointerId) return;
-        if (!(event.buttons & 1)) return finish(event, true);
+        if (event.pointerType !== 'touch' && !(event.buttons & 1)) return finish(event, true);
         const dx = event.clientX - down.clientX, dy = event.clientY - down.clientY;
         if (!dragging) {
           if (Math.max(Math.abs(dx), Math.abs(dy)) < 7) return;
@@ -309,8 +312,7 @@ function pinchScrollableArt(surface, image, resize) {
           dragging = true;
         }
         if (pan) {
-          surface.scrollLeft = scrollX - dx;
-          surface.scrollTop = scrollY - dy;
+          surface.scrollTo(scrollX - dx, scrollY - dy);
           return;
         }
         const direction = dx < 0 ? 1 : -1;
@@ -345,6 +347,7 @@ function pinchScrollableArt(surface, image, resize) {
 
   function showGallery(name, market, slides, start = 0, onSlide) {
     const total = slides.length;
+    const loop = Boolean(deckVisit);
     const title = makeTitle(name);
     const category = {domestic:'国内电商作品', crossborder:'跨境电商作品', render:'产品建模 & 渲染'}[market] || '平面作品';
     const table = node('div', '', 'gallery-light-table');
@@ -423,7 +426,7 @@ function pinchScrollableArt(surface, image, resize) {
       if (artwork.complete && !artwork.naturalWidth) retry.hidden = false;
     };
     function display(index) {
-      current = onSlide ? wrapSlide(index, total) : Math.max(0, Math.min(total - 1, index));
+      current = loop ? wrapSlide(index, total) : Math.max(0, Math.min(total - 1, index));
       toggleZoom(false);
       // A slow image swap can otherwise show the previous photo under a new caption.
       const slide = slides[current];
@@ -446,8 +449,8 @@ function pinchScrollableArt(surface, image, resize) {
       if (chosen && rail.scrollWidth > rail.clientWidth) {
         rail.scrollLeft = chosen.offsetLeft - (rail.clientWidth - chosen.offsetWidth) / 2;
       }
-      prev.disabled = !onSlide && current === 0;
-      next.disabled = !onSlide && current === total - 1;
+      prev.disabled = !loop && current === 0;
+      next.disabled = !loop && current === total - 1;
       onSlide?.(current);
     }
     prev.onclick = () => display(current - 1);
@@ -479,6 +482,25 @@ function pinchScrollableArt(surface, image, resize) {
     display(start);
   }
 
+  function setupPosters(scene) {
+    const posters = [...scene.page.querySelectorAll('.domestic-work--portrait > img.domestic-frame')];
+    const slides = posters.map(img => ({src:img.getAttribute('src'), alt:img.alt, ratio:3/4}));
+    posters.forEach((img, index) => {
+      const button = node('button', '', 'domestic-poster');
+      button.type = 'button';
+      button.setAttribute('aria-label', '查看大图：' + img.alt);
+      button.setAttribute('aria-haspopup', 'dialog');
+      img.replaceWith(button);
+      button.append(img);
+      button.addEventListener('click', () => {
+        if (activeScene !== scene || viewer.open) return;
+        returnFocus = button;
+        deckVisit = {hash:location.hash, scroll:window.scrollY};
+        showGallery('竖版海报', scene.market, slides, index);
+      });
+    });
+  }
+
   function setupDeck(deck, scene) {
     const cover = deck.querySelector('.deck-cover');
     const stage = deck.parentElement;
@@ -505,8 +527,7 @@ function pinchScrollableArt(surface, image, resize) {
         if (!strip) {
           img.loading = 'lazy';
           img.src = slide.src;
-        }
-        else img.hidden = true;
+        } else img.hidden = true;
       }
       if (strip) sheet.style.background = slide.strip;
       img.draggable = false;
@@ -917,6 +938,7 @@ function pinchScrollableArt(surface, image, resize) {
     scene.portal.classList.remove('portal-opening');
     if ('scrollRestoration' in history) history.scrollRestoration = enter ? 'manual' : 'auto';
     if (enter) {
+      if (scene === domesticScene) setupPosters(scene);
       scene.page.querySelectorAll('.domestic-deck:not([data-count])').forEach(deck => setupDeck(deck, scene));
       setCurrentLink(defaultCollection.hash);
       previousHash = hash;
