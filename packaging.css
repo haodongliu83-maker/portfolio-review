@@ -6,7 +6,7 @@
   --pearl: linear-gradient(158deg, #f9fdff 15%, #cde5ff 43%, #a0b5df 66%, #d7bee8 94%);
   --line: linear-gradient(115deg, #88b7fa, #f7fdff, #b39cee);
   --g: clamp(32px, 4.7vw, 122px);
-  font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  font-family: "Portfolio Latin", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
   user-select: none;
 }
 #packaging[hidden] {
@@ -129,13 +129,15 @@
   gap: 0.68em;
   line-height: 1;
   color: var(--dim);
-  font-family: "Segoe UI", sans-serif;
-  font-weight: 400;
+  font-family: var(--english);
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
 }
 :is(#packaging, #packaging-reader) .meta em,
 :is(#packaging, #packaging-reader) #pkg-sheetNum {
-  font: 800 1.92em/0.93 Barlow;
-  transform: skew(-8deg);
+  font: 700 1.85em/1 var(--english);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.035em;
   background: var(--pearl);
   background-clip: text;
   color: transparent;
@@ -150,14 +152,14 @@
   margin: 0 0.24em;
 }
 :is(#packaging, #packaging-reader) .meta strong {
-  font: 400 0.99em "Microsoft YaHei";
+  font: 400 0.99em "Portfolio Latin", "Microsoft YaHei", sans-serif;
   letter-spacing: 0.045em;
 }
 :is(#packaging, #packaging-reader) #pkg-brand {
-  font-family: "Segoe UI", Arial, sans-serif;
+  font-family: var(--english);
   letter-spacing: 0.1em;
   color: #bdcde3;
-  font-weight: 400;
+  font-weight: 600;
   font-size: clamp(13px, 0.99vw, 2.13vh);
   margin: 0;
   text-transform: uppercase;
@@ -173,11 +175,12 @@
   color: transparent;
 }
 :is(#packaging, #packaging-reader) #pkg-dims {
-  font-family: "Segoe UI", sans-serif;
+  font-family: var(--english);
+  font-variant-numeric: tabular-nums;
   font-size: 1.09em;
   color: #f2f6ff;
-  font-weight: 500;
-  letter-spacing: 0.025em;
+  font-weight: 580;
+  letter-spacing: 0.012em;
   margin: 0;
 }
 :is(#packaging, #packaging-reader) #pkg-toggle {
@@ -389,9 +392,7 @@
   display: block;
   color: #9daecc;
   margin-top: 0.52em;
-  font:
-    400 clamp(11px, 0.79vw, 1.76vh) "Segoe UI",
-    sans-serif;
+  font: 550 clamp(11px, 0.79vw, 1.76vh) var(--english);
   letter-spacing: 0.095em;
 }
 :is(#packaging, #packaging-reader) .choice[aria-current="true"] small {
@@ -588,7 +589,8 @@
 :is(#packaging, #packaging-reader) .drawing text {
   fill: #dbe6fc;
   font-size: 14px;
-  font-family: "Segoe UI", sans-serif;
+  font-family: var(--english);
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
 }
 :is(#packaging, #packaging-reader) .drawing .dim {

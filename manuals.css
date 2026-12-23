@@ -19,7 +19,7 @@
     radial-gradient(ellipse at 68% 57%,#849dd82a,transparent 54%);
 }
 .manual-stage,.manual-reader-head,.manual-actions {
-  font-family:var(--english),"Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  font-family:"Portfolio Latin","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
 }
 .manual-stage button,#manual-reader button { display:inline-flex; align-items:center; justify-content:center }
 .manual-layout {
@@ -33,7 +33,7 @@
 #manual-heading,#manual-name,#manual-summary,#manual-reader-title { margin:0 }
 #manual-heading {
   display:flex; align-items:center; white-space:nowrap;
-  font:800 clamp(22px,calc(2.65 * var(--measure)),74px)/1.18 "Microsoft YaHei","PingFang SC",sans-serif;
+  font:800 clamp(22px,calc(2.65 * var(--measure)),74px)/1.18 "Portfolio Latin","Microsoft YaHei","PingFang SC",sans-serif;
   letter-spacing:-.045em; text-shadow:0 2px 22px #7686c228; -webkit-text-stroke:.018em;
 }
 #manual-heading svg { width:1.48em; height:1.24em; filter:drop-shadow(0 4px 10px #838cff26) }
@@ -44,23 +44,24 @@
 .manual-copy { display:contents }
 .manual-edition,.manual-reader-head small {
   display:flex; align-items:center; gap:.57em; color:#c0cbe3;
-  font:400 clamp(11px,calc(1.02 * var(--measure)),26px)/1.2 "Microsoft YaHei",sans-serif;
+  font:400 clamp(11px,calc(1.02 * var(--measure)),26px)/1.2 "Portfolio Latin","Microsoft YaHei",sans-serif;
+  font-variant-numeric:tabular-nums;
   letter-spacing:.04em; white-space:nowrap;
 }
 .manual-edition b {
   color:transparent; background:linear-gradient(160deg,#fff 10%,#b5dafa 55%,#c7aee9);
   -webkit-background-clip:text; background-clip:text;
-  font:800 2.12em/1 Barlow,sans-serif; transform:skew(-7deg); padding:0 .05em .03em; letter-spacing:0
+  font:700 1.85em/1 var(--english); font-variant-numeric:tabular-nums; padding:0 .05em .03em; letter-spacing:-.035em
 }
 .manual-edition span:nth-child(2) { opacity:.62 }
 .manual-edition i { width:2em; height:1px; background:linear-gradient(90deg,#b7c6e8c7,#b7c6e845); margin:0 .36em }
 .manual-edition span:last-child { font-size:.92em }
 #manual-name {
-  font:700 clamp(16px,calc(1.97 * var(--measure)),58px)/1.3 "Microsoft YaHei","PingFang SC",sans-serif;
+  font:700 clamp(16px,calc(1.97 * var(--measure)),58px)/1.3 "Portfolio Latin","Microsoft YaHei","PingFang SC",sans-serif;
   letter-spacing:.003em; white-space:nowrap; min-width:9.1em;
 }
 #manual-summary {
-  font:400 clamp(11px,calc(1.03 * var(--measure)),27px)/1.72 "Microsoft YaHei","PingFang SC",sans-serif;
+  font:400 clamp(11px,calc(1.03 * var(--measure)),27px)/1.72 "Portfolio Latin","Microsoft YaHei","PingFang SC",sans-serif;
   color:#d0daec; width:18.5em; letter-spacing:.02em; white-space:pre-line; text-wrap:balance;
 }
 .manual-stage:not([data-paper="open"]) .manual-intro { visibility:hidden }
@@ -240,9 +241,9 @@
 .manual-mini:after { content:""; position:absolute; inset:0; background:linear-gradient(90deg,#272b4655,transparent 9%) }
 .manual-list button:hover .manual-mini,.manual-list button[aria-pressed=true] .manual-mini { opacity:1; transform:translateY(-3px) }
 .manual-list button>span+span b,.manual-list small { display:block; white-space:nowrap }
-.manual-list button>span+span b { font:500 clamp(12px,1.02vw,30px)/1.3 "Microsoft YaHei",sans-serif }
+.manual-list button>span+span b { font:500 clamp(12px,1.02vw,30px)/1.3 "Portfolio Latin","Microsoft YaHei",sans-serif }
 .manual-list button[aria-pressed=true]>span+span b { font-weight:700 }
-.manual-list small { margin-top:.5em; font:400 clamp(10px,.78vw,22px)/1.35 "Microsoft YaHei",sans-serif; color:#a3b2d1 }
+.manual-list small { margin-top:.5em; font:400 clamp(10px,.78vw,22px)/1.35 "Portfolio Latin","Microsoft YaHei",sans-serif; color:#a3b2d1 }
 .manual-list button[aria-pressed=true] small { color:#c6d8f5 }
 
 /* Reader. One continuous page, with a subtle ink hairline per fold. */
@@ -263,7 +264,7 @@
 @keyframes manual-light { to { transform:rotate(-7deg) translateX(4%) } }
 .manual-reader-head,.manual-actions { display:flex; align-items:center; justify-content:space-between; position:relative; z-index:2; flex:none }
 .manual-reader-head { min-height:12svh; padding:1.6svh 4vw; gap:1em }
-#manual-reader-title { font:700 clamp(20px,1.65vw,40px)/1.35 "Microsoft YaHei",sans-serif }
+#manual-reader-title { font:700 clamp(20px,1.65vw,40px)/1.35 "Portfolio Latin","Microsoft YaHei",sans-serif }
 .manual-reader-head small { margin-bottom:.56em; font-size:clamp(12px,.85vw,23px) }
 .manual-viewport { flex:1; min-height:30px; overflow:hidden; position:relative; touch-action:none }
 .manual-sheet {
@@ -276,7 +277,7 @@
 .manual-actions .manual-arrow,.manual-close { width:clamp(34px,2.9vw,62px) }
 .manual-prevnext,.manual-chapters { display:flex; align-items:center; gap:1vw }
 .manual-chapters { gap:clamp(12px,2vw,58px); position:absolute; left:50%; transform:translateX(-50%) }
-.manual-chapters button { position:relative; padding:.65em 0; color:#afbcd7; font:400 clamp(12px,1.03vw,25px)/1.5 "Microsoft YaHei",sans-serif; white-space:nowrap }
+.manual-chapters button { position:relative; padding:.65em 0; color:#afbcd7; font:400 clamp(12px,1.03vw,25px)/1.5 "Portfolio Latin","Microsoft YaHei",sans-serif; white-space:nowrap }
 .manual-chapters button:after { top:auto; bottom:0 }
 .manual-chapters button[aria-pressed=true] { font-weight:700 }
 .manual-zoom { display:flex; align-items:center; background:#c2c7f50c; border:1px solid #a1b8e65c; border-radius:40px; overflow:hidden }

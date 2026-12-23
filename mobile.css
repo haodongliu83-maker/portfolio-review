@@ -161,9 +161,9 @@
   #menu nav {padding:12px 0}
   #menu nav a {display:flex; justify-content:flex-start; gap:20px; padding:clamp(8px,1.5svh,16px) 4px;
     font-size:clamp(21px,3.1svh,33px); letter-spacing:.03em}
-  #menu nav a,#menu-section {font-family:Arial,"Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:lining-nums}
+  #menu nav a,#menu-section {font-family:"Portfolio Latin","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:lining-nums}
   #menu nav a {font-weight:700}
-  #menu nav a span {font:300 13px var(--english); letter-spacing:.08em}
+  #menu nav a span {font:550 13px var(--english); letter-spacing:.05em; font-variant-numeric:tabular-nums}
   #menu nav a::after {content:'↗'; margin-left:auto; font:300 18px Arial; color:#919dc6}
   #menu nav [aria-current] {color:#bde6ff; background:linear-gradient(90deg,transparent,#9eb2ff1f,transparent)}
   #menu nav button {display:none}
@@ -198,7 +198,7 @@
   .hero .controls #transport {background:#080d20a8;border:1px solid #cde5ff33;border-radius:25px;padding:0 12px}
   .hero .hero-bottom {padding:10px 0 var(--phone-safe)}
   .hero .greeting {--display-size:min(18.7vw,9svh,108px)}
-  .hero .overline {font:600 clamp(13px,3.6vw,18px)/1.4 Arial,"PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:.18em;margin-bottom:1.9svh}
+  .hero .overline {font:600 clamp(13px,3.6vw,18px)/1.4 "Portfolio Latin","PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:.18em;margin-bottom:1.9svh}
   .hero .manifesto {font-size:clamp(13px,3.85vw,19px);margin-top:2svh;letter-spacing:.07em}
   .hero .greet-composition {top:49%}
   .hero .explore,#transport {min-height:42px}
@@ -216,12 +216,12 @@
     mix-blend-mode:screen; animation:profile-glaze 13s ease-in-out infinite alternate}
   @keyframes profile-glaze {from{transform:translate3d(-70%,40%,0)}to{transform:translate3d(82%,-45%,0)}}
   .overview-underpolish {background:radial-gradient(ellipse closest-side,#080f28bd 55%,transparent 97%)}
-  .overview-body,.overview-lettering {display:none}
+  .overview-body,.overview-lettering,.overview-identity {display:none}
   .overview-transcript {padding:clamp(112px,18svh,170px) 14% clamp(86px,14svh,154px)}
   .overview-transcript p,.overview-transcript h2,.overview-transcript h3 {margin:0}
   #overview-label {font-size:12px;letter-spacing:.4em;padding-left:.4em;color:#b9d5ff}
   #overview-title {font-size:clamp(45px,13vw,71px);letter-spacing:.05em;line-height:1.3;margin-top:14px}
-  .overview-transcript p[lang] {font:300 clamp(16px,4.6vw,22px) var(--english);letter-spacing:.05em;color:#e3e7ff}
+  .overview-transcript p[lang] {font:560 clamp(16px,4.6vw,22px) var(--english);letter-spacing:var(--english-tracking);color:#e3e7ff}
   .overview-transcript p[lang]+p {font-size:14px;margin-top:14px;color:#d0d7f5}
   .overview-transcript h3 {margin:24px 0 14px;font-size:clamp(22px,6.25vw,32px);line-height:1.36;
     background:var(--phone-pearl);background-clip:text;-webkit-background-clip:text;color:transparent}
@@ -290,7 +290,7 @@
   #screening-list li {font-size:16px; gap:14px;padding-inline:10px}
   #screening-player {height:100dvh}
   .screening-now-kind {display:none}
-  .screening-quality {font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif}
+  .screening-quality {font-family:"Portfolio Latin","PingFang SC","Microsoft YaHei",sans-serif}
   .screening-player-head h2 {font-size:17px}
   .screening-player-head .screening-fullscreen {padding:0 9px}
   .screening-player-head .screening-fullscreen svg {display:none}

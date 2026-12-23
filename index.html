@@ -26,14 +26,15 @@
   <link rel="preload" as="image" media="(min-width:701px) and (any-hover:hover) and (any-pointer:fine) and (forced-colors:none)" href="assets/cursor-crystal-open.png">
   <link rel="preload" as="image" media="(min-width:701px) and (any-hover:hover) and (any-pointer:fine) and (forced-colors:none)" href="assets/cursor-crystal-grip.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%230b101b'/%3E%3Cpath d='M47 14H22l-8 17 25 5-5 10H14l-4 7h28l10-22-25-5 3-5h18z' fill='%23dce8fe'/%3E%3C/svg%3E">
-  <link rel="preload" href="preload-map.json?v=6bebc761db" as="fetch" crossorigin>
+  <link rel="preload" href="preload-map.json?v=53ff0b547e" as="fetch" crossorigin>
   <link rel="preload" href="assets/BarlowCondensed-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/sivan-inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <style>
     #folio-load[hidden],#folio-load [hidden]{display:none!important}
     #folio-load{
       position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;
       isolation:isolate;overflow:hidden;background:#040710;color:#edeffd;
-      font:500 14px/1.4 "Segoe UI","Microsoft YaHei",sans-serif;
+      font:500 14px/1.4 "Portfolio Latin","Segoe UI","Microsoft YaHei",sans-serif;
       font-variant-numeric:tabular-nums;touch-action:none;
     }
     #folio-load:not(.fl-small)::before,#folio-load:not(.fl-small)::after{
@@ -55,8 +56,8 @@
       background:linear-gradient(122deg,#94deff,#fff 38%,#bcbcf6 78%,#f5cdf3);color:transparent;background-clip:text}
     #folio-load .fl-row{display:flex;align-items:baseline;gap:.5em;margin-top:24px}
     #folio-load .fl-state{letter-spacing:.12em;font-size:14px}
-    #folio-load .fl-bytes{color:#abb6d3;font:12px/1.3 Consolas,monospace}
-    #folio-load .fl-amount{margin-left:auto;font:500 25px/1.2 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+    #folio-load .fl-bytes{color:#abb6d3;font-size:12px;line-height:1.3;font-weight:550}
+    #folio-load .fl-amount{margin-left:auto;font-size:25px;line-height:1.2;font-weight:620}
     #folio-load .fl-track{position:relative;margin:14px 0 12px;background:#454f6a85;height:3px}
     #folio-load .fl-fill{display:block;position:relative;width:0;height:100%;background:linear-gradient(90deg,#8fcbff,#f4faff 52%,#c6aaff);box-shadow:0 0 13px #89bafba6}
     #folio-load .fl-track:not([aria-valuenow="0"]) .fl-fill::after{content:"";position:absolute;right:-3px;top:-2px;width:7px;height:7px;transform:rotate(45deg);background:#fff;box-shadow:0 0 8px 2px #c5adff}
@@ -164,7 +165,7 @@
       },Math.max(0,8000-performance.now()));
     })();
   </script>
-  <link rel="stylesheet" fetchpriority="high" href="folio.min.css?v=37ed24e9f6cd">
+  <link rel="stylesheet" fetchpriority="high" href="folio.min.css?v=117775f169f5">
   <script defer fetchpriority="high" src="folio.min.js?v=c1972f6b09a2"></script>
   <script async src="preload.js?v=phone6" onerror="const box=document.getElementById('folio-load');box.bindHero?.();box.hidden=true;box.release()"></script>
   <a class="skip-nav" href="#work">跳到作品</a>
@@ -328,7 +329,10 @@
               <h3>跨越三维与平面<br>构建商业视觉</h3>
               <p>从2020年开始接触商业产品视觉，逐步积累了3D建模与产品渲染、品牌视觉及电商设计经验。近三年持续参与国内电商与俄罗斯跨境电商项目，涉及飞利浦、usmile等品牌</p>
             </div>
-            <span class="overview-lettering overview-identity" aria-hidden="true"></span>
+            <span class="overview-identity" aria-hidden="true">
+              <span class="overview-lettering"></span>
+              <span class="overview-role" lang="en">Creative Designer</span>
+            </span>
             <span class="overview-lettering overview-experience" aria-hidden="true"></span>
             <span class="overview-lettering overview-headline" aria-hidden="true"></span>
             <svg class="overview-body" viewBox="0 0 1498 408" aria-hidden="true" focusable="false">

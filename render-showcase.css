@@ -60,7 +60,7 @@
 }
 .render-heading .print-monogram { font-size: clamp(3.6rem, min(7.2vw, 11svh), 9.5rem); }
 .render-heading strong {
-  font: 700 clamp(1.4rem, min(3.25vw, 5.7svh), 4.6rem)/1.15 "Microsoft YaHei", "PingFang SC", sans-serif;
+  font: 700 clamp(1.4rem, min(3.25vw, 5.7svh), 4.6rem)/1.15 "Portfolio Latin","Microsoft YaHei", "PingFang SC", sans-serif;
   letter-spacing: -.04em;
   color: #f6f5fa;
 }
@@ -131,12 +131,12 @@
   justify-content: center;
   gap: clamp(8px, .75vw, 18px);
   margin: 0;
-  font: 400 clamp(16px, min(1.23vw, 2.8svh), 25px)/1.4 "Microsoft YaHei", "PingFang SC", sans-serif;
+  font: 400 clamp(16px, min(1.23vw, 2.8svh), 25px)/1.4 "Portfolio Latin","Microsoft YaHei", "PingFang SC", sans-serif;
   letter-spacing: .14em;
 }
 .render-model-note {
   margin: 0;
-  font: 600 clamp(21px, min(1.58vw, 3.65svh), 32px)/1.35 "Microsoft YaHei", "PingFang SC", sans-serif;
+  font: 600 clamp(21px, min(1.58vw, 3.65svh), 32px)/1.35 "Portfolio Latin","Microsoft YaHei", "PingFang SC", sans-serif;
   letter-spacing: .065em;
 }
 .render-model-hint::before, .render-model-hint::after {

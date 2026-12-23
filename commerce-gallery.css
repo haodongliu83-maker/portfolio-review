@@ -381,7 +381,7 @@
     display: flex;
     align-items: baseline;
     gap: 7px;
-    font: 13px/1 Barlow, "Microsoft YaHei", sans-serif;
+    font: 550 13px/1 var(--english);
     font-variant-numeric: tabular-nums;
     color: #b6bed4;
     white-space: pre;

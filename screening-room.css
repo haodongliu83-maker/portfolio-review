@@ -37,7 +37,7 @@
 }
 #screening-title .print-monogram { font-size:clamp(40px,min(20.8cqw,10svh),106px); }
 .screening-heading-text {
-  font:700 clamp(25px,min(12.6cqw,6.4svh),64px)/1.16 "Microsoft YaHei","PingFang SC",sans-serif;
+  font:700 clamp(25px,min(12.6cqw,6.4svh),64px)/1.16 "Portfolio Latin","Microsoft YaHei","PingFang SC",sans-serif;
   letter-spacing:-.04em;
 }
 .screening-lineup {
@@ -56,9 +56,10 @@
 }
 .screening-count {
   margin-right:auto; margin-left:.2em;
-  color:#919bb0; font:400 clamp(11px,.82vw,17px)/1.2 Consolas,monospace; white-space:nowrap;
+  color:#aab6cd; font:550 clamp(11px,.82vw,17px)/1.2 var(--english); white-space:nowrap;
+  font-variant-numeric:tabular-nums;
 }
-.screening-count b { color:#edf2ff; font-weight:500; }
+.screening-count b { color:#edf2ff; font-weight:650; }
 .screening-lineup-head button {
   display:grid; place-items:center; flex:none;
   width:clamp(31px,2.25vw,48px); aspect-ratio:1;
@@ -118,7 +119,8 @@
 .screening-frame img { display:block; width:100%; height:100%; object-fit:cover; }
 .screening-frame:has(img)::before, .screening-frame:has(img)::after { display:none; }
 .screening-duration {
-  margin-left:auto; color:#97a6bd; font:400 clamp(11px,.82vw,17px)/1.2 Consolas,monospace;
+  margin-left:auto; color:#aab6cd; font:550 clamp(11px,.82vw,17px)/1.2 var(--english);
+  font-variant-numeric:tabular-nums;
 }
 /* The selected film settles in row one. Align the seek control to that
    divider without putting a second interactive element inside an option. */
