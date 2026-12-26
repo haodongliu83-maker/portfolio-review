@@ -62,6 +62,24 @@
 }
 .ep-about {left:var(--inset)}
 .ep-home{right:var(--inset)}
+.ep-legal {
+  position:absolute;z-index:3;bottom:var(--low);left:50%;translate:-50% 0;
+  display:flex;align-items:center;gap:1em;white-space:nowrap;
+  font-size:clamp(12px,.92vw,16px);line-height:1.4;color:#c7cfe9;text-shadow:0 1px 5px #020516;
+}
+.ep-legal span {color:#b3bdd7}
+.ep-legal a {display:flex;align-items:center;min-height:40px}
+.ep-legal a::before {content:"";height:1em;width:1px;background:#bbc7e161;margin-right:1em}
+.ep-legal a:is(:hover,:focus-visible) {text-decoration:underline;text-underline-offset:.25em}
+@media(max-width:540px){
+  .ep-legal {flex-direction:column;gap:0}
+  .ep-legal a {min-height:28px}
+  .ep-legal a::before {display:none}
+}
+@media(max-width:360px){
+  #portfolio-end :is(.ep-home,.ep-about){font-size:12px;letter-spacing:0}
+  .ep-legal {font-size:11px}
+}
 #portfolio-end :is(a,button):hover {color:white;border-color:#fff;text-shadow:0 0 14px #b3baff}
 @media (max-width:1080px){
   #portfolio-end{--inset:4vw}
