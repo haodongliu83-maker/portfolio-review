@@ -188,7 +188,7 @@
         float edge = max(abs(local.x),abs(local.y));
         vec3 hot = max(colour-.58,vec3(0.));
         colour -= heat*(hot-hot/(1.+hot*2.45));
-        colour *= 1.-push*smoothstep(1.01,1.135,edge);
+        colour *= 1.-smoothstep(1.01,1.13,edge);
       }
       float alpha = clamp(max(colour.r,max(colour.g,colour.b)),0.,1.);
       gl_FragColor = vec4(colour,alpha);
