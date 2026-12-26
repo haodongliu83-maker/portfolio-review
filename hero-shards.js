@@ -14,10 +14,21 @@ function phoneViewpoint(stage,plates,fragments,surface) {
   let vx=0,vy=0,px=0,py=0,sentX=0,sentY=0;
   const rad=Math.PI/180;
   const clamp=x=>Math.min(1,Math.max(-1,x));
-  // Dead zone for sensor noise, soft stops just beyond a 15 degree turn.
-  const range=v=>Math.sign(v)*Math.tanh(Math.max(0,Math.abs(v)-.009)*6.35);
+  // Filter in the handset's coordinates BEFORE applying the high gain.
+  // A little play around the last held angle also stabilises off-centre
+  // poses. The centre always snaps to a zero target, never a residual tilt.
+  let heldX=0,heldY=0;
+  function steady(value,held){
+    if(Math.abs(value)<.0065)return 0;
+    return Math.max(value-.0035,Math.min(held,value+.0035));
+  }
+  const range=v=>Math.sign(v)*Math.tanh(Math.max(0,Math.abs(v)-.0065)*19.8);
+  const shift='translate' in layer.style ? 'translate':'transform';
+  function offset(el,x,y){
+    el.style[shift]=shift==='translate' ? x+'px '+y+'px' : 'translate3d('+x+'px,'+y+'px,0)';
+  }
   function resetSurface(){
-    for(const el of [plates,fragments,layer])el.style.removeProperty('translate');
+    for(const el of [plates,fragments,layer])el.style.removeProperty(shift);
   }
   function apply(){
     frame=0;
@@ -28,24 +39,26 @@ function phoneViewpoint(stage,plates,fragments,surface) {
       instance.worker.postMessage({tilt:[x,y]});
     }
     if(instance?.painted){
-      if(plates.style.translate)resetSurface();
+      if(plates.style[shift])resetSurface();
     }else{
       // Native full-length films in older WebViews follow the same input.
-      plates.style.translate=(x*10)+'px '+(y*7)+'px';
-      fragments.style.translate=(x*7)+'px '+(y*5)+'px';
-      layer.style.translate=(-x*24)+'px '+(-y*17)+'px';
+      offset(plates,x*19,y*15);
+      offset(fragments,x*14,y*9);
+      offset(layer,-x*56,-y*39);
     }
     sentX=x;sentY=y;
   }
   function schedule(force=false){
-    if(!frame && enabled && (force || Math.abs(vx+px-sentX)+Math.abs(vy+py-sentY)>.012))
+    if(!frame && enabled && (force || Math.abs(clamp(vx+px)-sentX)+Math.abs(clamp(vy+py)-sentY)>.006))
       frame=requestAnimationFrame(apply);
   }
   function move(x,y){
     const a=angle*rad;
-    vx=range(x*Math.cos(a)+y*Math.sin(a));
-    vy=range(y*Math.cos(a)-x*Math.sin(a));
-    schedule();
+    heldX=steady(x*Math.cos(a)+y*Math.sin(a),heldX);
+    heldY=steady(y*Math.cos(a)-x*Math.sin(a),heldY);
+    vx=range(heldX);
+    vy=range(heldY);
+    schedule((vx===0 && sentX!==px)||(vy===0 && sentY!==py));
   }
   function pose(e){
     if(!enabled||!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
@@ -71,7 +84,7 @@ function phoneViewpoint(stage,plates,fragments,surface) {
   function zero(){
     angle=screen.orientation?.angle??window.orientation??0;
     ref=gravity=null;
-    vx=vy=px=py=0;
+    heldX=heldY=vx=vy=px=py=0;
     schedule(true);
   }
   function rotate(){
@@ -81,8 +94,9 @@ function phoneViewpoint(stage,plates,fragments,surface) {
   }
   function follow(e){
     if(!e.isPrimary || e.pointerType!=='touch' || e.target.closest('a,button'))return;
-    px=(e.clientX/innerWidth-.5)*1.12;
-    py=(e.clientY/innerHeight-.5)*1.12;
+    const strength=read||gravity ? .36 : .86;
+    px=(e.clientX/innerWidth-.5)*strength;
+    py=(e.clientY/innerHeight-.5)*strength;
     schedule();
   }
   function up(){
@@ -412,8 +426,10 @@ function mountHeroShards() {
     // Read geometry only on an actual layout change. The worker can then
     // animate every facet without measuring or writing the document again.
     const dpr=Math.min(devicePixelRatio||1,2.75,Math.sqrt(1650000/(w*h)));
+    const copy=stage.parentElement.querySelector('.greet-composition');
     mobileLayout={
       w,h,dpr,calm:calmGlass.matches,
+      copyW:copy.offsetWidth,copyH:copy.offsetHeight,
       plates:plates.map((plate,i)=>{
         const style=getComputedStyle(plate),num=k=>parseFloat(style.getPropertyValue(k));
         const width=plate.offsetWidth,height=plate.offsetHeight;
@@ -847,7 +863,7 @@ function mountHeroShards() {
     try {
       canvas.className='phone-prism';
       const output=canvas.transferControlToOffscreen();
-      const worker=new Worker('phone-prism.js?v=orbit2');
+      const worker=new Worker('phone-prism.js?v=depth3');
       const instance=mobileSurface={worker,canvas,timer:0,run(on){
         clearTimeout(instance.timer);
         if(on && !instance.painted)instance.timer=setTimeout(fallback,11000);

@@ -2,7 +2,7 @@
 // shards. The DOM continues to own type, input, layout and page scrolling.
 'use strict';
 let canvas,gl,layout,program,loc,frame=0,active=false,ready=false,failed=false,visible=1;
-let optics,polished,crystal,tracks=[],stamp=0,clock=0,first=false,release=0;
+let optics,polished,crystal,horizon,tracks=[],stamp=0,clock=0,first=false,release=0;
 const {PI,cos,sin}=Math;
 const faults = error => {
   if (failed) return;
@@ -181,6 +181,16 @@ float sat(float x){return clamp(x,0.,1.);}
 float band(float d,float w){return 1.-smoothstep(0.,w,abs(d));}
 vec3 desat(vec3 col,float a){return mix(col,vec3(dot(col,vec3(.24,.66,.10))),a);}
 void main(){
+  if(kind==3){
+    // Reproject the same far glass as the page beneath the cover. Ease
+    // into the edge of the source instead of exposing an empty border.
+    vec2 p=vec2(.5)+(uv-.5)*vec2(.892857,1.);
+    vec2 fade=smoothstep(vec2(0.),vec2(.28),.5-abs(p-.5));
+    p+=gaze*vec2(.153,.098)*fade;
+    vec3 base=texture(body,p).rgb*.68+vec3(.014,.021,.042);
+    pixel=vec4(base*tone.x,tone.x);
+    return;
+  }
   if(kind>0){
     vec4 src=texture(body,crop.xy+uv*crop.zw);
     vec2 q=uv-.5;
@@ -238,7 +248,7 @@ void main(){
   vec2 f=vec2(p.x-framing.x,(p.y-.5)*tone.y*1.7777778)/framing.y+.5;
   // The film sits below the top facet. Slide the reflected subject a
   // little against the rim without stretching the frame or its lettering.
-  f+=gaze*vec2(.026,.033)*(.6+.4*inner);
+  f+=gaze*vec2(.045,.058)*(.6+.4*inner);
   float cut=1.-smoothstep(.444,.599,max(abs(f.x-.5),abs(f.y-.5)));
   vec2 bend=normal*(.012+.037*internal)*internal;
   f+=bend;
@@ -302,6 +312,7 @@ function fit(next) {
       plate.normals.set([x,y,-a*x-b*y,(j*7%5)*.46],j*4);
     }
     plate.tip=u[plate.tipIndex];
+    plate.trim=u.filter(p=>p[0]===0 || p[0]===1);
     const clipped=Math.max(0,width*.5-plate.x,plate.x+width*.5-layout.w)/width;
     plate.focus=[.5+(plate.x>layout.w*.5?-.36:.33)*clipped,1.-clipped*.48];
   }
@@ -334,7 +345,7 @@ void main(){
     float z=.22+.78*c;
     float v=fract(b+t*(.024+.042*c));
     float x=fract(a+sin(v*6.28+t*.36+i)*.044+v*.29);
-    p=vec2(x,1.-v)+shift*(.7-z)*vec2(.17,.095);
+    p=vec2(x,1.-v)+shift*(.54-z)*vec2(.31,.18);
     float flare=pow(.5+.5*sin(t*(1.2+z*1.71)+i*2.936),6.);
     float fade=smoothstep(.0,.11,min(v,1.-v))*smoothstep(.18,.42,length((p-.5)*vec2(1.,1.54)));
     float radius=(3.+z*4.+flare*14.*c*c)*clamp(min(size.x,size.y)/760.,.62,1.65);
@@ -349,7 +360,7 @@ void main(){
     float j=float(k);
     float a=t*(.79+.082*j)+j*2.45;
     float f=sin(a),g=cos(a*.81);
-    float x=u*1.4-.2;
+    float x=u*1.48-.24;
     float bend=sin(5.3*u-a*.65+.77*j);
     float wave=sin(8.4*u+a)*.017;
     // Parallel edges keep the interpolation linear between successive
@@ -368,7 +379,7 @@ void main(){
       p=vec2(side+s*w,y);
       if(k==3)p=1.-p;
     }
-    p-=shift*vec2(.095,.061)*(k<2?1.:.58);
+    p-=shift*vec2(.181,.102)*(k<2?1.:.74);
     float pulse=sin(u*6.74-a*2.06+.8)*.5+.5;
     float hue=.5+.5*cos(a*.79+u*6.4);
     vec3 cool=mix(vec3(.14,.38,1.),vec3(.31,.92,1.),hue);
@@ -440,20 +451,49 @@ function sky(t,x,y,spark,calm){
   gl.useProgram(program);
 }
 let lookX=0,lookY=0,depthX=0,depthY=0,lightKick=0;
+let rateX=0,rateY=0;
 function look(x,y){
-  const energy=Math.min(.87,Math.hypot(x-lookX,y-lookY)*1.8);
-  lightKick=Math.min(1,lightKick+energy);
   lookX=x;lookY=y;
 }
+// Closed-form critically damped camera. Retain velocity between samples,
+// so direction changes remain smooth regardless of sensor or frame rate.
+function advance(dt){
+  const t=dt*.001,k=21,d=Math.exp(-k*t);
+  const dx=depthX-lookX,dy=depthY-lookY;
+  const ax=rateX+k*dx,ay=rateY+k*dy;
+  depthX=lookX+(dx+ax*t)*d;
+  depthY=lookY+(dy+ay*t)*d;
+  rateX=(rateX-ax*k*t)*d;
+  rateY=(rateY-ay*k*t)*d;
+  // A held position should never pulse just because the sensor is noisy.
+  const energy=Math.max(0,Math.min(1,(Math.hypot(rateX,rateY)-.5)*.16));
+  lightKick=Math.max(energy,lightKick*Math.exp(-dt/260));
+}
+// Keep the two cropped faces just beyond the screen, even at full
+// perspective. This is the same projection as the glass vertex shader.
+function cropPlane(p,x,side,zoom,c,s,rx,ry,w){
+  let limit=Infinity;
+  for(const [u,v] of p.trim){
+    if((u-.5)*side<0)continue;
+    const dx=(u-.5)*p.width*zoom,dy=(v-.5)*p.height*zoom;
+    const z=dx*rx+dy*ry;
+    const edge=((dx-z*rx*.5)*c-(dy-z*ry*.5)*s)/(1-z/(w*1.55));
+    limit=Math.min(limit,side*(x+edge-(side>0?w:0)));
+  }
+  // Smooth the stop over the final eight pixels.
+  const inset=Math.max(0,8-limit);
+  return x+side*(inset<8 ? inset*inset/16 : inset-4);
+}
+function approach(value,gap){
+  return gap>0 ? gap*Math.tanh(value/gap) : 0;
+}
 function draw(dt){
-  const {w,h,dpr,plates,pieces,calm}=layout;
+  const {w,h,dpr,plates,pieces,calm,copyW=w*.6,copyH=h*.28}=layout;
   const t=clock*.001;
   const sway=calm?.17:1;
-  const ease=1-Math.exp(-dt/102);
-  depthX+=(lookX-depthX)*ease;
-  depthY+=(lookY-depthY)*ease;
-  lightKick*=Math.exp(-dt/340);
-  const tx=depthX*sway,ty=depthY*sway;
+  advance(dt);
+  const travel=calm?.55:1;
+  const tx=depthX*travel,ty=depthY*travel;
   const speed=lightKick*sway;
   const unit=Math.min(1.36,Math.min(w,h)/360);
   gl.clear(gl.COLOR_BUFFER_BIT);
@@ -461,9 +501,18 @@ function draw(dt){
     gl.enable(gl.SCISSOR_TEST);
     gl.scissor(0,0,canvas.width,Math.ceil(canvas.height*(visible+.27)));
   }
+  gl.uniform2f(loc.gaze,tx,ty);
+  const movement=Math.max(Math.abs(tx),Math.abs(ty));
+  if(horizon && movement>.002){
+    gl.uniform1i(loc.kind,3);
+    gl.uniform4f(loc.rect,w*.5,h*.5,w,h);
+    gl.uniform4f(loc.turn,1,0,0,0);
+    gl.uniform4f(loc.tone,.93*Math.min(1,movement*3.3),0,0,0);
+    surface(horizon,gl.TEXTURE0);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  }
   sky(t,tx,ty,speed,calm);
   gl.uniform1i(loc.kind,0);
-  gl.uniform2f(loc.gaze,tx,ty);
   surface(optics,gl.TEXTURE0);
   for(let i=0;i<4;i++){
     const p=plates[i];
@@ -471,12 +520,15 @@ function draw(dt){
     const theta=phase+sin(phase*1.31)*.18;
     const k=cos(theta)*sway, m=sin(theta)*sway;
     const front=i===0||i===3;
-    const depth=front?13.5:6.5;
-    const angle=(1.18*k+.29*sin(phase*1.73)*sway)*p.spin+tx*.042+ty*(front?-.019:.019);
-    const x=p.x+p.dx*(k*.98+.19*m)+tx*depth*unit;
-    const y=p.y+p.dy*(m*1.08-.09*k)+ty*depth*unit*.67;
-    gl.uniform4f(loc.rect,x,y,p.width,p.height);
-    gl.uniform4f(loc.turn,cos(angle),sin(angle),.148*k+tx*.215,.163*m+ty*.18);
+    const depth=front?42:19;
+    const angle=(1.18*k+.29*sin(phase*1.73)*sway)*p.spin+tx*.077+ty*(front?-.03:.03);
+    let x=p.x+p.dx*(k*.98+.19*m)+tx*depth*unit;
+    const y=p.y+p.dy*(m*1.08-.09*k)+ty*unit*(front?30:13);
+    const zoom=1+(front?.135:.043)*Math.max(0,i===0||i===2?tx:-tx);
+    const c=cos(angle),s=sin(angle),rx=.148*k+tx*.26,ry=.163*m+ty*.23;
+    if(front)x=cropPlane(p,x,i===0?-1:1,zoom,c,s,rx,ry,w);
+    gl.uniform4f(loc.rect,x,y,p.width*zoom,p.height*zoom);
+    gl.uniform4f(loc.turn,c,s,rx,ry);
     gl.uniform4fv(loc.edge,p.normals);
     gl.uniform4fv(loc.crop,p.crop);
     gl.uniform2fv(loc.framing,p.focus);
@@ -493,10 +545,15 @@ function draw(dt){
     const atlas=cell<16;
     const phase=(t*(.69+.048*(cell%8))+cell*2.38);
     // Restrict fragments alongside the type, keep a longer reach above and below.
-    const flank=Math.abs(y/h-.5)<.16 && h>=w;
-    const reach=(flank?4.5:10+Math.min(1,length/62)*13.5)*unit;
-    const dx=(3.1+cell%3)*cos(phase)*sway+tx*reach;
-    const dy=(3.7+cell%4*.74)*sin(phase+.2)*sway+ty*reach*.69;
+    const flank=Math.abs(y-h*.5)<copyH*.5+length*.25+5;
+    const reach=(flank?14:21+Math.min(1,length/62)*38)*unit;
+    let dx=tx*reach,dy=ty*(flank?29*unit:reach*.62);
+    if(flank && dx*(x-w*.5)<0)
+      dx=approach(dx,Math.abs(x-w*.5)-copyW*.5-length*.36-6);
+    if(!flank && dy*(y-h*.5)<0)
+      dy=approach(dy,Math.abs(y-h*.5)-copyH*.5-length*.25-8);
+    dx+=(3.1+cell%3)*cos(phase)*sway;
+    dy+=(3.7+cell%4*.74)*sin(phase+.2)*sway;
     const roll=sin(phase+.24)*sway;
     const a=angle+roll*(.10+.018*(cell%6))+.17*tx-.09*ty;
     const turn=cos(phase*.77)*sway;
@@ -534,7 +591,7 @@ function tick(now){
 }
 function sync(run){
   active=run;
-  if(!active)lookX=lookY=depthX=depthY=lightKick=0;
+  if(!active)lookX=lookY=depthX=depthY=rateX=rateY=lightKick=0;
   clearTimeout(release);
   if(!active && frame){cancelAnimationFrame(frame);frame=0;stamp=0}
   if(!active && ready)release=setTimeout(()=>{for(const track of tracks)track.close()},1600);
@@ -558,6 +615,7 @@ async function start(options) {
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   gl.clearColor(0,0,0,0);
   const maps=Promise.all(['assets/crystal-optics.webp','assets/mobile/facets.webp','phone-gems-v1.webp'].map(still));
+  still('assets/prism-nocturne.webp').then(map=>{horizon=map}).catch(()=>{});
   const clips=Promise.all(['renxia-full','assemble','s1113','airfryer'].map(film));
   [[optics,crystal,polished],tracks]=await Promise.all([maps,clips]);
   fit(layout||options.layout);
