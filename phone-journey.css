@@ -2,6 +2,24 @@
    native scrolling own the timeline, including reverse and cancelled swipes. */
 @media (max-width:700px), (max-height:500px) and (pointer:coarse) {
   #home .hero-shards {mask-image:none}
+  #home .phone-prism {
+    display:block;position:absolute;inset:0;width:100%;height:100%;
+    opacity:0;transition:opacity .36s ease-out;
+  }
+  #home .prism-live .phone-prism {opacity:1}
+  #home .prism-live :is(.crystal-plate,.small-crystals) {
+    visibility:hidden;opacity:0;animation:none;will-change:auto;
+    transition:opacity .36s ease-out,visibility 0s .36s;
+  }
+  #home .hero-shards.prism-live .crystal-plate,
+  #home .hero-shards.prism-live .small-crystals > *,
+  #home .hero-shards.prism-live .crystal-edge-light,
+  #home .prism-live .crystal-lens::after,
+  #home .prism-live .crystal-edge-light::after {animation:none!important}
+  #home .crystal-window :is(.crystal-poster,.facet-film) {
+    -webkit-mask-image:linear-gradient(transparent,#000c 6%,#000 16% 84%,#000c 94%,transparent);
+    mask-image:linear-gradient(transparent,#000c 6%,#000 16% 84%,#000c 94%,transparent);
+  }
   #home .crystal-title-shade {
     background:radial-gradient(ellipse 48% 26% at 50% 49%,#05091d90,transparent)
   }
@@ -38,13 +56,44 @@
       #home .hero-bottom,#home .greet-composition {
         animation:leave-cover linear both;
         animation-duration:auto;animation-timeline:--cover-turn;
-        animation-range:exit 0% exit 68%;
+        animation-range:exit 0% exit 39%;
       }
       #home .hero-bottom {animation-range:exit 0% exit 29%}
       @keyframes leave-cover {
         from {opacity:1;translate:none}
-        to {opacity:0;translate:0 -4svh}
+        to {opacity:0;translate:0 -12%}
       }
+      #home .hero-shards {
+        animation:lift-prisms linear both;
+        animation-duration:auto;animation-timeline:--cover-turn;
+        animation-range:exit 0% exit 100%;
+      }
+      @keyframes lift-prisms {
+        0% {translate:0 0;opacity:1}
+        34% {opacity:1}
+        96%,100% {translate:0 -4%;opacity:0}
+      }
+      #overview {view-timeline-name:--profile-turn}
+      #overview .overview-scene {
+        animation:enter-portrait linear both;
+        animation-duration:auto;animation-timeline:--profile-turn;
+        animation-range:entry 0% entry 100%;
+      }
+      @keyframes enter-portrait {
+        from {transform:translate3d(0,-13%,0) rotate(-6deg) scale(.84)}
+        72% {transform:translate3d(0,-2.8%,0) rotate(-.65deg) scale(.98)}
+        to {transform:none}
+      }
+      #portfolio-main #overview.profile-mounted .profile-field {
+        opacity:1;transform:translate(-50%,-50%) rotate(var(--portrait-turn));
+      }
+      #portfolio-main #overview.phone-arrived .profile-field {
+        animation:mineral-breathe 7s ease-in-out infinite alternate;
+      }
+      #overview .overview-identity {--cue:.09s}
+      #overview .overview-experience {--cue:.25s}
+      #overview .overview-headline {--cue:.39s}
+      #overview .overview-transcript>p:last-child,#overview .overview-body {--cue:.54s}
       #portfolio-main > :is(#overview,#work[data-render-sequence],#render-stage,#ai-screening,#manuals,#packaging,#portfolio-end) {
         animation:turn-light linear both;
         animation-duration:auto;animation-timeline:view();

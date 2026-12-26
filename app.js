@@ -21,7 +21,7 @@ function watchPhoneDialogs(sync) {
 }
 
 // The closing scene may be blocked by autoplay policy. Its local preview
-// is only for the footer. The four home films are independent native images.
+// is only for the footer. The cover handles its four films separately.
 function phoneFilm(video, sheetURL, fps, present) {
   video.defaultMuted = video.muted = video.playsInline = video.loop = true;
   for (const key of ['muted','playsinline','webkit-playsinline','x5-playsinline']) video.setAttribute(key,'');
@@ -1597,7 +1597,10 @@ function pinchScrollableArt(surface, image, resize) {
       const target = nextBoundary(Math.sign(dy), finger.top);
       if (target === null || Math.abs(Math.abs(target - finger.top) - height) >= tolerance) return;
       assistingSwipe = true;
-      document.documentElement.style.scrollSnapType = 'y proximity';
+      // A proximity snap can retarget the final few pixels of the cover's
+      // smooth turn. Let just one scroll finish, then restore the snap.
+      const fromCover = dy>0 && Math.abs(finger.top)<=tolerance;
+      document.documentElement.style.scrollSnapType = fromCover ? 'none' : 'y proximity';
     }, {passive:true});
     window.addEventListener('touchcancel', () => { finger = null; restoreSnap(); }, {passive:true});
     function finishSwipe(event) {

@@ -126,35 +126,53 @@
     art.src=mineral.href;
   }
   function paint() {
-    const p=reduced.matches?1:Math.min(1,time/2.7);
+    const p=reduced.matches?1:Math.min(1,.095+time/2.7);
     flow?.draw(reduced.matches?0:time,p,0,1,reduced.matches?1:Math.min(1,time/1.8));
     stone?.dust?.draw(time,reflect);
+  }
+  function mount() {
+    if(ready) return;
+    ready=true;
+    try {
+      stone=window.createPhoneMineral(gem,image);
+      if(!stone) return;
+      if(!lamps.length) lamps.push(halo('116,216,255'),halo('255,181,113'),halo('210,160,255'));
+      fit();
+      flow=window.createOverviewInflow(field,gem,stone.contour,()=>{
+        if(awake) sync();
+        else warm();
+      });
+      flow.resize(slow ? .78 : 1);
+    } catch {
+      // Keep the CSS-lit mineral on restricted canvas surfaces.
+    }
+  }
+  // Prepare the contour and first smoke mesh while the cover is idle.
+  // There is no running animation below the fold.
+  let queued=false;
+  function warm(){
+    if(queued || awake || !field.isConnected || document.hidden ||
+        root.hasAttribute('data-portfolio-loading') || root.classList.contains('phone-covered'))return;
+    queued=true;
+    const once=()=>{
+      queued=false;
+      if(awake || document.hidden || !compact.matches || !field.isConnected ||
+          root.classList.contains('phone-covered') || scrollY>innerHeight)return;
+      if(typeof movingOnPhone==='function' && movingOnPhone(performance.now()))return;
+      mount();
+      paint();
+    };
+    if(window.requestIdleCallback)requestIdleCallback(once,{timeout:550});
+    else setTimeout(once,100);
   }
   function tick(now) {
     frame=0;
     if(!awake) return;
-    if(typeof movingOnPhone==='function' && movingOnPhone(now)) {
-      previous=0;
-      frame=requestAnimationFrame(tick);
-      return;
-    }
-    if(!ready) {
-      ready=true;
-      try {
-        stone=window.createPhoneMineral(gem,image);
-        if(!stone) return;
-        if(!lamps.length) lamps.push(halo('116,216,255'),halo('255,181,113'),halo('210,160,255'));
-        fit();
-        flow=window.createOverviewInflow(field,gem,stone.contour,sync);
-        flow.resize(slow ? .78 : 1);
-      } catch {
-        // Keep the sharp, CSS-lit mineral on restricted canvas surfaces.
-        return;
-      }
-    }
+    mount();
     if(!stone) return;
-    if(!previous || now-previous>=(slow?65:48)) {
-      if(previous) time+=Math.min(.1,(now-previous)/1000);
+    // Interpolate the same ribbons during the gesture and after release.
+    if(!previous || now-previous>=(slow?39:32)) {
+      if(previous)time+=Math.min(.1,(now-previous)/1000);
       previous=now;
       paint();
     }
@@ -178,6 +196,7 @@
       previous=0;
       cancelAnimationFrame(frame);
       frame=0;
+      if(!ready)warm();
     } else if(!frame) {
       previous=0;
       frame=requestAnimationFrame(tick);

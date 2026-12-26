@@ -137,6 +137,8 @@ function mountHeroShards() {
   cluster.style.setProperty('--turn','0deg');
 
   const phonePieces = [];
+  let mobileSurface, mobileLayout, nativeOnly=false;
+  const calmGlass=matchMedia('(prefers-reduced-motion:reduce)');
   function placePhoneGems(w,h,polygons) {
     const portrait = h>=w;
     const scale = portrait ? Math.min(w/360,h/586,1.52) : Math.min(w/680,h/430,1);
@@ -230,6 +232,23 @@ function mountHeroShards() {
     elements.push(...currents.map(item=>item.plane));
     if (!cluster.isConnected) display.append(cluster);
     if (elements.length!==cluster.childElementCount || elements.some((e,i)=>e!==cluster.children[i])) cluster.replaceChildren(...elements);
+    // Read geometry only on an actual layout change. The worker can then
+    // animate every facet without measuring or writing the document again.
+    const dpr=Math.min(devicePixelRatio||1,2.75,Math.sqrt(1650000/(w*h)));
+    mobileLayout={
+      w,h,dpr,calm:calmGlass.matches,
+      plates:plates.map((plate,i)=>{
+        const style=getComputedStyle(plate),num=k=>parseFloat(style.getPropertyValue(k));
+        const width=plate.offsetWidth,height=plate.offsetHeight;
+        return {width,height,x:plate.offsetLeft+width*.5,y:plate.offsetTop+height*.5,
+          outline:optics[i].outline,tipIndex:[4,0,4,0][i],axis:[-.39,-.68,.49,.34][i],
+          spin:num('--turn')*Math.PI/180,dx:num('--drift-x'),dy:num('--drift-y')};
+      }),
+      pieces:placed.map(({cell,x,y,length,tilt,glass})=>({cell,x,y,length,glass:Math.min(.98,glass+.07),
+        angle:(tilt+(cell<16 ? (cell%2 ? -90 : 90) : 1))*Math.PI/180,
+        ratio:cell<16?cuts[cell+(cell<5?1:2)][0]:1}))
+    };
+    mobileSurface?.worker.postMessage({layout:mobileLayout});
   }
 
   let layoutStamp = '';
@@ -620,6 +639,70 @@ function mountHeroShards() {
       film.src = src;
     }
   }
+  // A single offscreen WebGL canvas owns all four mobile film tracks.
+  // Keep the native full-length animations as a warm visual fallback for
+  // embedded browsers without workers, WebCodecs or transferable canvases.
+  function leaveMobileSurface() {
+    if(!mobileSurface)return;
+    const {worker,canvas,timer,observer}=mobileSurface;
+    mobileSurface=null;
+    observer?.disconnect();
+    clearTimeout(timer);
+    worker.terminate();
+    canvas.remove();
+    stage.classList.remove('prism-live');
+  }
+  function startMobileSurface() {
+    if(nativeOnly || !mobileLayout || !window.Worker || !window.VideoDecoder ||
+       !window.OffscreenCanvas || !HTMLCanvasElement.prototype.transferControlToOffscreen) {
+      mountFilms();
+      return;
+    }
+    const canvas=document.createElement('canvas');
+    const fallback=()=>{
+      if(mobileSurface && mobileSurface.canvas!==canvas)return;
+      leaveMobileSurface();
+      nativeOnly=true;
+      if(active && narrow.matches) mountFilms();
+    };
+    try {
+      canvas.className='phone-prism';
+      const output=canvas.transferControlToOffscreen();
+      const worker=new Worker('phone-prism.js?v=optics1');
+      const instance=mobileSurface={worker,canvas,timer:0,run(on){
+        clearTimeout(instance.timer);
+        if(on && !instance.painted)instance.timer=setTimeout(fallback,11000);
+        worker.postMessage({run:on});
+      }};
+      worker.onerror=fallback;
+      worker.onmessage=({data})=>{
+        if(mobileSurface!==instance)return;
+        if(data.type==='fallback'){fallback();return;}
+        if(data.type!=='painted')return;
+        instance.painted=true;
+        clearTimeout(instance.timer);
+        stage.classList.add('prism-live');
+        window.dispatchEvent(new Event('portfolio:film'));
+      };
+      display.append(canvas);
+      worker.postMessage({canvas:output,layout:mobileLayout},[output]);
+      // Cull only fully offscreen pixels. A margin protects rapid reversals.
+      if(window.IntersectionObserver){
+        instance.observer=new IntersectionObserver(list=>{
+          if(mobileSurface!==instance)return;
+          const entry=list[list.length-1];
+          worker.postMessage({visible:entry.intersectionRatio});
+        },{threshold:[0,.12,.24,.36,.48,.60,.72,.84,1]});
+        instance.observer.observe(stage.closest('#home'));
+      }
+      instance.run(active);
+    } catch {fallback()}
+  }
+  calmGlass.addEventListener?.('change',()=>{
+    if(!narrow.matches || !mobileLayout)return;
+    mobileLayout.calm=calmGlass.matches;
+    mobileSurface?.worker.postMessage({layout:mobileLayout});
+  });
   function mountDesktop() {
     if (videos.length) return;
     for (const poster of posters) {
@@ -661,8 +744,10 @@ function mountHeroShards() {
         stage.querySelectorAll('.crystal-film').forEach(canvas=>canvas.remove());
         surfaces.length = 0;
       }
-      if (active) mountFilms();
+      if(mobileSurface)mobileSurface.run(active);
+      else if(active)startMobileSurface();
     } else {
+      leaveMobileSurface();
       for (const film of films.splice(0)) {
         film.parentElement.classList.remove('has-film');
         film.remove();
