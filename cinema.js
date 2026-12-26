@@ -4,9 +4,6 @@
   const screeningPlayer = document.getElementById('screening-player');
   const manualReader = document.getElementById('manual-reader');
   const packagingReader = document.getElementById('packaging-reader');
-  const transport = document.querySelector('#transport');
-  const transportText = document.querySelector('#transport-text');
-  const transportGlyph = transport.querySelector('.transport-glyph');
   const desktop = matchMedia('(min-width: 701px)');
   const finePointer = matchMedia('(any-hover: hover) and (any-pointer: fine)');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -35,7 +32,6 @@
   // Reduced motion still suppresses spatial CSS transitions and parallax.
   const defaultPause = () => !handheldView.matches && (reduce.matches || !!navigator.connection?.saveData);
   let paused = defaultPause();
-  let manualPause = false;
   const initialHero = hero.getBoundingClientRect();
   // Deep links are positioned by the router on the first frame. Wait for
   // an actual intersection instead of starting the home film during that jump.
@@ -91,8 +87,9 @@
     nextFrame = 0;
     if (!animateFoil() || suspended()) return;
     const elapsed = (now - lastDraw) / 1000;
+    const phoneHome = handheldView.matches && visible;
     const interval = handheldView.matches ?
-      1 / (portfolioSoundtrack.state === 'playing' ? 30 : lowPower ? 15 : 20) : 1 / (lowPower ? 30 : 72);
+      1 / (portfolioSoundtrack.state === 'playing' || (phoneHome && !lowPower) ? 30 : lowPower ? 15 : 20) : 1 / (lowPower ? 30 : 72);
     if (!lastDraw || elapsed >= interval - .001) {
       const dt = lastDraw ? Math.min(.12, elapsed) : 1 / 30;
       lastDraw = now;
@@ -106,7 +103,9 @@
       for (const key of story) frame[key] += (sample[key] - frame[key]) * (1 - Math.exp(-dt * 5));
       for (const key of phrasing) frame[key] += (sample[key] - frame[key]) * (1 - Math.exp(-dt * 18));
       for (const key of notes) frame[key] += (sample[key] - frame[key]) * (1 - Math.exp(-dt * 36));
-      frame.time += dt * (.68 + frame.pace * .81 + frame.swell * .16);
+      // Keep the glass moving when the visitor hasn't opted into music.
+      const tempo = phoneHome && portfolioSoundtrack.state !== 'playing' ? 1.08 : .68;
+      frame.time += dt * (tempo + frame.pace * .81 + frame.swell * .16);
       frame.x += (pointer.x - frame.x) * (1 - Math.exp(-dt * 5));
       frame.y += (pointer.y - frame.y) * (1 - Math.exp(-dt * 5));
       drawFoil();
@@ -137,29 +136,26 @@
 
   window.addEventListener('portfolio:enter',syncMotion,{once:true});
 
-  function updateControls() {
-    const label = paused ? '开启动效' : '暂停动效';
-    transport.setAttribute('aria-label', label);
-    transportText.textContent = label;
-    transportGlyph.textContent = paused ? '▷' : 'Ⅱ';
-    hero.classList.toggle('motion-paused', paused);
-  }
-
-  transport.addEventListener('click', () => {
-    manualPause = true;
-    paused = !paused;
-    updateControls();
-    syncMotion();
-  });
   function syncPreferences() {
-    if (!manualPause) paused = defaultPause();
-    updateControls();
+    paused = defaultPause();
+    hero.classList.toggle('motion-paused', paused);
+    releasePointer();
     syncMotion();
   }
   reduce.addEventListener('change', syncPreferences);
   handheldView.addEventListener('change', syncPreferences);
   window.addEventListener('pageshow', syncMotion);
+  // The two planes follow a fingertip at different depths. Leave native
+  // scrolling in charge: the browser cancels the pointer as a swipe begins.
+  function followTouch(event) {
+    if (!event.isPrimary || !handheldView.matches || reduce.matches || suspended() ||
+        !visible || event.target.closest('a,button')) return;
+    pointer.x = event.clientX / innerWidth;
+    pointer.y = event.clientY / innerHeight;
+    setDepth((pointer.x - .5) * 19, (pointer.y - .5) * 15);
+  }
   hero.addEventListener('pointermove', event => {
+    if (event.pointerType === 'touch') { followTouch(event); return; }
     if (event.pointerType !== 'mouse' || paused) { setDepth(); return; }
     if (desktop.matches) {
       if (finePointer.matches && !reduce.matches) {
@@ -187,8 +183,12 @@
   }
   hero.addEventListener('pointerleave', releasePointer);
   hero.addEventListener('pointercancel', releasePointer);
+  hero.addEventListener('pointerup', event => {
+    if (event.pointerType === 'touch') releasePointer();
+  }, {passive:true});
   hero.addEventListener('pointerdown', event => {
-    if (event.pointerType !== 'mouse') releasePointer();
+    if (event.pointerType === 'touch') followTouch(event);
+    else if (event.pointerType !== 'mouse') releasePointer();
   }, {passive:true});
   finePointer.addEventListener('change', releasePointer);
   window.addEventListener('blur', releasePointer);
@@ -262,8 +262,7 @@
     settleTimer = setTimeout(settle,145);
   }, {passive:true});
   document.addEventListener('visibilitychange', syncMotion);
-  updateControls();
-  syncMotion();
+  syncPreferences();
 
   const menuOpen = document.querySelector('#menu-open');
   const menuClose = document.querySelector('#menu-close');

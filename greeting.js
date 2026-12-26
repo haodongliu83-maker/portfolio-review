@@ -43,7 +43,8 @@
     }
 
     function track(event) {
-      if (event.pointerType === 'touch' || !hover.matches || reduced.matches ||
+      const responsive = event.pointerType === 'touch' ? handheldView.matches && event.isPrimary : hover.matches;
+      if (!responsive || reduced.matches ||
           hero.classList.contains('motion-paused') || hero.classList.contains('intro')) return;
       bounds ||= word.getBoundingClientRect();
       x = event.clientX;
@@ -51,6 +52,12 @@
       if (!frame) frame = requestAnimationFrame(paint);
     }
 
+    word.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'touch') track(event);
+    }, { passive: true });
+    word.addEventListener('pointerup', event => {
+      if (event.pointerType === 'touch') restore();
+    }, { passive: true });
     word.addEventListener('pointermove', track, { passive: true });
     word.addEventListener('pointerleave', restore);
     word.addEventListener('pointercancel', restore);

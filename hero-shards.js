@@ -113,14 +113,15 @@ function mountHeroShards() {
     const w = stage.clientWidth, h = stage.clientHeight;
     if (!w || !h) return;
     const shortScreen = h < w && useSheet;
-    const unit = Math.min(w/1440,h/(shortScreen ? 1300 : 900),1.35);
-    const clearanceX = phone ? 9 : Math.max(28,Math.min(53,innerWidth*.0345));
-    const clearanceY = phone ? 9 : Math.max(20,Math.min(35,innerHeight*.0365));
-    const travel = phone ? .38 : Math.min(1,Math.max(.65,unit));
+    const portrait = phone && !shortScreen;
+    const unit = portrait ? Math.min(w/950,h/1850,.6) : Math.min(w/1440,h/(shortScreen ? 1300 : 900),1.35);
+    const clearanceX = phone ? 12 : Math.max(28,Math.min(53,innerWidth*.0345));
+    const clearanceY = phone ? 12 : Math.max(20,Math.min(35,innerHeight*.0365));
+    const travel = phone ? .65 : Math.min(1,Math.max(.65,unit));
     const driftX = 14*travel, driftY = 8*travel;
     const fixedObstacles = plates.map(plateSweep);
     const stageBox = stage.getBoundingClientRect();
-    for (const el of document.querySelectorAll('.greet-word,.greet-line .english-caption,.greeting .overline,.greeting .manifesto,.portfolio-nav,.portfolio-header,#header-sound,.signature--desktop,.hero-bottom .explore,#transport')) {
+    for (const el of document.querySelectorAll('.greet-word,.greet-line .english-caption,.greeting .overline,.greeting .manifesto,.portfolio-nav,.portfolio-header,#header-sound,.signature--desktop,.hero-bottom .explore')) {
       if (!phone && el.classList.contains('portfolio-header')) continue;
       const box = el.getBoundingClientRect();
       if (!box.width) continue;
@@ -140,7 +141,8 @@ function mountHeroShards() {
     const step = Math.max(5,Math.min(10,h/130));
     const result = [];
     // Keep the same facets and outline anchors on every screen.
-    for (const spec of splinters) {
+    // A few larger cuts leave breathing room around the greeting on a phone.
+    for (const spec of portrait ? splinters.slice(0,14) : splinters) {
       const plate = plates[spec.parent];
       const tx = plate.offsetLeft+plate.offsetWidth*spec.x;
       const ty = plate.offsetTop+plate.offsetHeight*spec.y;
@@ -218,6 +220,7 @@ function mountHeroShards() {
     }
     cluster.style.left = -driftX+'px';
     cluster.style.top = -driftY+'px';
+    cluster.style.animationDuration = useSheet ? '5.8s' : '13.4s';
     cluster.style.setProperty('--drift-x',2*driftX+'px');
     cluster.style.setProperty('--drift-y',2*driftY+'px');
     const elements = [];
@@ -230,7 +233,6 @@ function mountHeroShards() {
         if (spec.art >= 9) piece.classList.add('small-crystal--clear');
         piece.dataset.origin = plates[spec.parent].classList[1];
         piece.style.setProperty('--angle',spec.angle+'deg');
-        piece.style.setProperty('--float-time',spec.period+'s');
         piece.style.setProperty('--float-delay',spec.delay+'s');
       }
       // One small atlas on mobile, keeping the exact outlines of the desktop cuts.
@@ -251,6 +253,7 @@ function mountHeroShards() {
         }
       }
       piece.style.left=x+'px'; piece.style.top=y+'px';
+      piece.style.setProperty('--float-time',spec.period*(useSheet ? .33 : 1)+'s');
       piece.style.height=length+'px'; piece.style.width=(length*spec.ratio)+'px';
       piece.style.setProperty('--float-x',dx+'px');
       piece.style.setProperty('--float-y',dy+'px');
@@ -324,7 +327,25 @@ function mountHeroShards() {
     rim.style.setProperty('--rim-mask','url("data:image/svg+xml,'+encodeURIComponent(stencil)+'")');
     const edge = document.createElement('span');
     edge.className = 'crystal-edge-light';
-    edge.append(rim);
+    // Keep the facets registered with the source silhouette, even as it
+    // rotates. Long faces catch the key light differently from their ends.
+    const bevel = svg('svg',{class:'crystal-bevel',viewBox:detail.getAttribute('viewBox'),display:'none'});
+    const inset = outline.map(([x,y]) => [
+      x*.87+(box.left+box.width*.5)*.13,
+      y*.87+(box.top+box.height*.5)*.13
+    ]);
+    outline.forEach(([x,y],i) => {
+      const next = (i+1)%outline.length;
+      const [u,v] = outline[next];
+      const light = (u-x + (v-y)*.6)/Math.hypot(u-x,v-y);
+      bevel.append(svg('polygon',{
+        points:[outline[i],outline[next],inset[next],inset[i]].join(' '),
+        fill:light>0 ? (u>x ? '#d1faff' : '#ffc4ed') : '#32266f',
+        opacity:.09+.16*Math.abs(light)
+      }));
+    });
+    bevel.append(svg('polygon',{points:inset.join(' '),stroke:'#c1eaff','stroke-opacity':.46,'stroke-width':1.4,fill:'none'}));
+    edge.append(bevel,rim);
     plate.append(stone, edge);
     return {surface:detail, outline};
   }
@@ -461,7 +482,7 @@ function mountHeroShards() {
     atlas = document.createElement('canvas').getContext('2d', {alpha:false});
     tiles = plates.map((plate,i)=>makeSurface(plate,videos[i],i));
     // If even the MP4 header never arrives, retry once on a fresh request.
-    // Never discard buffered footage or override an explicit pause or autoplay refusal.
+    // Never discard buffered footage or override an autoplay refusal.
     let headerTimer, retried = false;
     function tryFreshSource() {
       if (retried || !active || !narrow.matches || document.hidden || mosaic.readyState ||

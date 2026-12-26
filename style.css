@@ -114,7 +114,6 @@ h1>span{display:block;padding:0 .08em .035em 0;color:#eaf0fc;background:linear-g
 .controls #sound-tip-play{min-height:34px;padding:0 12px;border-radius:99px;background:#e0eaff;color:#101a2b;font-size:13px;font-weight:600}
 .controls #sound-tip-play:hover{background:#fff}
 .controls #sound-tip-dismiss{position:absolute;top:3px;right:3px;width:34px;min-height:34px;justify-content:center;font-size:19px;line-height:1}
-.transport-glyph{width:15px;text-align:center;font:15px Arial,sans-serif}
 .sound-glyph{display:inline-flex;width:17px;height:13px;gap:2px;align-items:center}
 .sound-glyph i{width:2px;height:3px;background:currentColor;border-radius:2px}
 .sound-on .sound-glyph i{animation:meter .8s ease-in-out infinite alternate}
@@ -202,5 +201,4 @@ body:has(dialog[open]){overflow:hidden}
 #menu nav>*:hover{color:#aec8ff}
 #menu .menu-signature{justify-content:flex-start;gap:12px;padding:24px 0;font-size:13px}
 .menu-signature b{font:800 italic 26px Barlow,Arial,sans-serif}
-@media(max-width:490px){.controls #transport-text{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.controls #transport{min-width:22px;justify-content:center}}
 

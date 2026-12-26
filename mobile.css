@@ -168,14 +168,44 @@
     #menu nav {display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
     #menu nav a {font-size:17px;padding:6px 4px;min-height:42px}
   }
-  .hero .controls #transport-text {position:static;width:auto;height:auto;clip-path:none}
-  .hero .controls #transport {background:#080d20a8;border:1px solid #cde5ff33;border-radius:25px;padding:0 12px}
-  .hero .hero-bottom {padding:10px 0 var(--phone-safe)}
+  .hero .controls {display:none}
+  .hero .hero-bottom {justify-content:center; border:0; padding:5px 0 var(--phone-safe)}
   .hero .greeting {--display-size:min(18.7vw,9svh,108px)}
   .hero .overline {font:600 clamp(13px,3.6vw,18px)/1.4 "Portfolio Latin","PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:.18em;margin-bottom:1.9svh}
   .hero .manifesto {font-size:clamp(13px,3.85vw,19px);margin-top:2svh;letter-spacing:.07em}
   .hero .greet-composition {top:49%}
-  .hero .explore,#transport {min-height:42px}
+  .hero .explore {min-height:44px; gap:9px; letter-spacing:.11em; font-weight:550; color:#ecf4ff}
+  .hero .explore::before,.hero .explore::after {
+    content:""; width:min(13vw,62px); height:1px; margin:0 4px;
+    background:linear-gradient(90deg,transparent,#b6dcff85)
+  }
+  .hero .explore::after {transform:rotate(180deg)}
+  .hero .down {width:22px;height:24px;border:none;font-size:22px;line-height:1;color:#c1e5ff}
+  @media (prefers-reduced-motion:no-preference) {
+    /* Start the composition on entry, even if the loading screen was up for seconds. */
+    .hero .greet-word > span {animation:phone-type-in .84s cubic-bezier(.15,.76,.22,1) backwards;
+      animation-delay:calc(var(--row-delay,.07s) + var(--letter-delay,0s))}
+    .hero .greet-second {--row-delay:.23s}
+    .hero .greet-word > span:nth-child(2) {--letter-delay:.055s}
+    .hero .greet-word > span:nth-child(3) {--letter-delay:.11s}
+    .hero .overline .mobile-copy,.hero .manifesto .mobile-copy,.hero .explore {
+      animation:phone-caption-in .78s .22s ease-out backwards
+    }
+    .hero .overline .mobile-copy,.hero .manifesto .mobile-copy {display:inline-block}
+    .hero .manifesto .mobile-copy {animation-delay:.43s}
+    .hero .explore {animation-delay:.58s}
+    .hero .down {animation:phone-explore 2.4s .7s ease-in-out infinite}
+    html[data-portfolio-loading] #home .hero *, .beyond-hero #home .hero * {animation-play-state:paused!important}
+    @keyframes phone-type-in {
+      from {opacity:0;transform:translate3d(0,.48em,0) rotate(5deg) scale(.92)}
+      to {opacity:1;transform:none}
+    }
+    @keyframes phone-caption-in {from {opacity:0;transform:translateY(9px)} to {opacity:1;transform:none}}
+    @keyframes phone-explore {
+      0%,65%,100% {transform:translateY(-2px);opacity:.86}
+      35% {transform:translateY(4px);opacity:1}
+    }
+  }
   /* The mobile mineral has a tall, angled crown and a clear centre for live text. */
   #overview {display:grid;place-items:center;position:relative;min-height:100svh;
     padding:var(--portfolio-nav-clearance) var(--edge) var(--phone-safe)}
