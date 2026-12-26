@@ -113,17 +113,61 @@
     });
   }
 
+  // The phone never needs to synchronously decode or read back the 1664 x
+  // 886 mineral on the first swipe. These are its measured alpha bounds.
+  // Radii in 1/1024 of a half-side in unit-square space, 640 directions
+  // clockwise from +X, threshold 90. Dust uses 160 x 85, threshold 128.
+  const phoneOutline = {
+    radii: [1001,1001,1001,1001,1002,1002,1003,1003,1004,1005,1006,1007,1008,1009,1011,1012,1014,1015,1015,1016,1018,1020,1023,1025,1027,1030,1033,1038,1038,1041,1039,1043,
+      1043,1044,1045,1047,1045,1047,1046,1047,1044,1046,1048,1046,1048,1048,1048,1051,1052,1055,1058,1059,1063,1065,1069,1071,1075,1077,1082,1085,1088,1096,1099,1100,
+      1104,1106,1107,1112,1114,1117,1122,1125,1131,1132,1134,1133,1138,1133,1128,1124,1115,1111,1110,1110,1107,1105,1100,1099,1095,1094,1091,1083,1081,1078,1076,1070,
+      1068,1059,1058,1052,1047,1044,1044,1036,1037,1035,1030,1031,1030,1031,1033,1032,1034,1028,1028,1030,1025,1025,1020,1018,1019,1014,1015,1018,1014,1011,1007,1003,
+      1000,996,993,990,987,984,984,976,968,961,959,951,949,947,945,943,947,945,949,953,952,956,955,954,953,952,951,946,945,945,945,944,
+      944,950,950,950,950,951,951,947,948,943,944,940,936,937,934,935,937,933,935,937,936,936,938,938,940,948,951,958,966,975,988,996,
+      1005,1013,1022,1031,1040,1049,1053,1053,1057,1062,1061,1066,1069,1069,1074,1079,1090,1096,1102,1113,1115,1119,1120,1119,1116,1116,1118,1111,1113,1114,1115,1116,
+      1112,1113,1112,1114,1114,1114,1114,1112,1108,1104,1100,1092,1089,1081,1079,1075,1068,1065,1064,1061,1061,1056,1054,1055,1054,1051,1053,1050,1047,1048,1046,1046,
+      1042,1041,1038,1037,1034,1029,1026,1024,1021,1017,1018,1016,1012,1008,1005,1004,998,992,989,984,981,979,977,972,972,968,966,965,966,964,963,960,
+      961,960,962,959,964,964,963,963,966,969,969,972,972,978,979,982,985,986,988,989,993,992,993,992,991,993,992,994,994,994,996,996,
+      998,998,999,999,999,1000,1000,1001,1004,1005,1006,1007,1008,1009,1011,1010,1011,1010,1009,1009,1006,1005,1005,1002,1002,1002,1002,999,997,998,998,991,
+      989,990,989,987,986,988,989,988,988,990,992,994,994,997,997,1000,1000,1004,1007,1011,1012,1016,1018,1017,1016,1018,1016,1016,1019,1019,1020,1021,
+      1024,1026,1030,1030,1034,1040,1045,1048,1054,1060,1064,1071,1074,1076,1082,1085,1091,1095,1100,1104,1110,1110,1108,1109,1105,1099,1104,1101,1101,1104,1107,1113,
+      1119,1123,1128,1132,1137,1141,1144,1147,1145,1145,1138,1131,1115,1095,1079,1060,1044,1033,1023,1012,1002,992,982,972,962,958,956,947,943,934,920,911,
+      897,883,875,862,853,848,840,832,830,822,820,820,818,816,814,818,816,817,821,819,818,822,821,820,819,819,818,817,817,817,816,816,
+      816,816,811,811,812,807,803,803,799,794,795,791,787,789,790,789,790,792,799,801,803,800,799,797,799,794,797,794,797,797,795,799,
+      800,798,799,803,807,808,817,822,829,838,843,851,861,866,874,879,882,888,892,898,902,906,917,924,929,941,951,959,970,978,984,990,
+      999,1011,1020,1027,1034,1042,1050,1061,1069,1078,1088,1097,1099,1104,1110,1108,1112,1108,1107,1110,1107,1105,1106,1104,1100,1102,1104,1101,1101,1099,1097,1098,
+      1091,1093,1089,1086,1085,1082,1077,1075,1073,1068,1061,1060,1056,1052,1046,1042,1041,1036,1030,1028,1025,1022,1018,1015,1016,1012,1010,1008,1007,1005,1004,1003,
+      1005,1001,1001,1000,1000,999,997,999,999,997,997,997,995,996,997,997,996,999,998,999,1000,999,1001,1002,1002,1001,1003,1002,1002,1001,1001,1001],
+    low: [85,85,35,33,32,31,30,29,27,25,23,21,20,19,18,17,16,14,12,11,9,8,8,8,7,7,7,6,5,4,3,3,
+      2,2,2,2,2,2,2,3,3,3,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,7,7,8,8,8,8,9,
+      9,9,9,9,9,9,9,9,9,9,9,8,8,8,9,9,9,9,9,9,9,10,10,10,10,10,10,10,10,10,10,11,
+      11,11,11,11,11,11,11,11,11,11,10,10,10,10,10,10,10,10,10,10,10,10,9,9,9,9,9,9,9,9,9,9,
+      9,9,9,9,9,9,9,9,9,9,9,9,9,10,11,11,12,13,13,14,15,16,18,19,23,27,29,32,35,37,85,85],
+    high: [84,84,44,47,48,50,51,52,54,56,60,63,65,66,67,68,69,70,71,72,73,74,75,76,77,78,78,78,79,79,80,80,
+      80,81,81,82,82,82,82,82,82,82,82,82,82,82,82,82,82,82,82,82,82,82,82,81,81,81,81,80,80,80,80,80,
+      80,80,80,80,80,80,80,80,80,81,81,81,81,81,81,81,81,81,81,81,81,81,81,81,81,81,81,80,80,80,80,80,
+      80,81,81,81,81,81,81,81,81,81,81,81,81,81,81,80,80,80,80,80,80,79,79,79,79,78,78,78,78,78,78,78,
+      77,77,77,77,77,77,76,76,76,76,75,75,75,74,74,74,74,73,73,72,70,69,68,65,63,61,60,58,57,55,84,84],
+    rows:85
+  };
+  const knownMineral=image=>image.naturalWidth===1664 && image.naturalHeight===886;
   // Angles and distances are measured in the on-screen plate, in units of
   // half its displayed height. This remains accurate if a narrower screen stretches the image.
-  function createContour() {
-    const samples=new Float32Array(1024);
+  function createContour(compact=false) {
+    const samples=new Float32Array(compact ? 512 : 1024);
     const tau=2*Math.PI;
-    let alpha,w=0,h=0,aspect=0;
+    let alpha,w=0,h=0,aspect=0,outline;
     const contour={
       revision:0, maximum:0, image:null,
       fit(image) {
+        if (compact && knownMineral(image)) {
+          contour.image=image;
+          outline=phoneOutline.radii;
+          sample();
+          return;
+        }
         const buffer=document.createElement('canvas');
-        w=buffer.width=Math.min(900,image.naturalWidth);
+        w=buffer.width=Math.min(compact ? 448 : 900,image.naturalWidth);
         h=buffer.height=Math.max(1,Math.round(w*image.naturalHeight/image.naturalWidth));
         const ctx=buffer.getContext('2d',{willReadFrequently:true});
         if(!ctx) return;
@@ -146,11 +190,21 @@
       }
     };
     function sample() {
-      if(!alpha || !aspect) return;
+      if(!(alpha || outline) || !aspect) return;
       let maximum=0;
       for(let i=0;i<samples.length;i++) {
         const angle=i*tau/samples.length;
         const dx=Math.cos(angle)/aspect,dy=Math.sin(angle);
+        if(outline) {
+          const turn=Math.atan2(dy,dx)/tau;
+          const p=(turn-Math.floor(turn))*outline.length;
+          const index=Math.floor(p), f=p-index;
+          const d=(outline[index%outline.length]*(1-f)+outline[(index+1)%outline.length]*f)
+            /(1024*Math.hypot(dx,dy));
+          samples[i]=d;
+          maximum=Math.max(maximum,d);
+          continue;
+        }
         let r=Math.min(1/Math.abs(dx),1/Math.abs(dy));
         for(;r>0;r-=1/h) {
           const x=Math.min(w-1,Math.max(0,Math.floor((1+r*dx)*w/2)));
@@ -168,7 +222,7 @@
 
   // Inclusions stay almost still inside the glass. Each bright grain catches
   // the light briefly, then another grain elsewhere in the same bed takes over.
-  function createCrystalDust(gem,image) {
+  function createCrystalDust(gem,image,compact=false) {
     const layer=document.createElement('div');
     const bed=document.createElement('canvas');
     const canvas=document.createElement('canvas');
@@ -187,16 +241,22 @@
     const scan=document.createElement('canvas');
     scan.width=160;
     scan.height=Math.max(1,Math.round(scan.width*image.naturalHeight/image.naturalWidth));
-    const sample=scan.getContext('2d');
-    if(!sample) return;
-    sample.drawImage(image,0,0,scan.width,scan.height);
-    const pixels=sample.getImageData(0,0,scan.width,scan.height).data;
+    let pixels;
+    if(!compact || !knownMineral(image) || scan.height!==phoneOutline.rows) {
+      const sample=scan.getContext('2d');
+      if(!sample) return;
+      sample.drawImage(image,0,0,scan.width,scan.height);
+      pixels=sample.getImageData(0,0,scan.width,scan.height).data;
+    }
     const columns=[];
     const top=new Float32Array(scan.width), bottom=new Float32Array(scan.width);
     for(let x=0;x<scan.width;x++) {
-      let first=0,last=scan.height-1;
-      while(first<=last && pixels[(first*scan.width+x)*4+3]<128) first++;
-      while(last>=first && pixels[(last*scan.width+x)*4+3]<128) last--;
+      let first=phoneOutline.low[x],last=phoneOutline.high[x];
+      if(pixels) {
+        first=0;last=scan.height-1;
+        while(first<=last && pixels[(first*scan.width+x)*4+3]<128) first++;
+        while(last>=first && pixels[(last*scan.width+x)*4+3]<128) last--;
+      }
       if(last<first) continue;
       top[x]=first/scan.height;
       bottom[x]=(last+1)/scan.height;
@@ -262,7 +322,8 @@
     function resize(t) {
       const width=gem.clientWidth, height=gem.clientHeight;
       if(!width || !height) return;
-      const ratio=Math.min(1.35,devicePixelRatio||1,1400/width);
+      const ratio=Math.min(1.35,devicePixelRatio||1,1400/width,
+        compact ? Math.sqrt(340000/(width*height)) : Infinity);
       const nextW=Math.round(width*ratio), nextH=Math.round(height*ratio);
       if(w===nextW && h===nextH) return;
       w=canvas.width=bed.width=nextW; h=canvas.height=bed.height=nextH;
@@ -278,7 +339,7 @@
         veil.addColorStop(1,'rgba('+rgb+',0)');
         still.fillStyle=veil; still.fillRect(-1,-1,2,2); still.restore();
       }
-      const grains=Math.round(w/unit*1.6);
+      const grains=Math.round(w/unit*(compact ? .9 : 1.6));
       for(let i=0;i<grains;i++) {
         const p=scatter(), r=(.47+Math.random()**3*1.55)*unit;
         still.fillStyle='rgba('+tints[p.tint]+','+((.28+Math.random()*.58)*p.light)+')';
@@ -291,7 +352,7 @@
         place(glint,t,true); sparks.push(glint);
       }
     }
-    function draw(t) {
+    function draw(t,lightPass) {
       if(!w || !h) return;
       ctx.clearRect(0,0,w,h);
       for(const glint of sparks) {
@@ -315,10 +376,21 @@
       }
       lastDraw=t;
       ctx.globalAlpha=1;
+      if (lightPass) lightPass(ctx,w,h);
     }
     gem.append(layer);
     return {draw,resize,destroy:()=>layer.remove()};
   }
+
+  // The phone turns the same cut, inclusions and inlet geometry as one
+  // optical plane. Keep the display lettering independent of its orientation.
+  window.createPhoneMineral = (gem,image) => {
+    const contour = createContour(true);
+    contour.fit(image);
+    if (!contour.image) return;
+    const dust = createCrystalDust(gem,image,true);
+    return {contour,dust};
+  };
 
   window.createOverviewAtmosphere = (scene,gem) => {
     const desktop=matchMedia('(min-width:701px)');

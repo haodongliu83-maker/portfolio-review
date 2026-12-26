@@ -202,6 +202,20 @@ whenChapterNear(document.getElementById('manuals'), () => {
         '</span><span class="manual-back"></span>' + sheet + '</span>';
     }
     stack.innerHTML = sheet;
+    if (unitObserver) watchPaperUnits(stage);
+  }
+  // Older embedded engines lack container units. Measure the actual faces
+  // only on those engines, including the tiny covers in the selection rail.
+  const unitObserver = handheldView.matches && !CSS.supports('width:1cqw') ?
+    new ResizeObserver(entries => {
+      for (const {target,contentRect} of entries) {
+        const unit = Math.min(contentRect.width*.01,contentRect.height*.0059);
+        if (unit) target.firstElementChild?.style.setProperty('--unit',unit+'px');
+      }
+    }) : null;
+  function watchPaperUnits(scope) {
+    unitObserver.disconnect();
+    for (const face of scope.querySelectorAll('.manual-side,.manual-mini,.manual-flat')) unitObserver.observe(face);
   }
   function pose(open, entrance, direction) {
     const a = 178 * (1-open);
@@ -368,7 +382,11 @@ whenChapterNear(document.getElementById('manuals'), () => {
     showReader();
   }
   get('.manual-close').onclick=()=>reader.close();
-  reader.addEventListener('close',()=>{strip.replaceChildren();drag=null;});
+  reader.addEventListener('close',()=>{
+    strip.replaceChildren();
+    drag=null;
+    if (unitObserver) watchPaperUnits(stage);
+  });
   function showReader(){
     const item=catalog[current];
     get('#manual-reader-title').textContent=item.name;
@@ -377,6 +395,7 @@ whenChapterNear(document.getElementById('manuals'), () => {
     // One unbroken sheet in the reader too. Chapter links move the viewport,
     // never extract a single page or hide the neighbouring material.
     strip.innerHTML=[0,1,2,3].map(n=>'<div class="manual-flat">'+panel(item,n)+'</div>').join('');
+    if (unitObserver) watchPaperUnits(strip);
     chapters.replaceChildren();
     ['整张','封面',...item.tabs].forEach((title,i)=>{
       const b=document.createElement('button');
@@ -385,19 +404,42 @@ whenChapterNear(document.getElementById('manuals'), () => {
       b.onclick=()=>seek(i-1);
       chapters.appendChild(b);
     });
-    focusFold=innerWidth<=700 ? 0 : -1;
+    focusFold=handheldView.matches && innerWidth<=innerHeight ? 0 : -1;
+    if (handheldView.matches) width=0;
     resize();
   }
+  const printDensity = () => handheldView.matches ? 3 : 1;
   function resize(){
     if(!reader.open)return;
+    const oldWidth=width;
     width=Math.min(viewport.clientWidth*.943,viewport.clientHeight*2.28);
+    if (!width) return;
     height=width/2.36;
-    strip.style.width=width+'px';
-    strip.style.height=height+'px';
+    // Typeset at reading size so the phone does not round the four-up
+    // proof's very small glyphs before applying its chapter zoom.
+    const density = printDensity();
+    strip.style.width=width*density+'px';
+    strip.style.height=height*density+'px';
+    // Mobile chrome changes the visible area during a gesture. Keep the
+    // inspected point in view instead of snapping back to the whole sheet.
+    if (handheldView.matches && oldWidth && viewScale>1 && focusFold<0) {
+      dx*=width/oldWidth;
+      dy*=width/oldWidth;
+      position(false);
+      return;
+    }
     seek(focusFold,false);
   }
   window.addEventListener('resize',resize);
+  if (handheldView.matches) new ResizeObserver(() => {
+    if (reader.open && !drag) resize();
+  }).observe(viewport);
   function labelFold(){
+    if (handheldView.matches) {
+      Array.from(strip.children).forEach((panel,i) => {
+        panel.toggleAttribute('data-neighbour',focusFold>=0 && i!==focusFold);
+      });
+    }
     Array.from(chapters.children).forEach((b,i)=>b.setAttribute('aria-pressed',i-1===focusFold && (i>0||viewScale===1)));
     const active=chapters.querySelector('[aria-pressed="true"]');
     if (active && chapters.scrollWidth>chapters.clientWidth)
@@ -405,19 +447,27 @@ whenChapterNear(document.getElementById('manuals'), () => {
   }
   function seek(n, animate=true){
     focusFold=n;
-    viewScale=n<0?1:Math.min(3.8,Math.max(1.8,viewport.clientWidth*(innerWidth<=700 ? 3.55 : 2.26)/width));
+    // A portrait reader needs the complete page from masthead to folio.
+    // The other panels remain on the same strip during a horizontal swipe.
+    if (n>=0 && handheldView.matches && innerWidth<=innerHeight) {
+      viewScale=Math.min(3.86,viewport.clientWidth*3.68/width,viewport.clientHeight*.985/height);
+    } else {
+      viewScale=n<0?1:Math.min(3.8,Math.max(1.8,viewport.clientWidth*(innerWidth<=700 ? 3.55 : 2.26)/width));
+    }
     dx=n<0?0:(1.5-n)*width*.25*viewScale;
     dy=n<0?0:Math.max(0,(viewScale*height-viewport.clientHeight)*.5);
     position(animate);
     labelFold();
   }
   function position(animate=true){
-    const maxX=Math.max(0,(width*viewScale-viewport.clientWidth)*.5+12);
+    const edge=handheldView.matches && focusFold>=0 ? width*.375*viewScale : 0;
+    const maxX=Math.max(edge,(width*viewScale-viewport.clientWidth)*.5+12);
     const maxY=Math.max(0,(height*viewScale-viewport.clientHeight)*.5+10);
     dx=clamp(dx,-maxX,maxX);
     dy=clamp(dy,-maxY,maxY);
     strip.style.transition=animate&&!reduce.matches?'transform .32s cubic-bezier(.2,.76,.22,1)':'none';
-    strip.style.transform='translate(-50%,-50%) translate('+dx+'px,'+dy+'px) scale('+viewScale+')';
+    const scale = viewScale/printDensity();
+    strip.style.transform='translate(-50%,-50%) translate('+dx+'px,'+dy+'px) scale('+scale+')';
     fit.textContent=Math.round(viewScale*100)+'%';
   }
   function zoom(target,event){

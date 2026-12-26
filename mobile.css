@@ -46,9 +46,6 @@
     #home .hero-shards:not(.is-held) .crystal-lens::after {
       animation:phone-flare var(--rim-time) var(--delay) ease-in-out infinite!important
     }
-    #home .hero-shards:not(.is-held) .crystal-rim::before {
-      animation:phone-rim 13s var(--delay) linear infinite!important
-    }
     .profile-visible .overview-core::before {animation:profile-glaze 9s -2.5s ease-in-out infinite alternate!important}
     .commerce-portals.portal-awake:not(.portal-live) .portal-art::after {animation:gate-orbit 18s linear infinite!important}
   }
@@ -253,7 +250,7 @@
   .overview-copy {position:relative;text-align:center;isolation:isolate}
   .overview-core,.overview-underpolish {position:absolute;inset:0;z-index:-1;pointer-events:none}
   html[data-defer-profile] .overview-core {display:none}
-  .overview-core {--profile-art:var(--mobile-profile,url(assets/mobile/profile.webp));
+  .overview-core {--profile-art:var(--mobile-profile,url(assets/overview-natural-cleavage.webp));
     background:var(--profile-art) center/100% 100% no-repeat;
     mask:var(--profile-art) center/100% 100% no-repeat;overflow:hidden}
   .overview-core::before {content:"";position:absolute;inset:0;

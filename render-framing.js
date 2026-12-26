@@ -89,6 +89,7 @@ function projectedBounds(vertices, theta, phi, radius, target, focal) {
 
 export function fitRenderModel(model, frame, isStand = true) {
   let openingOrbit, vertices;
+  let project, scheduled=0, previousYaw;
   function fit() {
     if (!model.loaded) return;
     const width = frame.clientWidth, height = frame.clientHeight;
@@ -98,25 +99,47 @@ export function fitRenderModel(model, frame, isStand = true) {
     const target = model.getCameraTarget();
     const focal = model.clientHeight / (2 * Math.tan(model.getFieldOfView() * Math.PI / 360));
     vertices ??= isStand ? standOutline : boxCorners(model);
-    const bounds = projectedBounds(vertices, theta, phi, radius, target, focal);
     const opening = projectedBounds(vertices, openingOrbit.theta, openingOrbit.phi, radius, target, focal);
-    // Keep the opening shot's magnification while rotating. Pull back only
-    // where a more widely spread silhouette would otherwise leave the frame.
-    const scale = (isStand ? 1 : .96) * Math.min(
-      (width - 2) / Math.max(opening.width, bounds.width),
-      (height - 2) / Math.max(opening.height, bounds.height)
-    );
-    const dx = (width - model.clientWidth) / 2 - model.offsetLeft - bounds.x * scale;
-    const dy = (height - model.clientHeight) / 2 - model.offsetTop - bounds.y * scale;
-    model.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
+    const x = (width - model.clientWidth) / 2 - model.offsetLeft;
+    const y = (height - model.clientHeight) / 2 - model.offsetTop;
+    // Only phones use auto-rotate. The viewer changes the model's yaw, not
+    // the camera orbit, so an automatic turn emits no camera-change event.
+    // Cache layout and camera measurements until an actual change.
+    project = yaw => {
+      previousYaw = yaw;
+      const bounds = projectedBounds(vertices, theta - yaw, phi, radius, target, focal);
+      // Keep the opening shot's magnification while rotating. Pull back only
+      // where a more widely spread silhouette would otherwise leave the frame.
+      const scale = (isStand ? 1 : .96) * Math.min(
+        (width - 2) / Math.max(opening.width, bounds.width),
+        (height - 2) / Math.max(opening.height, bounds.height)
+      );
+      const dx = x - bounds.x * scale, dy = y - bounds.y * scale;
+      model.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
+    };
+    project(model.turntableRotation || 0);
+  }
+  function followTurntable() {
+    const yaw = model.turntableRotation || 0;
+    if (project && yaw !== previousYaw) project(yaw);
+    scheduled = requestAnimationFrame(followTurntable);
+  }
+  function syncTurntable() {
+    cancelAnimationFrame(scheduled);
+    if (model.hasAttribute('auto-rotate')) followTurntable();
   }
   model.style.transformOrigin = 'center center';
   const observer = new ResizeObserver(fit);
   observer.observe(frame);
+  const rotation = new MutationObserver(syncTurntable);
+  rotation.observe(model, {attributes:true, attributeFilter:['auto-rotate']});
   model.addEventListener('load', fit);
   model.addEventListener('camera-change', fit);
   fit();
+  syncTurntable();
   return () => {
+    rotation.disconnect();
+    cancelAnimationFrame(scheduled);
     observer.disconnect();
     model.removeEventListener('load', fit);
     model.removeEventListener('camera-change', fit);

@@ -31,15 +31,16 @@
   .index-mist canvas {display:block;width:100%;height:100%;position:absolute;inset:0}
   #menu .index-mist canvas:first-child {transform-origin:85% 50%}
   @media(prefers-reduced-motion:no-preference) {
-    #menu[open] .index-mist canvas:first-child {animation:mist-breathe 7.8s ease-in-out infinite alternate}
-    #menu[open] .index-mist canvas:nth-child(2) {animation:mist-turn 6.3s ease-in-out infinite alternate}
+    #menu[open] .index-mist canvas:first-child {animation:mist-breathe 5.8s -1.7s ease-in-out infinite alternate}
+    #menu[open] .index-mist canvas:nth-child(2) {animation:mist-turn 4.6s -3.9s ease-in-out infinite alternate}
     @keyframes mist-breathe {
-      from{transform:translate3d(1%,-1%,0) rotate(-1deg) scale(1.04)}
-      to{transform:translate3d(-2.5%,2%,0) rotate(3.6deg) scale(1.075)}
+      from{transform:translate3d(2%,-3%,0) rotate(-2deg) scale(1.105)}
+      to{transform:translate3d(-2.5%,3%,0) rotate(4deg) scale(1.14)}
     }
     @keyframes mist-turn {
-      from{transform:skewX(-1deg);opacity:.87}
-      to{transform:skewX(1.3deg);opacity:1}
+      from{transform:translate3d(-3%,5%,0) skewX(-4deg) scale(1.2);opacity:.74}
+      52%{transform:translate3d(1%,0,0) skewX(1deg) scale(1.145);opacity:1}
+      to{transform:translate3d(0,-6%,0) skewX(5deg) scale(1.18);opacity:.89}
     }
   }
   #menu nav {display:flex;flex-direction:column;flex:1 0 auto;margin:0;padding:0}

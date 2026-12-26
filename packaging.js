@@ -339,6 +339,7 @@ whenChapterNear(document.getElementById('packaging'), () => {
     });
   }
   let surface, surfaceReady, pending = false, wanted = 0, turnId = 0, resetId = 0;
+  let deferredSelection = false;
   const product = $('#pkg-product');
   const retry = add(product, 'retry', 'button');
   retry.type = 'button';
@@ -423,6 +424,13 @@ whenChapterNear(document.getElementById('packaging'), () => {
     if (!force && wanted === i && (pending || (i === index && rig))) return;
     wanted = i;
     const token = ++cycle;
+    // While reading a proof there is no need to fetch a second print,
+    // compile its folding rig or upload textures beneath the dialog.
+    if (dialog.open && handheldView.matches) {
+      deferredSelection = true;
+      showSheet(i);
+      return;
+    }
     retry.hidden = true;
     pending = !rig || index !== i;
     ready();
@@ -459,7 +467,7 @@ whenChapterNear(document.getElementById('packaging'), () => {
   }
   const message = $('#pkg-message');
   const zoomButton = $('#pkg-zoom');
-  let request = 0, pan = null, didPan = false;
+  let request = 0, pan = null, didPan = false, sheetSwipe, lastSwipe = -Infinity;
   function setSheetWidth(width) {
     const fit = Math.min(desk.clientWidth, desk.clientHeight * sheet.naturalWidth / sheet.naturalHeight);
     const big = width > fit * 1.01;
@@ -470,6 +478,7 @@ whenChapterNear(document.getElementById('packaging'), () => {
     return big;
   }
   bindArtPinch(desk, origin=>{
+    sheetSwipe = null;
     endPan();
     didPan=true;
     return pinchScrollableArt(desk,()=>sheet,setSheetWidth)(origin);
@@ -492,6 +501,10 @@ whenChapterNear(document.getElementById('packaging'), () => {
     desk.classList.remove('panning');
   }
   desk.onpointerdown = (e) => {
+    if (handheldView.matches && e.pointerType === 'touch' && e.isPrimary &&
+        !sheet.hidden && !desk.classList.contains('zoom')) {
+      sheetSwipe = {x:e.clientX,y:e.clientY,id:e.pointerId};
+    } else sheetSwipe = null;
     if (e.target !== sheet) return;
     if (!e.isPrimary || e.button !== 0) return;
     didPan = false;
@@ -508,8 +521,42 @@ whenChapterNear(document.getElementById('packaging'), () => {
     desk.scrollTo(pan.left + dx, pan.top + dy);
   };
   desk.onlostpointercapture = endPan;
-  desk.onpointerup = endPan;
-  desk.onpointercancel = endPan;
+  desk.onpointerup = (e) => {
+    endPan();
+    if (sheetSwipe?.id !== e.pointerId) return;
+    const dx=e.clientX-sheetSwipe.x, dy=e.clientY-sheetSwipe.y;
+    sheetSwipe=null;
+    if (Math.hypot(dx,dy)>9) {
+      didPan=true;
+      lastSwipe=performance.now();
+    }
+    if (Math.abs(dx)>42 && Math.abs(dx)>Math.abs(dy)*1.35) choose(wanted-Math.sign(dx));
+  };
+  desk.onpointercancel = () => { sheetSwipe=null; endPan(); };
+  // The rotation gallery has already fetched these six cutouts. Reuse
+  // them to jump directly between print proofs without loading extra PDFs.
+  let proofStrip;
+  function syncProofStrip(i) {
+    if (!handheldView.matches) return;
+    if (!proofStrip) {
+      proofStrip = document.createElement('div');
+      proofStrip.className = 'proof-strip';
+      for (const [n,choice] of [...$('#pkg-works').children].entries()) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('aria-label',choice.querySelector('b').textContent);
+        const thumb = new Image();
+        thumb.alt = '';
+        thumb.decoding = 'async';
+        thumb.src = previewFor(data[n]);
+        button.append(thumb);
+        button.onclick = () => { if (n !== wanted) choose(n); };
+        proofStrip.append(button);
+      }
+      desk.after(proofStrip);
+    }
+    [...proofStrip.children].forEach((b,n) => b.setAttribute('aria-pressed',String(n===i)));
+  }
   async function showSheet(i) {
     const ticket = ++request;
     const w = data[i];
@@ -523,6 +570,7 @@ whenChapterNear(document.getElementById('packaging'), () => {
       if (!dialog.open) dialog.showModal();
     }
     function caption() {
+      syncProofStrip(i);
       $('#pkg-sheetName').textContent = w.name + ' · ' + w.code;
       $('#pkg-sheetNum').textContent = String(i + 1).padStart(2, '0') + ' / 06';
       $('#pkg-sheetType').textContent = w.type + '　' + w.size.join(' × ') + ' mm';
@@ -560,12 +608,19 @@ whenChapterNear(document.getElementById('packaging'), () => {
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
     ++request;
+    sheetSwipe=null;
     endPan();
+    if (deferredSelection) {
+      deferredSelection=false;
+      if (wanted !== index || pending || !rig) choose(wanted,true);
+    }
   });
   message.querySelector('button').onclick = () => showSheet(wanted);
   $('#pkg-view').onclick = () => { mount(); showSheet(wanted); };
   zoomButton.onclick = () => zoom();
-  desk.onclick = (e) => { if (e.target === sheet && !didPan) zoom(e); };
+  desk.onclick = (e) => {
+    if (e.target === sheet && !didPan && performance.now()-lastSwipe>100) zoom(e);
+  };
   $('#pkg-back').onclick = () => dialog.close();
   for (const b of all('.prev,.next')) b.onclick = () => {
     const next = wanted + (b.classList.contains('prev') ? -1 : 1);
@@ -1216,10 +1271,11 @@ whenChapterNear(document.getElementById('packaging'), () => {
       const flat = flow(step, 0.76, 1);
       const x = at('x') * (1 - recovery) + bounds.x * recovery;
       const cy = at('y') * (1 - recovery) + bounds.y * recovery;
+      const phone = handheldView.matches;
       const unit = Math.min(
-        width * (0.89 + 0.06 * flat) / at('w'), height * (0.84 + 0.06 * flat) / at('h'),
-        width * 0.94 / (bounds.w + 2 * Math.abs(bounds.x - x)),
-        height * 0.91 / (bounds.h + 2 * Math.abs(bounds.y - cy))
+        width * (phone ? .96 : 0.89 + 0.06 * flat) / at('w'), height * (phone ? .94 : 0.84 + 0.06 * flat) / at('h'),
+        width * (phone ? .97 : .94) / (bounds.w + 2 * Math.abs(bounds.x - x)),
+        height * (phone ? .96 : .91) / (bounds.h + 2 * Math.abs(bounds.y - cy))
       );
       for (const face of faces) {
         for (const v of face.points) {

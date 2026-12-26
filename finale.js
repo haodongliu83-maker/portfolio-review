@@ -73,6 +73,7 @@
     const active = visible && rect.top <= innerHeight * (here ? .19 : .12);
     if (active !== here) {
       here = active;
+      if (handheldView.matches) end.toggleAttribute('data-credits',here);
       wizard.inert = here;
       if (here) wizard.dispatchEvent(new Event('stage-enter'));
     }

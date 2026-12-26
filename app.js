@@ -628,6 +628,9 @@ function pinchScrollableArt(surface, image, resize) {
     present('gallery', title);
     if (deckVisit) back.hidden = true;
     display(start);
+    if (handheldView.matches) queueMicrotask(() => window.phoneStudio?.gallery({
+      stage,rail,table,artwork,zoom,slides,loop,setScale,prev,next,getIndex:()=>current
+    }));
   }
 
   function setupPosters(scene) {
@@ -778,7 +781,7 @@ function pinchScrollableArt(surface, image, resize) {
     window.ModelViewerElement.dracoDecoderLocation = new URL('vendor/draco-gltf/', document.baseURI).href;
     // Fetch the viewer during the approach. Evaluation and WebGL
     // initialization still wait until the visitor stops on the model.
-    if (handheldView.matches && !navigator.connection?.saveData &&
+    if (handheldView.matches && window.WebGL2RenderingContext && !navigator.connection?.saveData &&
         !document.querySelector('link[rel="modulepreload"][href$="/model-viewer.min.js"]')) {
       const link = document.createElement('link');
       link.rel = 'modulepreload';
@@ -786,10 +789,30 @@ function pinchScrollableArt(surface, image, resize) {
       link.fetchPriority = 'low';
       document.head.append(link);
     }
-    const modules = new Promise(resolve=>whenSectionSettles(renderStage,resolve,420)).then(()=>Promise.all([
-      import('./vendor/model-viewer-4.1.0/model-viewer.min.js'),
-      import('./render-framing.js?v=progressive1')
-    ]));
+    function canDrawModel() {
+      // A WebView may expose WebGL2 yet refuse to create the context. Probe
+      // the viewer's actual options once, after scrolling has settled, before
+      // the custom element can initialise its renderer and XR subsystem.
+      try {
+        const probe = document.createElement('canvas');
+        probe.width = probe.height = 1;
+        const gl = probe.getContext('webgl2', {
+          alpha:true, antialias:true, powerPreference:'high-performance', preserveDrawingBuffer:true
+        });
+        if (!gl || gl.isContextLost()) return false;
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    const modules = new Promise(resolve=>whenSectionSettles(renderStage,resolve,420)).then(()=>{
+      if (handheldView.matches && !canDrawModel()) return [];
+      return Promise.all([
+        import('./vendor/model-viewer-4.1.0/model-viewer.min.js'),
+        import('./render-framing.js?v=orbit2')
+      ]);
+    });
     let current = 0;
     let activeModel;
     let releaseFit;
@@ -851,7 +874,7 @@ function pinchScrollableArt(surface, image, resize) {
       frame.style.setProperty('--render-poster', 'url("' + base + (product.poster || 'poster.webp') + posterRevision + '")');
       hint.textContent = '正在加载模型…';
       const detailURL = base + 'model.glb?v=' + (product.revision || 'compact1');
-      const usePreview = product.preview && !loadedDetails.has(detailURL);
+      const usePreview = product.preview && !loadedDetails.has(detailURL) && (!handheldView.matches || !window.phoneStudio?.fullModel());
       model.setAttribute('src', usePreview ? base + 'preview.glb?v=' + (product.revision || 'compact1') : detailURL);
       model.setAttribute('alt', product.name + '三维模型，可按住拖动旋转');
       model.setAttribute('camera-orbit', product.orbit);
@@ -901,6 +924,7 @@ function pinchScrollableArt(surface, image, resize) {
       });
       modules.then(([, framing]) => {
         if (activeModel !== model) return;
+        if (!framing) return showPoster();
         frame.prepend(model);
         model.shadowRoot?.querySelector('.userInput')?.part.add('orbit-surface');
         releaseFit = framing.fitRenderModel(model, frame, isStand);
@@ -1455,6 +1479,16 @@ function pinchScrollableArt(surface, image, resize) {
       }, 1200);
     }
 
+    // Keep the first invitation in the same continuous scene. Native anchor
+    // navigation and the router would otherwise both jump directly to page 2.
+    home.querySelector('.explore')?.addEventListener('click',event=>{
+      if(!handheldView.matches || event.defaultPrevented || event.button!==0 ||
+         event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      restoreSnap();
+      turnPage(pageTop(overview));
+    });
+
     function syncVisibleSection() {
       if (assistingSwipe && destination !== null && Math.abs(scrollY - destination) <= tolerance) restoreSnap();
       if (activeScene || sceneChange || marketScenes.some(scene => scene.portal.hash === location.hash) ||
@@ -1537,6 +1571,10 @@ function pinchScrollableArt(surface, image, resize) {
           event.target.closest?.('dialog, [data-free-scroll]:not(.screening-lineup), input, video, model-viewer, [role="slider"]') ||
           window.visualViewport?.scale > 1.01) return;
       const touch = event.touches[0];
+      // A second gesture now owns progress. An old turn timeout must not
+      // block the section label that the snap observer is about to report.
+      clearTimeout(turnTimeout);
+      destination = null;
       finger = {x:touch.clientX, y:touch.clientY, top:scrollY, height:innerHeight, timeStamp:event.timeStamp, travel:0};
     }, {passive:true});
     // A slow release just short of halfway otherwise starts two animations:
@@ -1548,7 +1586,7 @@ function pinchScrollableArt(surface, image, resize) {
       const dy = finger.y - touch.clientY;
       const height = finger.height;
       finger.travel = Math.max(finger.travel, Math.abs(dy));
-      if (Math.abs(dy) < height * .31 || Math.abs(dy) > height * .56 ||
+      if (Math.abs(dy) < height * .28 || Math.abs(dy) > height * .56 ||
           !slowDrag(finger, event, dy) ||
           Math.abs(dy) < Math.abs(touch.clientX - finger.x) * 2 ||
           Math.abs(scrollY - finger.top) < height * .08) {
@@ -1578,7 +1616,7 @@ function pinchScrollableArt(surface, image, resize) {
         if (distance >= innerHeight * .32 && moved < innerHeight * .5) watchRebound(start, dir, moved);
         return;
       }
-      if (distance < innerHeight * .38) return;
+      if (distance < innerHeight * .31) return;
       const target = nextBoundary(dir, start.top);
       if (target !== null && Math.abs(Math.abs(target-start.top) - innerHeight) < tolerance) turnPage(target);
     }

@@ -56,14 +56,16 @@ function mountHeroShards() {
   // along two diagonals, leaving the strokes of the greeting untouched.
   // Cell, length, apparent tilt, opacity, portrait and landscape anchors (%).
   const phoneCuts = [
-    [ 0,66,-22,.94,31,32,21,42], [ 5,62,-27,.91,54,70,78,59],
-    [ 9,46,-38,.82,89,35,82,53], [12,48, 39,.84,14,86,14,87],
-    [ 3,40,-29,.75,48,27,29,34], [ 6,36,-21,.78,71,67,70,66],
-    [13,32,-35,.69,14,38,10,47], [ 8,32, 25,.74,28,90,25,90],
-    [ 2,34,-16,.79,87,60,72,79], [11,26,-45,.64,94,30,91,48],
-    [ 7,26, 52,.68, 7,80, 6,80], [15,21,-26,.63,54,23,33,28],
-    [ 4,19,-58,.58, 7,43, 6,52], [10,18,-17,.65,83,40,87,59],
-    [14,22, 36,.59,41,74,31,76], [ 1,17,-44,.61,93,56,75,75]
+    [ 0,70,-24,.78,31,32,21,42], [ 1,65,-27,.76,54,70,78,59],
+    [ 7,48,-38,.88,88,35,82,53], [12,49, 39,.95,14,86,14,87],
+    [19,44,-29,.69,46,27,29,34], [22,40,-21,.70,71,67,70,66],
+    [ 3,36,-35,.70,14,38,10,47], [24,35, 25,.72,28,90,25,90],
+    [ 2,39,-16,.72,87,61,72,79], [11,30,-45,.82,94,30,91,48],
+    [ 5,28, 52,.64, 7,80, 6,80], [31,26,-26,.68,54,23,33,28],
+    [13,24,-58,.90, 7,43, 6,52], [26,20,-17,.62,83,40,87,59],
+    [14,26, 36,.93,41,74,31,76], [ 8,22,-44,.85,93,56,75,75],
+    [ 4,21,-29,.58,50,19,35,23], [28,21, 28,.62,38,81,28,83],
+    [ 9,17, 55,.85, 6,60, 6,71], [ 6,16,-39,.69,94,39,91,63]
   ];
 
   function rotate(x,y,degrees) {
@@ -177,33 +179,55 @@ function mountHeroShards() {
       }
       if (position) placed.push(position);
     }
-    cluster.style.left='-2px';cluster.style.top='-1.5px';
-    cluster.style.animationDuration='6.8s';
-    cluster.style.setProperty('--drift-x','4px');
-    cluster.style.setProperty('--drift-y','3px');
+    // The four foreground cuts have independent orbits. Smaller distant
+    // fragments sharing a current move on a single tightly bounded layer.
+    cluster.style.left=cluster.style.top='0';
+    cluster.style.animationName='none';
+    const currents=[];
     const elements = placed.map(({x,y,length,cell,glass,tilt})=>{
-      const ice=glass<.75 || cell===3;
-      const angle=tilt+(ice ? 10 : 1);
+      const atlas=cell<16, ice=atlas && cell>=7;
+      const angle=tilt+(atlas ? (cell%2 ? -90 : 90) : 1);
       let piece=phonePieces[cell];
       if (!piece) {
         piece=phonePieces[cell]=document.createElement('span');
-        piece.className=ice ? 'phone-gem phone-gem--ice' : 'phone-gem';
+        piece.className='phone-gem'+(atlas?' phone-gem--facet':'')+(ice?' phone-gem--ice':'');
         const style=piece.style;
-        style.setProperty('--cell',(cell%4)*100/3+'% '+Math.floor(cell/4)*100/3+'%');
+        style.setProperty('--cell',atlas ? (cell%5)*25+'% '+Math.floor(cell/5)*50+'%' :
+          (cell%4)*100/3+'% '+Math.floor((cell-16)/4)*100/3+'%');
         style.setProperty('--angle',angle+'deg');
-        style.setProperty('--glass',glass);
-        style.setProperty('--float-time',3.6+(cell*7%11)*.27+'s');
-        style.setProperty('--float-delay',-(cell*11%17)*.35+'s');
-        style.setProperty('--float-x',(cell%2 ? -2 : 2)+'px');
-        style.setProperty('--float-y',(cell%3 ? 1.6 : -1.6)+'px');
+        style.setProperty('--glass',Math.min(.97,glass+.045));
+        style.setProperty('--float-time',9.6+(cell*7%13)*.53+'s');
+        style.setProperty('--float-delay',-1.8-(cell*11%19)*.74+'s');
+        style.setProperty('--float-x',((cell%2 ? -1 : 1)*(2+cell%4*.5))+'px');
+        style.setProperty('--float-y',((cell%3 ? 1 : -1)*(2.8+cell%5*.46))+'px');
+        style.setProperty('--roll',(cell%2 ? -1 : 1)*(3+cell%5)+'deg');
       }
       // On the coloured sheet only, the first row sits 12% below centre.
       // Correct in the gem's rotated coordinates, keeping the ice art intact.
-      const [ox,oy]=!ice && cell<4 ? rotate(0,length*.12,angle) : [0,0];
+      const [ox,oy]=!atlas && cell<20 ? rotate(0,length*.12,angle) : [0,0];
       piece.style.left=(x-ox)+'px';piece.style.top=(y-oy)+'px';
-      piece.style.width=piece.style.height=length+'px';
+      piece.style.width=(atlas ? length*cuts[cell+(cell<5?1:2)][0] : length)+'px';
+      piece.style.height=length+'px';
+      if(![0,1,7,12].includes(cell)) {
+        let flow=currents.find(item=>Math.hypot(item.x-x,item.y-y)<Math.max(74*scale,45));
+        if(!flow) {
+          const plane=document.createElement('span');
+          plane.className='phone-current';
+          plane.style.left=x+'px';plane.style.top=y+'px';
+          for(const key of ['--float-time','--float-delay','--float-x','--float-y']) {
+            plane.style.setProperty(key,piece.style.getPropertyValue(key));
+          }
+          plane.style.setProperty('--roll',cell%2?'1.6deg':'-1.6deg');
+          currents.push(flow={x,y,plane});
+        }
+        piece.style.left=(x-ox-flow.x)+'px';
+        piece.style.top=(y-oy-flow.y)+'px';
+        flow.plane.append(piece);
+        return null;
+      }
       return piece;
-    });
+    }).filter(Boolean);
+    elements.push(...currents.map(item=>item.plane));
     if (!cluster.isConnected) display.append(cluster);
     if (elements.length!==cluster.childElementCount || elements.some((e,i)=>e!==cluster.children[i])) cluster.replaceChildren(...elements);
   }
@@ -320,6 +344,7 @@ function mountHeroShards() {
     }
     cluster.style.left = -driftX+'px';
     cluster.style.top = -driftY+'px';
+    cluster.style.animationName='crystal-float';
     cluster.style.animationDuration = '13.4s';
     cluster.style.setProperty('--drift-x',2*driftX+'px');
     cluster.style.setProperty('--drift-y',2*driftY+'px');
@@ -415,7 +440,6 @@ function mountHeroShards() {
     const path = outline.map(([x,y]) => ((x-box.left)/box.width*1000).toFixed(2)+' '+((y-box.top)/box.height*1000).toFixed(2));
     const stencil = '<svg xmlns="'+ns+'" viewBox="0 0 1000 1000" preserveAspectRatio="none"><path d="M'+path.join('L')+'Z" fill="none" stroke="white" stroke-width="3.3" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>';
     rim.style.setProperty('--rim-mask','url("data:image/svg+xml,'+encodeURIComponent(stencil)+'")');
-    rim.style.setProperty('--fine-rim','url("data:image/svg+xml,'+encodeURIComponent(stencil.replace('width="3.3"','width="1"'))+'")');
     // Let the deep colour of the original optical plate return gradually
     // towards the perimeter. A static mask keeps the film centre unobstructed.
     const polish = [[305,.12],[225,.18],[158,.24],[110,.36],[66,.58],[34,1]]
@@ -458,6 +482,8 @@ function mountHeroShards() {
       bevel.append(svg('polyline',{points:[p,inset[next],inset[i]].join(' '),fill:'none',
         stroke:'url(#'+id+')','stroke-opacity':.88,'stroke-width':1.6}));
     });
+    bevel.append(svg('polygon',{class:'phone-border',points:outline.join(' '),fill:'none',
+      stroke:'url(#'+id+')','stroke-width':1.6,'stroke-linejoin':'round'}));
     edge.append(bevel,rim);
     plate.append(stone, edge);
     return {surface:detail, outline};

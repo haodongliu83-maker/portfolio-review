@@ -54,7 +54,7 @@
     // transfers even when the HTTP cache is cold. Count each completed image once.
     if (panel.onDemand && !desktop && !digest && url.endsWith('.webp')) {
       const atlas = url.endsWith('/phone-gems-v1.webp') ? '--mobile-gems' :
-        url.endsWith('/phone-clear-v1.webp') ? '--mobile-ice' : '';
+        url.endsWith('/assets/mobile/facets.webp') ? '--mobile-facets' : '';
       await new Promise((resolve,reject) => {
         const jobs = new Set();
         let backup;
@@ -156,11 +156,11 @@
   const homeEntry = !location.hash || location.hash === '#home';
   function baseAsset(path) {
     if (/^assets\/(Barlow|music-wizard|cursor-arrow|prism-nocturne)/.test(path)) return true;
-    if (/^phone-(gems|clear)-v1\.webp$/.test(path)) return !desktop && homeEntry;
+    if (path === 'phone-gems-v1.webp' || path === 'assets/mobile/facets.webp') return !desktop && homeEntry;
     if (path.startsWith('assets/splinter-')) return desktop && homeEntry;
     if (/^assets\/crystal-.*\.webp$/.test(path)) return homeEntry;
     if (!homeEntry && location.hash !== '#overview') return false;
-    if (path === 'assets/mobile/profile.webp') return !homeEntry && matchMedia('(max-width:700px)').matches;
+    if (path === 'assets/overview-natural-cleavage.webp' && !desktop) return !homeEntry && matchMedia('(max-width:700px)').matches;
     if (/^assets\/(overview-|2d\/portal-ring-)/.test(path)) return desktop;
     if (path.startsWith('assets/profile-type-')) {
       const large = matchMedia('(min-width:1921px) and (min-height:1037px)').matches;

@@ -64,7 +64,7 @@
     mask-image:radial-gradient(closest-side,transparent 18%,#000b 46%,#000 64%,#000 87.5%,#000d 90%,#0004 93%,transparent 97%);
     mask-mode:alpha;
     border-radius:50%;
-    opacity:.96;
+    opacity:.87;
     transition:opacity .28s ease-out;
   }
   .commerce-portals:not(.portal-near) .portal-art::before {content:none}
@@ -77,7 +77,7 @@
       var(--gate-secondary) 65%,var(--facet-glint) 69%,transparent 76%,transparent 87%,var(--gate-secondary));
     mask-image:radial-gradient(closest-side,transparent 60%,#0002 69%,transparent 78%,
       #0005 85%,#000b 88%,#0002 90%,transparent 92%,#000a 93%,transparent 93.7%);
-    opacity:.86;
+    opacity:.72;
     mix-blend-mode:normal;
   }
   .commerce-portals .portal-orbit {
@@ -118,7 +118,8 @@
   .commerce-portals.portal-awake.portal-live .portal-art::after {
     animation:phone-orbit 14s -3s linear var(--spin-direction) infinite;
   }
-  .commerce-portals.portal-live .portal-art::after {opacity:.58}
+  .commerce-portals.portal-live .portal-art::after {opacity:.32}
+  .commerce-portals.portal-live .portal-orbit {opacity:.78}
   .commerce-portals .portal-label {
     color:#f7fbff;
     text-shadow:0 2px 6px #010414,0 2px 21px #070726;

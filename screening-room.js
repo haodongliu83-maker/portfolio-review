@@ -22,6 +22,12 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
   const reel = player.querySelector('.screening-reel');
   const menu = document.getElementById('menu');
   const smallScreen = handheldView;
+  if (smallScreen.matches) {
+    video.playsInline = true;
+    for (const flag of ['webkit-playsinline','x5-playsinline']) video.setAttribute(flag,'');
+    video.setAttribute('x5-video-player-type','h5-page');
+    video.disablePictureInPicture = true;
+  }
   let useLightFilm = false;
   const error = player.querySelector('.screening-error');
   const score = document.getElementById('soundtrack');
@@ -66,7 +72,7 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
   function canPreview() {
     return screenVisible && !room.hidden && !document.hidden &&
       !document.documentElement.hasAttribute('data-portfolio-loading') &&
-      !menu.open && !player.open && !drag && selected?.dataset.src;
+      !menu.open && !player.open && !phoneDialogOpen() && !drag && selected?.dataset.src;
   }
   // Use the film's clock, including buffering, native seeking and loop wrap.
   // Only run a frame loop while the in-page preview is actually playing.
@@ -265,7 +271,9 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
     syncPreview();
   }
   const resume = () => checkView(true);
-  new MutationObserver(resume).observe(menu,{attributes:true,attributeFilter:['open']});
+  watchPhoneDialogs(resume);
+  new MutationObserver(() => { if (!smallScreen.matches) resume(); })
+    .observe(menu,{attributes:true,attributeFilter:['open']});
   if (smallScreen.matches) {
     new IntersectionObserver(entries => checkView(false, entries[entries.length-1]),
       {threshold:[0,.35]}).observe(screen);
@@ -390,9 +398,11 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
   list.addEventListener('pointermove', event => {
     if (drag?.id !== event.pointerId) return;
     const dy = drag.sideways ? drag.x - event.clientX : drag.y - event.clientY;
+    if (!drag.moved && drag.sideways && (Math.abs(dy) < 9 ||
+        Math.abs(event.clientY - drag.y) > Math.abs(dy))) return;
     if (!drag.moved && Math.abs(dy) < 5) return;
     drag.moved = true;
-    position = drag.start + dy / drag.height;
+    position = drag.start + dy / (drag.sideways ? Math.max(80,drag.height) : drag.height);
     layout();
   });
   function release(event) {
@@ -444,7 +454,6 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
       }
     }
     const current = entries.indexOf(selected);
-    player.style.setProperty('--film-poster','url("'+cover.src+'")');
     for (const button of reel.children) {
       const active = Number(button.dataset.index) === current;
       button.setAttribute('aria-pressed',String(active));
@@ -480,6 +489,7 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
     // Keep the same looping video and playback position in all three views.
     error.before(video);
     video.className = 'screening-film';
+    if (smallScreen.matches) video.disablePictureInPicture = false;
     video.removeAttribute('aria-hidden');
     video.setAttribute('aria-labelledby', 'screening-now-title');
     video.poster = cover.src;
@@ -559,6 +569,7 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
       video.removeAttribute('aria-labelledby');
       video.setAttribute('aria-hidden', 'true');
       video.className = 'screening-preview';
+      if (smallScreen.matches) video.disablePictureInPicture = true;
       cover.after(video);
       if (!video.paused && !video.error) screen.classList.add('is-showing');
       if (score) score.muted = scoreMuted;

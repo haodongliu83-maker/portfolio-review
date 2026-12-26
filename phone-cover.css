@@ -46,6 +46,11 @@
   .portfolio-header + .music-wizard {--wizard-size:44px;left:max(clamp(16px,5vw,32px),env(safe-area-inset-left));top:calc(var(--portfolio-nav-top) + 2px)}
   .portfolio-header + .music-wizard #header-sound {width:72px;justify-content:center}
   .portfolio-header + .music-wizard .wizard-portrait {width:44px;left:2px;top:-2%}
+  .music-wizard .wizard-character {filter:none}
+  .music-wizard .wizard-character::before,.music-wizard .wizard-doll-body::after {display:none}
+  .music-wizard .wizard-doll-body::before {mask-image:none;-webkit-mask-image:none}
+  .music-wizard .wizard-notes {display:none}
+  .sound-on .wizard-notes {display:block}
   .portfolio-header + .music-wizard .wizard-label {
     display:flex;bottom:auto;left:48px;padding:0;
     font-size:0;box-shadow:none;border:none;border-radius:0;background:none;
@@ -90,25 +95,27 @@
      isolated from the static facet artwork and the large background layer. */
   #prism-stage canvas {display:none}
   #prism-stage::before {
-    opacity:.54;background-size:112% 100%;background-position:center;
+    opacity:.68;background-size:112% 100%;background-position:center;
   }
   #prism-stage.is-diffuse::after {
     inset:-7%;
     background:
       radial-gradient(ellipse 36% 48% at 7% 44%,#3e9bff42,transparent),
       radial-gradient(ellipse 35% 46% at 87% 26%,#c08cff47,transparent),
-      linear-gradient(148deg,transparent 26%,#66d4ff15 32%,#bcf6ff23 33%,transparent 40% 59%,#d68aff22 65%,transparent 73%);
+      linear-gradient(148deg,transparent 26%,#66d4ff15 32%,#bcf6ff30 33%,#9fcdff14 34%,transparent 40% 59%,#d68aff22 65%,transparent 73%);
     animation-duration:7s!important;
   }
   #home .crystal-window .facet-film {
-    transform:translate3d(0,-50%,0); opacity:.94;
+    transform:translate3d(0,-50%,0); opacity:.88;
     -webkit-mask-image:none;mask-image:none;
   }
   #home .crystal-stone svg {mix-blend-mode:normal}
-  #home .crystal-rim {
-    background:linear-gradient(130deg,#ddfbff9c,#9c7eff66 17%,#fffdd9d9 24%,#8cd7ffc7 42%,#f3e5ff91 58%,#dfacffb8 76%,#ffe4c1b5)
+  #home .crystal-bevel .phone-border {stroke-width:1px;vector-effect:non-scaling-stroke}
+  #home .crystal-lens {contain:paint}
+  #home .crystal-title-shade {
+    background:radial-gradient(ellipse 49% 27% at 50% 49%,#05091d90,transparent),
+      linear-gradient(transparent 89%,#05091a60);
   }
-  #home .crystal-rim::before {content:none}
 }
 @media (orientation:landscape) and (max-width:700px), (max-height:500px) and (pointer:coarse) and (orientation:landscape) {
   #home .hero .greet-composition {top:51%}

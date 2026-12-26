@@ -24,7 +24,7 @@
     return r.rim ? smooth(clamp((1-u)/.13)) : 1;
   }
 
-  function makeRibbons() {
+  function makeRibbons(compact) {
     const ribbons=[];
     function add(parent,group,start,join,bow,offset,width,gain,depth) {
       const id=ribbons.length;
@@ -36,7 +36,7 @@
     }
     groups.forEach((g,k)=>{
       const main=add(-1,k,0,1,0,0,g[4],g[5],0);
-      const count=g[4]>.07?4:2;
+      const count=compact ? (g[4]>.07 ? 2 : 1) : (g[4]>.07 ? 4 : 2);
       for(let j=0;j<count;j++) {
         const seed=k*17+j*7, side=(j+k)%2 ? 1 : -1;
         const start=.012+.155*seedValue(seed+11);
@@ -46,7 +46,7 @@
           g[5]*(.38+.26*seedValue(seed+5)),1);
         // Some strands emerge from an eddy partway across the screen,
         // while others reach the same confluence from beyond the crop.
-        const toes=j%2===0 && g[4]>.06 ? 2 : 1;
+        const toes=compact ? 0 : j%2===0 && g[4]>.06 ? 2 : 1;
         for(let n=0;n<toes;n++) {
           const sign=n ? side : -side;
           add(sub,k,.02+.29*seedValue(seed+n+7),.47+.46*seedValue(seed+n+8),
@@ -112,13 +112,17 @@
       float ridge=1.-smoothstep(.0,.115,abs(front-st.x-.025));
       gl_FragColor=vec4(tone*(.90+.29*light)*dye.a*arrival*softEnds*
         (.045+.955*behind)*(1.+.62*ridge),1.);
+      #ifdef PHONE_FLOW
+        gl_FragColor.a = max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b));
+      #endif
     }`;
 
-  function gpuRenderer(gl,image,ribbons) {
+  function gpuRenderer(gl,image,ribbons,compact) {
     const shaders=[];
     for(const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]) {
       const shader=gl.createShader(type); shaders.push(shader);
-      gl.shaderSource(shader,source); gl.compileShader(shader);
+      gl.shaderSource(shader,compact && type===gl.FRAGMENT_SHADER ? '#define PHONE_FLOW\n'+source : source);
+      gl.compileShader(shader);
       if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error('Cannot compile inflow shader');
     }
     const program=gl.createProgram();
@@ -187,7 +191,7 @@
     const size=gl.getUniformLocation(program,'size'),clock=gl.getUniformLocation(program,'clock');
     const blend=gl.getUniformLocation(program,'blend[0]');
     const arrival=gl.getUniformLocation(program,'arrival'),front=gl.getUniformLocation(program,'front');
-    gl.clearColor(0,0,0,1);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
+    gl.clearColor(0,0,0,compact?0:1);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
     return {
       xy,stage,
       paint(w,h,time,gain,head,fractions) {
@@ -208,15 +212,17 @@
   // Build softly windowed samples from the same photographic weave. Adjacent
   // stamps overlap in a complementary taper, including through tight bends.
   // Hard rectangular texture slices are especially visible near the pole.
-  function smokeStamps(image) {
-    const cols=12, rows=8, width=64, height=72, count=cols*rows;
+  function smokeStamps(image,compact) {
+    const cols=12, rows=compact?3:8, width=compact?40:64, height=compact?44:72, count=cols*rows;
+    const sw=compact?Math.min(image.width,512):image.width;
+    const sh=compact?Math.min(image.height,128):image.height;
     const source=document.createElement('canvas');
-    source.width=image.width*4;source.height=image.height;
+    source.width=sw*4;source.height=sh;
     const brush=source.getContext('2d',{willReadFrequently:true});
     for(let i=0;i<4;i++) {
       const reverse=i%2===0;
-      brush.setTransform(reverse ? -1 : 1,0,0,1,image.width*(i+Number(reverse)),0);
-      brush.drawImage(image,0,0);
+      brush.setTransform(reverse ? -1 : 1,0,0,1,sw*(i+Number(reverse)),0);
+      brush.drawImage(image,0,0,sw,sh);
     }
     const mask=document.createElement('canvas');mask.width=width;mask.height=height;
     const wc=mask.getContext('2d');
@@ -226,31 +232,46 @@
       falloff.addColorStop(j/12,'rgba(255,255,255,'+opacity+')');
     }
     wc.fillStyle=falloff;wc.fillRect(0,0,width,height);
-    const atlases=palette.map(color=>{
+    function sample(color) {
       const atlas=document.createElement('canvas');atlas.width=cols*width;atlas.height=rows*height;
       const ac=atlas.getContext('2d',{willReadFrequently:true});
       for(let i=0;i<count;i++) {
         const x=(i%cols)*width,y=Math.floor(i/cols)*height;
-        const center=image.width*(1+2*i/count), span=image.width*.12;
-        ac.drawImage(source,center-span/2,0,span,image.height,x,y,width,height);
+        const center=sw*(1+2*i/count), span=sw*.12;
+        ac.drawImage(source,center-span/2,0,span,sh,x,y,width,height);
       }
       const pixels=ac.getImageData(0,0,atlas.width,atlas.height),data=pixels.data;
       for(let i=0;i<data.length;i+=4) {
         const luma=(.31*data[i]+.48*data[i+1]+.21*data[i+2])*1.19;
-        for(let channel=0;channel<3;channel++) data[i+channel]=.28*data[i+channel]+.72*luma*color[channel];
+        if(compact) data[i+3]=luma;
+        else for(let channel=0;channel<3;channel++) data[i+channel]=.28*data[i+channel]+.72*luma*color[channel];
       }
       ac.putImageData(pixels,0,0);
       ac.globalCompositeOperation='destination-in';
       ac.fillStyle=ac.createPattern(mask,'repeat');ac.fillRect(0,0,atlas.width,atlas.height);
       return atlas;
+    }
+    // In canvas-only WebViews, read the weave once. Three source-in fills
+    // reuse its density without three full pixel readbacks and tint loops.
+    const matte=compact && sample();
+    const atlases=palette.map(color=>{
+      if(!compact) return sample(color);
+      const tint=document.createElement('canvas');
+      tint.width=matte.width;tint.height=matte.height;
+      const ctx=tint.getContext('2d');
+      ctx.drawImage(matte,0,0);
+      ctx.globalCompositeOperation='source-in';
+      ctx.fillStyle='rgb('+color.map(c=>Math.round(255*(.22+.78*c))).join(',')+')';
+      ctx.fillRect(0,0,tint.width,tint.height);
+      return tint;
     });
     return {atlases,count,cols,width,height};
   }
 
-  function flatRenderer(canvas,image,ribbons) {
+  function flatRenderer(canvas,image,ribbons,compact) {
     const ctx=canvas.getContext('2d');
     if(!ctx)return null;
-    const stamps=smokeStamps(image);
+    const stamps=smokeStamps(image,compact);
     const branchCounts=groups.map(()=>0);
     const paths=ribbons.filter(r=>r.depth<=1).map(r=>{
       const floats=(steps+1)*4;
@@ -336,8 +357,9 @@
     };
   }
 
-  window.createOverviewInflow=(scene,gem,contour)=>{
-    const ribbons=makeRibbons();
+  window.createOverviewInflow=(scene,gem,contour,requestPaint)=>{
+    const compact=typeof requestPaint==='function';
+    const ribbons=makeRibbons(compact);
     const mains=ribbons.filter(r=>r.parent===-1);
     const byGroup=groups.map((_,k)=>ribbons.filter(r=>r.group===k));
     const ports=groups.map(g=>({angle:g[0]*Math.PI/180,strength:0,color:palette[g[6]]}));
@@ -362,13 +384,17 @@
 
     function resize(ratio) {
       if(Number.isFinite(ratio) && ratio>0)quality=Math.min(1,ratio);
-      const stage=scene.getBoundingClientRect(),stone=gem.getBoundingClientRect();
-      const x=stone.left-stage.left+stone.width/2,y=stone.top-stage.top+stone.height/2;
+      // On narrow screens the entire plane is turned 90 degrees. Use its
+      // untransformed local dimensions, even during a page transition.
+      const stage=compact ? {width:scene.clientWidth,height:scene.clientHeight} : scene.getBoundingClientRect();
+      const stone=compact ? {height:gem.clientHeight} : gem.getBoundingClientRect();
+      const x=compact ? stage.width/2 : stone.left-stage.left+stone.width/2;
+      const y=compact ? stage.height/2 : stone.top-stage.top+stone.height/2;
       if(frameWidth!==stage.width || frameHeight!==stage.height || gemRadius!==stone.height/2 ||
           cx!==x || cy!==y)meshRevision=-1;
       frameWidth=stage.width;frameHeight=stage.height;gemRadius=stone.height/2;cx=x;cy=y;
       if(!canvas || !frameWidth || !frameHeight)return;
-      const budget=renderer?.pixelBudget ?? 970000;
+      const budget=compact ? (renderer?.xy ? 300000 : 160000) : renderer?.pixelBudget ?? 970000;
       const scale=quality*Math.min(1,1450/frameWidth,Math.sqrt(budget/(frameWidth*frameHeight)));
       const width=Math.max(1,Math.round(frameWidth*scale)),height=Math.max(1,Math.round(frameHeight*scale));
       if(canvas.width!==width || canvas.height!==height){canvas.width=width;canvas.height=height;redraw=true;}
@@ -590,7 +616,7 @@
       // Context type is permanent for a canvas. Keep the operator's time
       // and contour, and swap just its drawing surface in the same layer.
       canvas=newCanvas();
-      renderer=flatRenderer(canvas,loaded,ribbons);
+      renderer=flatRenderer(canvas,loaded,ribbons,compact);
       if(!renderer){old?.remove();return;}
       if(old?.isConnected)old.replaceWith(canvas);
       else scene.append(canvas);
@@ -600,15 +626,22 @@
       if(disposed)return;
       canvas=newCanvas();
       try{
-        gl=canvas.getContext('webgl',{alpha:false,depth:false,stencil:false,antialias:false,powerPreference:'low-power'});
-        if(gl)renderer=gpuRenderer(gl,loaded,ribbons);
+        gl=canvas.getContext('webgl',{alpha:compact,depth:false,stencil:false,antialias:false,powerPreference:'low-power'});
+        if(gl)renderer=gpuRenderer(gl,loaded,ribbons,compact);
       }catch{}
       if(!renderer){useFlatCanvas();return;}
       canvas.addEventListener('webglcontextlost',useFlatCanvas,{once:true});
       scene.append(canvas);resize();paint();
     }
     const img=new Image();
-    img.onload=()=>{if(!disposed){loaded=img;install();}};
+    img.onload=()=>{
+      if(disposed) return;
+      loaded=img;
+      // A late response may arrive after a phone has scrolled away. Create
+      // its renderer on the next visible, settled frame, not in onload.
+      if(compact) requestPaint();
+      else install();
+    };
     img.src='assets/overview-inflow-weave.webp';
     return {
       ports, resize,
@@ -619,7 +652,8 @@
         else if(last[4]>0)orbitPhase+=Math.max(0,t-last[0])*(last[4]+orbit)*.5*(Math.PI*2/43);
         if(t===last[0] && (p!==last[1] || angle!==last[2] || growth!==last[3] || orbit!==last[4]))meshRevision=-1;
         last=[t,p,angle,growth,orbit];
-        paint();
+        if(compact && loaded && !canvas) install();
+        else paint();
       },
       destroy(){disposed=true;img.onload=null;releaseRenderer();canvas?.remove();canvas=null;loaded=null;}
     };

@@ -199,9 +199,13 @@
         float curl=(front.y-.5)*.055+(back.x-.5)*.028;
         float edge=1.-smoothstep(.001,.014,abs(radius-.991-curl));
         float inner=1.-smoothstep(.001,.021,abs(radius-.935+curl*1.75));
-        vec3 crystal=mix(facet,vec3(.99,.98,1.),.29+.43*glint);
-        colour=colour*1.14+crystal*(edge*(.38+.50*back.y)+inner*glint*.57);
-        colour+=facet*outerGlow*(.11+.17*glint);
+        vec3 crystal=mix(facet,vec3(.99,.98,1.),.12+.30*glint);
+        colour+=crystal*(edge*(.24+.25*back.y)+inner*glint*.32);
+        colour+=facet*outerGlow*(.04+.075*glint);
+        // Compress the peak uniformly so a bright fold keeps its mineral
+        // colour instead of clipping the three channels independently.
+        float crest=max(0.,max(colour.r,max(colour.g,colour.b))-.76);
+        colour/=1.+.44*crest;
         colour*=smoothstep(.30,.68,radius);
       }
       // Sweep the light along the original smoke, then leave the idle ring untouched.
@@ -704,7 +708,7 @@
     gl.uniform1f(uniforms.handheld,Number(handheldView.matches));
     if (handheldView.matches && song.chorus<.06) {
       const theta=time*.98;
-      gl.uniform4f(uniforms.refrain,Math.cos(theta),Math.sin(theta),.87+.18*Math.sin(time*1.7),.45);
+      gl.uniform4f(uniforms.refrain,Math.cos(theta),Math.sin(theta),.52+.14*Math.sin(time*1.7),.30);
     } else {
       gl.uniform4f(uniforms.refrain,song.relay,song.travel,song.chorus*(.55+.39*song.voice),song.finale*.55);
     }

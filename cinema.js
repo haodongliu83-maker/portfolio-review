@@ -40,7 +40,6 @@
   let nextFrame = 0;
   let lastDraw = 0;
   let lastBandUpdate = 0;
-  let sliding = false, settleTimer;
 
   const menu = document.querySelector('#menu');
   function covered() {
@@ -49,7 +48,7 @@
       packagingReader?.open || (viewer.open && (handheldView.matches || viewer.dataset.view === 'gallery'));
   }
   function suspended() {
-    return document.hidden || sliding || covered() ||
+    return document.hidden || covered() ||
       (handheldView.matches && document.documentElement.hasAttribute('data-portfolio-loading'));
   }
   function animateFoil() {
@@ -111,15 +110,16 @@
     lastDraw = 0;
     if (stage.hidden) stage.hidden = false;
     const obscured = suspended();
-    // Keep the film sources intact when another surface covers the home.
-    // A scroll gesture also suspends the stage but must not hide its films.
+    // The entrance and the foil now run on the compositor. Never stop their
+    // clocks in the middle of a gesture. The observer sleeps the outgoing
+    // composition once the last sliver is outside the screen.
     document.documentElement.classList.toggle('phone-covered',
       handheldView.matches && (document.hidden || covered()));
     stage.classList.toggle('hold-light',paused || obscured);
     const animating = visible && !obscured && !paused &&
       !document.documentElement.hasAttribute('data-portfolio-loading');
     if (!animating) setDepth();
-    if (visible && !sliding) shards ??= mountHeroShards();
+    if (visible) shards ??= mountHeroShards();
     shards?.setActive(animating);
     if (!animating) shards?.light.clear();
     if (!obscured) refreshStill();
@@ -235,23 +235,8 @@
     updateVisible();
   }
   new MutationObserver(syncMotion).observe(main,{attributes:true,attributeFilter:['hidden','data-finale-cover']});
-  // Keep the latest composited frames on screen while native scrolling
-  // moves two chapters together. Resume only the surfaces still visible.
-  function settle() {
-    sliding = false;
-    syncMotion();
-  }
   window.addEventListener('scroll', () => {
-    if (!handheldView.matches) {
-      if (paused) refreshStill();
-      return;
-    }
-    if (!sliding) {
-      sliding = true;
-      syncMotion();
-    }
-    clearTimeout(settleTimer);
-    settleTimer = setTimeout(settle,145);
+    if (!handheldView.matches && paused) refreshStill();
   }, {passive:true});
   document.addEventListener('visibilitychange', syncMotion);
   syncPreferences();

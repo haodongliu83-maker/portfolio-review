@@ -424,15 +424,36 @@
    layer composited without a separate backdrop read for each fragment. */
 @media (max-width:700px), (max-height:500px) and (pointer:coarse) {
   #home .phone-gem {
-    position:absolute;opacity:var(--glass);filter:brightness(1.34) saturate(.89);
+    position:absolute;opacity:var(--glass);
     transform:translate(-50%,-50%) rotate(var(--angle));
-    animation:small-crystal-float var(--float-time) var(--float-delay) ease-in-out infinite alternate;
     background:var(--mobile-gems,url(phone-gems-v1.webp)) var(--cell) / 400% 400% no-repeat;
+    -webkit-mask-image:radial-gradient(ellipse 37% 21%,#0007 31%,#000e 80%,black);
+    mask-image:radial-gradient(ellipse 37% 21%,#0007 31%,#000e 80%,black);
+  }
+  #home .phone-current {position:absolute;--angle:0deg;--glass:1;width:0;height:0}
+  #home .small-crystals > :is(.phone-current,.phone-gem) {
+    animation:float-orbit var(--float-time) var(--float-delay) linear infinite;
+  }
+  #home .phone-gem--facet {
+    background-image:var(--mobile-facets,url(assets/mobile/facets.webp));
+    background-size:500% 300%;
+    -webkit-mask-image:radial-gradient(ellipse 49% 48%,#0006 39%,#000c 77%,black);
+    mask-image:radial-gradient(ellipse 49% 48%,#0006 39%,#000c 77%,black);
   }
   #home .phone-gem--ice {
-    background-image:var(--mobile-ice,url(phone-clear-v1.webp));
-    filter:contrast(1.18) saturate(2.45);
-    opacity:calc(var(--glass) * .92);
+    -webkit-mask-image:none;mask-image:none
+  }
+  /* A closed orbit keeps turning through the ends of the upstroke.
+     No real-time backdrop filters, layout reads or per-frame paint. */
+  @keyframes float-orbit {
+    0%,100% {transform:translate3d(calc(-50% + var(--float-x)),-50%,0) rotate(var(--angle));opacity:var(--glass)}
+    15% {transform:translate3d(calc(-50% + .57 * var(--float-x)),calc(-50% + .81 * var(--float-y)),0) rotate(calc(var(--angle) - .57 * var(--roll)))}
+    29% {transform:translate3d(calc(-50% - .25 * var(--float-x)),calc(-50% + var(--float-y)),0) rotate(calc(var(--angle) - var(--roll)));opacity:calc(var(--glass) * .87)}
+    43% {transform:translate3d(calc(-50% - .9 * var(--float-x)),calc(-50% + .43 * var(--float-y)),0) rotate(calc(var(--angle) - .6 * var(--roll)))}
+    56% {transform:translate3d(calc(-50% - .93 * var(--float-x)),calc(-50% - .33 * var(--float-y)),0) rotate(var(--angle))}
+    68% {transform:translate3d(calc(-50% - .41 * var(--float-x)),calc(-50% - .86 * var(--float-y)),0) rotate(calc(var(--angle) + .75 * var(--roll)));opacity:var(--glass)}
+    79% {transform:translate3d(calc(-50% + .23 * var(--float-x)),calc(-50% - var(--float-y)),0) rotate(calc(var(--angle) + var(--roll)))}
+    90% {transform:translate3d(calc(-50% + .78 * var(--float-x)),calc(-50% - .62 * var(--float-y)),0) rotate(calc(var(--angle) + .54 * var(--roll)))}
   }
   .beyond-hero #home .hero-shards {visibility:hidden}
   /* Rotate a cached strip of colour *inside* the fixed edge mask. This
@@ -449,10 +470,10 @@
     background:linear-gradient(var(--light-angle),#09052e66 3%,#86c0ff32 17%,transparent 30% 65%,#c799f72c 78%,#14104455 94%);
   }
   #home .crystal-plate::before {filter:none}
-  #home .crystal-plate::after {mix-blend-mode:normal;opacity:.16}
+  #home .crystal-plate::after {content:none}
   #home .crystal-stone {
     filter:none;
-    mask-image:var(--polish),
+    mask-image:linear-gradient(#0002,#0002),var(--polish),
       radial-gradient(ellipse 35% 39% at var(--tip-primary),#000 13%,#000e 30%,#000a 54%,transparent 100%),
       radial-gradient(ellipse 31% 36% at var(--tip-secondary),#000 10%,#000d 38%,#0005 70%,transparent 100%);
     mask-size:100% 100%;
@@ -464,23 +485,7 @@
     background:linear-gradient(var(--light-angle),#92f3ff52,transparent 24% 61%,var(--shell) 77%,#ffe0ae40 87%,transparent 94%);
   }
   #home .crystal-bevel {display:block;width:100%;height:100%;position:absolute;inset:0}
-  #home .crystal-rim {
-    animation:none; overflow:hidden;
-    mask-image:var(--fine-rim);
-    background:linear-gradient(145deg,#fff5,#a8b6ff20 39%,#c79aff26 68%,#ffe9d963);
-  }
-  #home .crystal-rim::before {
-    content:""; position:absolute; left:50%; top:50%; width:135%; height:175%;
-    transform:translate(-50%,-50%);
-    background:conic-gradient(transparent 6%,#8a82ff73 11%,#6bdcff 15%,#fff 17%,#86efff 18%,transparent 24% 41%,
-      #d9adff80 46%,#fff1ff 50%,#ffbe93 52%,transparent 57% 71%,#827aff 76%,#fff 78%,#97d3ff 81%,transparent 87%);
-    animation:phone-rim var(--rim-time) var(--rim-delay) linear infinite;
-  }
-  #home :is(.crystal-plate--assemble,.crystal-plate--s1113) .crystal-rim::before {animation-direction:reverse}
-  @keyframes phone-rim {
-    from {transform:translate(-50%,-50%) rotate(0)}
-    to {transform:translate(-50%,-50%) rotate(360deg)}
-  }
+  #home .crystal-rim {display:none}
   #home .crystal-lens::after {
     inset:-10%; mix-blend-mode:normal;
     background:linear-gradient(var(--light-angle),transparent 29%,#818cff1c 38%,#9ee9ff5c 44%,#f8ffffa3 45%,
@@ -510,6 +515,6 @@
     body:not(.beyond-hero) #home .hero:not(.motion-paused) .crystal-edge-light {animation:rim-breathe 7s ease-in-out infinite alternate !important}
   }
   .beyond-hero #home .facet-film {visibility:hidden}
-  #home .hero-shards.is-held *, #home .hero-shards.is-held .crystal-lens::after, #home .hero-shards.is-held .crystal-edge-light::after,
-  #home .hero-shards.is-held .crystal-rim::before {animation-play-state:paused!important}
+  #home .hero-shards.is-held *, #home .hero-shards.is-held .crystal-lens::after,
+  #home .hero-shards.is-held .crystal-edge-light::after {animation-play-state:paused!important}
 }
