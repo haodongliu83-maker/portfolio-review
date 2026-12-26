@@ -1000,7 +1000,8 @@ function mountHeroShards() {
     }
     syncFilm();
   }
-  narrow.addEventListener('change',()=>{
+  // A resize callback may read narrow.matches before change is delivered.
+  matchMedia(narrow.media).addEventListener('change',()=>{
     stage.classList.toggle('is-held',!active);
     placeSplinters();
     syncClips();
