@@ -11,6 +11,8 @@
   }));
   if (gates.some(gate => !gate.art)) return;
   const motion = matchMedia('(prefers-reduced-motion:no-preference)');
+  // Let the previous chapter warm the two rings, without racing the first frame.
+  whenChapterNear(stage, () => stage.classList.add('portal-near'), .55);
   const canvas = document.createElement('canvas');
   canvas.className = 'portal-flow';
   canvas.setAttribute('aria-hidden', 'true');
@@ -483,7 +485,9 @@
     let positions=[],lastPaint=-1,paintInterval=1/60,ink,mesh,strokes,brush,washes;
     function resize(area,rects) {
       const scale=Math.min(1,1480/area.width,Math.sqrt(1050000/(area.width*area.height)));
-      layer.width=Math.round(area.width*scale); layer.height=Math.round(area.height*scale);
+      const width=Math.round(area.width*scale), height=Math.round(area.height*scale);
+      if (layer.width!==width) layer.width=width;
+      if (layer.height!==height) layer.height=height;
       const sx=layer.width/area.width,sy=layer.height/area.height;
       positions=rects.map(r=>({x:(r.left-area.left+r.width/2)*sx,
         y:(r.top-area.top+r.height/2)*sy, radius:r.width*.44*sx}));
@@ -782,7 +786,7 @@
     const entry=entries.at(-1);
     visible=entry.isIntersecting && entry.boundingClientRect.width>0;
     sync();
-  }, {rootMargin:exitMargin + ' 0px 90px'});
+  }, {rootMargin:handheldView.matches ? '-3px 0px' : exitMargin + ' 0px 90px'});
   observer.observe(stage);
   const layout = new ResizeObserver(resize);
   layout.observe(stage);

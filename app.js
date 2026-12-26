@@ -7,6 +7,19 @@ window.addEventListener('scroll', () => {
   if (handheldView.matches) pageMovingUntil = performance.now() + 130;
 }, {passive:true});
 const movingOnPhone = now => now < pageMovingUntil && handheldView.matches;
+// Adjacent, snap-aligned sections can intersect at exactly zero pixels.
+// Don't build their galleries until the visitor starts moving into them.
+function whenChapterNear(element, run, screens = -.015) {
+  if (!element) return;
+  if (!handheldView.matches || !window.IntersectionObserver) { run(); return; }
+  const margin = Math.round(innerHeight * screens);
+  const observer = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    observer.disconnect();
+    run();
+  }, {rootMargin:margin + 'px 0px'});
+  observer.observe(element);
+}
 function whenSectionSettles(element, run, delay = 160) {
   if (!handheldView.matches) { run(); return; }
   let timer;
@@ -108,6 +121,27 @@ function pinchScrollableArt(surface, image, resize) {
     return {market, portal, page:document.getElementById(market + '-page'), title:document.getElementById(market + '-title')};
   }).filter(scene => portfolioMain && scene.page && scene.title);
   const domesticScene = marketScenes.find(scene => scene.market === 'domestic');
+  // Keep the original src for zoom. An explicit 1x candidate covers even high
+  // density phones without making every inline stack decode the print master.
+  function sizeCovers(page) {
+    const covers = page.querySelectorAll('img.domestic-frame');
+    for (const [i, img] of covers.entries()) {
+      if (handheldView.matches) {
+        img.fetchPriority = i === 0 ? 'high' : (i === 1 ? 'auto' : 'low');
+        if (img.dataset.cover && !img.srcset) img.srcset = img.dataset.cover;
+      } else {
+        img.removeAttribute('srcset');
+        img.removeAttribute('fetchpriority');
+      }
+    }
+  }
+  handheldView.addEventListener('change', () => {
+    for (const {page} of marketScenes) if (!page.hidden) sizeCovers(page);
+  });
+  for (const {page} of marketScenes) page.addEventListener('error', event => {
+    const image = event.target;
+    if (image.matches?.('img[data-cover][srcset]')) image.removeAttribute('srcset');
+  }, true);
   const firstPortrait = document.getElementById('domestic-work-07');
   const portraitRoute = '#/work/2d/domestic/07';
   const formerDomesticCases = new Set(['diamond9','usmile-white','s5277','x5001','bhd321','usmile-floss']);
@@ -257,9 +291,11 @@ function pinchScrollableArt(surface, image, resize) {
   }
 
   // Keep native image clicks (including the exposed cards) until the pointer actually drags.
-  function enableSlideDrag(surface, step, {ignore, prepare} = {}) {
+  function enableSlideDrag(surface, step, {ignore, prepare, tap} = {}) {
     let suppressClick = false;
+    let tapFrame = 0;
     surface.addEventListener('click', event => {
+      cancelAnimationFrame(tapFrame);
       if (!suppressClick || !event.detail) return;
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -268,6 +304,7 @@ function pinchScrollableArt(surface, image, resize) {
 
     surface.addEventListener('pointerdown', down => {
       if (down.button !== 0 || !down.isPrimary) return;
+      cancelAnimationFrame(tapFrame);
       suppressClick = false;
       if (ignore && down.target.closest(ignore)) return;
       if (down.ctrlKey || down.metaKey || down.altKey || down.shiftKey) return;
@@ -298,6 +335,17 @@ function pinchScrollableArt(surface, image, resize) {
         surface.style.removeProperty('--drag-progress');
         // A busy WebView can coalesce the last move into pointerup.
         if (!cancelled && pan && (dragging || moved)) surface.scrollTo(scrollX - dx, scrollY - dy);
+        // Some WebViews drop the next click after a horizontal flick. Only
+        // fill in a clean, stationary tap if no native click was delivered.
+        if (tap && !suppressClick && elapsed < 450 && down.pointerType === 'touch') {
+          const top = window.scrollY;
+          tapFrame = requestAnimationFrame(() => {
+            if (viewer.open || Math.abs(top - window.scrollY) > 1 ||
+                !surface.contains(document.elementFromPoint(down.clientX, down.clientY))) return;
+            suppressClick = true;
+            tap(down.target);
+          });
+        }
         if (!cancelled && !pan && (dragging || moved) && Math.abs(dx) > Math.abs(dy) &&
             (Math.abs(dx) >= threshold || flick)) step(direction);
       }
@@ -434,7 +482,8 @@ function pinchScrollableArt(surface, image, resize) {
       zoom.disabled = true;
       artwork.style.visibility = 'hidden';
       if (slide.ratio) table.style.setProperty('--art-ratio', slide.ratio);
-      stage.style.background = slide.strip || '';
+      stage.style.background = slide.thumbnail
+        ? 'url("' + slide.thumbnail + '") center / contain no-repeat' : slide.strip || '';
       artwork.src = slide.src;
       artwork.alt = slide.alt;
       currentNumber.textContent = String(current + 1).padStart(2, '0');
@@ -484,7 +533,8 @@ function pinchScrollableArt(surface, image, resize) {
 
   function setupPosters(scene) {
     const posters = [...scene.page.querySelectorAll('.domestic-work--portrait > img.domestic-frame')];
-    const slides = posters.map(img => ({src:img.getAttribute('src'), alt:img.alt, ratio:3/4}));
+    const slides = posters.map(img => ({src:img.getAttribute('src'), alt:img.alt, ratio:3/4,
+      thumbnail:handheldView.matches && img.dataset.cover}));
     posters.forEach((img, index) => {
       const button = node('button', '', 'domestic-poster');
       button.type = 'button';
@@ -513,6 +563,7 @@ function pinchScrollableArt(surface, image, resize) {
     const ratio = Number(cover.getAttribute('width')) / Number(cover.getAttribute('height'));
     const slides = originals.map((img, i) => ({
       src:img.getAttribute('src'), alt:img.alt,
+      thumbnail:strip && img.dataset.cover,
       ratio:strip && Number.isFinite(ratio) && ratio,
       strip:strip && 'url("' + strip + '") ' + (100*i/(originals.length-1)) + '% center / ' + (100*originals.length) + '% 100% no-repeat'
     }));
@@ -563,7 +614,7 @@ function pinchScrollableArt(surface, image, resize) {
         sheet.style.setProperty('--depth', Math.min(rank, 6));
         sheet.dataset.state = state;
         const img = sheet.firstElementChild;
-        img.fetchPriority = rank === 0 ? 'auto' : 'low';
+        if (!strip || i) img.fetchPriority = rank === 0 ? (strip ? 'high' : 'auto') : 'low';
         if (rank === 0) prepareFace(i);
         sheet.toggleAttribute('data-next', rank === 1);
         sheet.toggleAttribute('data-prev', rank === total - 1);
@@ -590,17 +641,19 @@ function pinchScrollableArt(surface, image, resize) {
       step(event.key === 'ArrowRight' ? 1 : -1);
     });
 
-    if (total > 1) enableSlideDrag(deck, step, {
-      prepare: strip ? direction => prepareFace(wrapSlide(index + direction, total)) : null
-    });
-    deck.addEventListener('click', event => {
+    function openSheet(target) {
       if (activeScene !== scene || viewer.open) return;
-      const picked = event.target.closest('.deck-sheet');
+      const picked = target.closest('.deck-sheet');
       const start = picked ? Number(picked.dataset.slide) : index;
       returnFocus = deck;
       deckVisit = {hash:location.hash, scroll:window.scrollY};
       showGallery(deck.dataset.title, scene.market, slides, start, select);
+    }
+    if (total > 1) enableSlideDrag(deck, step, {
+      prepare: strip ? direction => prepareFace(wrapSlide(index + direction, total)) : null,
+      tap:openSheet
     });
+    deck.addEventListener('click', event => openSheet(event.target));
   }
   function mountRenderStudio() {
     const frame = renderStage.querySelector('.render-turntable');
@@ -624,7 +677,7 @@ function pinchScrollableArt(surface, image, resize) {
     // replacement viewers created when a visitor changes products.
     window.ModelViewerElement ??= {};
     window.ModelViewerElement.dracoDecoderLocation = new URL('vendor/draco-gltf/', document.baseURI).href;
-    // Fetch the viewer on the preceding chapter. Evaluation and WebGL
+    // Fetch the viewer during the approach. Evaluation and WebGL
     // initialization still wait until the visitor stops on the model.
     if (handheldView.matches && !navigator.connection?.saveData &&
         !document.querySelector('link[rel="modulepreload"][href$="/model-viewer.min.js"]')) {
@@ -784,7 +837,7 @@ function pinchScrollableArt(surface, image, resize) {
     if (renderStage.hidden || !entries.some(entry => entry.intersectionRatio >= .12)) return;
     studioObserver.disconnect();
     mountRenderStudio();
-  }, {rootMargin:handheldView.matches ? '0px 0px ' + Math.ceil(innerHeight * 1.18) + 'px 0px' : '0px 0px 96px 0px',threshold:.12});
+  }, {rootMargin:handheldView.matches ? '0px 0px 24px' : '0px 0px 96px 0px',threshold:.12});
   studioObserver.observe(renderStage);
 
   function setMarket(portal, isCommerce) {
@@ -940,6 +993,7 @@ function pinchScrollableArt(surface, image, resize) {
     scene.portal.classList.remove('portal-opening');
     if ('scrollRestoration' in history) history.scrollRestoration = enter ? 'manual' : 'auto';
     if (enter) {
+      sizeCovers(scene.page);
       if (scene === domesticScene) setupPosters(scene);
       scene.page.querySelectorAll('.domestic-deck:not([data-count])').forEach(deck => setupDeck(deck, scene));
       setCurrentLink(defaultCollection.hash);
@@ -1178,6 +1232,23 @@ function pinchScrollableArt(surface, image, resize) {
 
   back.addEventListener('click', leaveView);
   close.addEventListener('click', leaveView);
+  // After a pinch or flick a WebView can deliver the touch pair but omit
+  // the compatibility click. Handle only a short tap inside the close button.
+  let closeTap;
+  close.addEventListener('touchstart', e => {
+    closeTap = e.touches.length === 1 ? e : null;
+  }, {passive:true});
+  close.addEventListener('touchcancel', () => { closeTap = null; }, {passive:true});
+  close.addEventListener('touchend', e => {
+    const first = closeTap;
+    closeTap = null;
+    if (!first || !viewer.open || e.touches.length || !e.cancelable || e.timeStamp-first.timeStamp > 450) return;
+    const a = first.touches[0], b = e.changedTouches[0];
+    if (a.identifier !== b.identifier || Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)>8 ||
+        !close.contains(document.elementFromPoint(b.clientX,b.clientY))) return;
+    e.preventDefault();
+    leaveView();
+  }, {passive:false});
   viewer.addEventListener('cancel', event => {
     event.preventDefault();
     leaveView();
@@ -1300,6 +1371,10 @@ function pinchScrollableArt(surface, image, resize) {
       }
     },{threshold:.55});
     sequencePages.forEach(page => chapterObserver.observe(page));
+    const profile = document.querySelector('#overview');
+    new IntersectionObserver(entries => {
+      profile.classList.toggle('profile-visible', entries.at(-1).intersectionRatio > 0);
+    }, {threshold:[0,.01]}).observe(profile);
 
     // Some embedded browsers lose the release velocity under load. Only help
     // a long, vertical swipe from a settled boundary that fell short of halfway.

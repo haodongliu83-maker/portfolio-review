@@ -1,5 +1,5 @@
 // Folding study for the desktop portfolio. The PDF coordinates below are millimetres.
-(() => {
+whenChapterNear(document.getElementById('packaging'), () => {
   const root = document.getElementById('packaging');
   const reader = document.getElementById('packaging-reader');
   const reducedMotion = matchMedia('(prefers-reduced-motion:reduce)');
@@ -324,6 +324,7 @@
         const image = new Image();
         image.alt = '';
         image.decoding = 'async';
+        if (i !== index) image.fetchPriority = 'low';
         image.src = previewFor(data[i]);
         el.replaceChildren(image);
       });
@@ -362,7 +363,7 @@
     const [p, y] = data[index].angle;
     const dp = pitch - p, dy = shortAngle(yaw - y), start = performance.now();
     function settle(now) {
-      const t = reducedMotion.matches ? 1 : flow(now - start, 0, 420);
+      const t = reducedMotion.matches || (handheldView.matches && !onScreen) ? 1 : flow(now - start, 0, 420);
       pitch = p + dp * (1 - t);
       yaw = y + dy * (1 - t);
       turn();
@@ -371,8 +372,10 @@
     }
     settle(start);
   }
+  let changeEffects = [];
   function paintWork(i, atlas) {
     const work = data[i];
+    const switching = rig && i !== index;
     endTurn();
     stopReset();
     cancelAnimationFrame(rafId);
@@ -389,6 +392,13 @@
     stage.style.removeProperty('background');
     root.dataset.current = work.code;
     showCartonLabels(i);
+    changeEffects.forEach(effect => effect.cancel());
+    if (switching && handheldView.matches && onScreen && !dialog.open && !reducedMotion.matches) {
+      changeEffects = [rotor, $('.caption'), $('.blueprint')].map(part => part.animate([
+        { opacity: .48, transform: 'translateY(7px)' },
+        { opacity: 1, transform: 'translateY(0)' }
+      ], { duration: 240, easing: 'cubic-bezier(.2,.74,.3,1)' }));
+    }
     warmNeighbours(i);
   }
   function showCartonLabels(i) {
@@ -747,6 +757,9 @@
       if (key !== i && !near.includes(key)) prints.delete(key);
     }
     clearTimeout(warmTimer);
+    // Keep previously visited neighbours, but never decode two extra full-size
+    // proofs just because a phone has stopped on one carton.
+    if (handheldView.matches) return;
     function warm() {
       if (index !== i || pending || !visible || !near.length) return;
       if (!gesture && !rafId) preparePrint(near.shift()).catch(() => {});
@@ -1235,7 +1248,8 @@
     $('#pkg-product').classList.add('working');
     root.dataset.ready = 'wait';
     function tick(now) {
-      const f = duration ? clamp01((now - t) / duration) : 1;
+      // Finish the fold on exit so the next chapter owns the frame budget.
+      const f = duration && (!handheldView.matches || onScreen) ? clamp01((now - t) / duration) : 1;
       progress = f === 1 ? goal : from + (goal - from) * f;
       rig(progress);
       if (f < 1) rafId = requestAnimationFrame(tick);
@@ -1274,16 +1288,16 @@
   });
 
   // Defer print decoding and graphics allocation until the chapter is near.
-  let mounted = false,
+  let prepare, mounted = false, onScreen = true,
     visible = false;
   function mount(first = 0) {
     if (mounted) return;
     mounted = true;
-    prepare.disconnect();
-    surface = makeSurface();
+    prepare?.disconnect();
     makeChoices();
     thumbs();
     choose(first, true);
+    surface = makeSurface();
     let width = stage.clientWidth, height = stage.clientHeight;
     new ResizeObserver(() => {
       if (!stage.clientWidth || !stage.clientHeight) return;
@@ -1295,27 +1309,28 @@
       turn();
     }).observe(stage);
   }
-  const prepare = new IntersectionObserver((entries) => {
-    if (!entries.at(-1).isIntersecting || root.hidden) return;
-    prepare.disconnect();
+  if (handheldView.matches) {
     // Stills from the same folded meshes keep fast swipes free of blank frames.
-    if (handheldView.matches && !mounted) {
-      makeChoices();
-      thumbs();
-      showCartonLabels(0);
-      stage.style.background = 'url("' + previewFor(data[0]) + '") center / contain no-repeat';
-    }
+    makeChoices();
+    thumbs();
+    showCartonLabels(0);
+    stage.style.background = 'url("' + previewFor(data[0]) + '") center / contain no-repeat';
     whenSectionSettles(root,mount,340);
-  }, { rootMargin: handheldView.matches ? Math.ceil(innerHeight * 1.05) + 'px 0px' : '320px 0px' });
-  prepare.observe(root);
+  } else {
+    prepare = new IntersectionObserver((entries) => {
+      if (entries.at(-1).isIntersecting && !root.hidden) mount();
+    }, { rootMargin: '320px 0px' });
+    prepare.observe(root);
+  }
   new IntersectionObserver(
     (entries) => {
       const entry = entries.at(-1);
       const height = Math.min(entry.boundingClientRect.height, innerHeight);
+      onScreen = entry.intersectionRect.height > 0;
       visible = height > 0 && entry.intersectionRect.height >= height * 0.48;
       if (!visible) endTurn();
       else if (rig && !pending) warmNeighbours(index);
     },
-    { threshold: [0, 0.15, 0.25, 0.4, 0.48] }
+    { threshold: [0, 0.001, 0.15, 0.25, 0.4, 0.48] }
   ).observe(root);
-})();
+});

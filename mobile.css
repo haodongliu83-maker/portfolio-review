@@ -20,10 +20,6 @@
   #packaging .legend {font-size:10px;white-space:nowrap}
   #packaging .legend i {width:12px}
   #packaging .legend i+i {margin-left:5px}
-  #home .hero-tile.ready {display:block}
-  #home .crystal-window.has-tile video {visibility:hidden}
-  #home .crystal-film {display:none}
-  #home .hero-mosaic {display:block;position:absolute;top:50%;left:50%;width:2px;height:2px;opacity:.001;pointer-events:none}
   #screening-list,.screening-progress input {touch-action:pan-y pinch-zoom}
   .music-wizard #header-sound-tip.wizard-invitation:not([hidden]) {display:none!important}
   :root {scroll-snap-type:y mandatory}
@@ -172,28 +168,6 @@
     #menu nav {display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
     #menu nav a {font-size:17px;padding:6px 4px;min-height:42px}
   }
-  /* Keep the moving layer composited. Backdrop reads under every fragment
-     and animated gradient repaints are especially expensive in WebViews. */
-  #home .small-crystal {--cut-art:var(--mobile-facets,url(assets/mobile/facets.webp)) var(--cell) / 500% 300% no-repeat}
-  #home .small-crystal::before {content:none}
-  #home .small-crystal::after {background:var(--cut-art)}
-  #home .facet-tile {display:block;width:100%;height:100%;background:var(--cut-art);
-    animation:facet-sheen var(--float-time) var(--float-delay) ease-in-out infinite alternate}
-  #home .small-crystal--clear .facet-tile {animation:none;opacity:.97}
-  @keyframes facet-sheen {from{opacity:.32}to{opacity:.61}}
-  #home .crystal-rim {animation:none;background:linear-gradient(145deg,#fff8,#a8b6ff70 39%,#c79aff80 68%,#ffe9d9)}
-  #home .crystal-plate .crystal-edge-light {animation:rim-breathe var(--rim-time) var(--rim-delay) ease-in-out infinite alternate}
-  @keyframes rim-breathe {from{opacity:.4}to{opacity:1}}
-  #home .crystal-window .hero-tile:not(.ready), #home .crystal-film {display:none}
-  #home .crystal-stone::after {content:none}
-  #home .crystal-plate {animation-name:crystal-float-desktop; animation-duration:calc(var(--drift-time) * .45)}
-  /* Retain light changes only when the device requests less movement. */
-  @media (prefers-reduced-motion:reduce) {
-    body:not(.beyond-hero) #home .hero:not(.motion-paused) .crystal-edge-light {animation:rim-breathe 7s ease-in-out infinite alternate !important}
-  }
-  #home .crystal-window.has-tile video {visibility:hidden}
-  .hero-mosaic {position:absolute;top:50%;left:50%;width:2px;height:2px;opacity:.001;pointer-events:none}
-  #home .motion-paused .hero-shards *,body.beyond-hero #home .hero-shards * {animation-play-state:paused}
   .hero .controls #transport-text {position:static;width:auto;height:auto;clip-path:none}
   .hero .controls #transport {background:#080d20a8;border:1px solid #cde5ff33;border-radius:25px;padding:0 12px}
   .hero .hero-bottom {padding:10px 0 var(--phone-safe)}
@@ -208,12 +182,17 @@
   .overview-scene {width:min(100%,456px)}
   .overview-copy {position:relative;text-align:center;isolation:isolate}
   .overview-core,.overview-underpolish {position:absolute;inset:0;z-index:-1;pointer-events:none}
-  .overview-core {background:url(assets/mobile/profile.webp) center/100% 100% no-repeat;
-    mask:url(assets/mobile/profile.webp) center/100% 100% no-repeat;overflow:hidden}
+  html[data-defer-profile] .overview-core {display:none}
+  .overview-core {--profile-art:var(--mobile-profile,url(assets/mobile/profile.webp));
+    background:var(--profile-art) center/100% 100% no-repeat;
+    mask:var(--profile-art) center/100% 100% no-repeat;overflow:hidden}
   .overview-core::before {content:"";position:absolute;inset:0;
     mask-image:radial-gradient(ellipse closest-side,#000 55%,transparent);
     background:linear-gradient(127deg,transparent 31%,#acdbff18 39%,#b9dfff66 45%,#dfd5ff1c 46%,transparent 54%);
-    mix-blend-mode:screen; animation:profile-glaze 13s ease-in-out infinite alternate}
+    mix-blend-mode:screen; animation:profile-glaze 13s ease-in-out infinite alternate paused}
+  @media(prefers-reduced-motion:no-preference) {
+    .profile-visible .overview-core::before {animation-play-state:running}
+  }
   @keyframes profile-glaze {from{transform:translate3d(-70%,40%,0)}to{transform:translate3d(82%,-45%,0)}}
   .overview-underpolish {background:radial-gradient(ellipse closest-side,#080f28bd 55%,transparent 97%)}
   .overview-body,.overview-lettering,.overview-identity {display:none}
@@ -225,7 +204,8 @@
   .overview-transcript p[lang]+p {font-size:14px;margin-top:14px;color:#d0d7f5}
   .overview-transcript h3 {margin:24px 0 14px;font-size:clamp(22px,6.25vw,32px);line-height:1.36;
     background:var(--phone-pearl);background-clip:text;-webkit-background-clip:text;color:transparent}
-  .overview-transcript p:last-child {font-size:clamp(13px,3.6vw,17px);line-height:1.8;color:#dae1f7;text-align:justify}
+  .overview-transcript p:last-child {font-size:clamp(13px,3.6vw,17px);line-height:1.78;color:#e3eaff;text-align:justify;
+    text-wrap:pretty;line-break:strict;text-shadow:0 1px 5px #080e31}
   #work>.commerce-portals:not([hidden]) {
     min-height:100svh; padding:var(--portfolio-nav-clearance) 0 var(--phone-safe);
     grid-template-columns:100%;grid-template-rows:repeat(2,minmax(222px,1fr));
@@ -242,9 +222,9 @@
     /* Touch scrolling uses the light shell until the WebGL surface is ready. */
     .portal-arriving.portal-live .portal-art {transition:opacity .25s ease-out}
     .portal-arriving.portal-live .portal-flow {animation:portal-fallback-in .25s ease-out backwards}
-    .commerce-portals:not(.portal-live) .portal-art::before {animation:gate-orbit 42s linear infinite}
+    .commerce-portals.portal-awake:not(.portal-live) .portal-art::before {animation:gate-orbit 42s linear infinite}
     [data-market=crossborder] .portal-art::before {animation-direction:reverse; animation-duration:52s}
-    .commerce-portals:not(.portal-live) .portal-art::after {animation:gate-orbit 9s linear infinite}
+    .commerce-portals.portal-awake:not(.portal-live) .portal-art::after {animation:gate-orbit 9s linear infinite}
     @keyframes gate-orbit {to {transform:rotate(1turn)}}
   }
 
@@ -427,8 +407,8 @@
   /* Market galleries. One stack per row, wide artwork stays 16:9. */
   html[data-domestic-page] :is(.portfolio-header,.music-wizard) {display:none}
   .domestic-page {overflow-x:clip}
-  .domestic-wrap {width:88%;padding-top:calc(env(safe-area-inset-top) + 10px)}
-  .print-heading {flex-direction:column;gap:20px;padding-bottom:22px}
+  .domestic-wrap {width:min(91%,560px);padding-top:calc(env(safe-area-inset-top) + 6px)}
+  .print-heading {flex-direction:column;gap:16px;padding-bottom:19px}
   .print-heading .print-return {order:-1;align-self:flex-start}
   .print-lockup {gap:16px}
   .print-lockup .print-monogram {font-size:clamp(44px,13vw,77px)}
@@ -437,20 +417,28 @@
   .print-return {font-size:15px;width:180px;min-height:46px;padding:10px 15px;gap:12px}
   .domestic-works {grid-template-columns:minmax(0,1fr);gap:34px;--deck-radius:15px}
   .domestic-works .domestic-work {grid-column:1/-1;width:100%}
-  .domestic-page .deck-stage {width:89%;margin-inline:auto}
-  .domestic-page .deck-sheet {--sheet-x:calc(var(--depth) * -2.25%)}
+  .domestic-page .deck-stage {width:90%;margin-inline:auto}
+  .domestic-page .deck-sheet {--sheet-x:calc(var(--depth) * -1.85%)}
   .domestic-page .domestic-deck,.gallery-stage {touch-action:pan-y pinch-zoom}
-  .domestic-page .deck-switch {opacity:1;--arrow-center:2px}
-  .domestic-page .deck-switch button {width:44px;pointer-events:auto;opacity:.87}
+  .domestic-page .deck-switch {opacity:1;--arrow-center:-4px}
+  .domestic-page .deck-switch button {width:44px;pointer-events:auto;opacity:1;
+    color:#f4f7ff;background:radial-gradient(circle,#161e36e0 48%,#d5e3ffc7 50%,transparent 54%);
+    border:none;box-shadow:none;touch-action:manipulation}
+  .domestic-page .deck-switch button:enabled:is(:hover,:focus-visible) {background-color:transparent}
+  .domestic-page .deck-switch button:active {scale:.94}
   .domestic-page .domestic-work .domestic-platform-mark {width:min(62%,245px);margin-inline:auto}
-  #crossborder-page .crossborder-work--wide .deck-stage {width:96%}
+  #crossborder-page .crossborder-work--wide .deck-stage {width:93%}
   .domestic-end {gap:10px}
   #viewer[data-view="gallery"] {--viewer-inset:12px;height:100dvh}
   #viewer[data-view="gallery"] .panel {padding-block:env(safe-area-inset-top) var(--phone-safe);
     grid-template-columns:0 minmax(0,1fr) auto;column-gap:10px}
   #viewer[data-view="gallery"] .panel-sign {display:none}
   .gallery-heading {padding-left:0;border:0}
-  .gallery-view-title #panel-title {font-size:15px}
+  .gallery-view-title #panel-title {font-size:clamp(14px,3.95vw,17px);letter-spacing:0}
+  #viewer[data-view="gallery"] :is(.gallery-zoom,#close) {min-height:44px;touch-action:manipulation}
+  .gallery-heading {min-width:0}
+  .gallery-stage {border-radius:10px}
+  .gallery-filmbar .gallery-image-caption {font-size:clamp(12px,3.35vw,15px);line-height:1.55;color:#e0e6fa}
   .gallery-light-table {--arrow-space:0px;grid-template-columns:0 minmax(0,1fr) 0}
   .gallery-stage {margin:auto;touch-action:none}
   .gallery-stage.is-zoomed {touch-action:none}
@@ -527,6 +515,10 @@
     .ep-credits .ep-contacts {margin-top:8px;padding-top:5px}
   }
   @media (max-height:620px) {
+    .overview-transcript {padding-block:10.5svh 13svh}
+    .overview-transcript h3 {margin:11px 0 8px}
+    .overview-transcript p[lang]+p {margin-top:9px}
+    .overview-transcript p:last-child {line-height:1.65}
     #portfolio-end .ep-credits {top:63%;font-size:13px}
     .ep-credits .ep-author .panel-sign {font-size:3em}
     .ep-credits .ep-notice {bottom:-19px}

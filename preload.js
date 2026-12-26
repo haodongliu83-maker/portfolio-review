@@ -7,7 +7,8 @@
   const bar = panel.querySelector('.fl-track');
   const fill = bar.firstElementChild;
   const retry = panel.querySelector('.fl-retry');
-  const desktop = matchMedia('(min-width:701px)').matches;
+  // Match the hero's single video and facet sheet, including landscape phones.
+  const desktop = !matchMedia('(max-width:700px), (max-height:500px) and (pointer:coarse)').matches;
   const media = new Map();
   const pending = new Map();
   const absolute = path => new URL(path,document.baseURI).href;
@@ -158,7 +159,7 @@
     if (path.startsWith('assets/splinter-')) return desktop && homeEntry;
     if (/^assets\/crystal-.*\.webp$/.test(path)) return homeEntry;
     if (!homeEntry && location.hash !== '#overview') return false;
-    if (path === 'assets/mobile/profile.webp') return !desktop;
+    if (path === 'assets/mobile/profile.webp') return !homeEntry && matchMedia('(max-width:700px)').matches;
     if (/^assets\/(overview-|2d\/portal-ring-)/.test(path)) return desktop;
     if (path.startsWith('assets/profile-type-')) {
       const large = matchMedia('(min-width:1921px) and (min-height:1037px)').matches;

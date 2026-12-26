@@ -1,4 +1,4 @@
-(() => {
+whenChapterNear(document.getElementById('manuals'), () => {
   'use strict';
   const stage = document.querySelector('#manuals');
   const reader = document.querySelector('#manual-reader');
@@ -247,13 +247,26 @@
     }
     motion=requestAnimationFrame(draw);
   }
+  let changeEffects = [];
   function show(next, direction=next>current ? 1 : -1) {
     const target=(next+catalog.length)%catalog.length;
     if (target===current) return;
     replay++;
     current=target;
+    const revisit=seen.has(current);
     print();
     unfold(direction);
+    changeEffects.forEach(effect=>effect.cancel());
+    if (handheldView.matches && visible && !reader.open && !reduce.matches) {
+      // The first visit already has a full paper animation. On return the
+      // open sheet follows the new caption without folding a second time.
+      const pieces = [pick('.manual-copy')];
+      if (revisit) pieces.push(desk);
+      changeEffects = pieces.map(piece=>piece.animate([
+        {opacity:.42,transform:'translateX(' + direction * 10 + 'px)'},
+        {opacity:1,transform:'translateX(0)'}
+      ],{duration:240,easing:'cubic-bezier(.2,.74,.3,1)'}));
+    }
     if (reader.open) showReader();
   }
   function mount() {
@@ -264,13 +277,16 @@
     pose(0,0,0);
   }
   // Only instantiate the print artwork as the visitor approaches this screen.
-  const near = new IntersectionObserver(entries=>{
-    if(entries.some(e=>e.isIntersecting)) {
-      mount();
-      near.disconnect();
-    }
-  },{rootMargin:handheldView.matches ? Math.ceil(innerHeight * 1.08) + 'px 0px' : '85% 0px'});
-  near.observe(stage);
+  if (handheldView.matches) mount();
+  else {
+    const near = new IntersectionObserver(entries=>{
+      if(entries.some(e=>e.isIntersecting)) {
+        mount();
+        near.disconnect();
+      }
+    },{rootMargin:'85% 0px'});
+    near.observe(stage);
+  }
   const viewing = new IntersectionObserver(entries=>{
     for(const e of entries) {
       // On short windows the 400px spread is taller than the viewport.
@@ -472,4 +488,4 @@
       zoom(e.key==='0'?1:e.key==='-'?viewScale/1.28:viewScale*1.28);
     }
   });
-})();
+});

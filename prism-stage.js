@@ -14,7 +14,7 @@ function createPrismStage(stage, redraw) {
     [.70,.89,.82,.86, .125,.55,.77,.21],
   ];
   const profile = new Float32Array(8);
-  let renderer, positions = [], dirty = true;
+  let renderer, positions = [], dirty = true, compileCheck = 0;
   const observer = new ResizeObserver(() => {
     dirty = true;
     redraw();
@@ -51,7 +51,7 @@ function createPrismStage(stage, redraw) {
   });
   if (!gl) {
     useDiffuseLight();
-    return { draw };
+    return { draw, ready:false };
   }
   // Give slow connections the moving optical fallback from the first paint.
   stage.classList.add('is-diffuse');
@@ -62,19 +62,38 @@ function createPrismStage(stage, redraw) {
   image.src = 'assets/prism-nocturne.webp';
   canvas.addEventListener('webglcontextlost', e => {
     e.preventDefault();
+    cancelAnimationFrame(compileCheck);
     useDiffuseLight();
   });
   canvas.addEventListener('webglcontextrestored', initialize);
 
+  function compileFailed(error) {
+    useDiffuseLight();
+    console.warn('Using the CSS prism backdrop.', error);
+  }
   function initialize() {
     if (gl.isContextLost() || !image.naturalWidth) return;
-    try {
-      renderer = compile();
-      dirty = true;
-      redraw();
-    } catch (error) {
-      useDiffuseLight();
-      console.warn('Using the CSS prism backdrop.', error);
+    // Checking individual shader statuses forces the driver to block the
+    // main thread. Let phone GPUs link in parallel while the CSS foil moves.
+    const parallel = handheldView.matches && gl.getExtension('KHR_parallel_shader_compile');
+    let program;
+    try { program = compile(); }
+    catch (error) { compileFailed(error); return; }
+    finish();
+    function finish() {
+      if (gl.isContextLost()) return;
+      if (movingOnPhone(performance.now()) ||
+          (parallel && !gl.getProgramParameter(program,parallel.COMPLETION_STATUS_KHR))) {
+        compileCheck = requestAnimationFrame(finish);
+        return;
+      }
+      try {
+        renderer = prepare(program);
+        dirty = true;
+        redraw();
+      } catch (error) {
+        compileFailed(error);
+      }
     }
   }
   function compile() {
@@ -83,7 +102,6 @@ function createPrismStage(stage, redraw) {
       const part = gl.createShader(type);
       gl.shaderSource(part, body);
       gl.compileShader(part);
-      if (!gl.getShaderParameter(part, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(part));
       gl.attachShader(program, part);
       gl.deleteShader(part);
     }
@@ -231,11 +249,13 @@ function createPrismStage(stage, redraw) {
   col+=focus(v-ca,.003+.013*sq((u-cx)*6.),.006)*rim*pool*.19*edge;
   col+=.046*haze*cool*fall(p-vec2(.34+.24*cos(b),.985+.062*sin(a)),vec2(.37,.10));
   // Two trajectories trace the R&B call and response. They meet below the reading area.
-  float arc=.88-.45*sq(u-.44)+.042*sin(6.*u-a)-.21*answer;
-  float weight=fall(p-vec2(.24+.11*sin(b),arc),vec2(.32,.12));
-  vec3 echo=focus(v-arc,.001+.018*sq(u*2.-.3),.0035)*cool;
-  echo+=focus(arc-v+.07*(u-.47),.006+.008*sq(u-.74),.004)*opal*.65;
-  col+=edge*song*(.54*weight+.25*mask)*echo;
+  if(song>0.){
+    float arc=.88-.45*sq(u-.44)+.042*sin(6.*u-a)-.21*answer;
+    float weight=fall(p-vec2(.24+.11*sin(b),arc),vec2(.32,.12));
+    vec3 echo=focus(v-arc,.001+.018*sq(u*2.-.3),.0035)*cool;
+    echo+=focus(arc-v+.07*(u-.47),.006+.008*sq(u-.74),.004)*opal*.65;
+    col+=edge*song*(.54*weight+.25*mask)*echo;
+  }
   col+=haze*(.11*phrase+.055*song)*opal*(ll*.82+rr);
   col+=glow*(.1+.17*bands.x)*spec*opal*mask;
   col+=glow*(.095*bands.z+.12*bands.w)*prismColor*sq(spec);
@@ -353,11 +373,13 @@ function createPrismStage(stage, redraw) {
     col+=max(vec3(0.),.84-col)*(1.-exp(-shine*mixAmount));
   }
   // The three attacks light the left bevel, its lower internal return and the far prism.
-  vec2 middle=(st-vec2(.128,.843));
-  col+=min(glow*1.9,1.)*(
-     notes.x*(chime(q/vec2(1.77778,1.))+.32*lenL*nearLine(dL,.012))*mint+
-     notes.y*(chime(middle)+.18*fall(middle,vec2(.06,.11)))*vec3(.79,.63,1.)+
-     notes.z*(chime(z/vec2(1.77778,1.))+.44*lenR*nearLine(dR,.012))*vec3(1.,.78,.53));
+  if(any(greaterThan(notes,vec3(0.)))){
+    vec2 middle=(st-vec2(.128,.843));
+    col+=min(glow*1.9,1.)*(
+       notes.x*(chime(q/vec2(1.77778,1.))+.32*lenL*nearLine(dL,.012))*mint+
+       notes.y*(chime(middle)+.18*fall(middle,vec2(.06,.11)))*vec3(.79,.63,1.)+
+       notes.z*(chime(z/vec2(1.77778,1.))+.44*lenR*nearLine(dR,.012))*vec3(1.,.78,.53));
+  }
   // Reserve a dark mat around text, control silhouettes and the dieline legend.
   float quiet=1.-smoothstep(.0,.78,abs(section-6.));
   float guide=1.-smoothstep(.0,.82,abs(section-5.));
@@ -377,6 +399,9 @@ function createPrismStage(stage, redraw) {
   frag=vec4(clamp(col,0.,1.),1.);
  }`);
     gl.linkProgram(program);
+    return program;
+  }
+  function prepare(program) {
     if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
     gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
@@ -389,10 +414,12 @@ function createPrismStage(stage, redraw) {
     for (const k of ['t','section','portrait','lamp','camera','bands','story','chorus','wake','notes','pointer']) {
       u[k] = gl.getUniformLocation(program,k);
     }
-    const budget = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4 ? 650000 : 1650000;
+    const lowPower = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
+    const budget = lowPower ? 650000 : 1650000;
+    const mobileBudget = lowPower ? 115000 : 165000;
     function resize() {
       const w = stage.clientWidth, h = stage.clientHeight;
-      const scale = Math.min(1,Math.sqrt((handheldView.matches ? 165000 : budget) / Math.max(1, w*h)));
+      const scale = Math.min(1,Math.sqrt((handheldView.matches ? mobileBudget : budget) / Math.max(1, w*h)));
       const width = Math.max(1,Math.round(w*scale)), height = Math.max(1,Math.round(h*scale));
       if (canvas.width !== width) canvas.width = width;
       if (canvas.height !== height) canvas.height = height;
@@ -418,5 +445,5 @@ function createPrismStage(stage, redraw) {
     }
     return { resize, paint };
   }
-  return { draw };
+  return { draw, get ready() { return !!renderer; } };
 }

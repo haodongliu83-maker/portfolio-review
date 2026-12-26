@@ -32,7 +32,7 @@
     const leftSide = spine[3][0] < 500;
     const left = Math.floor(Math.min(...spine.map(([x,,w]) => x - w*.52)));
     const right = Math.ceil(Math.max(...spine.map(([x,,w]) => x + w*.52)));
-    const rasterScale = 1.25;
+    const rasterScale = handheldView.matches ? .8 : 1.25;
     const height = 620;
     const bitmap = document.createElement('canvas');
     bitmap.width = Math.ceil((right - left) * rasterScale);

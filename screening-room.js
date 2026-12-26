@@ -1,4 +1,4 @@
-(() => {
+whenChapterNear(document.getElementById('ai-screening'), () => {
   const room = document.getElementById('ai-screening');
   const player = document.getElementById('screening-player');
   if (!room || !player) return;
@@ -12,7 +12,7 @@
   const seek = progress.querySelector('input');
   const screen = room.querySelector('.screening-screen');
   const cover = screen.querySelector('.screening-poster');
-  const housePoster = cover.src;
+  const housePoster = cover.dataset.src || cover.src;
   const video = screen.querySelector('.screening-preview');
   const label = screen.querySelector('.screening-film-label');
   const actionLabel = screen.querySelector('.screening-play span');
@@ -21,7 +21,7 @@
   const quality = player.querySelector('.screening-quality');
   const reel = player.querySelector('.screening-reel');
   const menu = document.getElementById('menu');
-  const smallScreen = matchMedia('(max-width:700px), (pointer:coarse) and (max-height:500px)');
+  const smallScreen = handheldView;
   let useLightFilm = false;
   const error = player.querySelector('.screening-error');
   const score = document.getElementById('soundtrack');
@@ -50,6 +50,8 @@
       const thumbnail = new Image();
       thumbnail.alt = '';
       thumbnail.loading = 'lazy';
+      thumbnail.decoding = 'async';
+      if (smallScreen.matches) thumbnail.fetchPriority = 'low';
       thumbnail.src = entry.dataset.poster;
       frame.append(thumbnail);
     }
@@ -96,7 +98,7 @@
     if (playing) requestProgress();
   }
   function requestProgress() {
-    if (!progressFrame) progressFrame = requestAnimationFrame(paintProgress);
+    if (!player.open && !progressFrame) progressFrame = requestAnimationFrame(paintProgress);
   }
   for (const type of ['durationchange','playing','pause','seeking','seeked','timeupdate','error']) {
     video.addEventListener(type, requestProgress);
@@ -152,9 +154,9 @@
     video.removeAttribute('src');
     video.load();
   }
-  function prepareFilm() {
+  function prepareFilm(preload = 'auto') {
     const path = useLightFilm ? selected.dataset.mobile : selected.dataset.src;
-    video.preload = 'auto';
+    if (video.preload !== preload) video.preload = preload;
     if (!video.hasAttribute('src') || video.error) video.src = window.portfolioMedia?.(path) || path;
   }
   function retryPreview(reload = false) {
@@ -196,10 +198,10 @@
       video.pause();
       if (screen.dataset.playback) hint();
       // Reuse this very element for preview, dialog and fullscreen. No second media request.
-      if (nearby && !drag && !document.hidden && !navigator.connection?.saveData &&
+      if (nearby && !drag && !menu.open && !document.hidden && !navigator.connection?.saveData &&
           document.getElementById('folio-load')?.onDemand &&
           !document.documentElement.hasAttribute('data-portfolio-loading') &&
-          selected?.dataset.src && !video.hasAttribute('src')) prepareFilm();
+          selected?.dataset.src && !video.hasAttribute('src')) prepareFilm(smallScreen.matches ? 'metadata' : 'auto');
       return;
     }
     clearTimeout(previewTimer);
@@ -239,20 +241,23 @@
     if (useLightFilm) {
       useLightFilm = false;
       quality.hidden = true;
-      prepareFilm();
       if (player.open || canPreview()) startFilm();
       return;
     }
     if (player.open) error.hidden = false;
     else retryPreview();
   });
-  function checkView(force = false) {
-    const rect = screen.getBoundingClientRect();
+  function checkView(force = false, entry) {
+    const rect = entry?.boundingClientRect || screen.getBoundingClientRect();
     const height = innerHeight;
-    // Give the first mobile film a head start as the visitor arrives at 3D.
-    const near = rect.height > 0 && rect.top < height * (smallScreen.matches ? 2.8 : 2.4) && rect.bottom > -height;
+    // The phone keeps the 3D chapter's bandwidth free until the screen enters.
+    const near = rect.height > 0 && (smallScreen.matches ?
+      (entry?.isIntersecting ?? (rect.top <= height && rect.bottom >= 0)) :
+      rect.top < height * 2.4 && rect.bottom > -height);
     const visibleHeight = Math.min(rect.bottom, height) - Math.max(0, rect.top);
-    const visible = near && visibleHeight >= Math.min(rect.height, height) * .35;
+    // Use the observer's own threshold measurement at fractional pixel boundaries.
+    const visible = near && (entry ? entry.intersectionRatio >= .35 :
+      visibleHeight >= Math.min(rect.height, height) * .35);
     if (force !== true && screenVisible === visible && nearby === near) return;
     if (visible !== screenVisible) attempts = 0;
     nearby = near;
@@ -261,7 +266,10 @@
   }
   const resume = () => checkView(true);
   new MutationObserver(resume).observe(menu,{attributes:true,attributeFilter:['open']});
-  window.addEventListener('scroll', checkView, {passive:true});
+  if (smallScreen.matches) {
+    new IntersectionObserver(entries => checkView(false, entries.at(-1)),
+      {threshold:[0,.35]}).observe(screen);
+  } else window.addEventListener('scroll', checkView, {passive:true});
   window.addEventListener('resize', checkView, {passive:true});
   new ResizeObserver(() => checkView()).observe(screen);
   document.addEventListener('visibilitychange', resume);
@@ -325,6 +333,7 @@
   function step(direction) {
     if (!drag) moveTo(target + direction);
   }
+  if (smallScreen.matches && location.hash === '#/work/ai-video') checkView();
   layout();
   lineup.querySelector('.screening-prev').addEventListener('click', () => step(-1));
   lineup.querySelector('.screening-next').addEventListener('click', () => step(1));
@@ -560,4 +569,4 @@
   function closePlayer() { if (player.open) player.close(); }
   window.addEventListener('hashchange', closePlayer);
   window.addEventListener('pagehide', closePlayer);
-})();
+});

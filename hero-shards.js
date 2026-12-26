@@ -56,6 +56,35 @@ function mountHeroShards() {
     }
     return edge(sorted).concat(edge([...sorted].reverse()));
   }
+  // All obstacles are convex. Starting at the top-left vertex puts their
+  // outgoing edge directions in sorted order, once per shape.
+  function orderedEdges(poly) {
+    let start = 0;
+    for (let i=1; i<poly.length; i++) {
+      const [x,y] = poly[i], [sx,sy] = poly[start];
+      if (y < sy || (y === sy && x < sx)) start = i;
+    }
+    return poly.map((_,i) => {
+      const [x,y] = poly[(start+i)%poly.length];
+      const [u,v] = poly[(start+i+1)%poly.length];
+      const angle = Math.atan2(v-y,u-x);
+      return {x,y,angle:angle < 0 ? angle+2*Math.PI : angle};
+    });
+  }
+  // Minkowski sum of an obstacle and a reflected footprint. Merging edges
+  // avoids sorting a cloud of every pair of vertices for every trial.
+  function forbiddenRegion(a,b) {
+    const points = [];
+    let i=0, j=0;
+    while (i<a.length || j<b.length) {
+      const p=a[i] || a[0], q=b[j] || b[0];
+      points.push([p.x+q.x,p.y+q.y]);
+      if (j===b.length || (i<a.length && p.angle<q.angle)) i++;
+      else if (i===a.length || q.angle<p.angle) j++;
+      else { i++; j++; }
+    }
+    return {points,box:bounds(points)};
+  }
   const rectangle = (l,t,r,b) => [[l,t],[r,t],[r,b],[l,b]];
   function plateSweep(plate, index) {
     const style = getComputedStyle(plate);
@@ -80,18 +109,15 @@ function mountHeroShards() {
   let layoutStamp = '';
   function placeSplinters() {
     const phone = matchMedia('(max-width:700px)').matches;
+    const useSheet = narrow.matches;
     const w = stage.clientWidth, h = stage.clientHeight;
     if (!w || !h) return;
-    const shortScreen = h < w && (phone || matchMedia('(max-height:500px) and (pointer:coarse)').matches);
+    const shortScreen = h < w && useSheet;
     const unit = Math.min(w/1440,h/(shortScreen ? 1300 : 900),1.35);
     const clearanceX = phone ? 9 : Math.max(28,Math.min(53,innerWidth*.0345));
     const clearanceY = phone ? 9 : Math.max(20,Math.min(35,innerHeight*.0365));
     const travel = phone ? .38 : Math.min(1,Math.max(.65,unit));
     const driftX = 14*travel, driftY = 8*travel;
-    cluster.style.left = -driftX+'px';
-    cluster.style.top = -driftY+'px';
-    cluster.style.setProperty('--drift-x',2*driftX+'px');
-    cluster.style.setProperty('--drift-y',2*driftY+'px');
     const fixedObstacles = plates.map(plateSweep);
     const stageBox = stage.getBoundingClientRect();
     for (const el of document.querySelectorAll('.greet-word,.greet-line .english-caption,.greeting .overline,.greeting .manifesto,.portfolio-nav,.portfolio-header,#header-sound,.signature--desktop,.hero-bottom .explore,#transport')) {
@@ -104,13 +130,13 @@ function mountHeroShards() {
     }
     const bottomBar = document.querySelector('.hero-bottom').getBoundingClientRect();
     const divider = bottomBar.height ? bottomBar.top-stageBox.top : h;
-    const stamp = [w,h,divider,JSON.stringify(fixedObstacles)].join('|');
+    const stamp = [w,h,useSheet,divider,JSON.stringify(fixedObstacles)].join('|');
     if (stamp===layoutStamp) return;
     layoutStamp = stamp;
     // Neighbouring fragments share this main drift. Only their independent
     // sway contributes to spacing between them, so local trails can stay dense.
-    const obstacles = fixedObstacles.map(poly => hull(poly.flatMap(([x,y]) =>
-      [[x-driftX,y-driftY],[x+driftX,y+driftY]])));
+    const obstacles = fixedObstacles.filter(poly => poly.length).map(poly => orderedEdges(hull(poly.flatMap(([x,y]) =>
+      [[x-driftX,y-driftY],[x+driftX,y+driftY]]))));
     const step = Math.max(5,Math.min(10,h/130));
     const result = [];
     // Keep the same facets and outline anchors on every screen.
@@ -134,11 +160,8 @@ function mountHeroShards() {
         })));
         // Each convex obstacle expanded by the reflected footprint is the
         // complete region forbidden to the moving fragment's center.
-        const forbidden = obstacles.map(poly => {
-          const points = hull(poly.flatMap(([x,y])=>footprint.map(([u,v])=>[x-u,y-v])));
-          const box = bounds(points);
-          return {points,box};
-        });
+        const reflected = orderedEdges(footprint.map(([u,v]) => [-u,-v]));
+        const forbidden = obstacles.map(poly => forbiddenRegion(poly,reflected));
         const bb = bounds(footprint);
         let nearest, best = Infinity;
         const edgeReach = Math.min(36,length*.23);
@@ -146,9 +169,19 @@ function mountHeroShards() {
         const maxX = Math.min(w-bb.left-bb.width+edgeReach,local && spec.parent%2===0 ? w*.52 : Infinity);
         // Every convex obstacle blocks one interval per scan line; choosing the
         // nearest point in the remaining gaps avoids testing a full pixel grid.
-        for (let y = -bb.top-edgeReach; y <= divider-2-bb.top-bb.height-clearanceY-driftY; y += step) {
+        const firstY = -bb.top-edgeReach;
+        const lastY = divider-2-bb.top-bb.height-clearanceY-driftY;
+        if (firstY>lastY || minX>maxX) continue;
+        // Start at the anchor and work outwards. Once the vertical distance
+        // alone exceeds our best score, no remaining row can improve it.
+        const lastRow = Math.floor((lastY-firstY)/step);
+        let up = Math.min(lastRow, Math.max(-1,Math.floor((ty-firstY)/step)));
+        let down = up+1;
+        while (up>=0 || down<=lastRow) {
+          const above = down>lastRow || (up>=0 && ty-firstY <= step*(up+down)/2);
+          const y = firstY + (above ? up-- : down++)*step;
           const verticalCost = (y-ty)**2;
-          if (verticalCost>=best) continue;
+          if (verticalCost>best) break;
           const spans = [];
           for (const {points,box} of forbidden) {
             if (y<box.top || y>box.top+box.height || maxX<box.left || minX>box.left+box.width) continue;
@@ -170,7 +203,7 @@ function mountHeroShards() {
             if (end>=start) {
               const x = Math.max(start,Math.min(end,tx));
               const score = (x-tx)**2 + verticalCost;
-              if (score<best) {best=score;nearest=[x,y];}
+              if (score<best || (score===best && y<nearest[1])) {best=score;nearest=[x,y];}
             }
             start=Math.max(start,right);
             if (start>maxX) break;
@@ -179,10 +212,14 @@ function mountHeroShards() {
         if (!nearest) continue;
         const [x,y] = nearest;
         result.push({spec,x,y,length,dx,dy});
-        obstacles.push(footprint.map(([u,v])=>[x+u,y+v]));
+        obstacles.push(orderedEdges(footprint.map(([u,v])=>[x+u,y+v])));
         break;
       }
     }
+    cluster.style.left = -driftX+'px';
+    cluster.style.top = -driftY+'px';
+    cluster.style.setProperty('--drift-x',2*driftX+'px');
+    cluster.style.setProperty('--drift-y',2*driftY+'px');
     const elements = [];
     for (const {spec,x,y,length,dx,dy} of result) {
       const url = 'assets/splinter-' + spec.art + '.webp';
@@ -197,9 +234,9 @@ function mountHeroShards() {
         piece.style.setProperty('--float-delay',spec.delay+'s');
       }
       // One small atlas on mobile, keeping the exact outlines of the desktop cuts.
-      if (piece.dataset.sheet !== String(phone)) {
-        piece.dataset.sheet = String(phone);
-        if (phone) {
+      if (piece.dataset.sheet !== String(useSheet)) {
+        piece.dataset.sheet = String(useSheet);
+        if (useSheet) {
           const cell = spec.art - (spec.art > 6 ? 2 : 1);
           piece.style.setProperty('--cell', (cell % 5) * 25 + '% ' + Math.floor(cell / 5) * 50 + '%');
           piece.style.removeProperty('--facet');
@@ -297,13 +334,14 @@ function mountHeroShards() {
     const canvas = document.createElement('canvas');
     const tiled = tile !== null;
     canvas.className = tiled ? 'hero-tile' : 'crystal-film';
-    const ctx = canvas.getContext('2d');
+    // Each mobile tile fills every pixel, including the extended edges.
+    const ctx = canvas.getContext('2d', {alpha:!tiled});
     if(!ctx) return () => {};
     media.append(canvas);
     let lastTime = -1;
     let lastWidth = 0, lastHeight = 0;
     let geometry;
-    let sizeDirty = true;
+    let sizeDirty = true, ready = false;
     if (tiled) new ResizeObserver(() => { sizeDirty = true; }).observe(plate);
     function frame(source = video, image = source) {
       if (source.readyState < 2 || !source.videoWidth || !source.videoHeight) return;
@@ -349,6 +387,8 @@ function mountHeroShards() {
       }
       ctx.fillStyle=shade;
       ctx.fillRect(0,0,w,h);
+      if (ready) return;
+      ready = true;
       if (tiled) {
         canvas.classList.add('ready');
         media.classList.add('has-tile');
@@ -404,7 +444,6 @@ function mountHeroShards() {
   // One hardware decoder for the four mobile facets. The poster stays visible
   // until the first frame, including on browsers that require a user gesture.
   let mosaic, tiles, tickId, lastTileTime, atlas;
-  let lastPaint = -Infinity;
   function createMosaic() {
     mosaic = document.createElement('video');
     mosaic.className = 'hero-mosaic';
@@ -444,7 +483,7 @@ function mountHeroShards() {
     mosaic.addEventListener('loadedmetadata', () => clearTimeout(headerTimer));
     mosaic.addEventListener('error', tryFreshSource);
     mosaic.addEventListener('playing', scheduleTile);
-    mosaic.addEventListener('pause', stopTile);
+    mosaic.addEventListener('pause', () => { if (mosaic.paused) stopTile(); });
     function retry() {
       if (active && narrow.matches && mosaic.paused && mosaic.hasAttribute('src'))
         mosaic.play().catch(()=>{});
@@ -465,13 +504,14 @@ function mountHeroShards() {
     tickId = mosaic.requestVideoFrameCallback ? mosaic.requestVideoFrameCallback(paintTiles) :
       requestAnimationFrame(paintTiles);
   }
-  function paintTiles(now) {
+  function paintTiles(now, metadata) {
     tickId = null;
     if (!active || !narrow.matches || mosaic.paused) return;
-    if (mosaic.readyState >= 2 && mosaic.videoWidth && mosaic.currentTime !== lastTileTime &&
-        (!movingOnPhone(now) || now - lastPaint >= 74)) {
-      lastTileTime = mosaic.currentTime;
-      lastPaint = now;
+    // Without requestVideoFrameCallback the display clock can run at 120 Hz
+    // even though the mosaic is 24 fps. Never convert the same frame twice.
+    const mediaTime = metadata?.mediaTime ?? Math.floor(mosaic.currentTime * 24);
+    if (mosaic.readyState >= 2 && mosaic.videoWidth && mediaTime !== lastTileTime && !movingOnPhone(now)) {
+      lastTileTime = mediaTime;
       if (atlas) {
         if (atlas.canvas.width !== mosaic.videoWidth) atlas.canvas.width = mosaic.videoWidth;
         if (atlas.canvas.height !== mosaic.videoHeight) atlas.canvas.height = mosaic.videoHeight;
@@ -522,6 +562,7 @@ function mountHeroShards() {
     setActive(next) {
       if (active===next) return;
       active=next;
+      stage.classList.toggle('is-held',!active);
       syncClips();
     }
   };

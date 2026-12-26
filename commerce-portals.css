@@ -118,6 +118,9 @@
     inset:0 -1%;
     background:radial-gradient(ellipse 52% 56% at center,#07080ee8 24%,#090912bf 50%,transparent 91%);
   }
+  @media (max-width:700px), (max-height:500px) and (pointer:coarse) {
+    .commerce-portals:not(.portal-near) .commerce-portal { --gate-art:none; }
+  }
   .portal-art {
     position:absolute;
     left:50%;

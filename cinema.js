@@ -12,7 +12,7 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const main = document.querySelector('#portfolio-main');
   const stage = document.querySelector('#prism-stage');
-  let prism;
+  let prism, prismPending = false;
   const lowPower = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
   let shards;
   const crystalStage = hero.querySelector('.hero-shards');
@@ -37,33 +37,62 @@
   let paused = defaultPause();
   let manualPause = false;
   const initialHero = hero.getBoundingClientRect();
-  let visible = initialHero.height > 0 && initialHero.bottom > 0 && initialHero.top < innerHeight;
+  // Deep links are positioned by the router on the first frame. Wait for
+  // an actual intersection instead of starting the home film during that jump.
+  const deepLink = handheldView.matches && location.hash && location.hash !== '#home';
+  let visible = !deepLink && initialHero.height > 0 && initialHero.bottom > 0 && initialHero.top < innerHeight;
   let nextFrame = 0;
   let lastDraw = 0;
   let lastBandUpdate = 0;
-  let frameInterval = 1 / 72;
+  let sliding = false, settleTimer;
 
   const menu = document.querySelector('#menu');
   function covered() {
     return main.hidden || main.hasAttribute('data-finale-cover') ||
       menu.open || screeningPlayer?.open || manualReader?.open ||
-      packagingReader?.open || (viewer.open && viewer.dataset.view === 'gallery');
+      packagingReader?.open || (viewer.open && (handheldView.matches || viewer.dataset.view === 'gallery'));
+  }
+  function suspended() {
+    return document.hidden || sliding || covered() ||
+      (handheldView.matches && document.documentElement.hasAttribute('data-portfolio-loading'));
+  }
+  function animateFoil() {
+    // The mobile fallback already moves in CSS. It needs no frame clock
+    // while the GPU is starting, unavailable, or recovering a lost context.
+    return !paused && (!handheldView.matches || (!reduce.matches && prism?.ready));
   }
 
   function drawFoil() {
+    if (!prism && handheldView.matches) {
+      if (prismPending) return;
+      prismPending = true;
+      stage.classList.add('is-diffuse');
+      // Give the posters, lettering and controls the first paint before
+      // opening a GPU context and starting the shader compiler.
+      function start() {
+        prismPending = false;
+        if (!prism && !suspended()) prism = createPrismStage(stage, refreshStill);
+      }
+      if (window.requestIdleCallback) window.requestIdleCallback(start,{timeout:450});
+      else setTimeout(start,80);
+      return;
+    }
     prism ??= createPrismStage(stage, refreshStill);
     prism.draw(frame);
   }
 
   function refreshStill() {
-    if (!nextFrame && !document.hidden && !covered()) drawFoil();
+    if (nextFrame || suspended()) return;
+    drawFoil();
+    if (animateFoil()) nextFrame = requestAnimationFrame(step);
   }
 
   function step(now) {
     nextFrame = 0;
-    if (document.hidden || paused || covered()) return;
+    if (!animateFoil() || suspended()) return;
     const elapsed = (now - lastDraw) / 1000;
-    const interval = movingOnPhone(now) ? 1 / 15 : frameInterval;
+    const interval = handheldView.matches ?
+      1 / (portfolioSoundtrack.state === 'playing' ? 30 : lowPower ? 15 : 20) : 1 / (lowPower ? 30 : 72);
     if (!lastDraw || elapsed >= interval - .001) {
       const dt = lastDraw ? Math.min(.12, elapsed) : 1 / 30;
       lastDraw = now;
@@ -94,19 +123,16 @@
     cancelAnimationFrame(nextFrame);
     nextFrame = 0;
     lastDraw = 0;
-    stage.hidden = false;
-    const obscured = document.hidden || covered();
+    if (stage.hidden) stage.hidden = false;
+    const obscured = suspended();
     stage.classList.toggle('hold-light',paused || obscured);
     const animating = visible && !obscured && !paused &&
       !document.documentElement.hasAttribute('data-portfolio-loading');
     if (!animating) setDepth();
-    if (visible) shards ??= mountHeroShards();
+    if (visible && !sliding) shards ??= mountHeroShards();
     shards?.setActive(animating);
     if (!animating) shards?.light.clear();
-    if (obscured) return;
-    drawFoil();
-    frameInterval = lowPower || handheldView.matches ? 1 / 30 : 1 / 72;
-    if (!paused && !(handheldView.matches && reduce.matches)) nextFrame = requestAnimationFrame(step);
+    if (!obscured) refreshStill();
   }
 
   window.addEventListener('portfolio:enter',syncMotion,{once:true});
@@ -217,8 +243,23 @@
     updateVisible();
   }
   new MutationObserver(syncMotion).observe(main,{attributes:true,attributeFilter:['hidden','data-finale-cover']});
+  // Keep the latest composited frames on screen while native scrolling
+  // moves two chapters together. Resume only the surfaces still visible.
+  function settle() {
+    sliding = false;
+    syncMotion();
+  }
   window.addEventListener('scroll', () => {
-    if (paused) refreshStill();
+    if (!handheldView.matches) {
+      if (paused) refreshStill();
+      return;
+    }
+    if (!sliding) {
+      sliding = true;
+      syncMotion();
+    }
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(settle,145);
   }, {passive:true});
   document.addEventListener('visibilitychange', syncMotion);
   updateControls();
@@ -262,7 +303,7 @@
   });
 
   const canvas = document.querySelector('#traces');
-  const context = canvas.getContext('2d');
+  let context;
   const particles = [];
   let trailFrame = 0;
   let lastPoint;
@@ -280,7 +321,9 @@
     if (particles.length) trailFrame = requestAnimationFrame(drawTrail);
   }
   hero.addEventListener('pointermove', event => {
-    if (!context || desktop.matches || event.pointerType !== 'mouse' || paused || reduce.matches) return;
+    if (desktop.matches || event.pointerType !== 'mouse' || paused || reduce.matches) return;
+    context ??= canvas.getContext('2d');
+    if (!context) return;
     const rect = hero.getBoundingClientRect();
     const x = event.clientX - rect.left, y = event.clientY - rect.top;
     if (!lastPoint || Math.hypot(x-lastPoint.x, y-lastPoint.y)>14) {

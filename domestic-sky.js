@@ -138,7 +138,12 @@
   }
 
   function tick(now) {
-    if (lastPaint === null || now - lastPaint >= 1000 / 30 - 1) {
+    // Retain the current canvas behind a swipe or pinch. Give the compositor
+    // and image decoder the frame budget until the gesture settles.
+    const phone = handheldView.matches;
+    const hold = phone && (movingOnPhone(now) || touching);
+    const interval = phone && !accent ? 50 : 1000 / 30;
+    if (!hold && (lastPaint === null || now - lastPaint >= interval - 1)) {
       if (lastPaint !== null) {
         const dt=Math.min(now-lastPaint,100)/1000;
         const audio=portfolioSoundtrack.read();
@@ -171,7 +176,8 @@
     if (!w || !h) return;
     ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const scale = Math.min(devicePixelRatio || 1, desktop.matches ? 1.5 : 1, Math.sqrt(2800000 / (w * h)));
+    const scale = Math.min(devicePixelRatio || 1, handheldView.matches ? 1 : 1.5,
+      Math.sqrt((handheldView.matches ? 360000 : 2800000) / (w * h)));
     const bitmapWidth = Math.round(w * scale);
     const bitmapHeight = Math.round(h * scale);
     if (canvas.width !== bitmapWidth) canvas.width = bitmapWidth;
@@ -187,12 +193,16 @@
   }
 
   const observer = new MutationObserver(sync);
+  let touching = false;
+  const watchGesture = e => { touching = e.touches.length > 0; };
+  for (const type of ['touchstart','touchend','touchcancel'])
+    document.addEventListener(type,watchGesture,{passive:true,capture:true});
   observer.observe(viewer, {attributes: true, attributeFilter: ['open', 'data-view']});
   for (const canvas of canvases) {
     observer.observe(canvas.parentElement, {attributes: true, attributeFilter: ['hidden', 'inert']});
   }
   window.addEventListener('resize', sync);
-  document.addEventListener('visibilitychange', sync);
+  document.addEventListener('visibilitychange', () => { touching=false; sync(); });
   desktop.addEventListener('change', sync);
   reducedMotion.addEventListener('change', sync);
   sync();
