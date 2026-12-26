@@ -21,7 +21,6 @@
   }
   .portfolio-header::before {
     content:"";height:clamp(252px,41svh,354px);
-    background:radial-gradient(ellipse 74% 50% at 43% 50%,#040822be,#060c2566 57%,transparent);
     border-radius:42%;
   }
   .portfolio-header .rail-thread {
@@ -55,7 +54,7 @@
   }
   .rail-window {
     height:calc(var(--step)*2 + 6px);overflow:hidden;overflow:clip;
-    --ends:linear-gradient(transparent,#0008 5%,#000c 13%,#000 24%,#000 76%,#000c 87%,#0008 95%,transparent);
+    --ends:linear-gradient(transparent,#fff8 5%,#fffc 13%,#fff 24%,#fff 76%,#fffc 87%,#fff8 95%,transparent);
     -webkit-mask-image:var(--ends);mask-image:var(--ends);
   }
   .portfolio-header .portfolio-nav {
@@ -65,16 +64,18 @@
     will-change:transform;
   }
   .portfolio-header .portfolio-nav a {
-    position:relative;width:100%;height:100%;padding:0 0 0 18px;
+    position:relative;width:100%;height:100%;padding:0 0 0 20px;
     display:flex;flex-direction:column;justify-content:center;align-items:center;
     gap:calc(var(--rail-type) * .14);
     font:620 var(--rail-type)/1 var(--phone-sans);
     letter-spacing:0;color:#f7f8ff;background:none;border:0;
     text-decoration:none;
-    text-shadow:0 1px 2px #01071e,0 0 4px #020418,0 0 8px #202149,0 0 11px #89b4ff99;
+    text-shadow:none;
     cursor:pointer;outline-offset:-2px;
   }
-  .portfolio-header .portfolio-nav a span {pointer-events:none}
+  .portfolio-header .portfolio-nav a span {
+    pointer-events:none;transform-origin:50% 50%;backface-visibility:hidden;
+  }
   .portfolio-header .portfolio-nav .rail-pair {font-size:.89em;line-height:1.12;letter-spacing:-.04em}
   .portfolio-header .portfolio-nav a:focus-visible {outline:1px solid #a3eaff99;border-radius:8px}
   @keyframes thread-spectrum {

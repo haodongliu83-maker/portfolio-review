@@ -25,9 +25,26 @@
   </svg>`;
   const main=document.getElementById('portfolio-main');
   const reduced=matchMedia('(prefers-reduced-motion:reduce)');
+  function createBloom(ctx){
+    // Share a small soft point sprite between the dust and the water eddies.
+    const sprite=document.createElement('canvas');
+    sprite.width=sprite.height=24;
+    const pen=sprite.getContext('2d');
+    const falloff=pen.createRadialGradient(12,12,0,12,12,12);
+    falloff.addColorStop(0,'#ffffff');
+    falloff.addColorStop(.22,'#bcddffb8');
+    falloff.addColorStop(.52,'#928aff46');
+    falloff.addColorStop(1,'#809aff00');
+    pen.fillStyle=falloff;
+    pen.fillRect(0,0,24,24);
+    return (x,y,r,energy)=>{
+      ctx.globalAlpha=energy;
+      ctx.drawImage(sprite,x-r,y-r,2*r,2*r);
+    };
+  }
   // Independent of the stroke and plume. Time is absolute, in seconds.
   // offsetX(y, t) optionally returns the plume's displacement from x = 12.
-  function createDust(ctx, width, height) {
+  function createDust(ctx, width, height, bloom) {
     const tau = 2 * Math.PI;
     const colors = ['#b3d8ff', '#8ecaff', '#b4acff', '#97aaff', '#e6f6ff'];
     const nests = [];
@@ -103,7 +120,7 @@
           const alpha = fade * (m.intensity * (.89 + .11 * Math.sin(2.6 * a)) + flash * .25);
           const radius = m.radius * (1.05 - .27 * u + flash * .26);
           ctx.fillStyle = m.tint;
-          if (alpha > .31) dot(x, y, radius * 2.65, alpha * (.16 + flash * .15));
+          if (alpha > .31) bloom(x,y,radius*(4.6+flash),alpha*(.58+.28*flash));
           dot(x, y, radius, alpha);
           if (flash > .1) {
             ctx.globalAlpha = alpha * flash * .69;
@@ -124,7 +141,13 @@
       phase:rand(), rate:.265+rand()*.16, sway:rand()*6.28, hue:rand()*4,
       alpha:.63+rand()*.32
     }));
-    const dust=createDust(ctx,width,height);
+    // Stagger the centre emitters so another wisp is forming while one fades.
+    for(let i=0;i<6;i++)jets.push({
+      base:height*.5+(i-2.5)*Math.min(34,height*.048),
+      phase:i*.381%1,rate:.35+.05*(i%3),sway:i*2.4,hue:i*.74,alpha:.92
+    });
+    const bloom=createBloom(ctx);
+    const dust=createDust(ctx,width,height,bloom);
     const colors=['#4fefff','#597aff','#b184ff','#ff97de','#9983ff','#61caff'];
     const n=Math.ceil(height/4),dy=height/n,line=new Float32Array(n+1);
     const at=y=>{
@@ -189,16 +212,43 @@
         ctx.globalAlpha=hit;ctx.fillStyle=flare;ctx.fillRect(0,mid-19,31,38);
       }
     }
+    // Small backlit droplets tumble out of the moving filament. Cluster
+    // them beside the selector and keep the text column free.
+    function eddies(t,mid,force,roll){
+      const extent=Math.min(132,height*.2);
+      for(let i=0;i<19;i++){
+        const phi=i*2.4+phase;
+        const age=(i*.618+t*(.32+.09*sin(phi)))%1;
+        const strength=sin(age*Math.PI)**1.25;
+        if(strength<.06)continue;
+        const angle=phi+age*6.95+sin(t*1.34+i);
+        const y=mid+extent*(1-2*age)+6*sin(angle)+3*sin(roll*4+phi);
+        const r=(4.3+4*strength+1.35*force);
+        const x=at(y)*.72+3.36+r*Math.cos(angle);
+        if(x<1||x>21||Math.abs(y-mid)<14)continue;
+        const glint=.5+.5*sin(2.87*angle+t);
+        const energy=strength*(.53+.47*glint)*Math.min(1,(21-x)/3,x/2);
+        bloom(x,y,3.5+glint*1.8,energy*.75);
+        ctx.globalAlpha=energy;
+        ctx.fillStyle='#e0f8ff';
+        ctx.beginPath();ctx.ellipse(x,y,.52+glint*.34,.68+glint*.64,0,0,Math.PI*2);ctx.fill();
+      }
+    }
     return function paint(t,force,quiet,roll=0,settle=1){
       const mid=height/2;
       ctx.clearRect(0,0,width,height);
       const cycle=height*1.25,top=-(t*.143%1)*cycle;
       const hue=ctx.createLinearGradient(0,top,0,top+2*cycle);
       for(let j=0;j<=12;j++)hue.addColorStop(j/12,colors[j%6]);
-      const bend=quiet ? .25:1+force*.42;
+      // A long swell carries the shorter ripples. Flow travels through the
+      // jewel without moving its anchor or changing the endpoint fade.
+      const bend=quiet ? .25:1+force*.33;
+      const flow=t*77+roll*36;
       for(let i=0;i<=n;i++){
-        const y=i*dy, k=Math.min(1,Math.abs(y-mid)/45);
-        line[i]=12+k*bend*(2.5*sin(y*.027+t*1.74+phase)+1.35*sin(y*.047+t*2.83)+.9*sin(y*.085+t*3.4+phase));
+        const y=i*dy,d=Math.abs(y-mid),v=(y+flow)*.024;
+        const k=Math.min(1,d/34),swell=sin(v+phase+.68*sin(v*.48-t*.37));
+        const shear=sin(v*1.72-t*.46+.87*swell)+.53*sin(v*2.97-t*.69+phase);
+        line[i]=12+k*bend*(3.5*swell+1.55*shear);
       }
       ctx.globalCompositeOperation='lighter';
       ctx.beginPath();
@@ -210,12 +260,13 @@
         for(const side of [-1,1]){
           ctx.beginPath();
           for(let j=0;j<=n;j++){
-            const y=j*dy,span=Math.min(1,Math.abs(y-mid)/60);
-            const flutter=sin(y*.043+t*3+phase*side)+.48*sin(y*.085+t*3.5+side);
-            const lift=.53+.45*sin(y*.019+t*1.7+side*1.5);
-            ctx.lineTo(line[j]+side*span*lift*(3.9+2.9*flutter+2*force),y);
+            const y=j*dy,span=Math.min(1,Math.abs(y-mid)/42);
+            const drift=y+flow+side*11*sin(y*.028+t*1.64);
+            const flutter=sin(drift*.04+phase*side)+.52*sin(drift*.077-t*.87+side);
+            const lift=.57+.41*sin(drift*.019+t*.42+side*1.5);
+            ctx.lineTo(line[j]+side*span*lift*(4.7+3.1*flutter+1.45*force),y);
           }
-          stroke(1.9,.085,hue);stroke(.52,.43,hue);
+          stroke(2,.1,hue);stroke(.65,.53,hue);
         }
       }
 
@@ -226,10 +277,10 @@
           const style=(life+Math.floor(j.hue))%4;
           const root=j.base+10*sin(life*7.63+j.sway)+7*sin(t*.95+j.sway);
           const near=1-Math.min(1,Math.max(0,(Math.abs(root-mid)-65)/138));
-          const span=(quiet?23:35+6*force)*(1-.34*near)*j.size;
-          const tall=131*j.size;
-          const x=at(root)-span*.35+3*sin(t*1.63+j.sway);
-          const light=Math.min(1,(quiet ? .52:1)*j.alpha*(.98+force*.12)*(1-.2*near));
+          const span=(quiet?23:35+6*force)*(1-.1*near)*j.size;
+          const tall=(131+near*15)*j.size;
+          const x=at(root)-span*(.35+.105*near)+3.15*sin(t*1.86+j.sway);
+          const light=Math.min(1,(quiet ? .52:1)*j.alpha*(.98+force*.12)*(1+.34*near));
           // Blend two neighbouring simulation steps, never unrelated plumes.
           for(let step=0;step<=1;step++){
             const id=tile+step,alpha=light*(step?blend:1-blend);
@@ -247,7 +298,10 @@
         wave(height+68-((t*.212+.68)%1)*travel,48,.66);
         // The scan reverses immediately if the reader changes direction.
         if(force>.04)wave(mid+(.5-roll%1)*height*.73,64,force*.98);
-        dust(t*1.72,y=>at(y)-12);
+        // Pulse opacity must not carry over into particle visibility.
+        ctx.globalAlpha=1;
+        dust(t*1.9,y=>at(y)-12);
+        eddies(t,mid,force,roll);
       }
       indicators(t,mid,force,roll,settle,quiet);
       ctx.globalAlpha=1;
@@ -266,10 +320,13 @@
     const width=42;
     let frame=0,last=0,time=Math.random()*9,draw,h=0,force=0,settle=1,locked=-1;
     function run(now){
-      if(!last||now-last>=(reduced.matches?65:30)){
+      // Use the display cadence while rolling. Idle drift is capped.
+      const rolling=force>.045||press||settle<.53;
+      const interval=reduced.matches?65:(rolling?14:24);
+      if(!last||now-last>=interval){
         const dt=last?Math.min(.08,(now-last)*.001):0;
         last=now;
-        const speed=reduced.matches ? .18:1+force*.92;
+        const speed=reduced.matches ? .18:1+force*.43;
         time+=dt*speed;
         force*=Math.exp(-dt*3.4);
         settle+=dt;
@@ -336,27 +393,54 @@
   const clamp=v=>Math.min(links.length-1,Math.max(0,v));
   const chapters=Array.from(main.querySelectorAll('#home,#overview,#work,#render-stage,#ai-screening,#manuals,#packaging,#portfolio-end'));
   const work=document.getElementById('work');
-  let stops,frame=0,lastTime=0,displayed=0,lead=0;
-  const emphasis=[];
+  let stops,frame=0,lastTime=0,displayed=0,velocity=0;
+  const arc=.834,rad=Math.sin(arc);
+  let strip=null;
+  function readWheel(){
+    const pitch=nav.getBoundingClientRect().height;
+    if(!pitch)return;
+    // Capture the flat layout only on mount or resize. Individual glyphs
+    // ride a cylinder, while their links keep full-height tap targets.
+    strip=links.map(a=>({
+      pitch, letters:Array.from(a.children,s=>{
+        const y=(s.offsetTop+s.offsetHeight/2)/pitch-.5;
+        return {s,y,phase:Math.asin(y*rad)};
+      })
+    }));
+  }
   function position(index) {
+    if(!strip)readWheel();
     if(selection>=0)impulse?.(index-displayed);
     displayed=index;
     nav.style.transform='translate3d(0,'+(-index*100)+'%,0)';
     const next=Math.round(index);
     links.forEach((a,i)=>{
-      // Only the two titles trading places change scale and brightness.
-      const offset=Math.max(-1,Math.min(1,index-i));
-      if(emphasis[i]!==offset){
-        emphasis[i]=offset;
-        const d=Math.abs(offset),focus=1-d*d*(3-2*d);
-        // Place the mask edge between glyphs for odd-length titles too.
-        const shift=a.childElementCount===3?Math.sign(offset)*(1-focus)*.49:0;
-        a.style.opacity=(.9+.1*focus).toFixed(3);
-        a.style.transform=d===0?'none':'translateY('+shift.toFixed(3)+'em) scale('+(.86+.14*focus).toFixed(4)+')';
-      }
       if(next!==selection){
         a.toggleAttribute('data-lit',i===next);
         a.tabIndex=i===next?0:-1;
+      }
+      if(!strip)return;
+      const row=strip[i],z=i-index,dist=Math.abs(z);
+      const hidden=dist>1.52;
+      if(row.hidden!==hidden){
+        row.hidden=hidden;
+        a.style.opacity=hidden?'0':'1';
+      }
+      if(hidden)return;
+      // Offset the three-glyph labels so the edge falls between letters.
+      const side=Math.min(1,dist),end=side*side*(3-2*side);
+      // Narrow the gap between short names while they cross the centre.
+      const count=row.letters.length;
+      const tuck=(.017+.036*(4-count))*Math.sin(Math.PI*side)**2;
+      const inset=(count===3 ? .086*end:0)+tuck;
+      const turn=(z-Math.sign(z)*inset)*arc;
+      for(const {s,y,phase} of row.letters){
+        const angle=Math.max(-1.43,Math.min(1.43,turn+phase));
+        const rise=(Math.sin(angle)/rad-z-y)*row.pitch;
+        const tilt=turn+phase*Math.min(1,dist*4),face=Math.cos(tilt);
+        s.style.transform=dist<.001?'none':
+          'translate3d(0,'+rise.toFixed(3)+'px,0) perspective(155px) rotateX('+(-tilt*.94).toFixed(4)+'rad) scaleX('+(.75+.25*face).toFixed(4)+')';
+        s.style.opacity=(1-.09*end).toFixed(3);
       }
     });
     selection=next;
@@ -364,7 +448,7 @@
   // Use the real page boundaries. A long page remains selected while the
   // visitor reads its middle. Only the final viewport rolls the title.
   function progress(){
-    if(!work.hasAttribute('data-render-sequence')||reduced.matches)
+    if(!work.hasAttribute('data-render-sequence'))
       return Math.max(0,links.findIndex(a=>a.hasAttribute('aria-current')));
     const y=window.scrollY;
     if(!stops){
@@ -380,30 +464,34 @@
     return links.length-1;
   }
   function reset(){
-    cancelAnimationFrame(frame);frame=lastTime=0;lead=displayed;
+    cancelAnimationFrame(frame);frame=lastTime=velocity=0;
   }
   function glide(now){
     frame=0;
-    if(!enabled||press||main.hidden)return;
-    const target=progress();
-    if(selection<0||reduced.matches||Math.abs(target-displayed)<.0008&&Math.abs(target-lead)<.0008){
-      if(selection<0||target!==displayed)position(target);
-      lastTime=0;lead=target;return;
+    if(!enabled||main.hidden||(press&&!press.moved))return;
+    const target=press?press.value:progress();
+    const gap=displayed-target;
+    if(selection<0||Math.abs(gap)<.00035&&Math.abs(velocity)<.012){
+      if(!strip||selection<0||target!==displayed)position(target);
+      lastTime=velocity=0;return;
     }
-    // Two time-based filters smooth uneven scroll delivery without queuing
-    // CSS transitions. A reversal keeps the current velocity and position.
-    const dt=lastTime?Math.min(40,now-lastTime):16;
-    const mix=1-Math.exp(-dt/36);
+    // Analytic, critically damped travel. Keep velocity between samples
+    // so fast swipes, interrupted snaps and tap jumps all remain continuous.
+    const dt=lastTime?Math.min(.032,Math.max(.001,(now-lastTime)*.001)):1/60;
+    const omega=press?54:(reduced.matches?28:14.2);
+    const decay=Math.exp(-omega*dt),carry=(velocity+omega*gap)*dt;
     lastTime=now;
-    lead+=(target-lead)*mix;
-    position(displayed+(lead-displayed)*mix);
+    velocity=(velocity-omega*carry)*decay;
+    const step=target+(gap+carry)*decay;
+    position(clamp(step));
     frame=requestAnimationFrame(glide);
   }
   function follow(){
-    if(enabled&&!press&&!frame)frame=requestAnimationFrame(glide);
+    if(enabled&&!frame)frame=requestAnimationFrame(glide);
   }
   function measure(){stops=null;follow()}
-  const layout=new MutationObserver(measure);
+  function reflow(){strip=null;measure()}
+  const layout=new MutationObserver(reflow);
   const change=new MutationObserver(follow);
   function down(e){
     if(!enabled || !e.isPrimary || e.button!==0 || press)return;
@@ -423,20 +511,20 @@
       bar.classList.add('rail-scrubbing');
     }
     const value=clamp(press.base+delta/press.step);
-    position(value);
+    press.value=value;follow();
     art.style.setProperty('--deflection',-4*Math.sin(value*Math.PI*2)+'px');
   }
   function finish(e){
     if(!press || press.id!==e.pointerId)return;
-    const drag=press.moved;
+    const drag=press.moved,chosen=drag?Math.round(press.value):selection;
     press=null;
     bar.classList.remove('rail-scrubbing');
     art.style.removeProperty('--deflection');
-    reset();
+    velocity=Math.max(-5,Math.min(5,velocity));
     if(!drag){follow();return}
     blockClick=performance.now()+460;
     if(e.type==='pointerup'){
-      if(!links[selection].hasAttribute('aria-current'))links[selection].click();
+      if(!links[chosen].hasAttribute('aria-current'))links[chosen].click();
     }
     follow();
   }
@@ -478,16 +566,16 @@
       bar.classList.add('rail-ready');
       change.observe(nav,{subtree:true,attributes:true,attributeFilter:['aria-current']});
       window.addEventListener('scroll',follow,{passive:true});
-      window.addEventListener('resize',measure,{passive:true});
+      window.addEventListener('resize',reflow,{passive:true});
       layout.observe(work,{attributes:true,attributeFilter:['data-render-sequence']});
       layout.observe(main,{attributes:true,attributeFilter:['hidden']});
       window.addEventListener('scrollend',measure,{passive:true});
       stopMist=startMist();measure();
     }else{
       window.removeEventListener('scroll',follow);
-      window.removeEventListener('resize',measure);
+      window.removeEventListener('resize',reflow);
       window.removeEventListener('scrollend',measure);
-      emphasis.length=0;
+      strip=null;
       reset();stopMist();layout.disconnect();change.disconnect();press=null;selection=-1;
       art.style.removeProperty('--deflection');
       bar.classList.remove('rail-ready','rail-scrubbing');
