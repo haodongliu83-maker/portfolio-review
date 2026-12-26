@@ -832,6 +832,7 @@ function pinchScrollableArt(surface, image, resize) {
     const {enter, page, departure, timer} = sceneChange;
     sceneChange = null;
     clearTimeout(timer);
+    if (departure) portals.dispatchEvent(new Event('portal:release'));
     departure?.remove();
     if (!enter) page.hidden = true;
     page.classList.remove('domestic-enter-fallback', 'domestic-leaving');
@@ -856,6 +857,7 @@ function pinchScrollableArt(surface, image, resize) {
         departure.inert = true;
         departure.style.setProperty('--domestic-origin-y', bounds.top + 'px');
         document.body.append(departure);
+        portals.dispatchEvent(new CustomEvent('portal:depart', {detail:departure}));
       }
       page.classList.add('domestic-enter-fallback');
     } else {
@@ -1064,6 +1066,7 @@ function pinchScrollableArt(surface, image, resize) {
     if (!portalEntry) return;
     clearTimeout(portalEntry.timer);
     portalEntry.link.classList.remove('portal-opening');
+    portalEntry.link.dispatchEvent(new Event('portal:cancel'));
     portalEntry = null;
   }
 
@@ -1079,7 +1082,7 @@ function pinchScrollableArt(surface, image, resize) {
     if (!portalEntry) return;
     const { link, origin } = portalEntry;
     if (marketScenes.some(scene => scene.portal === link) && !portals.hidden && location.href === origin) {
-      // Preserve the wave as the door hands off to the incoming page.
+      // The same smoke continues into the outgoing slide.
       clearTimeout(portalEntry.timer);
       portalEntry = null;
       enterMarket(link);
@@ -1095,14 +1098,15 @@ function pinchScrollableArt(surface, image, resize) {
         event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
         link.hasAttribute('download') || (link.target && link.target !== '_self') ||
         portals.hidden) return;
-    if (!desktop.matches || reducedMotion.matches || document.hidden) {
+    if (reducedMotion.matches || document.hidden) {
       if (marketScenes.some(scene => scene.portal === link)) { event.preventDefault(); enterMarket(link); }
       return;
     }
     event.preventDefault();
     if (portalEntry) return;
     link.classList.add('portal-opening');
-    const duration = marketScenes.some(scene => scene.portal === link) ? 120 : 320;
+    link.dispatchEvent(new Event('portal:ignite'));
+    const duration = desktop.matches ? 360 : 300;
     portalEntry = { link, origin: location.href, timer: setTimeout(finishPortalEntry, duration) };
   });
   for (const scene of marketScenes) {
@@ -1276,6 +1280,9 @@ function pinchScrollableArt(surface, image, resize) {
       else if (work.getBoundingClientRect().top < halfway) hash = (market || collection || defaultCollection).hash;
       else if (overview.getBoundingClientRect().top < halfway) hash = '#overview';
       setCurrentLink(market && hash === market.hash ? defaultCollection.hash : hash);
+      // A tap during the last part of scroll snap already owns this route.
+      // Let enterMarket replace the address, or the pending click looks stale.
+      if (portalEntry && hash === defaultCollection.hash) return;
       if ((location.hash || '#home') === hash) return;
       history.replaceState({ ...history.state, sivanCollection: collection?.hash, sivanMarket: market?.dataset.market }, '', hash);
       previousHash = hash;

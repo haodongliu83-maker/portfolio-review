@@ -71,7 +71,10 @@
     opacity:.66;
   }
   .commerce-portal {
-    --gate-accent:#dcd9f2;
+    --gate-accent:#bcdcff;
+    --arrow-angle:-135deg;
+    --prism-side:1;
+    --arrival-delay:0ms;
     --gate-ink:#f7f5fc;
     --gate-art:url("assets/2d/portal-ring-domestic.webp");
     --gate-current:#a5d7ec;
@@ -83,7 +86,6 @@
     --facet-glint:#eec18c;
     --gate-size:min(100%,calc(100svh - var(--portfolio-nav-clearance) - clamp(12px,3svh,38px)),64rem);
     --ring-period:7.4s;
-    --current-period:9s;
     position:relative;
     display:grid;
     place-items:center;
@@ -92,7 +94,10 @@
     color:var(--gate-ink);
   }
   .commerce-portal[data-market="crossborder"] {
-    --gate-accent:#ede0d1;
+    --gate-accent:#edd7ff;
+    --arrow-angle:-45deg;
+    --prism-side:-1;
+    --arrival-delay:115ms;
     --gate-ink:#f9f7f3;
     --gate-art:url("assets/2d/portal-ring-crossborder.webp");
     --gate-current:#eac5a6;
@@ -103,14 +108,15 @@
     --facet-right:#51ac9e;
     --facet-glint:#74a7dc;
     --ring-period:8.8s;
-    --current-period:10.6s;
   }
   .commerce-portal::before {
     content:"";
     position:absolute;
     pointer-events:none;
     inset:0 -1%;
-    background:radial-gradient(ellipse 52% 56% at center,#07080ee8 24%,#090912bf 50%,transparent 91%);
+    background:
+      radial-gradient(ellipse closest-side at center,#070b1e 8%,#0d1226b0 45%,transparent 95%),
+      radial-gradient(ellipse closest-side at center,color-mix(in srgb,var(--gate-secondary) 24%,transparent) 62%,transparent 106%);
   }
   .portal-art {
     position:absolute;
@@ -132,6 +138,8 @@
     inset:0;
   }
   .portal-art::before {
+    scale:1 .89;
+    opacity:.46;
     /* The texture supplies the relief, while the same facets carry paired hues in each gate. */
     background-image:var(--gate-art),
       conic-gradient(var(--facet-shadow),color-mix(in srgb,var(--facet-shadow),var(--facet-glint) 25%) 8%,
@@ -145,11 +153,11 @@
     mask-mode:luminance;
   }
   .portal-art::after {
-    border-radius:50%;
-    background:conic-gradient(from 15deg,transparent 3%,var(--gate-secondary) 13%,transparent 23% 43%,var(--gate-current) 52%,transparent 66% 80%,var(--gate-secondary) 86%,transparent 96%);
-    mask-image:radial-gradient(closest-side,transparent 48%,#0001 59%,#0006 68%,#0002 72%,transparent 78%);
+    background:url("assets/2d/portal-ring-prism.webp") center / 100% 86% no-repeat;
+    transform:scaleX(var(--prism-side)) skewY(-7deg);
+    mask:url("assets/2d/portal-ring-prism.webp") center / 100% 86% no-repeat;
+    mask-mode:luminance;
     mix-blend-mode:screen;
-    opacity:.75;
   }
   .portal-smoke,
   .portal-flow {
@@ -173,7 +181,8 @@
       rgb(0 0 0 / .72) calc(var(--portal-overlap) + .38 * var(--portfolio-nav-clearance)),
       #000 calc(var(--portal-overlap) + .85 * var(--portfolio-nav-clearance)));
   }
-  #work[data-render-sequence] > .commerce-portals :is(.portal-flow,.portal-smoke) {
+  #work[data-render-sequence] > .commerce-portals :is(.portal-flow,.portal-smoke),
+  .commerce-portals.domestic-departure .portal-flow {
     height:calc(100% + var(--portal-overlap) + var(--portal-spill));
     /* Keep the upper fade into the overview, then feather the live ribbons
        through the bottom boundary in the same canvas that draws the rings. */
@@ -187,6 +196,11 @@
       #0000006b calc(100% - .70 * var(--portal-spill)),
       #00000029 calc(100% - .42 * var(--portal-spill)),
       #00000008 calc(100% - .19 * var(--portal-spill)), transparent);
+  }
+  .commerce-portals.domestic-departure .portal-flow {
+    --portal-overlap:clamp(38px,8svh,82px);
+    --portal-spill:clamp(86px,16svh,180px);
+    top:calc(-1 * var(--portal-overlap));
   }
   .commerce-portals.portal-live .portal-art { opacity:0; }
   .portal-label {
@@ -203,9 +217,9 @@
     font-family:var(--english);
     font-size:clamp(.8rem,.96vw,1.2rem);
     font-weight:600;
-    letter-spacing:.13em;
+    letter-spacing:.23em;
     text-transform:uppercase;
-    padding-inline-start:.16em;
+    padding-inline-start:.23em;
     color:var(--gate-accent);
   }
   .portal-title {
@@ -226,17 +240,32 @@
     place-items:center;
     width:clamp(27px,2.4vw,44px);
     aspect-ratio:1;
-    border:1px solid color-mix(in srgb,var(--gate-accent) 53%,transparent);
-    border-radius:50%;
     color:var(--gate-accent);
-    font:400 clamp(16px,1.4vw,27px)/1 "Segoe UI Symbol","Segoe UI",sans-serif;
-    transition:color .3s,background-color .3s,transform .3s,border-color .3s;
+    font-size:0;
+    rotate:var(--arrow-angle);
+    transition:transform .4s cubic-bezier(.2,.75,.2,1),color .3s;
+  }
+  .portal-arrow::before,.portal-arrow::after {
+    content:"";
+    position:absolute;
+    right:13%;
+  }
+  .portal-arrow::before {
+    width:82%;
+    height:2px;
+    background:linear-gradient(90deg,transparent,currentColor 60%);
+  }
+  .portal-arrow::after {
+    width:29%;
+    aspect-ratio:1;
+    rotate:45deg;
+    border-top:2px solid;
+    border-right:2px solid;
+    right:16%;
   }
   .commerce-portal:is(:hover,:focus-visible) .portal-arrow {
-    color:#101019;
-    background:var(--gate-accent);
-    border-color:var(--gate-accent);
-    transform:translateY(-2px);
+    color:#fff;
+    transform:translateX(14%) scale(1.14);
   }
   .commerce-portal:focus-visible {
     outline:none;
@@ -273,52 +302,60 @@
   .portal-art {
     transition:filter .2s ease-out;
   }
-  .commerce-portal.portal-opening::after {
-    content:"";
-    position:absolute;
-    pointer-events:none;
-    z-index:2;
-    left:50%;
-    top:50%;
-    translate:-50% -50%;
-    width:var(--gate-size);
-    aspect-ratio:1;
-    border-radius:50%;
-    mix-blend-mode:screen;
-    background:radial-gradient(closest-side,
-      transparent 81%,
-      color-mix(in srgb,var(--gate-secondary) 18%,transparent) 87%,
-      color-mix(in srgb,var(--gate-current) 72%,transparent) 91%,
-      var(--gate-ink) 92%,
-      color-mix(in srgb,var(--gate-current) 66%,transparent) 92.7%,
-      transparent 95%,
-      color-mix(in srgb,var(--gate-accent) 36%,transparent) 96%,
-      transparent 99%);
-    animation:portal-entry-wave 320ms cubic-bezier(.17,.65,.3,1) both;
-  }
-  @keyframes portal-entry-wave {
-    0% { transform:scale(.84); opacity:0; }
-    15% { opacity:.96; }
-    55% { opacity:.76; }
-    100% { transform:scale(1.26); opacity:0; }
-  }
   .portal-awake:not(.portal-live) .portal-art::before {
     animation:portal-shell-flare var(--ring-period) ease-in-out infinite;
-  }
-  .portal-awake:not(.portal-live) .portal-art::after {
-    animation:portal-current-orbit var(--current-period) linear infinite reverse;
-  }
-  .portal-awake:not(.portal-live) [data-market="crossborder"] .portal-art::after {
-    animation-direction:normal;
   }
   @keyframes portal-shell-flare {
     0%,100% { transform:rotate(-.8deg) scale(.998); filter:brightness(.98); }
     54% { transform:rotate(.8deg) scale(1.005); filter:brightness(1.14); }
   }
-  @keyframes portal-current-orbit {
-    0% { transform:rotate(0) scale(1); }
-    50% { transform:rotate(.5turn) scale(.94); }
-    100% { transform:rotate(1turn) scale(1); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .portal-waiting :is(.portal-label,.portal-arrow,.portal-art,.portal-smoke) {opacity:0}
+  .portal-waiting .commerce-portal::before {opacity:.15}
+  .portal-arriving .commerce-portal::before {animation:portal-fallback-in .72s ease-out backwards}
+  .portal-arriving :is(.portal-label,.portal-arrow) {
+    animation:portal-type-in .55s cubic-bezier(.17,.76,.28,1) calc(270ms + var(--arrival-delay)) backwards;
+  }
+  .portal-arriving:not(.portal-live) .portal-art, .portal-arriving .portal-smoke {
+    animation:portal-fallback-in .72s ease-out var(--arrival-delay,0ms) backwards;
+  }
+  .commerce-portals:not(.domestic-departure) .portal-opening .portal-label {
+    animation:portal-enter .38s ease-in both;
+  }
+  .domestic-departure .portal-opening .portal-label {opacity:.15;scale:1.08}
+  .portal-opening .portal-arrow {opacity:0}
+  .commerce-portals:not(.portal-live) .portal-opening .portal-art {
+    animation:portal-ignite .43s ease-out both;
+  }
+  /* Keep a woven plume on devices without an available GPU context. */
+  .commerce-portals:not(.portal-live) .portal-opening::after {
+    content:"";
+    position:absolute;
+    pointer-events:none;
+    z-index:2;
+    inset:0;
+    background:url("assets/overview-inflow-weave.webp") center / 145% 45% no-repeat;
+    mask-image:radial-gradient(ellipse closest-side,transparent 20%,#000 61%,transparent);
+    mix-blend-mode:screen;
+    rotate:calc(var(--prism-side) * -25deg);
+    animation:portal-plume .44s ease-out both;
+  }
+  @keyframes portal-plume {
+    from {opacity:0;scale:.6}
+    55% {opacity:1}
+    to {opacity:0;scale:1.4}
+  }
+  @keyframes portal-type-in {
+    from { opacity:0; transform:translateY(12px); }
+    to { opacity:1; transform:translateY(0); }
+  }
+  @keyframes portal-fallback-in {from{opacity:0}}
+  @keyframes portal-enter {
+    to { opacity:.2; scale:1.08; }
+  }
+  @keyframes portal-ignite {
+    to { filter:brightness(2); opacity:.45; }
   }
 }
 @media (prefers-reduced-motion:reduce) {

@@ -6,7 +6,8 @@
   const gates = links.map(link => ({
     link, art: link.querySelector('.portal-art'), emphasis: 0, selected: false,
     variant: link.dataset.market === 'crossborder', image: null, texture: null, viewport: null,
-    pointer: null, lightX: 0, lightY: -1, targetX: 0, targetY: -1
+    pointer: null, lightX: 0, lightY: -1, targetX: 0, targetY: -1,
+    ignition: null, surge: 0, arrival: 0
   }));
   if (gates.some(gate => !gate.art)) return;
   const motion = matchMedia('(prefers-reduced-motion:no-preference)');
@@ -17,6 +18,42 @@
   let frame = 0, previous = 0, time = 0;
   let renderQuality = 1, sampleTime = 0, sampleFrames = 0;
   let smoke, smokeRequested = false;
+  const prism = new Image();
+  let revealTime = null, departing = false;
+  // Separate the visible reveal from the wider loading/feather margin. A deep
+  // link should get the same entrance once the loading screen has cleared.
+  function reveal(force = false) {
+    if (revealTime !== null || document.hidden || document.documentElement.hasAttribute('data-portfolio-loading')) return;
+    const box = stage.getBoundingClientRect();
+    if (!force && (!box.height || Math.min(innerHeight,box.bottom)-Math.max(0,box.top) < Math.min(innerHeight,box.height)*.21)) return;
+    revealTime = motion.matches ? performance.now() : -Infinity;
+    entrance.disconnect();
+    stage.classList.remove('portal-waiting');
+    if (motion.matches) {
+      stage.classList.add('portal-arriving');
+      setTimeout(()=>stage.classList.remove('portal-arriving'),1350);
+    }
+    sync();
+  }
+  const entrance = new IntersectionObserver(()=>reveal(),{threshold:[0,.22,.4]});
+  stage.classList.add('portal-waiting');
+  entrance.observe(stage);
+  window.addEventListener('portfolio:enter',()=>reveal(),{once:true});
+  // Keep the active WebGL surface alive through the lateral page hand-off.
+  // Cloning a canvas yields a blank frame and would swap in the fallback art.
+  stage.addEventListener('portal:depart',({detail:outgoing})=>{
+    if (!stage.classList.contains('portal-live')) return;
+    departing = true;
+    outgoing.classList.add('portal-live');
+    outgoing.classList.remove('portal-arriving');
+    outgoing.append(canvas);
+  });
+  stage.addEventListener('portal:release',()=>{
+    if (!departing) return;
+    departing = false;
+    stage.append(canvas);
+    sync();
+  });
   let prepared = !handheldView.matches;
   if (!prepared) whenSectionSettles(stage,()=>{prepared=true;sync()});
   for (const gate of gates) {
@@ -35,15 +72,22 @@
     gate.link.addEventListener('pointerleave',resetLight);
     gate.link.addEventListener('focus',() => { gate.selected = true; });
     gate.link.addEventListener('blur',() => { gate.selected = gate.link.matches(':hover'); });
+    gate.link.addEventListener('portal:ignite',()=>{
+      reveal(true);
+      stage.classList.remove('portal-arriving');
+      revealTime = -Infinity;
+      gate.ignition = performance.now();
+    });
+    gate.link.addEventListener('portal:cancel',()=>{ gate.ignition = null; });
   }
 
   // Both pieces have the same lighting rig; the glass changes which wavelengths
   // travel through their facets. These swatches also colour the Canvas smoke.
   const glass = [
-    { shadow:[57,54,91], body:[105,86,185], upperLeft:[100,181,216],
-      lowerRight:[185,104,157], upperRight:[238,193,140] },
-    { shadow:[46,58,69], body:[195,157,106], upperLeft:[221,153,123],
-      lowerRight:[81,172,158], upperRight:[116,167,220] }
+    { shadow:[55,66,115], body:[117,93,191], upperLeft:[102,184,238],
+      lowerRight:[173,117,201], upperRight:[249,200,161] },
+    { shadow:[74,61,117], body:[224,160,133], upperLeft:[180,131,215],
+      lowerRight:[103,171,224], upperRight:[137,220,220] }
   ];
   const rgb = value => 'vec3('+value.map(v=>(v/255).toFixed(4)).join(',')+')';
   const reflection = key => 'mix('+rgb(glass[0][key])+','+rgb(glass[1][key])+',variant)';
@@ -69,16 +113,25 @@
     precision mediump float;
     #endif
     varying vec2 uv;
-    uniform sampler2D plate, currents;
-    uniform float phase, variant, emphasis;
+    uniform sampler2D plate, currents, crystal;
+    uniform float phase, variant, emphasis, arrival, surge;
     uniform vec2 lightDirection;
     uniform vec4 refrain;
     const float tau = 6.2831853;
     ${mineralShader}
     void main() {
-      vec2 p = (uv-.5)/.44;
+      vec2 local = (uv-.5)/.44;
+      float side = 1.-2.*variant;
+      vec2 axis = vec2(side*local.x,local.y);
+      // Open the aperture along the two opposing diagonals of the crystal.
+      // Keep its centre still so the titles never drift with the moving rim.
+      vec2 p = local*vec2(1.01,1.105);
+      p.y += axis.x*(.145-.055*variant);
+      float push = smoothstep(.0,.75,surge)*(1.-smoothstep(.75,1.,surge));
+      float heat = smoothstep(0.,.34,surge)*(1.-smoothstep(.55,1.,surge));
+      p *= 1. + .115*(1.-arrival) - .24*push;
       float radius = length(p);
-      if (radius > 1.13) discard;
+      if (radius > 1.28 && length(local)>1.46) discard;
       vec2 radial = p/max(radius,.001);
       vec2 tangent = vec2(-radial.y,radial.x);
       float facing = max(dot(radial,lightDirection),0.);
@@ -92,7 +145,8 @@
       vec2 front = texture2D(currents,surface+wake*.23+vec2(variant*.31,4.*turn)).rg;
       vec2 back = texture2D(currents,p*vec2(.22,.30)-vec2(.26*z,.11*z)+vec2(-turn,-2.*turn)+wake*.12).gb;
       float bend = (.042+.016*emphasis)*(front.x-.5)+.012*(back.x-.5);
-      vec2 q = uv + radial*(bend-.012*focus) + tangent*(front.y-.5)*(.032+.025*focus);
+      float tongues = (front.y-.5)*.36+(back.x-.5)*.28;
+      vec2 q = p*.44+.5 + radial*(bend-.012*focus+heat*tongues) + tangent*(front.y-.5)*(.032+.025*focus+.13*heat);
       // Advect the material in overlapping passes. The invisible pass resets on every fold.
       float travel = fract(8.*turn);
       float blend = .5-.5*cos(tau*travel);
@@ -127,6 +181,36 @@
       float sweep=pow(max(0.,dot(radial,lead)),18.)*refrain.z;
       float echo=pow(max(0.,dot(radial,vec2(lead.x,-lead.y))),32.)*refrain.w;
       colour+=highlight*(sweep+echo)*(.57*outerGlow+.37*corona+.22*flame)*(1.-.7*emphasis);
+      // Split the eddies into a near and far current. Interrupt the old bright
+      // circular rim in the open spaces between the shards.
+      float edge = max(abs(local.x),abs(local.y));
+      float channel = .5+.5*dot(radial,vec2(side*.56,.83));
+      float bank = smoothstep(.05,.98,abs(2.*channel-1.)+.42*wake.x);
+      colour *= (.19+.33*bank+.14*emphasis+.56*heat)*(1.-smoothstep(1.02,1.13,edge));
+      colour *= 1.-smoothstep(1.02,1.21,radius);
+
+      // The prism stays optically sharp. Only the light field travels through
+      // its facets, with two distinct sweeps for the first visit and the music.
+      vec2 cut = vec2(axis.x,axis.y+.13*axis.x)*vec2(.442,.514)+.5;
+      vec3 gem = texture2D(crystal,clamp(cut,0.,1.)).rgb;
+      float margin = max(abs(cut.x-.5),abs(cut.y-.5));
+      gem *= (1.-smoothstep(.475,.5,margin))*(1.-smoothstep(1.06,1.13,edge));
+      gem = mix(gem,mix(gem.bgr,gem, smoothstep(-.96,.65,axis.y-axis.x)*.92),variant);
+      float shine = dot(gem,vec3(.28,.55,.17));
+      float angle = dot(axis,vec2(.84,-.54))+.15*(front.y-.5);
+      float fire = 1.-smoothstep(.0,.32,abs(angle - (1.5-3.*arrival)));
+      float gleam = 1.-smoothstep(.0,.22,abs(angle - 1.4*cos(phase*3.+variant)));
+      float prismLight = .87+.17*glint+.54*focus+.38*gleam+1.05*fire+.45*sweep;
+      vec3 refraction = (gem*.85+highlight*shine*.21)*prismLight;
+      float unfolding = smoothstep(.05,.46,arrival+.30*angle-.13);
+      colour *= 1.-.86*smoothstep(.04,.42,shine)*unfolding;
+      colour += refraction*unfolding;
+      colour += highlight*(.49*fire+.28*heat)*(.45*corona+flame+.29*peak);
+      colour *= smoothstep(.0,.43,arrival+.10*angle);
+      // A soft shoulder on the brightest facets keeps the detail during ignition.
+      vec3 hot = max(colour-.58,vec3(0.));
+      colour -= hot-hot/(1.+hot*2.45);
+      colour *= 1.-smoothstep(1.08,1.136,edge);
       float alpha = clamp(max(colour.r,max(colour.g,colour.b)),0.,1.);
       gl_FragColor = vec4(colour,alpha);
     }`;
@@ -240,16 +324,44 @@
       attribute vec3 dye;
       uniform vec4 gate;
       uniform float clock;
+      uniform vec2 burst;
       uniform lowp float variant;
       varying vec4 ribbon;
       varying vec2 world;
       void main() {
         float seed=dye.y, u=station.z;
+        if (burst.y<0.) {
+          // Small split prisms ride the pressure front. Their two faces catch
+          // the light at different angles as they turn towards the camera.
+          float life=clamp((burst.x-.19*station.w)*1.34,0.,1.);
+          float a=seed+.23*life*(1.-station.w);
+          vec2 ray=vec2(cos(a),sin(a));
+          float r=.59+.22*station.z+life*(1.73-.69*life)*(.47+station.z);
+          float roll=sin(11.*life+seed*4.);
+          vec2 shard=station.xy*vec2(1.+1.9*life,.62+.38*roll)*dye.z;
+          world=ray*(r+shard.x)+vec2(-ray.y,ray.x)*(shard.y+.25*shard.x);
+          world.y=.90*world.y-world.x*mix(.13,-.08,variant);
+          gl_Position=vec4(gate.xy+world*gate.zw,0.,1.);
+          ribbon=vec4(station.xy,roll,sin(life*3.14159265));
+          return;
+        }
         float turn=variant*1.18+mix(.034*sin(clock*.19+seed),clock*(.078+.007*seed),station.w);
         float cs=cos(turn),sn=sin(turn);
         float sway=.019*sin(8.*u-clock*.38+seed)*sin(3.14159*u);
         vec2 p=station.xy+edge.xy+vec2(-edge.w,edge.z)*sway;
         world=vec2(cs*p.x-sn*p.y,sn*p.x+cs*p.y);
+        // The flow fans out from inside the lip in ribbons of different
+        // lengths. A second counter-current curls back through the plume.
+        if (burst.y>0.) {
+          float energy = (.79+.21*sin(seed*7.2))*burst.x;
+          float bearing = seed*2.62+variant+.66*burst.y+(.85-u)*(.85-1.25*energy);
+          vec2 ray = vec2(cos(bearing),sin(bearing));
+          float span = (.19+1.41*energy)*(.78+.43*sin(seed*3.));
+          float r = .61+.32*energy + span*(1.-u)+.055*sin(seed+6.*u-burst.x*5.);
+          float width = dot(edge.xy,vec2(-edge.w,edge.z));
+          world=ray*r+vec2(-ray.y,ray.x)*width*(.48+1.24*energy);
+        }
+        world.y = .90*world.y - world.x*mix(.13,-.08,variant);
         gl_Position=vec4(gate.xy+world*gate.zw,0.,1.);
         ribbon=vec4(u,dye);
       }`);
@@ -262,12 +374,20 @@
       uniform sampler2D weave;
       uniform vec3 other;
       uniform float yarnTime;
+      uniform vec2 pulse;
       uniform lowp float variant;
       varying vec4 ribbon;
       varying vec2 world;
       ${mineralShader}
       void main() {
         float u=ribbon.x,v=ribbon.y,seed=ribbon.z;
+        if (pulse.y<0.) {
+          float gleam = .5+.5*sign(v)*seed;
+          float opacity = ribbon.w*(.27+gleam)*smoothstep(.81,1.12,length(world-other.xy)/other.z);
+          vec3 tint = mineralReflection(normalize(world),variant);
+          gl_FragColor=vec4(mix(tint,vec3(1.),gleam*.8)*opacity,opacity);
+          return;
+        }
         float along=u*(1.28-.28*u)*(.88+.15*cos(seed))-yarnTime*(.092+.012*sin(seed))+seed;
         float fold=.026*sin(8.*u-yarnTime*.57+seed)*sin(3.14159*v);
         vec3 silk=texture2D(weave,vec2(along,clamp(v+fold,0.,1.))).rgb;
@@ -275,9 +395,16 @@
         float crest=smoothstep(.14,.78,density);
         vec3 tone=mix(mineralReflection(normalize(world),variant),vec3(.977,.961,.941),.16-.08*crest);
         float breathe=.93+.12*sin(5.*u-yarnTime*.49+seed);
-        float aperture=smoothstep(.984,1.001,length(world));
+        float aperture=smoothstep(.72,.97,length(world));
         float otherLip=smoothstep(.985,1.21,length(world-other.xy)/other.z);
-        float alpha=density*ribbon.w*1.48*breathe*aperture*otherLip*(.84+.16*crest);
+        float alpha=density*ribbon.w*breathe*aperture*otherLip*(.84+.16*crest);
+        if(pulse.y>0.) {
+          float plume = smoothstep(.0,.32,u)*smoothstep(.0,.18,1.-u);
+          alpha *= (.78+1.13*crest)*pulse.y*plume;
+          tone = mix(tone,vec3(.98,.95,1.),crest*.33);
+        } else {
+          alpha *= (.79+.65*(1.-pulse.x))*smoothstep(.0,.58,pulse.x);
+        }
         gl_FragColor=vec4(tone*alpha,alpha);
       }`);
     const mesh=gl.createProgram();
@@ -298,6 +425,15 @@
         if(j+1<stations.length) indices.push(k,k+1,k+2,k+2,k+1,k+3);
       });
     }
+    const ribbonCount=indices.length;
+    const corners=[[-1,0],[0,-.38],[.74,0],[0,.38]];
+    for (let i=0;i<112;i++) {
+      const k=values.length/11;
+      const speed=(i*17%43)/43, delay=(i*23%57)/57;
+      const scale=.006+.015*((i*19%59)/59)**3;
+      for (const [x,y] of corners) values.push(x,y,speed,delay,0,0,0,0,0,i*2.39996,scale);
+      indices.push(k,k+1,k+2,k+2,k+3,k);
+    }
     const vertices=gl.createBuffer(),faces=gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER,vertices);
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(values),gl.STATIC_DRAW);
@@ -313,7 +449,7 @@
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.activeTexture(gl.TEXTURE0);
-    const params=Object.fromEntries(['gate','clock','yarnTime','variant','other','weave'].map(name=>[name,gl.getUniformLocation(mesh,name)]));
+    const params=Object.fromEntries(['gate','clock','yarnTime','variant','other','weave','burst','pulse'].map(name=>[name,gl.getUniformLocation(mesh,name)]));
     gl.useProgram(mesh);gl.uniform1i(params.weave,2);
     const shellPoint=gl.getAttribLocation(program,'point');
     return (positions,w,h,t)=>{
@@ -332,7 +468,22 @@
         gl.uniform3f(params.other,(peer.x-x)/radius,(peer.y-y)/radius,peer.radius/radius);
         gl.uniform1f(params.clock,t+i*2.8);gl.uniform1f(params.yarnTime,t+i*2.8);
         gl.uniform1f(params.variant,Number(gates[i].variant));
-        gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);
+        const {arrival,surge} = gates[i];
+        gl.uniform2f(params.burst,0,0);
+        gl.uniform2f(params.pulse,arrival,0);
+        gl.drawElements(gl.TRIANGLES,ribbonCount,gl.UNSIGNED_SHORT,0);
+        if (surge > 0) {
+          const power = Math.sin(Math.PI*surge);
+          for (let jet=1;jet<=2;jet++) {
+            gl.uniform2f(params.burst,1-(1-surge)**(3/jet),jet);
+            gl.uniform2f(params.pulse,1,power);
+            gl.uniform1f(params.yarnTime,t+jet*4-surge*5);
+            gl.drawElements(gl.TRIANGLES,ribbonCount,gl.UNSIGNED_SHORT,0);
+          }
+          gl.uniform2f(params.burst,surge,-1);
+          gl.uniform2f(params.pulse,1,-1);
+          gl.drawElements(gl.TRIANGLES,indices.length-ribbonCount,gl.UNSIGNED_SHORT,ribbonCount*2);
+        }
       });
       gl.disable(gl.BLEND);
       gl.disableVertexAttribArray(1);gl.disableVertexAttribArray(2);
@@ -492,7 +643,7 @@
     return shader;
   }
   function resize() {
-    if ((!program && !smoke) || !visible) return;
+    if ((!program && !smoke) || !visible || departing) return;
     // Both surfaces can extend into the adjoining sections. The gate links stay
     // in the grid, so use the rendered canvas as the origin for both pipelines.
     let area = canvas.isConnected && canvas.getBoundingClientRect();
@@ -519,7 +670,12 @@
   function draw(now) {
     frame = requestAnimationFrame(draw);
     const moving = movingOnPhone(now);
-    if (handheldView.matches && previous && now - previous < (moving ? 64 : 32)) return;
+    if (handheldView.matches && previous && now - previous < (moving ? 64 : 32) && !gates.some(g=>g.ignition !== null)) return;
+    for (const gate of gates) {
+      gate.arrival = revealTime === null ? 0 : Math.max(0,Math.min(1,(now-revealTime-(gate.variant?115:0))/1010));
+      gate.surge = gate.ignition === null ? 0 : Math.max(0,Math.min(1,(now-gate.ignition)/690));
+      if (gate.surge >= 1) { gate.ignition = null; gate.surge = 0; }
+    }
     const delta = previous ? Math.min((now-previous)/1000,.1) : 0;
     time += delta; previous = now;
     if (!program || failed) { smoke?.draw(time); return; }
@@ -556,6 +712,8 @@
       gl.bindTexture(gl.TEXTURE_2D,gate.texture);
       gl.uniform1f(uniforms.phase,((time/duration+(variant ? .28 : 0))%1)*Math.PI*2);
       gl.uniform1f(uniforms.variant,variant ? 1 : 0);
+      gl.uniform1f(uniforms.arrival,gate.arrival);
+      gl.uniform1f(uniforms.surge,gate.surge);
       gl.uniform1f(uniforms.emphasis,gate.emphasis);
       gl.uniform2f(uniforms.lightDirection,gate.lightX,gate.lightY);
       gl.drawArrays(gl.TRIANGLES,0,3);
@@ -576,9 +734,16 @@
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
     const position = gl.getAttribLocation(program,'point');
     gl.enableVertexAttribArray(position); gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
-    uniforms = Object.fromEntries(['phase','variant','emphasis','lightDirection','refrain'].map(name => [name,gl.getUniformLocation(program,name)]));
+    uniforms = Object.fromEntries(['phase','variant','emphasis','lightDirection','refrain','arrival','surge'].map(name => [name,gl.getUniformLocation(program,name)]));
     gl.uniform1i(gl.getUniformLocation(program,'plate'),0);
     gl.uniform1i(gl.getUniformLocation(program,'currents'),1);
+    gl.uniform1i(gl.getUniformLocation(program,'crystal'),3);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,prism);
     gl.activeTexture(gl.TEXTURE1);
     makeCurrentTexture();
     gl.activeTexture(gl.TEXTURE0);
@@ -595,13 +760,14 @@
   async function initialize() {
     loading = true;
     try {
-      await Promise.all(gates.map(async gate => {
+      if (!prism.src) prism.src='assets/2d/portal-ring-prism.webp';
+      await Promise.all([prism.decode(), ...gates.map(async gate => {
         if (gate.image) return;
         const image = new Image();
         image.src = 'assets/2d/portal-ring-'+gate.link.dataset.market+'.webp';
         await image.decode();
         gate.image = image;
-      }));
+      })]);
       if (!motion.matches || !visible || document.hidden) return;
       if (!gl) gl = canvas.getContext('webgl',{ alpha:true,antialias:false,depth:false,stencil:false });
       if (!gl) throw Error('WebGL unavailable');
@@ -614,9 +780,10 @@
     }
   }
   function sync() {
-    const active = motion.matches && visible && !document.hidden;
+    const active = motion.matches && (visible || departing) && !document.hidden;
     stage.classList.toggle('portal-awake',active);
     if (!active) {
+      for (const gate of gates) gate.ignition = null;
       cancelAnimationFrame(frame); frame = 0; previous = 0; sampleTime = 0; sampleFrames = 0;
       stage.classList.remove('portal-live');
       return;
@@ -625,7 +792,7 @@
     if (!smokeRequested && !navigator.connection?.saveData) loadSmoke();
     if (!program && !failed && !loading) initialize();
     if (!program) stage.classList.remove('portal-live');
-    if (!program && !smoke) return;
+    if ((!program && !smoke) || revealTime === null) return;
     if (!frame) { resize(); frame = requestAnimationFrame(draw); }
   }
   canvas.addEventListener('webglcontextlost',event => {
@@ -646,5 +813,5 @@
   layout.observe(canvas);
   gates.forEach(gate => layout.observe(gate.art));
   motion.addEventListener('change',sync);
-  document.addEventListener('visibilitychange',sync);
+  document.addEventListener('visibilitychange',()=>{reveal();sync();});
 })();

@@ -239,9 +239,11 @@
   .portal-art {mask-image:radial-gradient(closest-side,#000 83%,transparent)}
   .portal-art::after {opacity:.9}
   @media(prefers-reduced-motion:no-preference) {
+    /* Touch scrolling uses the light shell until the WebGL surface is ready. */
+    .portal-arriving.portal-live .portal-art {transition:opacity .25s ease-out}
+    .portal-arriving.portal-live .portal-flow {animation:portal-fallback-in .25s ease-out backwards}
     .commerce-portals:not(.portal-live) .portal-art::before {animation:gate-orbit 42s linear infinite}
     [data-market=crossborder] .portal-art::before {animation-direction:reverse; animation-duration:52s}
-    .commerce-portals:not(.portal-live) .portal-art::after {animation:gate-orbit 9s linear infinite}
     @keyframes gate-orbit {to {transform:rotate(1turn)}}
   }
 
