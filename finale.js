@@ -9,14 +9,25 @@
   // Contacts are independent of media readiness, including on a direct footer link.
   credits.hidden = false;
 
-  let inView = false, warm = false, here = false, toast, retry, attempts = 0;
+  let inView = false, warm = false, here = false, toast, retry, film, attempts = 0;
+  function present(image) {
+    if (image !== march && !image.isConnected) stage.append(image);
+    stage.toggleAttribute('data-loop', image !== march);
+    if (!stage.hasAttribute('data-playing')) stage.dataset.playing = '';
+  }
   function stop() {
     clearTimeout(retry);
+    film?.stop();
     march.pause();
   }
   function sync() {
-    if (reduced.matches) delete stage.dataset.playing;
-    if (!warm || document.hidden || reduced.matches || document.querySelector('dialog[open]') ||
+    const still = reduced.matches && !handheldView.matches;
+    if (!handheldView.matches) {
+      film?.stop();
+      delete stage.dataset.loop;
+    }
+    if (still) delete stage.dataset.playing;
+    if (!warm || document.hidden || still || document.querySelector('dialog[open]') ||
         document.documentElement.hasAttribute('data-portfolio-loading')) {
       stop();
       return;
@@ -32,7 +43,10 @@
         ? 'assets/mobile/march-v2-720.mp4' : 'assets/finale/march-v2.mp4';
       march.src = window.portfolioMedia?.(path) || path;
     }
-    if (inView && march.paused && !march.error) {
+    if (inView && handheldView.matches) {
+      film ??= phoneFilm(march,'march-loop-1.webp',15,present);
+      film.start();
+    } else if (inView && march.paused && !march.error) {
       // Keep the matching first frame in place when autoplay is unavailable.
       march.play().catch(() => {
         if (!march.currentTime && march.paused) delete stage.dataset.playing;
@@ -41,10 +55,10 @@
   }
   march.addEventListener('playing', () => {
     attempts = 0;
-    if (!reduced.matches) stage.dataset.playing = '';
+    if (!handheldView.matches && !reduced.matches) present(march);
   });
   march.addEventListener('error', () => {
-    delete stage.dataset.playing;
+    if (!stage.hasAttribute('data-loop')) delete stage.dataset.playing;
     if (inView && ++attempts <= 2) retry = setTimeout(sync, 750 * attempts);
   });
 
@@ -94,7 +108,7 @@
   // Only the last screen needs pixel-accurate cover and wizard transitions.
   if (handheldView.matches) {
     new IntersectionObserver(entries => {
-      if (entries.at(-1).isIntersecting) window.addEventListener('scroll',check,{passive:true});
+      if (entries[entries.length-1].isIntersecting) window.addEventListener('scroll',check,{passive:true});
       else window.removeEventListener('scroll',check);
       check();
     },{rootMargin:'0px 0px ' + Math.ceil(innerHeight * .55) + 'px'}).observe(end);
@@ -114,5 +128,6 @@
   new MutationObserver(check).observe(main,{attributes:true,attributeFilter:['hidden']});
   new IntersectionObserver(check,{threshold:[0,.8,.9,1]}).observe(end);
   reduced.addEventListener('change',sync);
+  handheldView.addEventListener('change',sync);
   check();
 })();

@@ -185,7 +185,7 @@
   // Decode and initialize the still pose before an approaching section
   // starts animating. The ongoing render loop only runs while it is visible.
   new IntersectionObserver(entries => {
-    if (entries.at(-1).isIntersecting && motion.matches) prepareScene();
+    if (entries[entries.length-1].isIntersecting && motion.matches) prepareScene();
   }, {rootMargin:'280px 0px'}).observe(section);
   new IntersectionObserver(entries => {
     // A direct #overview visit may queue both the pre-scroll and settled positions.

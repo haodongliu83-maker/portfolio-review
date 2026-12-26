@@ -448,8 +448,13 @@ whenChapterNear(document.getElementById('packaging'), () => {
     if (token !== cycle) return;
     // Commit the picture, label, dimensions and plan together. The previous
     // frame stays visible for the entire download, including slow connections.
+    const reveal = !rig && handheldView.matches && visible && !dialog.open && !reducedMotion.matches;
     paintWork(i, atlas);
     pending = false;
+    if (reveal && !progress && !gesture) {
+      yaw -= 16;
+      reset();
+    }
     ready();
   }
   const message = $('#pkg-message');
@@ -1257,7 +1262,7 @@ whenChapterNear(document.getElementById('packaging'), () => {
     cancelAnimationFrame(rafId);
     const t = performance.now(),
       from = progress,
-      duration = reducedMotion.matches ? 0 : Math.abs(endpoint - from) * 1480;
+      duration = Math.abs(endpoint - from) * (reducedMotion.matches ? (handheldView.matches ? 650 : 0) : 1480);
     $('#pkg-product').classList.add('working');
     root.dataset.ready = 'wait';
     function tick(now) {
@@ -1331,13 +1336,13 @@ whenChapterNear(document.getElementById('packaging'), () => {
     whenSectionSettles(root,mount,340);
   } else {
     prepare = new IntersectionObserver((entries) => {
-      if (entries.at(-1).isIntersecting && !root.hidden) mount();
+      if (entries[entries.length-1].isIntersecting && !root.hidden) mount();
     }, { rootMargin: '320px 0px' });
     prepare.observe(root);
   }
   new IntersectionObserver(
     (entries) => {
-      const entry = entries.at(-1);
+      const entry = entries[entries.length-1];
       const height = Math.min(entry.boundingClientRect.height, innerHeight);
       onScreen = entry.intersectionRect.height > 0;
       visible = height > 0 && entry.intersectionRect.height >= height * 0.48;

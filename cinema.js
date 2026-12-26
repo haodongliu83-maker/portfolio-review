@@ -55,7 +55,7 @@
   function animateFoil() {
     // The mobile fallback already moves in CSS. It needs no frame clock
     // while the GPU is starting, unavailable, or recovering a lost context.
-    return !paused && (!handheldView.matches || (!reduce.matches && prism?.ready));
+    return !paused && (!handheldView.matches || prism?.ready);
   }
 
   function drawFoil() {
@@ -104,7 +104,8 @@
       for (const key of phrasing) frame[key] += (sample[key] - frame[key]) * (1 - Math.exp(-dt * 18));
       for (const key of notes) frame[key] += (sample[key] - frame[key]) * (1 - Math.exp(-dt * 36));
       // Keep the glass moving when the visitor hasn't opted into music.
-      const tempo = phoneHome && portfolioSoundtrack.state !== 'playing' ? 1.08 : .68;
+      const tempo = handheldView.matches && portfolioSoundtrack.state !== 'playing'
+        ? (reduce.matches ? .75 : phoneHome ? 1.24 : 1.02) : .68;
       frame.time += dt * (tempo + frame.pace * .81 + frame.swell * .16);
       frame.x += (pointer.x - frame.x) * (1 - Math.exp(-dt * 5));
       frame.y += (pointer.y - frame.y) * (1 - Math.exp(-dt * 5));
@@ -229,7 +230,7 @@
   }
   if ('IntersectionObserver' in window) {
     const surfaces = new IntersectionObserver(entries => {
-      const last = entries.at(-1);
+      const last = entries[entries.length-1];
       syncSurfaceVisibility(last.isIntersecting && last.intersectionRect.height > 0);
     },{threshold: [0,.0001,.03]});
     surfaces.observe(hero);

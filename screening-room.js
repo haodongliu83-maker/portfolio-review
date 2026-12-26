@@ -267,7 +267,7 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
   const resume = () => checkView(true);
   new MutationObserver(resume).observe(menu,{attributes:true,attributeFilter:['open']});
   if (smallScreen.matches) {
-    new IntersectionObserver(entries => checkView(false, entries.at(-1)),
+    new IntersectionObserver(entries => checkView(false, entries[entries.length-1]),
       {threshold:[0,.35]}).observe(screen);
   } else window.addEventListener('scroll', checkView, {passive:true});
   window.addEventListener('resize', checkView, {passive:true});

@@ -6,6 +6,90 @@ window.addEventListener('scroll', () => {
   if (handheldView.matches) pageMovingUntil = performance.now() + 130;
 }, {passive:true});
 const movingOnPhone = now => now < pageMovingUntil && handheldView.matches;
+
+// The phone's two silent films share one playback policy. Some WebViews play
+// the file but never send video frame callbacks for a composited decoder.
+// Follow the media clock and only paint a frame once. If playback is blocked
+// or stalls, use the small 6 x 10 contact sheet made from the same film.
+function phoneFilm(video, sheetURL, fps, present) {
+  video.defaultMuted = video.muted = video.playsInline = video.loop = true;
+  for (const key of ['muted','playsinline','webkit-playsinline','x5-playsinline']) video.setAttribute(key,'');
+  video.setAttribute('x5-video-player-type','h5-page');
+  video.disablePictureInPicture = true;
+  let active = false, raf = 0, lastTime, lastPaint, sheet, startTime, lastIndex;
+  let blocked = false, pending = false;
+  const strip = document.createElement('canvas');
+  const pen = strip.getContext('2d',{alpha:false});
+  function preview(now) {
+    if (!pen) return;
+    if (!sheet) {
+      sheet = new Image();
+      sheet.decoding = 'async';
+      sheet.src = sheetURL;
+    }
+    if (!sheet.complete || !sheet.naturalWidth) return;
+    const w = sheet.naturalWidth / 6, h = sheet.naturalHeight / 10;
+    if (strip.width !== w || strip.height !== h) { strip.width=w; strip.height=h; }
+    if (startTime == null) startTime = now;
+    const i = Math.floor((now-startTime)*fps/1000) % 60;
+    if (i === lastIndex) return;
+    lastIndex = i;
+    pen.drawImage(sheet,(i%6)*w,Math.floor(i/6)*h,w,h,0,0,w,h);
+    present(strip,-1-i);
+  }
+  function tick(now) {
+    if (!active) return;
+    raf = requestAnimationFrame(tick);
+    if (movingOnPhone(now)) return;
+    const t = video.currentTime;
+    if (!video.paused && video.readyState >= 2 && video.videoWidth && t > 0 &&
+        (lastTime == null || t < lastTime || t-lastTime >= 1/30)) {
+      lastTime = t;
+      // Keep the preview if this WebView cannot copy hardware video to canvas.
+      if (present(video,t) !== false) {
+        lastPaint = now;
+        blocked = false;
+        sheet = startTime = lastIndex = null;
+        return;
+      }
+      blocked = true;
+    }
+    if (blocked || now-lastPaint > 1350) preview(now);
+  }
+  function play() {
+    if (!active || !video.hasAttribute('src') || !video.paused || pending) return;
+    video.muted = true;
+    pending = true;
+    Promise.resolve(video.play()).catch(() => { if (active && video.paused) blocked = true; })
+      .finally(() => { pending = false; });
+  }
+  for (const type of ['pointerup','touchend','click','WeixinJSBridgeReady']) {
+    document.addEventListener(type,play,{passive:true,capture:true});
+  }
+  for (const type of ['online','pageshow']) window.addEventListener(type,play);
+  return {
+    start() {
+      if (!active) {
+        active = true;
+        lastTime = null;
+        lastPaint = performance.now();
+        video.autoplay = true;
+        raf = requestAnimationFrame(tick);
+      }
+      play();
+    },
+    stop() {
+      if (!active) return;
+      active = false;
+      video.autoplay = false;
+      video.pause();
+      cancelAnimationFrame(raf);
+      sheet = startTime = lastIndex = null;
+      blocked = false;
+    }
+  };
+}
+
 // Adjacent, snap-aligned sections can intersect at exactly zero pixels.
 // Don't build their galleries until the visitor starts moving into them.
 function whenChapterNear(element, run, screens = -.015) {
@@ -277,7 +361,7 @@ function pinchScrollableArt(surface, image, resize) {
   }
 
   function showGalleryProject(link) {
-    const id = link.hash.split('/').at(-1);
+    const id = link.hash.split('/').pop();
     if (viewer.open && openProject === id) return;
     openProject = id;
     const name = link.querySelector('h3').textContent;
@@ -700,15 +784,19 @@ function pinchScrollableArt(surface, image, resize) {
 
     let onScreen = true;
     new IntersectionObserver(entries=>{
-      onScreen = entries.at(-1).intersectionRatio > .02;
+      onScreen = entries[entries.length-1].intersectionRatio > .02;
       syncPlayback();
     },{threshold:[0,.02,.05]}).observe(renderStage);
     function syncPlayback() {
-      if (!products[current].animation || !activeModel?.loaded) return;
-      if (!onScreen || reducedMotion.matches || document.hidden) activeModel.pause();
+      if (!activeModel?.loaded) return;
+      const running = onScreen && !document.hidden;
+      activeModel.toggleAttribute('auto-rotate', running && handheldView.matches && !reducedMotion.matches);
+      if (!products[current].animation) return;
+      if (!running || (reducedMotion.matches && !handheldView.matches)) activeModel.pause();
       else activeModel.play();
     }
     reducedMotion.addEventListener('change', syncPlayback);
+    handheldView.addEventListener('change', syncPlayback);
     document.addEventListener('visibilitychange', syncPlayback);
 
     function displayProduct(index, direction = 0) {
@@ -750,7 +838,11 @@ function pinchScrollableArt(surface, image, resize) {
       model.setAttribute('src', usePreview ? base + 'preview.glb?v=' + (product.revision || 'compact1') : detailURL);
       model.setAttribute('alt', product.name + '三维模型，可按住拖动旋转');
       model.setAttribute('camera-orbit', product.orbit);
-      if (handheldView.matches) model.setAttribute('shadow-intensity','0');
+      if (handheldView.matches) {
+        model.setAttribute('shadow-intensity','0');
+        model.setAttribute('rotation-per-second','12deg');
+        model.setAttribute('auto-rotate-delay','900');
+      }
       if (product.environment) model.setAttribute('environment-image', base + product.environment);
       if (product.animation) model.setAttribute('animation-name', product.animation);
       function showPoster() {
@@ -1210,7 +1302,7 @@ function pinchScrollableArt(surface, image, resize) {
       if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       returnFocus = link;
-      const id = link.hash.split('/').at(-1);
+      const id = link.hash.split('/').pop();
       const group = link.closest('.work-chapter')?.dataset.group || work.dataset.collection;
       const collection = collections.find(item => item.dataset.collection === group);
       history.pushState({ ...history.state, sivanProject: id, sivanCollection: collection?.hash,
@@ -1386,7 +1478,7 @@ function pinchScrollableArt(surface, image, resize) {
     sequencePages.forEach(page => chapterObserver.observe(page));
     const profile = document.querySelector('#overview');
     new IntersectionObserver(entries => {
-      profile.classList.toggle('profile-visible', entries.at(-1).intersectionRatio > 0);
+      profile.classList.toggle('profile-visible', entries[entries.length-1].intersectionRatio > 0);
     }, {threshold:[0,.01]}).observe(profile);
 
     // Some embedded browsers lose the release velocity under load. Only help

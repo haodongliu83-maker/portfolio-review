@@ -229,19 +229,20 @@ whenChapterNear(document.getElementById('manuals'), () => {
   }
   function unfold(direction=0) {
     cancelAnimationFrame(motion);
-    const animate = !seen.has(current) && !reduce.matches && visible && !reader.open;
+    const animate = !seen.has(current) && (handheldView.matches || !reduce.matches) && visible && !reader.open;
     stage.toggleAttribute('data-reveal',animate);
     if (!animate) { settle();return; }
     // Count the first opening even if another selection interrupts it.
     seen.add(current);
     stage.dataset.paper = direction ? 'changing' : 'opening';
-    const duration = 1000;
+    const gentle = handheldView.matches && reduce.matches;
+    const duration = gentle ? 600 : 1000;
     let start;
-    pose(0,0,direction);
+    pose(gentle ? .68 : 0,0,direction);
     function draw(now) {
       start ??= now;
       const progress = clamp((now-start)/duration);
-      pose(smooth(progress),1-Math.pow(1-clamp(progress/.22),3),direction);
+      pose(gentle ? .68+.32*smooth(progress) : smooth(progress),1-Math.pow(1-clamp(progress/.22),3),direction);
       if (progress<1) motion=requestAnimationFrame(draw);
       else settle();
     }

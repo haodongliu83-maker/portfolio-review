@@ -13,6 +13,44 @@
 .gallery-zoom:disabled {opacity:.5}
 [aria-current] .gallery-preview {opacity:1}
 @media(min-width:701px){.hero-tile,.hero-mosaic{display:none}}
+.ep-world canvas {display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 17%}
+.ep-world[data-loop] canvas {display:block}
+.ep-world[data-loop] video {opacity:0}
+/* A moving light pass survives unavailable WebGL and slow shader startup.
+   Only the colour layer travels. The type and tap targets stay anchored. */
+@media (max-width:700px), (max-height:500px) and (pointer:coarse) {
+  #prism-stage::after {
+    background:
+      radial-gradient(ellipse 43% 25% at 13% 42%,#4aa9ff50,transparent),
+      radial-gradient(ellipse 35% 28% at 91% 62%,#c582ff50,transparent),
+      linear-gradient(146deg,transparent 23%,#63a9ff12 32%,#bcf6ff55 33%,transparent 34% 61%,#c38bff36 65%,transparent 67%);
+  }
+  #prism-stage.is-diffuse::after,#prism-stage.is-lit::after {
+    animation:phone-prism 5.6s -1.8s ease-in-out infinite alternate !important
+  }
+  #prism-stage.is-lit::after {--prism-low:.08;--prism-high:.42}
+  #prism-stage.hold-light::after {animation-play-state:paused!important}
+  @keyframes phone-prism {
+    from {transform:translate3d(-4%,-3%,0) rotate(-3deg);opacity:var(--prism-low,.55)}
+    to {transform:translate3d(4%,3%,0) rotate(3deg);opacity:var(--prism-high,1)}
+  }
+  @media(prefers-reduced-motion:reduce) {
+    /* Retain the films and slow light changes, omit the zoom and parallax. */
+    #prism-stage::after {animation-duration:9s!important}
+    #home .hero-shards:not(.is-held) .crystal-plate {
+      animation:phone-calm var(--drift-time) var(--delay) ease-in-out infinite alternate!important
+    }
+    @keyframes phone-calm {
+      from {transform:translate3d(0,-3px,0)}
+      to {transform:translate3d(0,4px,0)}
+    }
+    #home .hero-shards:not(.is-held) .crystal-lens::after {
+      animation:phone-flare var(--rim-time) var(--delay) ease-in-out infinite!important
+    }
+    .profile-visible .overview-core::before {animation:profile-glaze 9s -2.5s ease-in-out infinite alternate!important}
+    .commerce-portals.portal-awake:not(.portal-live) .portal-art::after {animation:gate-orbit 18s linear infinite!important}
+  }
+}
 @media (orientation:landscape) and (max-height:500px) and (pointer:coarse) {
   #home .hero .greeting {--display-size:min(12.5vw,16.5svh)}
   #home .hero .greet-composition {top:53%}
@@ -219,10 +257,8 @@
   .overview-core::before {content:"";position:absolute;inset:0;
     mask-image:radial-gradient(ellipse closest-side,#000 55%,transparent);
     background:linear-gradient(127deg,transparent 31%,#acdbff18 39%,#b9dfff66 45%,#dfd5ff1c 46%,transparent 54%);
-    mix-blend-mode:screen; animation:profile-glaze 13s ease-in-out infinite alternate paused}
-  @media(prefers-reduced-motion:no-preference) {
-    .profile-visible .overview-core::before {animation-play-state:running}
-  }
+    mix-blend-mode:screen}
+  .profile-visible .overview-core::before {animation:profile-glaze 6s -1.3s ease-in-out infinite alternate}
   @keyframes profile-glaze {from{transform:translate3d(-70%,40%,0)}to{transform:translate3d(82%,-45%,0)}}
   .overview-underpolish {background:radial-gradient(ellipse closest-side,#080f28bd 55%,transparent 97%)}
   .overview-body,.overview-lettering,.overview-identity {display:none}
@@ -248,15 +284,13 @@
   .portal-arrow {width:32px}
   .portal-art {mask-image:radial-gradient(closest-side,#000 83%,transparent)}
   .portal-art::after {opacity:.9}
-  @media(prefers-reduced-motion:no-preference) {
-    /* Touch scrolling uses the light shell until the WebGL surface is ready. */
-    .portal-arriving.portal-live .portal-art {transition:opacity .25s ease-out}
-    .portal-arriving.portal-live .portal-flow {animation:portal-fallback-in .25s ease-out backwards}
-    .commerce-portals.portal-awake:not(.portal-live) .portal-art::before {animation:gate-orbit 42s linear infinite}
-    [data-market=crossborder] .portal-art::before {animation-direction:reverse; animation-duration:52s}
-    .commerce-portals.portal-awake:not(.portal-live) .portal-art::after {animation:gate-orbit 9s linear infinite}
-    @keyframes gate-orbit {to {transform:rotate(1turn)}}
-  }
+  /* Touch scrolling uses the light shell until the WebGL surface is ready. */
+  .portal-arriving.portal-live .portal-art {transition:opacity .25s ease-out}
+  .portal-arriving.portal-live .portal-flow {animation:portal-fallback-in .25s ease-out backwards}
+  .commerce-portals.portal-awake:not(.portal-live) .portal-art::before {animation:gate-orbit 28s linear infinite}
+  .commerce-portals.portal-awake:not(.portal-live) [data-market=crossborder] .portal-art::before {animation-direction:reverse; animation-duration:33s}
+  .commerce-portals.portal-awake:not(.portal-live) .portal-art::after {animation:gate-orbit 8s linear infinite}
+  @keyframes gate-orbit {to {transform:rotate(1turn)}}
 
 }
 @media(max-width:700px) and (orientation:portrait), (max-width:700px) and (min-height:501px) {
@@ -491,7 +525,7 @@
   #portfolio-end {--inset:7vw;--low:var(--phone-safe);height:max(100svh,650px)}
   #portfolio-end .ep-world {height:55%;top:0;mask-image:linear-gradient(transparent,#000 20% 73%,transparent)}
   #portfolio-end[data-near] .ep-world:not([data-playing]) {background-position:74% center;background-size:cover}
-  #portfolio-end .ep-world video {object-position:74% center;object-fit:cover}
+  #portfolio-end .ep-world video,#portfolio-end .ep-world canvas {object-position:74% center;object-fit:cover}
   #portfolio-end .ep-credits {top:69%;width:86%;display:block;font-size:clamp(14px,3.85vw,18px)}
   .ep-credits .ep-author .panel-sign {font-size:3.8em}
   .ep-credits .ep-author h2 {font-size:1.65em}

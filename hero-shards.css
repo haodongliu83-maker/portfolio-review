@@ -459,7 +459,7 @@
     body:not(.beyond-hero) #home .hero:not(.motion-paused) .crystal-edge-light {animation:rim-breathe 7s ease-in-out infinite alternate !important}
   }
   #home .crystal-window.has-tile video {visibility:hidden}
-  #home .hero-mosaic {display:block;position:absolute;top:50%;left:50%;width:2px;height:2px;opacity:.001;pointer-events:none}
+  #home .hero-mosaic {display:block;position:absolute;top:10%;left:8%;width:42%;height:17%;opacity:.001;pointer-events:none}
   #home .hero-shards.is-held *, #home .hero-shards.is-held .crystal-lens::after, #home .hero-shards.is-held .crystal-edge-light::after,
   #home .hero-shards.is-held .crystal-rim::before {animation-play-state:paused!important}
 }

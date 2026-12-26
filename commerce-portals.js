@@ -748,7 +748,7 @@
         await image.decode();
         gate.image = image;
       }));
-      if (!motion.matches || !visible || document.hidden) return;
+      if ((!motion.matches && !handheldView.matches) || !visible || document.hidden) return;
       if (!gl) gl = canvas.getContext('webgl',{ alpha:true,antialias:false,depth:false,stencil:false });
       if (!gl) throw Error('WebGL unavailable');
       stage.append(canvas); setup(); resize();
@@ -760,7 +760,7 @@
     }
   }
   function sync() {
-    const active = motion.matches && (visible || departing) && !document.hidden;
+    const active = (motion.matches || handheldView.matches) && (visible || departing) && !document.hidden;
     stage.classList.toggle('portal-awake',active);
     if (!active) {
       for (const gate of gates) gate.ignition = null;
@@ -769,7 +769,7 @@
       return;
     }
     if (!prepared) return;
-    if (!smokeRequested && !navigator.connection?.saveData) loadSmoke();
+    if (!smokeRequested && motion.matches && !navigator.connection?.saveData) loadSmoke();
     if (!program && !failed && !loading) initialize();
     if (!program) stage.classList.remove('portal-live');
     if ((!program && !smoke) || revealTime === null) return;
@@ -783,7 +783,7 @@
   // A browser using only the spatial feather needs the full spill to scroll out.
   const exitMargin = CSS.supports('animation-timeline: view()') ? '-2px' : '180px';
   const observer = new IntersectionObserver(entries => {
-    const entry=entries.at(-1);
+    const entry=entries[entries.length-1];
     visible=entry.isIntersecting && entry.boundingClientRect.width>0;
     sync();
   }, {rootMargin:handheldView.matches ? '-3px 0px' : exitMargin + ' 0px 90px'});
@@ -793,5 +793,6 @@
   layout.observe(canvas);
   gates.forEach(gate => layout.observe(gate.art));
   motion.addEventListener('change',sync);
+  handheldView.addEventListener('change',sync);
   document.addEventListener('visibilitychange',()=>{reveal();sync();});
 })();

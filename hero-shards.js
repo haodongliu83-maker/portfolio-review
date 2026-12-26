@@ -48,7 +48,7 @@ function mountHeroShards() {
     function edge(ordered) {
       const result = [];
       for (const p of ordered) {
-        while (result.length >= 2 && cross(result.at(-2),result.at(-1),p)<=0) result.pop();
+        while (result.length >= 2 && cross(result[result.length-2],result[result.length-1],p)<=0) result.pop();
         result.push(p);
       }
       result.pop();
@@ -367,12 +367,18 @@ function mountHeroShards() {
     let geometry;
     let sizeDirty = true, ready = false;
     if (tiled) new ResizeObserver(() => { sizeDirty = true; }).observe(plate);
-    function frame(source = video, image = source) {
-      if (source.readyState < 2 || !source.videoWidth || !source.videoHeight) return;
+    function frame(image = video, time = video.currentTime) {
+      if (!tiled && (video.readyState < 2 || !video.videoWidth || !video.videoHeight)) return;
+      const sourceWidth = tiled ? image.width : video.videoWidth;
+      const sourceHeight = tiled ? image.height : video.videoHeight;
+      if (tiled && geometry && geometry.vw !== sourceWidth/2) {
+        sizeDirty = true;
+        lastWidth = 0;
+      }
       let w = lastWidth, h = lastHeight;
       if (!tiled || sizeDirty) {
         const width = plate.clientWidth;
-        const fit = Math.min(devicePixelRatio,tiled ? 2 : 1.18,(tiled ? source.videoWidth/2 : 670)/Math.max(1,width));
+        const fit = Math.min(devicePixelRatio,tiled ? 2 : 1.18,(tiled ? sourceWidth/2 : 670)/Math.max(1,width));
         w = Math.max(1,Math.round(width*fit));
         h = Math.max(1,Math.round(plate.clientHeight*fit));
         sizeDirty = false;
@@ -382,7 +388,7 @@ function mountHeroShards() {
         canvas.height=h;
         lastWidth=w;
         lastHeight=h;
-        const vw=source.videoWidth/(tiled ? 2 : 1), vh=source.videoHeight/(tiled ? 2 : 1);
+        const vw=sourceWidth/(tiled ? 2 : 1), vh=sourceHeight/(tiled ? 2 : 1);
         const fitInside=Math.min(w/vw,h/vh);
         const iw=Math.max(1,Math.round(vw*fitInside)), ih=Math.max(1,Math.round(vh*fitInside));
         const padX=(w-iw)/2,padY=(h-ih)/2;
@@ -393,10 +399,10 @@ function mountHeroShards() {
           shade.addColorStop(stop,'rgba(8,13,34,'+opacity+')');
         }
         geometry={iw,ih,padX,padY,vw,vh,shade};
-        lastTime=-1;
+        lastTime=null;
       }
-      if (lastTime === source.currentTime) return;
-      lastTime=source.currentTime;
+      if (lastTime === time) return;
+      lastTime=time;
       const {iw,ih,padX,padY,vw,vh,shade}=geometry;
       // Keep the center at its source aspect ratio. Extend only the outermost
       // pixels into the facets so a product or subtitle is never painted twice.
@@ -467,23 +473,17 @@ function mountHeroShards() {
   }
   // One hardware decoder for the four mobile facets. The poster stays visible
   // until the first frame, including on browsers that require a user gesture.
-  let mosaic, tiles, tickId, lastTileTime, atlas;
+  let mosaic, tiles, film, atlas;
   function createMosaic() {
     mosaic = document.createElement('video');
     mosaic.className = 'hero-mosaic';
     mosaic.dataset.src = 'assets/mobile/hero-glass.mp4?v=glass2';
-    mosaic.setAttribute('muted','');
-    mosaic.setAttribute('playsinline','');
-    mosaic.setAttribute('x5-video-player-type','h5-page');
-    mosaic.disablePictureInPicture = true;
-    mosaic.muted = mosaic.defaultMuted = mosaic.loop = mosaic.playsInline = true;
-    mosaic.setAttribute('webkit-playsinline','');
-    mosaic.setAttribute('x5-playsinline','');
     stage.append(mosaic);
     // Convert the decoder frame once. The four faces and their eight edge
     // extensions can then sample one RGB surface, including on Android WebView.
     atlas = document.createElement('canvas').getContext('2d', {alpha:false});
     tiles = plates.map((plate,i)=>makeSurface(plate,videos[i],i));
+    film = phoneFilm(mosaic,'glass-loop-1.webp',12,paintTiles);
     // If even the MP4 header never arrives, retry once on a fresh request.
     // Never discard buffered footage or override an autoplay refusal.
     let headerTimer, retried = false;
@@ -491,11 +491,10 @@ function mountHeroShards() {
       if (retried || !active || !narrow.matches || document.hidden || mosaic.readyState ||
           (mosaic.paused && !mosaic.error) || !mosaic.src.startsWith('http')) return;
       retried = true;
-      stopTile();
       const replacement = new URL(mosaic.src);
       replacement.searchParams.set('retry','1');
       mosaic.src = replacement.href;
-      mosaic.play().catch(()=>{});
+      film.start();
     }
     function watchHeader() {
       clearTimeout(headerTimer);
@@ -506,44 +505,39 @@ function mountHeroShards() {
     mosaic.addEventListener('pause', () => clearTimeout(headerTimer));
     mosaic.addEventListener('loadedmetadata', () => clearTimeout(headerTimer));
     mosaic.addEventListener('error', tryFreshSource);
-    mosaic.addEventListener('playing', scheduleTile);
-    mosaic.addEventListener('pause', () => { if (mosaic.paused) stopTile(); });
-    function retry() {
-      if (active && narrow.matches && mosaic.paused && mosaic.hasAttribute('src'))
-        mosaic.play().catch(()=>{});
+  }
+  // Some hardware overlays report a running clock but keep returning a black
+  // or frozen bitmap. Sample a tiny copy, never read back the full atlas.
+  let sample, stamp, changedAt = 0, sampleAt = 0, frozen = false;
+  function freshFrame(now) {
+    if (now < sampleAt) return !frozen;
+    sampleAt = now + 600;
+    if (!sample) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 8;
+      canvas.height = 4;
+      sample = canvas.getContext('2d',{willReadFrequently:true});
     }
-    window.addEventListener('touchend', retry, {passive:true});
-    window.addEventListener('pageshow',retry);
-    window.addEventListener('online',retry);
-    document.addEventListener('visibilitychange',()=>{if (!document.hidden) retry()});
+    if (!sample) return true;
+    sample.drawImage(atlas.canvas,0,0,8,4);
+    const colors = sample.getImageData(0,0,8,4).data;
+    const next = colors.join(',');
+    if (stamp !== next) { stamp = next; changedAt = now; }
+    frozen = now - changedAt > 1700 || !colors.some((value,i)=>i%4!==3 && value>12);
+    return !frozen;
   }
-  function stopTile() {
-    if (tickId == null) return;
-    if (mosaic.cancelVideoFrameCallback) mosaic.cancelVideoFrameCallback(tickId);
-    else cancelAnimationFrame(tickId);
-    tickId = null;
-  }
-  function scheduleTile() {
-    if (tickId != null || !active || !narrow.matches || mosaic.paused) return;
-    tickId = mosaic.requestVideoFrameCallback ? mosaic.requestVideoFrameCallback(paintTiles) :
-      requestAnimationFrame(paintTiles);
-  }
-  function paintTiles(now, metadata) {
-    tickId = null;
-    if (!active || !narrow.matches || mosaic.paused) return;
-    // Without requestVideoFrameCallback the display clock can run at 120 Hz
-    // even though the mosaic is 24 fps. Never convert the same frame twice.
-    const mediaTime = metadata?.mediaTime ?? Math.floor(mosaic.currentTime * 24);
-    if (mosaic.readyState >= 2 && mosaic.videoWidth && mediaTime !== lastTileTime && !movingOnPhone(now)) {
-      lastTileTime = mediaTime;
-      if (atlas) {
+  function paintTiles(image, time) {
+    if (image === mosaic) {
+      if (!atlas) return false;
+      try {
         if (atlas.canvas.width !== mosaic.videoWidth) atlas.canvas.width = mosaic.videoWidth;
         if (atlas.canvas.height !== mosaic.videoHeight) atlas.canvas.height = mosaic.videoHeight;
         atlas.drawImage(mosaic,0,0);
-      }
-      for (const paint of tiles) paint(mosaic, atlas?.canvas || mosaic);
+        if (!freshFrame(performance.now())) return false;
+      } catch { return false; }
+      image = atlas.canvas;
     }
-    scheduleTile();
+    for (const paint of tiles) paint(image,time);
   }
   function playClip(video) {
     if (!video.hasAttribute('src')) {
@@ -553,19 +547,24 @@ function mountHeroShards() {
         pending.then(url=>{
           if(!active || narrow.matches !== (video === mosaic) || video.hasAttribute('src')) return;
           video.src = url;
-          video.play().catch(()=>{});
+          playClip(video);
         });
         return;
       }
       video.src = window.portfolioMedia?.(path) || path;
     }
-    video.play().catch(()=>{});
+    if (video === mosaic) film.start();
+    else video.play().catch(()=>{});
   }
   function syncClips() {
     if (active && narrow.matches && !mosaic) createMosaic();
     if (mosaic) {
       if (active && narrow.matches) playClip(mosaic);
-      else { stopTile(); mosaic.pause(); }
+      else {
+        film.stop();
+        stamp = null;
+        sampleAt = 0;
+      }
     }
     for (const video of videos) {
       if (active && !narrow.matches) playClip(video);
