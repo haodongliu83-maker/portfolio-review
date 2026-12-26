@@ -1,5 +1,4 @@
 /* Handheld layout shares the desktop contents, route state and dialogs. */
-#menu-open { display:none }
 .screening-reel {display:none}
 .manual-stage .manual-read,.ep-contacts .ep-copy-mail {display:none}
 .domestic-page .deck-sheet img[hidden] {display:none}
@@ -157,54 +156,13 @@
   #portfolio-main #overview {mix-blend-mode:normal}
   #portfolio-main :is(#work,#render-stage,#ai-screening,#manuals,#packaging) { background:none }
   #portfolio-main .work-projection { display:none }
-  .portfolio-header {
-    position:fixed; top:var(--portfolio-nav-top); left:var(--edge); right:var(--edge);
-    display:flex; align-items:center; height:48px; z-index:10;
-    border-radius:32px; border:1px solid #cedfff38;
-    background:linear-gradient(105deg,#131d34f5,#111427ef);
-    box-shadow:0 5px 24px #0205163d,inset 0 1px #e1f0ff0d;
-    backdrop-filter:none; -webkit-backdrop-filter:none;
-  }
-  .portfolio-header::after {
-    content:"";position:absolute;bottom:-1px;inset-inline:23px;height:1px;pointer-events:none;
-    background:linear-gradient(90deg,#8fcbff44,#bfe6ff 65%,#dcc0ff);
-    transform-origin:left;transform:scaleX(var(--chapter,.125));box-shadow:0 0 7px #99bfffad;
-  }
-  @media(prefers-reduced-motion:no-preference){
-    .portfolio-header::after {transition:transform .4s cubic-bezier(.24,.75,.18,1)}
-  }
-  .portfolio-header .signature--mobile {
-    display:block; font-size:28px; padding:7px 18px; background:var(--phone-pearl); color:transparent;
-    background-clip:text; -webkit-background-clip:text;
-  }
-  .portfolio-nav,.hero .masthead,.hero .controls #sound,#sound-tip,#sound.floating-sound,.footer-signature--mobile {display:none}
-  #menu-open {display:flex; margin-left:auto; align-items:center; gap:14px; font-size:14px; padding:0 17px; height:46px}
-  #menu-open .menu-lines {width:18px;gap:5px}
-  #menu-section {font-weight:600;border-left:1px solid #b5caff45; padding-left:14px}
+  .hero .controls #sound,#sound-tip,#sound.floating-sound,.footer-signature--mobile {display:none}
   .music-wizard {--wizard-size:44px; top:calc(var(--portfolio-nav-top) + 2px); left:calc(var(--edge) + 92px)}
   .music-wizard .wizard-portrait {width:100%; top:-2%}
   .wizard-invitation,.wizard-label {display:none}
   .music-wizard .wizard-dock {top:54px; left:-58px}
   .wizard-card {width:min(255px,78vw);max-height:calc(100dvh - var(--portfolio-nav-clearance) - 8px)}
   .wizard-card button,#wizard-volume {min-height:40px}
-  #menu {padding:env(safe-area-inset-top) 7vw var(--phone-safe);
-    background:linear-gradient(125deg,#050a19eb,#0a0c21ea),url(assets/prism-nocturne.webp) center/cover}
-  #menu header {padding:clamp(6px,1.8svh,18px) 0}
-  #menu header button {min-height:44px}
-  #menu nav {padding:12px 0}
-  #menu nav a {display:flex; justify-content:flex-start; gap:20px; padding:clamp(8px,1.5svh,16px) 4px;
-    font-size:clamp(21px,3.1svh,33px); letter-spacing:.03em}
-  #menu nav a,#menu-section {font-family:"Portfolio Latin","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:lining-nums}
-  #menu nav a {font-weight:700}
-  #menu nav a span {font:550 13px var(--english); letter-spacing:.05em; font-variant-numeric:tabular-nums}
-  #menu nav a::after {content:'↗'; margin-left:auto; font:300 18px Arial; color:#919dc6}
-  #menu nav [aria-current] {color:#bde6ff; background:linear-gradient(90deg,transparent,#9eb2ff1f,transparent)}
-  #menu nav button {display:none}
-  #menu .menu-signature {padding:8px 0; border:0}
-  @media(max-height:530px) and (orientation:landscape) {
-    #menu nav {display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
-    #menu nav a {font-size:17px;padding:6px 4px;min-height:42px}
-  }
   .hero .controls {display:none}
   .hero .hero-bottom {justify-content:center; border:0; padding:5px 0 var(--phone-safe)}
   .hero .greeting {--display-size:min(18.7vw,9svh,108px)}

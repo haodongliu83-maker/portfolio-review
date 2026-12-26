@@ -41,10 +41,9 @@
   let lastDraw = 0;
   let lastBandUpdate = 0;
 
-  const menu = document.querySelector('#menu');
   function covered() {
     return main.hidden || main.hasAttribute('data-finale-cover') ||
-      menu.open || screeningPlayer?.open || manualReader?.open ||
+      screeningPlayer?.open || manualReader?.open ||
       packagingReader?.open || (viewer.open && (handheldView.matches || viewer.dataset.view === 'gallery'));
   }
   function suspended() {
@@ -197,7 +196,7 @@
     syncMotion();
   });
   const observeDialogs = new MutationObserver(records => {
-    if (records.some(record => record.target === menu || record.target === viewer || record.target === screeningPlayer ||
+    if (records.some(record => record.target === viewer || record.target === screeningPlayer ||
         record.target === manualReader || record.target === packagingReader)) syncMotion();
   });
   document.querySelectorAll('dialog').forEach(dialog => {
@@ -235,55 +234,6 @@
   }, {passive:true});
   document.addEventListener('visibilitychange', syncMotion);
   syncPreferences();
-
-  const menuOpen = document.querySelector('#menu-open');
-  const menuClose = document.querySelector('#menu-close');
-  // Build the small-screen index from the same links as the desktop bar.
-  const sections = [...document.querySelectorAll('.portfolio-nav a')];
-  const menuNav = menu.querySelector('nav');
-  const intro = document.createElement('div');
-  const projects = document.createElement('div');
-  const signature = menu.querySelector('.menu-signature');
-  const about = menu.querySelector('[data-menu-about]');
-  intro.className = 'index-intro';
-  projects.className = 'index-projects';
-  menu.querySelector('header').prepend(signature.querySelector('b'));
-  about.prepend(signature.querySelector('span'));
-  about.setAttribute('aria-label','关于刘浩东');
-  signature.append(about);
-  menuNav.append(intro, projects, signature);
-  const links = sections.map(source => {
-    const link = document.createElement('a');
-    link.href = source.hash;
-    link.textContent = source.textContent.trim();
-    if (source.hasAttribute('data-collection')) projects.append(link);
-    else if (source.hash === '#portfolio-end') signature.prepend(link);
-    else intro.append(link);
-    link.addEventListener('click', event => {
-      event.preventDefault();
-      menu.close();
-      source.click();
-    });
-    return link;
-  });
-  menuOpen.addEventListener('click', () => {
-    links.forEach((link, i) => {
-      if (sections[i].hasAttribute('aria-current')) link.setAttribute('aria-current', 'location');
-      else link.removeAttribute('aria-current');
-    });
-    menu.showModal();
-    menuOpen.setAttribute('aria-expanded','true');
-    menuClose.focus();
-  });
-  menuClose.addEventListener('click', () => menu.close());
-  menu.addEventListener('close', () => {
-    menuOpen.setAttribute('aria-expanded','false');
-  });
-  about.addEventListener('click', () => {
-    menu.close();
-    document.querySelector('footer [data-open="about"]').click();
-    document.querySelector('#viewer').addEventListener('close', () => menuOpen.focus({preventScroll:true}), {once:true});
-  });
 
   const canvas = document.querySelector('#traces');
   let context;

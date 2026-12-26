@@ -5,64 +5,23 @@
   src:url("phone-han-v1.woff2") format("woff2");
   unicode-range:U+3000-303F,U+3400-9FFF,U+FF01-FF60;
 }
-.cover-menu {display:none}
 .phone-covered #home .facet-film {visibility:hidden!important}
-.phone-covered #home .hero *, .phone-covered .music-wizard *,
+.phone-covered #home .hero *, .phone-covered .music-wizard #header-sound *,
 .phone-covered .music-wizard *::before,.phone-covered .music-wizard *::after {animation-play-state:paused!important}
 
 @media (max-width:700px), (max-height:500px) and (pointer:coarse) {
-  /* Leave the centre of the top edge open for the two upper cuts. */
-  .portfolio-header {
-    --rail:clamp(16px,5vw,32px);
-    pointer-events:none; background:none; box-shadow:none;border:none;
-    display:flex;align-items:center;height:48px;transform:none;
-    left:max(var(--rail),env(safe-area-inset-left));right:max(var(--rail),env(safe-area-inset-right));
-  }
-  .portfolio-header::after,.portfolio-header .portfolio-nav,
-  .at-cover #menu-section, #home .masthead,.hero .controls {display:none}
-  .portfolio-header .signature--mobile {
-    pointer-events:auto;display:grid;place-items:center;position:absolute;left:47%;
-    transform:translateX(-50%);width:78px;height:44px;padding:0;font-size:29px;
-    background:none;color:#f5f7ff;text-shadow:0 1px 8px #080c22;
-  }
-  .portfolio-header #menu-section {padding:0;border:none}
-  .portfolio-header:not(.at-cover) #menu-open::after {
-    content:"";position:absolute;inset:auto 17px -1px;height:1px;
-    background:linear-gradient(90deg,#7eceff,#d6eaff 70%,#e3b6ff);box-shadow:0 0 7px #89ceff;
-    transform-origin:left;transform:scaleX(var(--chapter,.125));transition:transform .3s;
-  }
-  .at-cover .cover-menu {display:block;font-weight:600;letter-spacing:.08em}
-  .portfolio-header #menu-open,.portfolio-header + .music-wizard #header-sound {
-    pointer-events:auto;
-    height:44px;
-    background:linear-gradient(117deg,#172845ec,#151831ee 56%,#221a41ef);
-    box-shadow:inset 0 1px 0 #eafcff24,0 4px 15px #0203132b;
-    border:1px solid #cedfff45;border-radius:24px;
-  }
-  .portfolio-header #menu-open {position:relative;display:flex;align-items:center;margin-left:auto;gap:12px;padding:0 16px;color:#f5f7ff;font-size:13px}
-  .portfolio-header #menu-open .menu-lines {width:16px;gap:4px}
-  .portfolio-header #menu-open i {height:1.5px;border-radius:2px}
-  .portfolio-header #menu-open i:last-child {width:72%;justify-self:end}
-  .portfolio-header + .music-wizard {--wizard-size:44px;left:max(clamp(16px,5vw,32px),env(safe-area-inset-left));top:calc(var(--portfolio-nav-top) + 2px)}
-  .portfolio-header + .music-wizard #header-sound {width:72px;justify-content:center}
-  .portfolio-header + .music-wizard .wizard-portrait {width:44px;left:2px;top:-2%}
+  #home .hero .controls {display:none}
   .music-wizard .wizard-character {filter:none}
   .music-wizard .wizard-character::before,.music-wizard .wizard-doll-body::after {display:none}
   .music-wizard .wizard-doll-body::before {mask-image:none;-webkit-mask-image:none}
   .music-wizard .wizard-notes {display:none}
   .sound-on .wizard-notes {display:block}
-  .portfolio-header + .music-wizard .wizard-label {
-    display:flex;bottom:auto;left:48px;padding:0;
-    font-size:0;box-shadow:none;border:none;border-radius:0;background:none;
-  }
-  .portfolio-header + .music-wizard .wizard-label::before {transform:scale(1.2)}
-  .portfolio-header + .music-wizard .wizard-dock {left:0;top:54px}
   #home .hero {min-height:100svh}
   :root {
     --phone-sans:"Portfolio Latin","Folio Han","PingFang SC","Microsoft YaHei",sans-serif;
     --english:"Portfolio Latin","Folio Han","Segoe UI",sans-serif;
   }
-  body,#menu-section,.at-cover .cover-menu,#menu nav a,.screening-quality,
+  body,.screening-quality,
   .hero .greeting .overline,.hero .greeting .manifesto,#folio-load .fl-state {font-family:var(--phone-sans)}
   .hero .greet-composition {top:50%;max-width:none;width:max-content}
   #home .hero .greeting {--display-size:min(18.8vw,8.8svh,104px)}
@@ -89,7 +48,6 @@
   .hero .explore::before,.hero .explore::after {display:none}
   .hero .explore .down {width:16px;height:21px;color:#cfecff;border:0}
   .hero .explore .down svg {display:block}
-  #menu .menu-signature b {font-family:Barlow,Arial,sans-serif;font-style:italic}
 
   /* Composited light on the original optical artwork. Keep film surfaces
      isolated from the static facet artwork and the large background layer. */
@@ -125,11 +83,4 @@
   #home .greeting .overline::before,#home .greeting .overline::after {width:3.6vw}
   #home .hero .hero-bottom {padding-bottom:env(safe-area-inset-bottom)}
   #home .hero .english-caption {display:none}
-}
-@media(max-width:344px) {
-  .portfolio-header .signature--mobile {left:45%;font-size:24px;width:62px}
-  .portfolio-header #menu-open {gap:9px;padding:0 13px}
-}
-@media(max-width:310px) {
-  .portfolio-header .signature--mobile {display:none}
 }

@@ -85,7 +85,6 @@
     -webkit-mask-image:linear-gradient(#000 96%,transparent);
     mask-image:linear-gradient(#000 96%,transparent);
     background:radial-gradient(ellipse 46% 25% at 50% 49%,#05091dac,transparent),
-      radial-gradient(ellipse 23% 48px at 47% calc(var(--portfolio-nav-top) + 23px),#050920aa,transparent),
       radial-gradient(ellipse 44% 10% at 50% 96%,#05092099,transparent)
   }
   #home .crystal-plate--renxia {--drift-time:9.6s;--turn:-2.35deg}
@@ -113,7 +112,6 @@
     -webkit-mask-image:var(--smoke-fade);
     mask-image:var(--smoke-fade);
   }
-  #menu nav a {transition:color .2s}
   @media (prefers-reduced-motion:reduce) {
     @supports (animation-timeline: view()) and (animation-range: cover) {
       /* Keep reduced-motion scrolling spatially neutral. Clear the fixed
@@ -131,22 +129,6 @@
     /* The top of the profile can enter the viewport before its reveal
        observer fires. Reserve the lettering without flashing its end pose. */
     #overview.profile-mounted:not(.phone-arrived) .overview-content {opacity:0}
-    #menu[open] .index-projects a {
-      animation:unfold-link .48s cubic-bezier(.17,.78,.28,1) backwards;
-    }
-    #menu .index-projects a:nth-child(2) {animation-delay:37ms}
-    #menu .index-projects a:nth-child(3) {animation-delay:74ms}
-    #menu .index-projects a:nth-child(4) {animation-delay:111ms}
-    #menu .index-projects a:nth-child(5) {animation-delay:148ms}
-    @keyframes unfold-link {
-      from {transform:translate3d(0,12px,0);opacity:.1}
-      to {transform:none;opacity:1}
-    }
-    #menu[open] .index-mist {animation:open-mist .69s ease-out backwards}
-    @keyframes open-mist {
-      from {transform:translate3d(8%,0,0);opacity:.35}
-      to {transform:none;opacity:1}
-    }
     @supports (animation-timeline: view()) and (animation-range: cover) {
       #home {view-timeline-name:--cover-turn}
       #home .hero-bottom,#home .greet-composition {

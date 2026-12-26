@@ -999,17 +999,13 @@ function pinchScrollableArt(surface, image, resize) {
     present('about', title);
   }
 
-  const mobileSection = document.querySelector('#menu-section');
-  const header = mobileSection.closest('header');
+  const header = document.querySelector('.portfolio-header');
   function setCurrentLink(hash) {
     header.classList.toggle('at-cover', hash === '#home');
     for (const link of navLinks) {
       if (link.hash === hash) {
-        link.setAttribute('aria-current', 'location');
-        if (mobileSection.textContent !== link.textContent) mobileSection.textContent = link.textContent;
-        header.style.setProperty('--chapter', (navLinks.indexOf(link)+1) / navLinks.length);
-      }
-      else link.removeAttribute('aria-current');
+        if (!link.hasAttribute('aria-current')) link.setAttribute('aria-current', 'location');
+      } else link.removeAttribute('aria-current');
     }
   }
 

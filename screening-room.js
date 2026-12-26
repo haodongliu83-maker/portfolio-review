@@ -20,7 +20,6 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
   const fullscreen = player.querySelector('.screening-fullscreen');
   const quality = player.querySelector('.screening-quality');
   const reel = player.querySelector('.screening-reel');
-  const menu = document.getElementById('menu');
   const smallScreen = handheldView;
   if (smallScreen.matches) {
     video.playsInline = true;
@@ -72,7 +71,7 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
   function canPreview() {
     return screenVisible && !room.hidden && !document.hidden &&
       !document.documentElement.hasAttribute('data-portfolio-loading') &&
-      !menu.open && !player.open && !phoneDialogOpen() && !drag && selected?.dataset.src;
+      !player.open && !phoneDialogOpen() && !drag && selected?.dataset.src;
   }
   // Use the film's clock, including buffering, native seeking and loop wrap.
   // Only run a frame loop while the in-page preview is actually playing.
@@ -204,7 +203,7 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
       video.pause();
       if (screen.dataset.playback) hint();
       // Reuse this very element for preview, dialog and fullscreen. No second media request.
-      if (nearby && !drag && !menu.open && !document.hidden && !navigator.connection?.saveData &&
+      if (nearby && !drag && !document.hidden && !navigator.connection?.saveData &&
           document.getElementById('folio-load')?.onDemand &&
           !document.documentElement.hasAttribute('data-portfolio-loading') &&
           selected?.dataset.src && !video.hasAttribute('src')) prepareFilm(smallScreen.matches ? 'metadata' : 'auto');
@@ -272,8 +271,6 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
   }
   const resume = () => checkView(true);
   watchPhoneDialogs(resume);
-  new MutationObserver(() => { if (!smallScreen.matches) resume(); })
-    .observe(menu,{attributes:true,attributeFilter:['open']});
   if (smallScreen.matches) {
     new IntersectionObserver(entries => checkView(false, entries[entries.length-1]),
       {threshold:[0,.35]}).observe(screen);

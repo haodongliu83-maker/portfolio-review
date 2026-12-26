@@ -74,7 +74,8 @@
     if (active !== here) {
       here = active;
       if (handheldView.matches) end.toggleAttribute('data-credits',here);
-      wizard.inert = here;
+      // On phones the sound control belongs to the persistent top bar.
+      wizard.inert = here && !handheldView.matches;
       if (here) wizard.dispatchEvent(new Event('stage-enter'));
     }
     const next = visible && rect.top < innerHeight && rect.bottom > 0;
@@ -129,6 +130,9 @@
   new MutationObserver(check).observe(main,{attributes:true,attributeFilter:['hidden']});
   new IntersectionObserver(check,{threshold:[0,.8,.9,1]}).observe(end);
   reduced.addEventListener('change',sync);
-  handheldView.addEventListener('change',sync);
+  handheldView.addEventListener('change',()=>{
+    wizard.inert = here && !handheldView.matches;
+    sync();
+  });
   check();
 })();
