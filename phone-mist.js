@@ -132,43 +132,182 @@
       ctx.restore();
     };
   }
-  // Each of the four rows of tiles is an independent vortex simulation.
-  function createAir(ctx,width,height,sheet){
-    const rand=Math.random,sin=Math.sin,phase=rand()*6.28;
-    const count=Math.max(9,Math.round(height/34));
-    const jets=Array.from({length:count},(_,i)=>({
-      base:height*(i+.4+rand()*.5)/count, size:.8+rand()*.5,
-      phase:rand(), rate:.265+rand()*.16, sway:rand()*6.28, hue:rand()*4,
-      alpha:.63+rand()*.32
-    }));
-    // Stagger the centre emitters so another wisp is forming while one fades.
-    for(let i=0;i<6;i++)jets.push({
-      base:height*.5+(i-2.5)*Math.min(34,height*.048),
-      phase:i*.381%1,rate:.35+.05*(i%3),sway:i*2.4,hue:i*.74,alpha:.92
-    });
+  // Reproject the two desktop portal materials once. The rim is sampled
+  // along the circumference. Mirror the woven sheet at both seams, as in
+  // commerce-portals.js, so the smoke can keep moving without a jump.
+  function portalInk(image,ring){
+    const plate=document.createElement('canvas');
+    const side=512;
+    plate.width=ring?side:384;
+    plate.height=ring?side:96;
+    const src=plate.getContext('2d',{willReadFrequently:true});
+    if(!src)return null;
+    src.drawImage(image,0,0,plate.width,plate.height);
+    const pixels=src.getImageData(0,0,plate.width,plate.height).data;
+    const ink=document.createElement('canvas');
+    ink.width=96;ink.height=ring?1440:768;
+    const brush=ink.getContext('2d');
+    if(!brush)return null;
+    const field=brush.createImageData(ink.width,ink.height),out=field.data;
+    for(let y=0;y<ink.height;y++){
+      const theta=y*Math.PI*2/ink.height;
+      const dx=Math.cos(theta)*side*.44,dy=Math.sin(theta)*side*.44;
+      for(let x=0;x<96;x++){
+        const u=(x+.5)/96;
+        let tone;
+        if(ring){
+          const r=1.098-u*.62;
+          const at=(Math.round(256+dy*r)*side+Math.round(256+dx*r))*4;
+          const peak=Math.max(pixels[at],pixels[at+1],pixels[at+2]);
+          tone=(.8*peak+.0667*(pixels[at]+pixels[at+1]+pixels[at+2]))*
+            Math.min(1,u*10,(1-u)*4);
+        }else{
+          const at=(x*384+(y<384?y:767-y))*4;
+          const l=.31*pixels[at]+.48*pixels[at+1]+.21*pixels[at+2];
+          tone=l*1.46*(.84+.16*Math.min(1,l/199));
+        }
+        const i=4*(y*96+x);
+        out[i]=out[i+1]=out[i+2]=255;out[i+3]=tone;
+      }
+    }
+    brush.putImageData(field,0,0);
+    return ink;
+  }
+  function portalMaterials(){
+    const layers={};
+    function load(key,url){
+      const image=new Image();
+      image.decoding='async';
+      image.onload=()=>{
+        // Keep the laser independent of texture decode and canvas readback.
+        try{layers[key]=portalInk(image,key==='rim')}catch{}
+      };
+      image.src=url;
+    }
+    load('silk','assets/overview-inflow-weave.webp');
+    load('rim','assets/2d/portal-ring-domestic.webp');
+    return layers;
+  }
+  function createAir(ctx,width,height,materials){
+    const sin=Math.sin,mid=height/2,phase=Math.random()*Math.PI*2;
+    const colors=['#30e1ff','#709dff','#af74ff','#ff94d9','#ffcc9c','#a88aff'];
     const bloom=createBloom(ctx);
     const dust=createDust(ctx,width,height,bloom);
-    const colors=['#4fefff','#597aff','#b184ff','#ff97de','#9983ff','#61caff'];
     const n=Math.ceil(height/4),dy=height/n,line=new Float32Array(n+1);
     const at=y=>{
       const i=Math.min(n-.001,Math.max(0,y/dy)),j=i|0;
       return line[j]+(i-j)*(line[j+1]-line[j]);
     };
-    // An illuminated pulse travels along the same curve as the thread.
     function stroke(w,a,color){
       ctx.strokeStyle=color;ctx.globalAlpha=a;ctx.lineWidth=w;ctx.stroke();
     }
+    function spectrum(t){
+      const period=Math.max(460,height*.74),start=-(t%1)*period;
+      const hue=ctx.createLinearGradient(0,start,0,start+period*3);
+      for(let i=0;i<=18;i++)hue.addColorStop(i/18,colors[i%6]);
+      return hue;
+    }
+    const edge=ctx.createLinearGradient(0,0,width,0);
+    edge.addColorStop(0,'#ffffff4d');edge.addColorStop(.14,'#fff');
+    edge.addColorStop(.43,'#fff');edge.addColorStop(.68,'#ffffff39');edge.addColorStop(1,'#ffffff00');
+    // Inward-rolling rim, a slow translucent sheet and a narrow return
+    // current. The texture coordinates, widths and tangents move separately.
+    function portal(t,force,roll,hue){
+      function layer(tex,span,length,travel,x,lean,gain){
+        if(!tex)return;
+        ctx.save();
+        ctx.translate(x,mid);ctx.transform(1,0,lean,1,0,0);
+        if(span<0){ctx.scale(-1,1);span=-span}
+        ctx.globalAlpha=gain;
+        const offset=travel-length*Math.floor(travel/length);
+        for(let y=-mid-offset;y<mid;y+=length)ctx.drawImage(tex,0,y,span,length);
+        ctx.restore();
+      }
+      const a=t*.81+phase,b=sin(a*1.23),c=sin(a*.76+1.8);
+      const size=1+force*.17;
+      layer(materials.silk,(45+6*b)*size,426,t*58+roll*28,
+        -5+5*c,.033*sin(a),.82);
+      layer(materials.silk,(-28+4*c)*size,294,-t*65+roll*15,
+        32+7*sin(a),.037*sin(a+2.42),.42);
+      layer(materials.rim,(33+5*c)*size,592,t*103+roll*31,
+        4+4.3*b,.015*c,.61);
+      ctx.globalCompositeOperation='source-in';
+      ctx.fillStyle=hue;ctx.fillRect(0,0,width,height);
+      ctx.globalCompositeOperation='destination-in';
+      ctx.fillStyle=edge;ctx.fillRect(0,0,width,height);
+    }
+    // Keep a collimated white centre. Two thin transparent faces rotate
+    // around it, catching different colours at grazing incidence.
+    function beam(t,force,roll,quiet,hue){
+      const tilt=sin(t*1.69+phase)*.009;
+      const twist=2.66*t+roll*1.38+phase+.42*sin(t*1.31);
+      const step=Math.max(236,Math.min(348,height*.41));
+      const k=2*Math.PI/step;
+      for(let j=0;j<=n;j++){
+        const d=j*dy-mid;
+        line[j]=12+d*tilt+sin(d*.011)*sin(t*1.46)*1.28;
+      }
+      ctx.globalCompositeOperation='lighter';
+      ctx.beginPath();
+      for(let j=0;j<=n;j++)ctx.lineTo(line[j],j*dy);
+      stroke(13,.03,hue);stroke(6,.068,hue);stroke(2.8,.15,hue);
+      stroke(1.46,.46,hue);stroke(.8,.86,'#e4fbff');
+      const light=quiet ? .35:1;
+      // Stagger the ribbons in depth. The joints travel together while
+      // each face catches light at a different angle.
+      const start=mid-(twist%(Math.PI*2))/k;
+      const reach=step*.5;
+      const faces=Math.ceil(height/step)+3;
+      const joint=(i,side)=>{
+        const y=start+i*reach;
+        return y+reach*(.117*sin((y-mid)*.012-t*.88)+
+          side*(.086+.086*sin(t*1.93+y*.017+phase)));
+      };
+      for(let i=-faces;i<=faces;i++){
+        for(const side of [-1,1]){
+          const y=joint(i,side),end=joint(i+1,side),span=end-y;
+          if(end<0||y>height)continue;
+          const parity=(i%2===0?1:-1)*side;
+          const swing=sin(phase+t*2.1+.013*y+side);
+          const depth=(parity>0?1:.49)*(.79+.21*swing)*light;
+          const spread=(quiet?2.5:7.9+force*1.6)*(1+.27*swing);
+          const head=at(y),tail=at(end),x=at(y+span*.5);
+          const lobe=x+side*spread*1.27,drift=side*spread*.49*sin(.022*y+t*2.26);
+          const tint=parity>0?'#6cefff':'#f98aff';
+          ctx.beginPath();ctx.moveTo(head,y);
+          ctx.bezierCurveTo(lobe+drift,y+span*.22,lobe-drift,y+span*.78,tail,end);
+          stroke(2.8,.11*depth,hue);
+          stroke(.75,.83*depth,tint);
+          ctx.quadraticCurveTo(x+side*spread*.62,y+span*.49,head,y);
+          const shade=ctx.createLinearGradient(0,y,0,end);
+          shade.addColorStop(0,'#aaaaff48');shade.addColorStop(.28,tint);
+          shade.addColorStop(.56,'#7964ff1f');shade.addColorStop(.85,tint);
+          shade.addColorStop(1,'#ddaaff55');
+          ctx.fillStyle=shade;ctx.globalAlpha=.33*depth;ctx.fill();
+          ctx.beginPath();ctx.moveTo(head,y);
+          ctx.lineTo(x+side*spread*.92,y+span*(.49-.11*swing));ctx.lineTo(tail,end);
+          stroke(.58,.55*depth,hue);
+          if(parity>0&&!quiet)wave(y,32,.24+.28*swing*swing);
+        }
+      }
+    }
     function wave(y,len,alpha){
       if(y < -len||y>height+len)return;
+      const x=at(y);
       const glow=ctx.createLinearGradient(0,y-len,0,y+len);
-      glow.addColorStop(0,'#92bcff00');glow.addColorStop(.42,'#97edff94');
-      glow.addColorStop(.5,'#ffffff');glow.addColorStop(.58,'#ced6ffac');
-      glow.addColorStop(1,'#947bff00');
+      glow.addColorStop(0,'#63eaff00');glow.addColorStop(.37,'#80ddff7a');
+      glow.addColorStop(.5,'#ffffff');glow.addColorStop(.56,'#efd0ffb8');
+      glow.addColorStop(1,'#8667ff00');
       ctx.beginPath();
       for(let j=Math.max(0,Math.floor((y-len)/dy));j<=Math.min(n,Math.ceil((y+len)/dy));j++)ctx.lineTo(line[j],j*dy);
-      stroke(5,.19*alpha,glow);stroke(1.54,.88*alpha,glow);
-      ctx.fillStyle='#d5f6ff';ctx.globalAlpha=alpha;
-      ctx.beginPath();ctx.ellipse(at(y),y,1.13,2.9,0,0,Math.PI*2);ctx.fill();
+      stroke(6,.24*alpha,glow);stroke(2.1,.87*alpha,glow);
+      bloom(x,y,10,alpha*.97);
+      ctx.globalAlpha=alpha;
+      ctx.fillStyle='#ddfaff';
+      ctx.beginPath();ctx.moveTo(x,y-11);ctx.lineTo(x+.96,y-.82);
+      ctx.lineTo(x+8,y);ctx.lineTo(x+.96,y+.82);ctx.lineTo(x,y+11);
+      ctx.lineTo(x-.96,y+.82);ctx.lineTo(x-8,y);ctx.lineTo(x-.96,y-.82);
+      ctx.closePath();ctx.fill();
     }
     // A pair of etched scales travels with the names. A pulse runs out from
     // the central diamond only when a new chapter actually settles.
@@ -235,72 +374,17 @@
       }
     }
     return function paint(t,force,quiet,roll=0,settle=1){
-      const mid=height/2;
       ctx.clearRect(0,0,width,height);
-      const cycle=height*1.25,top=-(t*.143%1)*cycle;
-      const hue=ctx.createLinearGradient(0,top,0,top+2*cycle);
-      for(let j=0;j<=12;j++)hue.addColorStop(j/12,colors[j%6]);
-      // A long swell carries the shorter ripples. Flow travels through the
-      // jewel without moving its anchor or changing the endpoint fade.
-      const bend=quiet ? .25:1+force*.33;
-      const flow=t*77+roll*36;
-      for(let i=0;i<=n;i++){
-        const y=i*dy,d=Math.abs(y-mid),v=(y+flow)*.024;
-        const k=Math.min(1,d/34),swell=sin(v+phase+.68*sin(v*.48-t*.37));
-        const shear=sin(v*1.72-t*.46+.87*swell)+.53*sin(v*2.97-t*.69+phase);
-        line[i]=12+k*bend*(3.5*swell+1.55*shear);
-      }
-      ctx.globalCompositeOperation='lighter';
-      ctx.beginPath();
-      for(let i=0;i<=n;i++)ctx.lineTo(line[i],i*dy);
-      stroke(10,.038,hue);stroke(5,.085,hue);stroke(2.5,.19,hue);
-      stroke(.96,.78,hue);stroke(.52,.35,'#edfbff');
-      // Thin strands peel off the guide and rejoin it at moving nodes.
-      if(!quiet){
-        for(const side of [-1,1]){
-          ctx.beginPath();
-          for(let j=0;j<=n;j++){
-            const y=j*dy,span=Math.min(1,Math.abs(y-mid)/42);
-            const drift=y+flow+side*11*sin(y*.028+t*1.64);
-            const flutter=sin(drift*.04+phase*side)+.52*sin(drift*.077-t*.87+side);
-            const lift=.57+.41*sin(drift*.019+t*.42+side*1.5);
-            ctx.lineTo(line[j]+side*span*lift*(4.7+3.1*flutter+1.45*force),y);
-          }
-          stroke(2,.1,hue);stroke(.65,.53,hue);
-        }
-      }
-
-      if(sheet.complete&&sheet.naturalWidth){
-        for(const j of jets){
-          const tick=t*j.rate+j.phase,life=Math.floor(tick),age=tick-life;
-          const pos=age*71,tile=pos|0,blend=pos-tile;
-          const style=(life+Math.floor(j.hue))%4;
-          const root=j.base+10*sin(life*7.63+j.sway)+7*sin(t*.95+j.sway);
-          const near=1-Math.min(1,Math.max(0,(Math.abs(root-mid)-65)/138));
-          const span=(quiet?23:35+6*force)*(1-.1*near)*j.size;
-          const tall=(131+near*15)*j.size;
-          const x=at(root)-span*(.35+.105*near)+3.15*sin(t*1.86+j.sway);
-          const light=Math.min(1,(quiet ? .52:1)*j.alpha*(.98+force*.12)*(1+.34*near));
-          // Blend two neighbouring simulation steps, never unrelated plumes.
-          for(let step=0;step<=1;step++){
-            const id=tile+step,alpha=light*(step?blend:1-blend);
-            if(alpha<.01)continue;
-            ctx.globalAlpha=alpha;
-            ctx.drawImage(sheet,(id%18)*60,(style*4+Math.floor(id/18))*144,60,144,
-              x,root-tall*.58,span,tall);
-          }
-        }
-      }
+      const hue=spectrum(t*.164+.03*roll);
+      portal(t,force,roll,hue);
+      beam(t,force,roll,quiet,hue);
       ctx.globalAlpha=1;
       if(!quiet){
-        const travel=height+136;
-        wave(height+68-((t*.28+.1)%1)*travel,61,.84);
-        wave(height+68-((t*.212+.68)%1)*travel,48,.66);
-        // The scan reverses immediately if the reader changes direction.
-        if(force>.04)wave(mid+(.5-roll%1)*height*.73,64,force*.98);
-        // Pulse opacity must not carry over into particle visibility.
+        const travel=height+160;
+        wave(height+80-((t*.43+.14)%1)*travel,70,.78);
+        if(force>.04)wave(mid+(.5-(roll-Math.floor(roll)))*height*.73,68,force*.77);
         ctx.globalAlpha=1;
-        dust(t*1.9,y=>at(y)-12);
+        dust(t*1.68,y=>at(y)-12);
         eddies(t,mid,force,roll);
       }
       indicators(t,mid,force,roll,settle,quiet);
@@ -308,15 +392,14 @@
       ctx.globalCompositeOperation='source-over';
     };
   }
+  let materialCache;
   let impulse=null;
   function startMist(){
     const canvas=art.querySelector('canvas');
     const ctx=canvas.getContext('2d');
     if(!ctx)return ()=>{};
     const root=document.documentElement;
-    const sheet=new Image();
-    sheet.decoding='async';
-    sheet.src='plume-air-v1.webp';
+    const materials=materialCache??=portalMaterials();
     const width=42;
     let frame=0,last=0,time=Math.random()*9,draw,h=0,force=0,settle=1,locked=-1;
     function run(now){
@@ -353,7 +436,7 @@
         h=height;
         canvas.width=Math.round(width*dpr);canvas.height=Math.round(h*dpr);
         ctx.setTransform(canvas.width/width,0,0,canvas.height/h,0,0);
-        draw=createAir(ctx,width,h,sheet);
+        draw=createAir(ctx,width,h,materials);
         art.classList.add('has-mist');
       }
       run(performance.now());
