@@ -7,6 +7,19 @@ window.addEventListener('scroll', () => {
 }, {passive:true});
 const movingOnPhone = now => now < pageMovingUntil && handheldView.matches;
 
+// A modal covers a chapter without moving it out of its intersection box.
+// Observe open directly so closing by back/escape also restores the scene.
+const phoneDialogOpen = () => handheldView.matches && !!document.querySelector('dialog[open]');
+function watchPhoneDialogs(sync) {
+  const watcher = new MutationObserver(() => {
+    if (handheldView.matches) sync();
+  });
+  for (const dialog of document.querySelectorAll('dialog')) {
+    watcher.observe(dialog,{attributes:true,attributeFilter:['open']});
+  }
+  return watcher;
+}
+
 // The closing scene may be blocked by autoplay policy. Its local preview
 // is only for the footer. The four home films are independent native images.
 function phoneFilm(video, sheetURL, fps, present) {
@@ -104,23 +117,28 @@ function whenChapterNear(element, run, screens = -.015) {
 function whenSectionSettles(element, run, delay = 160) {
   if (!handheldView.matches) { run(); return; }
   let timer;
+  const dialogs = watchPhoneDialogs(schedule);
   const observer = new IntersectionObserver(([entry])=>{
     if (entry.isIntersecting) schedule();
     else clearTimeout(timer);
   }, {threshold:[0,.15,.4,.6]});
   function schedule() {
     clearTimeout(timer);
+    if (document.hidden || phoneDialogOpen()) return;
     timer = setTimeout(() => {
       const box = element.getBoundingClientRect();
       const visible = Math.min(innerHeight,box.bottom) - Math.max(0,box.top);
       if (!box.height || visible < Math.min(innerHeight,box.height)*.35) return;
       observer.disconnect();
+      dialogs.disconnect();
+      document.removeEventListener('visibilitychange',schedule);
       window.removeEventListener('scroll',schedule);
       window.removeEventListener('resize',schedule);
       run();
     },delay);
   }
   observer.observe(element);
+  document.addEventListener('visibilitychange',schedule);
   window.addEventListener('scroll',schedule,{passive:true});
   window.addEventListener('resize',schedule,{passive:true});
 }
@@ -787,7 +805,7 @@ function pinchScrollableArt(surface, image, resize) {
     },{threshold:[0,.02,.05]}).observe(renderStage);
     function syncPlayback() {
       if (!activeModel?.loaded) return;
-      const running = onScreen && !document.hidden;
+      const running = onScreen && !document.hidden && !phoneDialogOpen();
       activeModel.toggleAttribute('auto-rotate', running && handheldView.matches && !reducedMotion.matches);
       if (!products[current].animation) return;
       if (!running || (reducedMotion.matches && !handheldView.matches)) activeModel.pause();
@@ -796,6 +814,7 @@ function pinchScrollableArt(surface, image, resize) {
     reducedMotion.addEventListener('change', syncPlayback);
     handheldView.addEventListener('change', syncPlayback);
     document.addEventListener('visibilitychange', syncPlayback);
+    watchPhoneDialogs(syncPlayback);
 
     function displayProduct(index, direction = 0) {
       current = wrapSlide(index, products.length);
@@ -959,6 +978,7 @@ function pinchScrollableArt(surface, image, resize) {
   const mobileSection = document.querySelector('#menu-section');
   const header = mobileSection.closest('header');
   function setCurrentLink(hash) {
+    header.classList.toggle('at-cover', hash === '#home');
     for (const link of navLinks) {
       if (link.hash === hash) {
         link.setAttribute('aria-current', 'location');

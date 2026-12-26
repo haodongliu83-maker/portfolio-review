@@ -9,7 +9,7 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const main = document.querySelector('#portfolio-main');
   const stage = document.querySelector('#prism-stage');
-  let prism, prismPending = false;
+  let prism;
   const lowPower = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
   let shards;
   const crystalStage = hero.querySelector('.hero-shards');
@@ -40,7 +40,6 @@
   let nextFrame = 0;
   let lastDraw = 0;
   let lastBandUpdate = 0;
-  let previousTick = 0, slowTicks = 0;
   let sliding = false, settleTimer;
 
   const menu = document.querySelector('#menu');
@@ -54,24 +53,15 @@
       (handheldView.matches && document.documentElement.hasAttribute('data-portfolio-loading'));
   }
   function animateFoil() {
-    // The mobile fallback already moves in CSS. It needs no frame clock
-    // while the GPU is starting, unavailable, or recovering a lost context.
-    return !paused && (!handheldView.matches || prism?.ready);
+    return !paused && !handheldView.matches;
   }
 
   function drawFoil() {
-    if (!prism && handheldView.matches) {
-      if (prismPending) return;
-      prismPending = true;
+    // The phone's moving light pass is composited in CSS. Keep the GPU
+    // available for all four clips, then for the two portals on page three.
+    if (handheldView.matches) {
+      stage.classList.remove('is-lit');
       stage.classList.add('is-diffuse');
-      // Give the posters, lettering and controls the first paint before
-      // opening a GPU context and starting the shader compiler.
-      function start() {
-        prismPending = false;
-        if (!prism && !suspended()) prism = createPrismStage(stage, refreshStill);
-      }
-      if (window.requestIdleCallback) window.requestIdleCallback(start,{timeout:450});
-      else setTimeout(start,80);
       return;
     }
     prism ??= createPrismStage(stage, refreshStill);
@@ -88,16 +78,7 @@
     nextFrame = 0;
     if (!animateFoil() || suspended()) return;
     const elapsed = (now - lastDraw) / 1000;
-    const phoneHome = handheldView.matches && visible;
-    // During sustained frame pressure, give the films priority over the
-    // background shader. A one-off layout or scroll costs no quality.
-    if (phoneHome && previousTick) {
-      slowTicks = Math.min(48,Math.max(0,slowTicks + (now-previousTick > 35 ? 2 : -1)));
-    }
-    previousTick = now;
-    const interval = handheldView.matches ?
-      1 / (phoneHome && slowTicks >= 16 ? 12 :
-        portfolioSoundtrack.state === 'playing' || (phoneHome && !lowPower) ? 30 : lowPower ? 15 : 20) : 1 / (lowPower ? 30 : 72);
+    const interval = 1 / (lowPower ? 30 : 72);
     if (!lastDraw || elapsed >= interval - .001) {
       const dt = lastDraw ? Math.min(.12, elapsed) : 1 / 30;
       lastDraw = now;
@@ -111,10 +92,7 @@
       for (const key of story) frame[key] += (sample[key] - frame[key]) * (1 - Math.exp(-dt * 5));
       for (const key of phrasing) frame[key] += (sample[key] - frame[key]) * (1 - Math.exp(-dt * 18));
       for (const key of notes) frame[key] += (sample[key] - frame[key]) * (1 - Math.exp(-dt * 36));
-      // Keep the glass moving when the visitor hasn't opted into music.
-      const tempo = handheldView.matches && portfolioSoundtrack.state !== 'playing'
-        ? (reduce.matches ? .75 : phoneHome ? 1.24 : 1.02) : .68;
-      frame.time += dt * (tempo + frame.pace * .81 + frame.swell * .16);
+      frame.time += dt * (.68 + frame.pace * .81 + frame.swell * .16);
       frame.x += (pointer.x - frame.x) * (1 - Math.exp(-dt * 5));
       frame.y += (pointer.y - frame.y) * (1 - Math.exp(-dt * 5));
       drawFoil();
@@ -131,9 +109,12 @@
     cancelAnimationFrame(nextFrame);
     nextFrame = 0;
     lastDraw = 0;
-    previousTick = 0;
     if (stage.hidden) stage.hidden = false;
     const obscured = suspended();
+    // Keep the film sources intact when another surface covers the home.
+    // A scroll gesture also suspends the stage but must not hide its films.
+    document.documentElement.classList.toggle('phone-covered',
+      handheldView.matches && (document.hidden || covered()));
     stage.classList.toggle('hold-light',paused || obscured);
     const animating = visible && !obscured && !paused &&
       !document.documentElement.hasAttribute('data-portfolio-loading');
@@ -240,8 +221,9 @@
   if ('IntersectionObserver' in window) {
     const surfaces = new IntersectionObserver(entries => {
       const last = entries[entries.length-1];
-      syncSurfaceVisibility(last.isIntersecting && last.intersectionRect.height > 0);
-    },{threshold: [0,.0001,.03]});
+      const portion = handheldView.matches ? (visible ? .02 : .04) : 0;
+      syncSurfaceVisibility(last.isIntersecting && last.intersectionRatio >= portion && last.intersectionRect.height > 0);
+    },{threshold: [0,.0001,.02,.04]});
     surfaces.observe(hero);
   } else {
     const updateVisible = () => {
@@ -278,12 +260,25 @@
   const menuClose = document.querySelector('#menu-close');
   // Build the small-screen index from the same links as the desktop bar.
   const sections = [...document.querySelectorAll('.portfolio-nav a')];
-  const links = sections.map((source, i) => {
+  const menuNav = menu.querySelector('nav');
+  const intro = document.createElement('div');
+  const projects = document.createElement('div');
+  const signature = menu.querySelector('.menu-signature');
+  const about = menu.querySelector('[data-menu-about]');
+  intro.className = 'index-intro';
+  projects.className = 'index-projects';
+  menu.querySelector('header').prepend(signature.querySelector('b'));
+  about.prepend(signature.querySelector('span'));
+  about.setAttribute('aria-label','关于刘浩东');
+  signature.append(about);
+  menuNav.append(intro, projects, signature);
+  const links = sections.map(source => {
     const link = document.createElement('a');
     link.href = source.hash;
-    const number = document.createElement('span');
-    number.textContent = String(i + 1).padStart(2, '0');
-    link.append(number, source.textContent);
+    link.textContent = source.textContent.trim();
+    if (source.hasAttribute('data-collection')) projects.append(link);
+    else if (source.hash === '#portfolio-end') signature.prepend(link);
+    else intro.append(link);
     link.addEventListener('click', event => {
       event.preventDefault();
       menu.close();
@@ -291,7 +286,6 @@
     });
     return link;
   });
-  menu.querySelector('nav').prepend(...links);
   menuOpen.addEventListener('click', () => {
     links.forEach((link, i) => {
       if (sections[i].hasAttribute('aria-current')) link.setAttribute('aria-current', 'location');
@@ -305,7 +299,7 @@
   menu.addEventListener('close', () => {
     menuOpen.setAttribute('aria-expanded','false');
   });
-  menu.querySelector('[data-menu-about]').addEventListener('click', () => {
+  about.addEventListener('click', () => {
     menu.close();
     document.querySelector('footer [data-open="about"]').click();
     document.querySelector('#viewer').addEventListener('close', () => menuOpen.focus({preventScroll:true}), {once:true});

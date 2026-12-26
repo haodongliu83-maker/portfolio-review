@@ -52,6 +52,20 @@ function mountHeroShards() {
     };
   });
 
+  // Choose the strongest facets first. The companion cuts taper away
+  // along two diagonals, leaving the strokes of the greeting untouched.
+  // Cell, length, apparent tilt, opacity, portrait and landscape anchors (%).
+  const phoneCuts = [
+    [ 0,66,-22,.94,31,32,21,42], [ 5,62,-27,.91,54,70,78,59],
+    [ 9,46,-38,.82,89,35,82,53], [12,48, 39,.84,14,86,14,87],
+    [ 3,40,-29,.75,48,27,29,34], [ 6,36,-21,.78,71,67,70,66],
+    [13,32,-35,.69,14,38,10,47], [ 8,32, 25,.74,28,90,25,90],
+    [ 2,34,-16,.79,87,60,72,79], [11,26,-45,.64,94,30,91,48],
+    [ 7,26, 52,.68, 7,80, 6,80], [15,21,-26,.63,54,23,33,28],
+    [ 4,19,-58,.58, 7,43, 6,52], [10,18,-17,.65,83,40,87,59],
+    [14,22, 36,.59,41,74,31,76], [ 1,17,-44,.61,93,56,75,75]
+  ];
+
   function rotate(x,y,degrees) {
     const a = degrees * Math.PI / 180;
     return [x*Math.cos(a)-y*Math.sin(a), x*Math.sin(a)+y*Math.cos(a)];
@@ -120,23 +134,91 @@ function mountHeroShards() {
     animationIterationCount:'infinite'});
   cluster.style.setProperty('--turn','0deg');
 
+  const phonePieces = [];
+  function placePhoneGems(w,h,polygons) {
+    const portrait = h>=w;
+    const scale = portrait ? Math.min(w/360,h/586,1.52) : Math.min(w/680,h/430,1);
+    const offsets = [[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,1],[1,1],[-1,-1],
+      [2,0],[-2,0],[0,2],[0,-2],[2,-1],[-2,1],[1,-2],[-1,2]];
+    // A short list of local alternatives replaces the desktop's scan lines.
+    // Test each elongated gem against the swept silhouettes and live text.
+    const barriers = polygons.filter(poly=>poly.length).map(poly=>poly.map(([x,y],i)=>{
+      const [u,v] = poly[(i+1)%poly.length], d = Math.hypot(u-x,v-y);
+      const nx=(v-y)/d, ny=(x-u)/d;
+      return {nx,ny,limit:x*nx+y*ny};
+    }));
+    const placed = [];
+    for (const [cell,size,tilt,glass,px,py,lx,ly] of phoneCuts) {
+      const cx=(portrait ? px : lx)*w/100, cy=(portrait ? py : ly)*h/100;
+      const [ux,uy]=rotate(1,0,tilt);
+      // The long face fills ~86% of a square tile and is twice as wide
+      // as it is deep. Project its ellipse onto each separating axis.
+      const extent=(x,y)=>.45*Math.sqrt(.25+.75*(x*ux+y*uy)**2);
+      const planes=barriers.map(edges=>edges.map(({nx,ny,limit})=>({
+        nx,ny,limit,reach:extent(nx,ny)
+      })));
+      let position;
+      for (const shrink of [1,.80,.63]) {
+        const length=size*scale*shrink;
+        if (length<11) break;
+        const mx=extent(1,0)*length+7, my=extent(0,1)*length+7;
+        for (const [dx,dy] of offsets) {
+          const x=cx+dx*12*scale,y=cy+dy*12*scale;
+          if (x<mx || x>w-mx || y<my || y>h-my) continue;
+          if (planes.some(edges=>!edges.some(p=>x*p.nx+y*p.ny>p.limit+length*p.reach+6))) continue;
+          if (placed.some(g=>{
+            const vx=x-g.x,vy=y-g.y,d=Math.hypot(vx,vy);
+            return d<6 || d<6+length*extent(vx/d,vy/d)+g.length*g.extent(vx/d,vy/d);
+          })) continue;
+          position={x,y,length,cell,glass,tilt,extent};
+          break;
+        }
+        if (position) break;
+      }
+      if (position) placed.push(position);
+    }
+    cluster.style.left='-2px';cluster.style.top='-1.5px';
+    cluster.style.animationDuration='6.8s';
+    cluster.style.setProperty('--drift-x','4px');
+    cluster.style.setProperty('--drift-y','3px');
+    const elements = placed.map(({x,y,length,cell,glass,tilt})=>{
+      const ice=glass<.75 || cell===3;
+      const angle=tilt+(ice ? 10 : 1);
+      let piece=phonePieces[cell];
+      if (!piece) {
+        piece=phonePieces[cell]=document.createElement('span');
+        piece.className=ice ? 'phone-gem phone-gem--ice' : 'phone-gem';
+        const style=piece.style;
+        style.setProperty('--cell',(cell%4)*100/3+'% '+Math.floor(cell/4)*100/3+'%');
+        style.setProperty('--angle',angle+'deg');
+        style.setProperty('--glass',glass);
+        style.setProperty('--float-time',3.6+(cell*7%11)*.27+'s');
+        style.setProperty('--float-delay',-(cell*11%17)*.35+'s');
+        style.setProperty('--float-x',(cell%2 ? -2 : 2)+'px');
+        style.setProperty('--float-y',(cell%3 ? 1.6 : -1.6)+'px');
+      }
+      // On the coloured sheet only, the first row sits 12% below centre.
+      // Correct in the gem's rotated coordinates, keeping the ice art intact.
+      const [ox,oy]=!ice && cell<4 ? rotate(0,length*.12,angle) : [0,0];
+      piece.style.left=(x-ox)+'px';piece.style.top=(y-oy)+'px';
+      piece.style.width=piece.style.height=length+'px';
+      return piece;
+    });
+    if (!cluster.isConnected) display.append(cluster);
+    if (elements.length!==cluster.childElementCount || elements.some((e,i)=>e!==cluster.children[i])) cluster.replaceChildren(...elements);
+  }
+
   let layoutStamp = '';
   function placeSplinters() {
-    const phone = matchMedia('(max-width:700px)').matches;
     const useSheet = narrow.matches;
     const w = stage.clientWidth, h = stage.clientHeight;
     if (!w || !h) return;
-    const shortScreen = h < w && useSheet;
-    const portrait = phone && !shortScreen;
-    const unit = portrait ? Math.min(w/950,h/1850,.6) : Math.min(w/1440,h/(shortScreen ? 1300 : 900),1.35);
-    const clearanceX = phone ? 12 : Math.max(28,Math.min(53,innerWidth*.0345));
-    const clearanceY = phone ? 12 : Math.max(20,Math.min(35,innerHeight*.0365));
-    const travel = phone ? .65 : Math.min(1,Math.max(.65,unit));
-    const driftX = 14*travel, driftY = 8*travel;
+    const clearanceX = useSheet ? 7 : Math.max(28,Math.min(53,innerWidth*.0345));
+    const clearanceY = useSheet ? 7 : Math.max(20,Math.min(35,innerHeight*.0365));
     const fixedObstacles = plates.map(plateSweep);
     const stageBox = stage.getBoundingClientRect();
     for (const el of document.querySelectorAll('.greet-word,.greet-line .english-caption,.greeting .overline,.greeting .manifesto,.portfolio-nav,.portfolio-header,#header-sound,.signature--desktop,.hero-bottom .explore')) {
-      if (!phone && el.classList.contains('portfolio-header')) continue;
+      if (!useSheet && el.classList.contains('portfolio-header')) continue;
       const box = el.getBoundingClientRect();
       if (!box.width) continue;
       const y = el.closest('.portfolio-header,.music-wizard') ? box.top : box.top-stageBox.top;
@@ -148,20 +230,24 @@ function mountHeroShards() {
     const stamp = [w,h,useSheet,divider,JSON.stringify(fixedObstacles)].join('|');
     if (stamp===layoutStamp) return;
     layoutStamp = stamp;
+    if (useSheet) return placePhoneGems(w,h,fixedObstacles);
+    const unit = Math.min(w/1440,h/900,1.35);
+    const travel = Math.min(1,Math.max(.65,unit));
+    const driftX = 14*travel, driftY = 8*travel;
     // Neighbouring fragments share this main drift. Only their independent
     // sway contributes to spacing between them, so local trails can stay dense.
     const obstacles = fixedObstacles.filter(poly => poly.length).map(poly => orderedEdges(hull(poly.flatMap(([x,y]) =>
       [[x-driftX,y-driftY],[x+driftX,y+driftY]]))));
     const step = Math.max(5,Math.min(10,h/130));
     const result = [];
-    // Keep the same facets and outline anchors on every screen.
-    // A few larger cuts leave breathing room around the greeting on a phone.
-    for (const spec of portrait ? splinters.slice(0,14) : splinters) {
+    const trials = [[1,true],[.90,true],[1,false],[.78,true],[.77,false],[.62,false],[.5,false]];
+    for (const spec of splinters) {
       const plate = plates[spec.parent];
+      const margin = 3.5;
       const tx = plate.offsetLeft+plate.offsetWidth*spec.x;
       const ty = plate.offsetTop+plate.offsetHeight*spec.y;
       const dx = spec.dx*travel, dy = spec.dy*travel;
-      for (const [scale,local] of [[1,true],[.90,true],[1,false],[.78,true],[.77,false],[.62,false],[.5,false]]) {
+      for (const [scale,local] of trials) {
         const length = spec.length*unit*scale;
         // Four diagonal supports measured from the artwork's alpha keep the
         // beveled tips in the calculation without reserving empty corners.
@@ -169,7 +255,7 @@ function mountHeroShards() {
         const contour = [[1,1-tr],[1,br-1],[br-1,1],[1-bl,1],
           [-1,bl-1],[-1,1-tl],[1-tl,-1],[tr-1,-1]];
         // Extra pixels cover the rim and rotation between extreme poses.
-        const hw = length*spec.ratio/2+3.5, hh = length/2+3.5;
+        const hw = length*spec.ratio/2+margin, hh = length/2+margin;
         const footprint = hull([-1,1].flatMap(s => contour.map(([x,y]) => {
           const [rx,ry] = rotate(x*hw,y*hh,spec.angle+2*s);
           return [rx+s*dx,ry+s*dy];
@@ -234,7 +320,7 @@ function mountHeroShards() {
     }
     cluster.style.left = -driftX+'px';
     cluster.style.top = -driftY+'px';
-    cluster.style.animationDuration = useSheet ? '5.8s' : '13.4s';
+    cluster.style.animationDuration = '13.4s';
     cluster.style.setProperty('--drift-x',2*driftX+'px');
     cluster.style.setProperty('--drift-y',2*driftY+'px');
     const elements = [];
@@ -248,26 +334,13 @@ function mountHeroShards() {
         piece.dataset.origin = plates[spec.parent].classList[1];
         piece.style.setProperty('--angle',spec.angle+'deg');
         piece.style.setProperty('--float-delay',spec.delay+'s');
-      }
-      // One small atlas on mobile, keeping the exact outlines of the desktop cuts.
-      if (piece.dataset.sheet !== String(useSheet)) {
-        piece.dataset.sheet = String(useSheet);
-        if (useSheet) {
-          const cell = spec.art - (spec.art > 6 ? 2 : 1);
-          piece.style.setProperty('--cell', (cell % 5) * 25 + '% ' + Math.floor(cell / 5) * 50 + '%');
-          piece.style.removeProperty('--facet');
-          const tile = document.createElement('span');
-          tile.className = 'facet-tile';
-          piece.replaceChildren(tile);
-        } else {
-          piece.style.setProperty('--facet','url("'+url+'")');
-          const image = document.createElement('img');
-          image.alt = ''; image.draggable = false; image.src = url;
-          piece.replaceChildren(image);
-        }
+        piece.style.setProperty('--facet','url("'+url+'")');
+        const image = document.createElement('img');
+        image.alt = ''; image.draggable = false; image.src = url;
+        piece.append(image);
       }
       piece.style.left=x+'px'; piece.style.top=y+'px';
-      piece.style.setProperty('--float-time',spec.period*(useSheet ? .33 : 1)+'s');
+      piece.style.setProperty('--float-time',spec.period+'s');
       piece.style.height=length+'px'; piece.style.width=(length*spec.ratio)+'px';
       piece.style.setProperty('--float-x',dx+'px');
       piece.style.setProperty('--float-y',dy+'px');
@@ -342,14 +415,20 @@ function mountHeroShards() {
     const path = outline.map(([x,y]) => ((x-box.left)/box.width*1000).toFixed(2)+' '+((y-box.top)/box.height*1000).toFixed(2));
     const stencil = '<svg xmlns="'+ns+'" viewBox="0 0 1000 1000" preserveAspectRatio="none"><path d="M'+path.join('L')+'Z" fill="none" stroke="white" stroke-width="3.3" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>';
     rim.style.setProperty('--rim-mask','url("data:image/svg+xml,'+encodeURIComponent(stencil)+'")');
-    rim.style.setProperty('--fine-rim','url("data:image/svg+xml,'+encodeURIComponent(stencil.replace('width="3.3"','width="1.65"'))+'")');
+    rim.style.setProperty('--fine-rim','url("data:image/svg+xml,'+encodeURIComponent(stencil.replace('width="3.3"','width="1"'))+'")');
+    // Let the deep colour of the original optical plate return gradually
+    // towards the perimeter. A static mask keeps the film centre unobstructed.
+    const polish = [[305,.12],[225,.18],[158,.24],[110,.36],[66,.58],[34,1]]
+      .map(([width,opacity])=>'<path d="M'+path.join('L')+'Z" stroke-width="'+width+'" opacity="'+opacity+'"/>').join('');
+    const frame = '<svg xmlns="'+ns+'" viewBox="0 0 1000 1000" preserveAspectRatio="none" fill="none" stroke="white" stroke-linejoin="round">'+polish+'</svg>';
+    stone.style.setProperty('--polish','url("data:image/svg+xml,'+encodeURIComponent(frame)+'")');
     const edge = document.createElement('span');
     edge.className = 'crystal-edge-light';
     // Keep the facets registered with the source silhouette, even as it
     // rotates. Long faces catch the key light differently from their ends.
     const bevel = svg('svg',{class:'crystal-bevel',viewBox:detail.getAttribute('viewBox'),display:'none'});
     const inset = outline.map(([x,y],i) => {
-      const depth = [.14,.09,.16,.105,.12][i%5];
+      const depth = [.23,.11,.21,.14,.18][i%5];
       return [x+(box.left+box.width*.5-x)*depth,y+(box.top+box.height*.5-y)*depth];
     });
     const id='bevel-'+plates.indexOf(plate);
@@ -365,21 +444,20 @@ function mountHeroShards() {
     outline.forEach(([x,y],i) => {
       const next = (i+1)%outline.length;
       const [u,v] = outline[next];
+      if (Math.hypot(u-x,v-y) < box.width*.15) return;
       const light = (u-x + (v-y)*.6)/Math.hypot(u-x,v-y);
       bevel.append(svg('polygon',{
         points:[outline[i],outline[next],inset[next],inset[i]].join(' '),
-        fill:light>0 ? (u>x ? '#9fdaff' : '#ffaff6') : '#160c55',
-        opacity:.08+.18*Math.abs(light)
+        fill:light>0 ? (u>x ? '#7cdbff' : '#ffaff6') : '#140736',
+        opacity:.08+.12*Math.abs(light)
       }));
-      // Split each edge at the inner cut so adjacent planes return the
-      // same coloured light at different intensities, without live filters.
-      const p=[x*.67+u*.33,y*.67+v*.33];
-      bevel.append(svg('polygon',{points:[outline[i],p,inset[next],inset[i]].join(' '),
-        fill:'url(#'+id+')',opacity:.25+.33*Math.abs(light)}));
-      bevel.append(svg('polyline',{points:[p,inset[next],outline[next]].join(' '),fill:'none',
-        stroke:'#ebf9ff','stroke-opacity':.45,'stroke-width':1}));
+      // A tapered return on each cut avoids a uniform outline over the glass.
+      const p=[x*.64+u*.36,y*.64+v*.36];
+      bevel.append(svg('polygon',{points:[p,inset[next],inset[i]].join(' '),
+        fill:'url(#'+id+')',opacity:.14+.26*Math.abs(light)}));
+      bevel.append(svg('polyline',{points:[p,inset[next],inset[i]].join(' '),fill:'none',
+        stroke:'url(#'+id+')','stroke-opacity':.88,'stroke-width':1.6}));
     });
-    bevel.append(svg('polygon',{points:inset.join(' '),stroke:'url(#'+id+')','stroke-width':2.4,fill:'none'}));
     edge.append(bevel,rim);
     plate.append(stone, edge);
     return {surface:detail, outline};

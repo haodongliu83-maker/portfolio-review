@@ -10,7 +10,21 @@
     ignition: null, surge: 0, arrival: 0
   }));
   if (gates.some(gate => !gate.art)) return;
+  // This narrow highlight is independent of the WebGL surface. It also
+  // keeps a moving edge on the fallback while a phone finishes scrolling.
+  function fitPhoneRims() {
+    if (!handheldView.matches) return;
+    for (const {art} of gates) {
+      if (art.firstElementChild) continue;
+      const glint = document.createElement('span');
+      glint.className = 'portal-orbit';
+      art.append(glint);
+    }
+  }
+  fitPhoneRims();
+  handheldView.addEventListener('change',fitPhoneRims);
   const motion = matchMedia('(prefers-reduced-motion:no-preference)');
+  const modestGPU = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
   // Let the previous chapter warm the two rings, without racing the first frame.
   whenChapterNear(stage, () => stage.classList.add('portal-near'), .55);
   const canvas = document.createElement('canvas');
@@ -24,7 +38,7 @@
   // Separate the visible reveal from the wider loading/feather margin. A deep
   // link should get the same entrance once the loading screen has cleared.
   function reveal(force = false) {
-    if (revealTime !== null || document.hidden || document.documentElement.hasAttribute('data-portfolio-loading')) return;
+    if (revealTime !== null || document.hidden || phoneDialogOpen() || document.documentElement.hasAttribute('data-portfolio-loading')) return;
     const box = stage.getBoundingClientRect();
     if (!force && (!box.height || Math.min(innerHeight,box.bottom)-Math.max(0,box.top) < Math.min(innerHeight,box.height)*.21)) return;
     revealTime = motion.matches ? performance.now() : -Infinity;
@@ -115,7 +129,7 @@
     #endif
     varying vec2 uv;
     uniform sampler2D plate, currents;
-    uniform float phase, variant, emphasis, arrival, surge;
+    uniform float phase, variant, emphasis, arrival, surge, handheld;
     uniform vec2 lightDirection;
     uniform vec4 refrain;
     const float tau = 6.2831853;
@@ -129,7 +143,7 @@
       float heat = smoothstep(0.,.34,surge)*(1.-smoothstep(.55,1.,surge));
       p *= 1. + .115*(1.-arrival) - .24*push;
       float radius = length(p);
-      if (radius > 1.13) discard;
+      if (radius > 1.13 || (handheld>.5 && radius<.30)) discard;
       vec2 radial = p/max(radius,.001);
       vec2 tangent = vec2(-radial.y,radial.x);
       float facing = max(dot(radial,lightDirection),0.);
@@ -179,6 +193,17 @@
       float sweep=pow(max(0.,dot(radial,lead)),18.)*refrain.z;
       float echo=pow(max(0.,dot(radial,vec2(lead.x,-lead.y))),32.)*refrain.w;
       colour+=highlight*(sweep+echo)*(.57*outerGlow+.37*corona+.22*flame)*(1.-.7*emphasis);
+      if (handheld>.5) {
+        // Keep a continuous strand across dark folds in the source texture.
+        // Both returns come from the same flow field, with no extra lookups.
+        float curl=(front.y-.5)*.055+(back.x-.5)*.028;
+        float edge=1.-smoothstep(.001,.014,abs(radius-.991-curl));
+        float inner=1.-smoothstep(.001,.021,abs(radius-.935+curl*1.75));
+        vec3 crystal=mix(facet,vec3(.99,.98,1.),.29+.43*glint);
+        colour=colour*1.14+crystal*(edge*(.38+.50*back.y)+inner*glint*.57);
+        colour+=facet*outerGlow*(.11+.17*glint);
+        colour*=smoothstep(.30,.68,radius);
+      }
       // Sweep the light along the original smoke, then leave the idle ring untouched.
       float angle = dot(axis,vec2(.84,-.54))+.15*(front.y-.5);
       float fire = 1.-smoothstep(.0,.32,abs(angle - (1.5-3.*arrival)));
@@ -639,7 +664,9 @@
     smoke?.resize(area,rects);
     if (!program) return;
     const phone = handheldView.matches;
-    const scale = renderQuality*Math.min(devicePixelRatio || 1, phone ? 1 : 1.35, 2280/area.width, Math.sqrt((phone ? 380000 : 2100000)/(area.width*area.height)));
+    const budget = phone ? (modestGPU ? 320000 : 520000) : 2100000;
+    const density = phone ? (modestGPU ? 1.1 : 1.38) : 1.35;
+    const scale = renderQuality*Math.min(devicePixelRatio || 1,density,2280/area.width,Math.sqrt(budget/(area.width*area.height)));
     const w = Math.round(area.width*scale), h = Math.round(area.height*scale);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     gates.forEach((gate,index) => {
@@ -655,7 +682,9 @@
     const moving = movingOnPhone(now);
     if (handheldView.matches && previous && now - previous < (moving ? 64 : 32) && !gates.some(g=>g.ignition !== null)) return;
     for (const gate of gates) {
-      gate.arrival = revealTime === null ? 0 : Math.max(0,Math.min(1,(now-revealTime-(gate.variant?115:0))/1010));
+      // Match the already visible CSS ring when the GPU takes over.
+      gate.arrival = revealTime === null ? 0 : handheldView.matches ?
+        Math.min(1,.71+(now-revealTime)/1170) : Math.max(0,Math.min(1,(now-revealTime-(gate.variant?115:0))/1010));
       gate.surge = gate.ignition === null ? 0 : Math.max(0,Math.min(1,(now-gate.ignition)/690));
       if (gate.surge >= 1) { gate.ignition = null; gate.surge = 0; }
     }
@@ -672,7 +701,13 @@
     }
     gl.clear(gl.COLOR_BUFFER_BIT);
     const song=portfolioSoundtrack.read();
-    gl.uniform4f(uniforms.refrain,song.relay,song.travel,song.chorus*(.55+.39*song.voice),song.finale*.55);
+    gl.uniform1f(uniforms.handheld,Number(handheldView.matches));
+    if (handheldView.matches && song.chorus<.06) {
+      const theta=time*.98;
+      gl.uniform4f(uniforms.refrain,Math.cos(theta),Math.sin(theta),.87+.18*Math.sin(time*1.7),.45);
+    } else {
+      gl.uniform4f(uniforms.refrain,song.relay,song.travel,song.chorus*(.55+.39*song.voice),song.finale*.55);
+    }
     // Stacked portals can overlap on short screens. Composite their transparent
     // edges so the second viewport cannot punch a hole in the first plume.
     gl.enable(gl.BLEND);
@@ -722,7 +757,7 @@
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
     const position = gl.getAttribLocation(program,'point');
     gl.enableVertexAttribArray(position); gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
-    uniforms = Object.fromEntries(['phase','variant','emphasis','lightDirection','refrain','arrival','surge'].map(name => [name,gl.getUniformLocation(program,name)]));
+    uniforms = Object.fromEntries(['phase','variant','emphasis','lightDirection','refrain','arrival','surge','handheld'].map(name => [name,gl.getUniformLocation(program,name)]));
     gl.uniform1i(gl.getUniformLocation(program,'plate'),0);
     gl.uniform1i(gl.getUniformLocation(program,'currents'),1);
     gl.activeTexture(gl.TEXTURE1);
@@ -748,7 +783,7 @@
         await image.decode();
         gate.image = image;
       }));
-      if ((!motion.matches && !handheldView.matches) || !visible || document.hidden) return;
+      if (!motion.matches || !visible || document.hidden || phoneDialogOpen()) return;
       if (!gl) gl = canvas.getContext('webgl',{ alpha:true,antialias:false,depth:false,stencil:false });
       if (!gl) throw Error('WebGL unavailable');
       stage.append(canvas); setup(); resize();
@@ -760,18 +795,22 @@
     }
   }
   function sync() {
-    const active = (motion.matches || handheldView.matches) && (visible || departing) && !document.hidden;
+    const active = (motion.matches || handheldView.matches) && (visible || departing) && !document.hidden && !phoneDialogOpen();
     stage.classList.toggle('portal-awake',active);
-    if (!active) {
+    if (!active || !motion.matches) {
       for (const gate of gates) gate.ignition = null;
       cancelAnimationFrame(frame); frame = 0; previous = 0; sampleTime = 0; sampleFrames = 0;
       stage.classList.remove('portal-live');
       return;
     }
     if (!prepared) return;
-    if (!smokeRequested && motion.matches && !navigator.connection?.saveData) loadSmoke();
+    if (!smokeRequested && (!handheldView.matches || program) && !navigator.connection?.saveData) loadSmoke();
     if (!program && !failed && !loading) initialize();
     if (!program) stage.classList.remove('portal-live');
+    if (!program && handheldView.matches) {
+      cancelAnimationFrame(frame); frame=0; previous=0;
+      return;
+    }
     if ((!program && !smoke) || revealTime === null) return;
     if (!frame) { resize(); frame = requestAnimationFrame(draw); }
   }
@@ -793,6 +832,11 @@
   layout.observe(canvas);
   gates.forEach(gate => layout.observe(gate.art));
   motion.addEventListener('change',sync);
-  handheldView.addEventListener('change',sync);
-  document.addEventListener('visibilitychange',()=>{reveal();sync();});
+  function syncVisibility() {
+    reveal();
+    sync();
+  }
+  handheldView.addEventListener('change',syncVisibility);
+  watchPhoneDialogs(() => { if (visible || departing) syncVisibility(); });
+  document.addEventListener('visibilitychange',syncVisibility);
 })();

@@ -1,0 +1,177 @@
+/* Keep both rims inside the visible area, including the canvas feather.
+   The art box and its rendered viewport share the same square. */
+@media (max-width:700px), (max-height:500px) and (pointer:coarse) {
+  #work > .commerce-portals:not([hidden]),
+  #work[data-render-sequence] > .commerce-portals:not([hidden]) {
+    --portal-overlap:0px;
+    --portal-spill:0px;
+    height:100svh;
+    min-height:0;
+    grid-template-rows:repeat(2,minmax(0,1fr));
+    overflow:hidden;
+    clip-path:none;
+    background:
+      radial-gradient(ellipse 70% 32% at 33% 27%,#485cb751,#471c8619 68%,transparent),
+      radial-gradient(ellipse 67% 34% at 65% 75%,#186f894a,#cf70461c 73%,transparent),
+      linear-gradient(#05081d70,#060820cf 30%,#070b1fd6 77%,#05092588);
+  }
+  #work[data-render-sequence] > .commerce-portals::before,
+  #work[data-render-sequence] > .commerce-portals::after {content:none}
+  #work > .commerce-portals :is(.portal-flow,.portal-smoke),
+  #work[data-render-sequence] > .commerce-portals :is(.portal-flow,.portal-smoke) {
+    top:0;height:100%;animation:none;
+    mask-image:linear-gradient(transparent,#000 var(--portfolio-nav-clearance),#000 97%,transparent);
+  }
+  .commerce-portals .commerce-portal {
+    --gate-size:min(95vw,calc((100svh - var(--portfolio-nav-clearance) - var(--phone-safe,15px)) * .51));
+    --gate-current:#99ecff;
+    --gate-secondary:#b482ff;
+    --facet-glint:#ffb2df;
+    --wheel:conic-gradient(from -10deg,#7059fa,#a794ff 11%,#ffc9ec 20%,#af57ff 32%,#6869ff 49%,#2bb9ff 70%,#74eafa 82%,#7059fa);
+    --spin:9.4s;
+    --spin-direction:normal;
+    --gate-accent:#c1e6ff;
+  }
+  .commerce-portals .commerce-portal[data-market=crossborder] {
+    --gate-current:#ffcb87;
+    --gate-secondary:#55ecde;
+    --facet-glint:#ffd5b9;
+    --wheel:conic-gradient(from 20deg,#f18c70,#ffd281 13%,#ffd1ae 18%,#45ded5 40%,#6ebaee 51%,#ffbf7c 72%,#ff9e7a 87%,#f18c70);
+    --spin:10.6s;
+    --spin-direction:reverse;
+    --gate-accent:#ffe2c4;
+  }
+  .commerce-portals .commerce-portal::before {
+    inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:var(--gate-size);height:var(--gate-size);
+    background:radial-gradient(closest-side,#050619ee 26%,#070923bd 53%,transparent 85%);
+  }
+  .commerce-portals.portal-live .portal-art,
+  .commerce-portals .portal-art {
+    height:var(--gate-size);
+    translate:none;
+    transform:translate(-50%,-50%);
+    mask-image:none;
+    opacity:1;
+    filter:none;
+  }
+  /* Black pixels in the art vanish through screen blending. This path also
+     works in embedded browsers without luminance masks or color-mix(). */
+  .commerce-portals .portal-art::before {
+    background-image:var(--gate-art);
+    background-image:var(--gate-art),var(--wheel);
+    background-blend-mode:luminosity;
+    mask-image:radial-gradient(closest-side,transparent 18%,#000b 46%,#000 64%,#000 87.5%,#000d 90%,#0004 93%,transparent 97%);
+    mask-mode:alpha;
+    border-radius:50%;
+    opacity:.96;
+    transition:opacity .28s ease-out;
+  }
+  .commerce-portals:not(.portal-near) .portal-art::before {content:none}
+  .commerce-portals:not(.portal-live) .commerce-portal:is(:hover,:focus-visible) .portal-art {filter:none}
+  .commerce-portals.portal-live .portal-art::before {opacity:0}
+  .commerce-portals .portal-art::after {
+    /* An inner reflection and a fine outer return travel at one speed. */
+    background:conic-gradient(from -11deg,var(--gate-secondary),transparent 10%,transparent 16%,
+      var(--gate-current) 24%,#fff 26%,transparent 31%,transparent 53%,
+      var(--gate-secondary) 65%,var(--facet-glint) 69%,transparent 76%,transparent 87%,var(--gate-secondary));
+    mask-image:radial-gradient(closest-side,transparent 60%,#0002 69%,transparent 78%,
+      #0005 85%,#000b 88%,#0002 90%,transparent 92%,#000a 93%,transparent 93.7%);
+    opacity:.86;
+    mix-blend-mode:normal;
+  }
+  .commerce-portals .portal-orbit {
+    position:absolute;
+    inset:4.5%;
+    border-radius:50%;
+    background:
+      radial-gradient(ellipse 9% .75% at 50% 1.75%,#fff,#d8fbff88 25%,transparent),
+      radial-gradient(circle at 50% 1.75%,#fff .45%,var(--gate-current) .9%,transparent 3%),
+      radial-gradient(circle at 48% 1%,#fff .16%,transparent .53%),
+      radial-gradient(circle at 42.3% 1.2%,var(--gate-current) .23%,transparent .6%),
+      radial-gradient(circle at 47.3% 97.9%,var(--facet-glint) .31%,transparent 1.65%);
+  }
+  /* Give the fallback the same smoke material as the GPU. These strips
+     travel on the existing highlight layer and need no per-frame drawing. */
+  .commerce-portals.portal-near:not(.portal-live) .portal-orbit::before,
+  .commerce-portals.portal-near:not(.portal-live) .portal-orbit::after {
+    content:"";position:absolute;
+    width:106%;height:29%;left:-3%;top:-10%;
+    background:url("assets/overview-inflow-weave.webp") center / 100% 100% no-repeat,
+      linear-gradient(90deg,var(--gate-current),var(--gate-secondary),var(--facet-glint));
+    background-blend-mode:luminosity;
+    mask-image:radial-gradient(ellipse 50% 48%,#000 14%,#000c 42%,transparent);
+    mix-blend-mode:screen;
+    opacity:.64;
+  }
+  .commerce-portals.portal-near:not(.portal-live) .portal-orbit::after {
+    top:auto;bottom:-9%;transform:rotate(175deg);
+  }
+  @supports not ((mask-image:linear-gradient(white,black)) or (-webkit-mask-image:linear-gradient(white,black))) {
+    .commerce-portals .portal-art::after,
+    .commerce-portals .portal-orbit::before,.commerce-portals .portal-orbit::after {display:none}
+  }
+  @keyframes phone-orbit {to{transform:rotate(1turn)}}
+  .commerce-portals.portal-awake .portal-orbit {
+    animation:phone-orbit var(--spin) -2.2s linear var(--spin-direction) infinite;
+  }
+  .commerce-portals.portal-awake.portal-live .portal-art::after {
+    animation:phone-orbit 14s -3s linear var(--spin-direction) infinite;
+  }
+  .commerce-portals.portal-live .portal-art::after {opacity:.58}
+  .commerce-portals .portal-label {
+    color:#f7fbff;
+    text-shadow:0 2px 6px #010414,0 2px 21px #070726;
+  }
+  .commerce-portals .portal-title {
+    font:700 clamp(18px,min(5.9vw,3.7svh),30px)/1.2 var(--phone-sans,sans-serif);
+    letter-spacing:.025em;
+  }
+  .commerce-portals .portal-en {
+    font:600 clamp(10px,min(2.95vw,1.78svh),14px)/1.25 var(--english);
+    bottom:calc(100% + clamp(7px,1.25svh,12px));
+    letter-spacing:.26em;
+  }
+  .commerce-portals .portal-arrow {
+    top:calc(50% + clamp(21px,3.6svh,36px));
+    width:clamp(24px,4.2svh,34px);height:clamp(24px,4.2svh,34px);
+    translate:none;rotate:none;
+    transform:translateX(-50%) rotate(var(--arrow-angle));
+  }
+  .commerce-portals .portal-arrow::after {
+    height:29%;rotate:none;transform:rotate(45deg);
+  }
+  .commerce-portals .commerce-portal:is(:hover,:focus-visible) .portal-arrow {
+    transform:translateX(-50%) rotate(var(--arrow-angle)) translateX(8%);
+  }
+  .commerce-portals .commerce-portal:active .portal-arrow {
+    color:#fff;transform:translateX(-50%) rotate(var(--arrow-angle)) translateX(22%);
+  }
+  @media(prefers-reduced-motion:no-preference) {
+    .commerce-portals.portal-waiting :is(.portal-label,.portal-arrow) {opacity:1}
+    .commerce-portals.portal-arriving :is(.portal-label,.portal-arrow) {animation:none}
+    .commerce-portals.portal-arriving .portal-art {animation:none}
+    .commerce-portals.portal-awake:not(.portal-live) .portal-art::before {
+      animation:phone-orbit 25s linear var(--spin-direction) infinite;
+    }
+    .commerce-portals.portal-awake:not(.portal-live) .portal-art::after {
+      animation:phone-orbit 11s linear var(--spin-direction) infinite;
+    }
+  }
+  @media(prefers-reduced-motion:reduce) {
+    .commerce-portals.portal-awake .portal-orbit {animation:none!important}
+    .commerce-portals.portal-awake:not(.portal-live) .portal-art::after {
+      animation:gate-glisten 6s ease-in-out alternate infinite!important;
+    }
+    @keyframes gate-glisten {from{opacity:.38}to{opacity:.92}}
+  }
+}
+@media(max-width:700px) and (orientation:landscape), (max-height:500px) and (pointer:coarse) and (orientation:landscape) {
+  #portfolio-main #work > .commerce-portals:not([hidden]) {
+    grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:1fr;
+    padding:var(--portfolio-nav-clearance) 0 10px;column-gap:0;
+  }
+  #work .commerce-portal {--gate-size:min(47vw,calc(100svh - var(--portfolio-nav-clearance) - 8px))}
+  #work .portal-title {font-size:clamp(16px,min(3.5vw,5.5svh),26px)}
+  #work .portal-arrow {top:calc(50% + 21px)}
+}

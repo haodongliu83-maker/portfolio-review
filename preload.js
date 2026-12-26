@@ -53,7 +53,8 @@
     // Match the phone's CSS and Image requests so the browser shares pending
     // transfers even when the HTTP cache is cold. Count each completed image once.
     if (panel.onDemand && !desktop && !digest && url.endsWith('.webp')) {
-      const atlas = url.endsWith('/mobile/facets.webp');
+      const atlas = url.endsWith('/phone-gems-v1.webp') ? '--mobile-gems' :
+        url.endsWith('/phone-clear-v1.webp') ? '--mobile-ice' : '';
       await new Promise((resolve,reject) => {
         const jobs = new Set();
         let backup;
@@ -69,7 +70,7 @@
           // A slow first response can still win. Never replace the CSS request
           // with an unproven URL, or count two loads of the same atlas.
           if (atlas && winner.src !== url)
-            document.documentElement.style.setProperty('--mobile-facets','url("' + winner.src + '")');
+            document.documentElement.style.setProperty(atlas,'url("' + winner.src + '")');
           resolve();
         }
         function request(src) {
@@ -155,7 +156,7 @@
   const homeEntry = !location.hash || location.hash === '#home';
   function baseAsset(path) {
     if (/^assets\/(Barlow|music-wizard|cursor-arrow|prism-nocturne)/.test(path)) return true;
-    if (path === 'assets/mobile/facets.webp') return !desktop && homeEntry;
+    if (/^phone-(gems|clear)-v1\.webp$/.test(path)) return !desktop && homeEntry;
     if (path.startsWith('assets/splinter-')) return desktop && homeEntry;
     if (/^assets\/crystal-.*\.webp$/.test(path)) return homeEntry;
     if (!homeEntry && location.hash !== '#overview') return false;

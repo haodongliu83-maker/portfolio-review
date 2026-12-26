@@ -1,0 +1,159 @@
+/* If a phone rotates into the desktop layout, its lettering must not
+   double up with the desktop art direction. */
+.phone-profile-art {display:none}
+
+@media (max-width:700px) {
+  #overview {overflow:hidden;isolation:isolate}
+  #overview .overview-copy {
+    --name-width:clamp(130px,min(46vw,23svh),200px);
+    --years-width:clamp(120px,min(39vw,19svh),166px);
+    --story-width:clamp(146px,min(46vw,23svh),192px);
+    --type-space:clamp(12px,2.4svh,24px);
+    color:#fff;
+  }
+  #overview .overview-core {inset:-1% -2%}
+  #overview .overview-underpolish {
+    background:radial-gradient(ellipse closest-side,#070e32b8 32%,#0a113b6b 74%,transparent);
+  }
+  #overview .overview-transcript p:last-child {
+    font-family:var(--phone-sans,"Portfolio Latin","Microsoft YaHei","PingFang SC",sans-serif);
+    font-size:clamp(13px,3.65vw,16px);font-weight:400;line-height:1.72;
+    color:#f1f5ff;letter-spacing:.015em;text-align:justify;text-align-last:center;
+  }
+  /* Match the desktop nameplate, two figures and headline. Preserve the
+     source transcript and let its last paragraph wrap at the phone width. */
+  #overview.phone-lettered .overview-content {
+    display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;
+    align-content:center;row-gap:var(--type-space);
+    min-height:min(191vw,calc(96svh - var(--portfolio-nav-clearance) - var(--phone-safe)),810px);
+    padding:14.5svh 12% 12svh;
+  }
+  #overview.phone-lettered .overview-transcript {display:contents}
+  #overview.phone-lettered .overview-transcript>:not(:last-child) {
+    position:absolute;width:1px;height:1px;overflow:hidden;white-space:nowrap;
+    margin:0;padding:0;clip-path:inset(50%);
+  }
+  #overview.phone-lettered .overview-transcript p:last-child {
+    grid-area:4/1;align-self:center;margin:0;
+  }
+  #overview.phone-lettered .overview-lettering,
+  #overview.phone-lettered .overview-identity,
+  #overview.phone-lettered .phone-profile-art {display:block}
+  #overview .phone-profile-art {width:100%;height:auto;pointer-events:none}
+  #overview .overview-identity {grid-area:1/1;width:var(--name-width)}
+  /* Only the top 303px of the 632px-wide identity plate are the Chinese
+     title and name. The role below is live Inter, just as on the desktop. */
+  #overview .overview-identity .overview-lettering {
+    position:relative;overflow:hidden;padding-top:48%;
+  }
+  #overview .overview-identity img {position:absolute;top:0;left:0}
+  #overview .overview-role {
+    display:block;margin-top:clamp(6px,1svh,10px);
+    font:560 clamp(13px,3.75vw,17px)/1.2 var(--english);
+    letter-spacing:var(--english-tracking);color:#e5efff;white-space:nowrap;
+  }
+  #overview .overview-experience {grid-area:2/1;width:var(--years-width)}
+  #overview .overview-headline {grid-area:3/1;width:var(--story-width)}
+  @media (max-height:640px) {
+    #overview .overview-copy {--type-space:clamp(9px,1.9svh,12px)}
+    #overview.phone-lettered .overview-content {padding-block:12.5svh 10svh}
+    #overview .overview-transcript p:last-child {line-height:1.6}
+  }
+  @media (orientation:landscape) and (max-height:500px) {
+    #overview .overview-copy {
+      --name-width:clamp(94px,32svh,138px);
+      --years-width:clamp(94px,29svh,125px);
+      --story-width:clamp(114px,35svh,152px);
+    }
+    #overview.phone-lettered .overview-content {
+      grid-template-columns:.85fr 1.15fr;
+      gap:12px 5%;align-items:center;padding:8svh 8%;
+      min-height:calc(100svh - var(--portfolio-nav-clearance) - var(--phone-safe));
+    }
+    #overview .overview-role {font-size:12px}
+    #overview .overview-headline {grid-area:1/2;align-self:end}
+    #overview.phone-lettered .overview-transcript p:last-child {
+      grid-area:2/2;font-size:12px;align-self:start;line-height:1.5;
+    }
+  }
+}
+
+/* Wide phones retain the original two-column lettering and matching
+   translucent landscape stone, without the desktop particle renderer. */
+@media (min-width:701px) and (max-height:500px) and (pointer:coarse) {
+  #portfolio-main #overview {mix-blend-mode:normal}
+  #overview .overview-scene {padding:56px 0 4px}
+  #overview .overview-copy {
+    --mineral-size:min(94vw,calc((100svh - 60px) * 1.88));
+    aspect-ratio:1.88;
+  }
+  #overview .overview-core {
+    position:absolute;inset:0;display:block;overflow:hidden;z-index:-1;
+    mask:var(--crystal-image) center/100% 100% no-repeat;pointer-events:none;
+  }
+  #overview.phone-arrived .overview-copy::before {animation:portrait-cut 1.12s cubic-bezier(.2,.7,.24,1) backwards}
+  #overview .overview-body {font-family:var(--phone-sans,"Portfolio Latin","Microsoft YaHei","PingFang SC",sans-serif)}
+}
+
+@media (max-width:700px), (max-height:500px) and (pointer:coarse) {
+  /* A single prepainted glint crosses the same alpha mask as the stone.
+     No canvas readbacks or per-frame changes to the text layout. */
+  #overview .overview-core::before {
+    inset:-8%;mask-image:none;mix-blend-mode:normal;
+    background:linear-gradient(116deg,transparent 25%,#96dfff10 34%,#91dfff4f 41%,
+      #eeffff8f 42%,#d5ddff40 43%,transparent 45%,#f0baff25 51%,transparent 60%);
+    animation:none!important;opacity:0;
+  }
+  #overview .overview-core::after {
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(ellipse 36% 16% at 18% 18%,#71ecffad,transparent),
+      radial-gradient(ellipse 18% 32% at 94% 40%,#ffafcb9c,transparent),
+      radial-gradient(ellipse 29% 10% at 66% 90%,#a799ffb8,transparent);
+    opacity:.34;
+  }
+  #overview.phone-arrived .overview-core {
+    animation:portrait-cut 1.12s cubic-bezier(.2,.7,.24,1) backwards,
+      portrait-breathe 6s 1.12s ease-in-out infinite alternate;
+  }
+  #overview.phone-arrived .overview-core::before {
+    animation:portrait-light 5.6s .1s ease-in-out infinite!important;
+  }
+  #overview.phone-arrived .overview-core::after {
+    animation:portrait-rim 3.4s ease-in-out infinite alternate;
+  }
+  #overview.phone-arrived .overview-identity,
+  #overview.phone-arrived .overview-experience,
+  #overview.phone-arrived .overview-headline,
+  #overview.phone-arrived .overview-body,
+  #overview.phone-arrived.phone-lettered .overview-transcript>p:last-child,
+  #overview.phone-arrived:not(.phone-lettered) .overview-transcript {
+    animation:portrait-type .64s cubic-bezier(.19,.73,.24,1) var(--cue,.13s) backwards;
+  }
+  #overview .overview-experience {--cue:.3s}
+  #overview .overview-headline {--cue:.46s}
+  #overview .overview-transcript>p:last-child,#overview .overview-body {--cue:.61s}
+  @keyframes portrait-cut {
+    from {transform:translate3d(0,28px,0) rotate(-6deg) scale(.86);opacity:.24}
+    70% {transform:translate3d(0,-3px,0) rotate(.6deg) scale(1.012);opacity:1}
+    to {transform:none;opacity:1}
+  }
+  @keyframes portrait-breathe {from{transform:none}to{transform:translate3d(0,-5px,0) rotate(.9deg) scale(1.01)}}
+  @keyframes portrait-type {from{transform:translate3d(0,18px,0);opacity:0}to{transform:none;opacity:1}}
+  @keyframes portrait-light {
+    0% {transform:translate3d(-74%,0,0);opacity:0}
+    17% {opacity:.88}
+    37%,100% {transform:translate3d(81%,0,0);opacity:0}
+  }
+  @keyframes portrait-rim {from{opacity:.27}to{opacity:.92}}
+  @media (prefers-reduced-motion:reduce) {
+    #overview.phone-arrived .overview-content,
+    #overview.phone-arrived .overview-core {animation:portrait-soft .52s ease-out backwards!important}
+    #overview.phone-arrived .overview-core::before {animation:none!important}
+    #overview.phone-arrived .overview-core::after {animation:portrait-rim 5.5s ease-in-out infinite alternate!important}
+    @keyframes portrait-soft {from{opacity:.45}to{opacity:1}}
+  }
+  .phone-covered #overview *, .phone-covered #overview .overview-core::before,
+  .phone-covered #overview .overview-core::after, html[data-portfolio-loading] #overview *,
+  html[data-portfolio-loading] #overview .overview-core::before,
+  html[data-portfolio-loading] #overview .overview-core::after {animation-play-state:paused!important}
+}

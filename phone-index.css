@@ -1,0 +1,99 @@
+@media (max-width:700px), (max-height:500px) and (pointer:coarse) {
+  #menu {
+    --gutter:clamp(24px,7.8vw,52px);
+    --ink:#212133;
+    --accent:#5746b0;
+    --paper:#f5f4f2;
+    --type:var(--phone-sans,"Portfolio Latin","PingFang SC","Microsoft YaHei",sans-serif);
+    padding:env(safe-area-inset-top) var(--gutter) env(safe-area-inset-bottom);
+    background:radial-gradient(ellipse 72% 55% at 105% 59%,#d2d3ed,transparent),
+               linear-gradient(115deg,#faf9f6,#f1f2f5 70%,#e3e5ef);
+    color:var(--ink);color-scheme:light;font-family:var(--type);
+    overscroll-behavior:contain;overflow-x:hidden;isolation:isolate;scrollbar-width:none;
+  }
+  #menu::-webkit-scrollbar {display:none}
+  #menu::backdrop {background:var(--paper,#f5f4f2);-webkit-backdrop-filter:none;backdrop-filter:none}
+  #menu header {
+    flex:none;height:clamp(68px,14svh,112px);gap:15px;
+    justify-content:flex-start;padding:0;border:0;
+  }
+  #menu header b {font:italic 800 clamp(36px,10vw,55px)/1 Barlow,Arial,sans-serif;letter-spacing:-.04em}
+  #menu-title {font:550 13px var(--type);color:#5a5b6a;letter-spacing:.08em}
+  #menu #menu-close {
+    display:flex;align-items:center;gap:12px;min-height:46px;
+    margin:0 -6px 0 auto;padding:0 6px;border:0;
+    font:500 14px var(--type);color:#32324c;
+  }
+  #menu-close span {margin:0;font:350 25px/1 Arial,sans-serif}
+  #menu .index-mist {
+    position:absolute;inset:0;pointer-events:none;z-index:-1;overflow:hidden;
+  }
+  .index-mist canvas {display:block;width:100%;height:100%;position:absolute;inset:0}
+  #menu .index-mist canvas:first-child {transform-origin:85% 50%}
+  @media(prefers-reduced-motion:no-preference) {
+    #menu[open] .index-mist canvas:first-child {animation:mist-breathe 7.8s ease-in-out infinite alternate}
+    #menu[open] .index-mist canvas:nth-child(2) {animation:mist-turn 6.3s ease-in-out infinite alternate}
+    @keyframes mist-breathe {
+      from{transform:translate3d(1%,-1%,0) rotate(-1deg) scale(1.04)}
+      to{transform:translate3d(-2.5%,2%,0) rotate(3.6deg) scale(1.075)}
+    }
+    @keyframes mist-turn {
+      from{transform:skewX(-1deg);opacity:.87}
+      to{transform:skewX(1.3deg);opacity:1}
+    }
+  }
+  #menu nav {display:flex;flex-direction:column;flex:1 0 auto;margin:0;padding:0}
+  #menu nav > div {
+    justify-content:flex-start;align-items:flex-start;
+    border:none;padding:0;font:500 16px var(--type);letter-spacing:0;
+    color:var(--ink);
+  }
+  #menu nav a,#menu [data-menu-about] {
+    display:inline-flex;align-items:center;position:relative;flex:none;
+    min-height:44px;padding:0;gap:0;border:0;
+    font:550 clamp(16px,4.4vw,21px)/1.2 var(--type);letter-spacing:.005em;
+    color:var(--ink);white-space:nowrap;-webkit-tap-highlight-color:transparent;
+  }
+  #menu nav a::after {content:none}
+  #menu nav a[aria-current] {color:var(--accent);background:none}
+  #menu nav a[aria-current]::after {
+    content:"";position:absolute;bottom:9%;left:-4%;width:108%;height:4px;
+    border-top:2px solid currentColor;border-radius:50%;
+    color:inherit;transform:rotate(-3deg);
+  }
+  #menu nav a:active,#menu [data-menu-about]:active {color:var(--accent)}
+  #menu :focus-visible {outline-color:var(--accent);outline-offset:2px}
+  #menu nav .index-intro {
+    gap:clamp(26px,7vw,50px);margin-top:auto;margin-bottom:clamp(17px,4svh,45px);
+  }
+  #menu nav .index-projects {flex-direction:column;margin-bottom:auto}
+  #menu .index-projects a {
+    min-height:clamp(46px,8.8svh,92px);
+    font-size:clamp(28px,min(9vw,5.7svh),50px);
+    font-weight:550;letter-spacing:-.035em;
+  }
+
+  #menu .menu-signature {
+    align-items:center;justify-content:space-between;gap:12px;
+    height:clamp(67px,14svh,112px);padding:0;border:0;
+  }
+  #menu [data-menu-about] {font-size:0}
+  #menu [data-menu-about] span:first-child {font:600 16px var(--type);color:var(--ink)}
+  #menu [data-menu-about] span:last-child {margin-left:5px;font:17px Arial,sans-serif}
+
+  @media (max-height:500px) and (orientation:portrait) {
+    #menu header,#menu .menu-signature {height:52px}
+    #menu nav .index-intro {margin-bottom:8px}
+    #menu .index-projects a {min-height:44px;font-size:26px}
+  }
+  @media (max-height:530px) and (orientation:landscape) {
+    #menu {--gutter:5vw}
+    #menu header,#menu .menu-signature {height:52px}
+    #menu header b {font-size:30px}
+    #menu nav .index-intro {margin-bottom:4px}
+    #menu nav .index-projects {
+      display:grid;grid-template-columns:max-content max-content;column-gap:7vw;row-gap:1svh;
+    }
+    #menu .index-projects a {justify-self:start;min-height:44px;font-size:clamp(20px,5vw,33px)}
+  }
+}

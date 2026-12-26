@@ -332,58 +332,58 @@
   .crystal-plate--assemble { --plate-size:min(35vw, calc(59svh - 34px)); top:5.2%; }
 }
 
-@media (max-width: 700px) {
+@media (max-width:700px), (max-height:500px) and (pointer:coarse) {
   .crystal-plate {
     animation-name:crystal-float-desktop;
     transform-origin:52% 56%;
     --rim-delay:var(--delay);
   }
-  /* Frame the portrait with two staggered diagonals. The inner tips of the
-     right-hand pair are positioned from the type, independent of film size. */
+  /* Crop the flat edges of the two foreground plates. Leave the opposite
+     pair clear of the viewport edges throughout the entire orbit. */
   .crystal-plate--renxia {
     --tip-primary:10% 100%; --tip-secondary:100% 47%;
-    --plate-size:min(75vw,37svh); left:min(-22px,calc(min(62vw,32svh) - var(--plate-size))); top:5.4%;
-    --spark-x:99%; --spark-y:47%; --spark-angle:-23deg;
+    --plate-size:min(79vw,41svh); left:min(-22px,calc(min(60vw,35svh) - var(--plate-size))); top:min(5%,29px);
+    --spark-x:99.7%; --spark-y:47%; --spark-angle:-23deg; --glint-delay:-.35s;
     --drift-time:6.4s; --delay:-1.2s; --rim-time:7.4s;
-    --drift-x:11px; --drift-y:10px; --turn:-3.6deg;
+    --drift-x:9px; --drift-y:8px; --turn:-3deg;
     --return-x:-9px; --return-y:-6px; --return-turn:2.2deg;
   }
   .crystal-plate--assemble {
     --tip-primary:100% 0%; --tip-secondary:0% 100%;
-    --plate-size:min(60vw,28svh); right:calc(min(49vw,25svh) - var(--plate-size)); top:auto; bottom:calc(66% + 16px);
+    --plate-size:min(41vw,25svh); right:max(4%,15px); top:auto; bottom:67.5%;
     --spark-x:1%; --spark-y:99%; --spark-angle:-37deg;
     --drift-time:7.6s; --delay:-4.1s; --rim-time:8.6s;
-    --drift-x:-10px; --drift-y:7px; --turn:3.8deg;
-    --return-x:8px; --return-y:-9px; --return-turn:-2.4deg;
+    --drift-x:-7px; --drift-y:7px; --turn:3.8deg;
+    --return-x:5px; --return-y:-9px; --return-turn:-2.4deg;
   }
   .crystal-plate--s1113 {
     --tip-primary:0% 0%; --tip-secondary:86% 100%;
-    --plate-size:min(54vw,27svh); left:calc(min(40vw,21svh) - var(--plate-size)); bottom:auto; top:61%;
+    --plate-size:min(38vw,23.5svh); left:max(4%,15px); bottom:auto; top:64.4%;
     --spark-x:99%; --spark-y:74%; --spark-angle:25deg;
     --drift-time:6.9s; --delay:-5.3s; --rim-time:6.4s;
-    --drift-x:9px; --drift-y:-8px; --turn:3deg;
-    --return-x:-8px; --return-y:10px; --return-turn:-3deg;
+    --drift-x:7px; --drift-y:-8px; --turn:3deg;
+    --return-x:-5px; --return-y:8px; --return-turn:-3deg;
   }
   .crystal-plate--airfryer {
     --tip-primary:0% 63%; --tip-secondary:100% 0%;
     /* The artwork is 611 × 522. Fit its height above the home indicator
        and keep the vertical edge cropped throughout the full swing. */
-    --plate-size:min(74vw,35svh,calc((36svh - var(--phone-safe) - 28px) * 1.17));
-    right:min(-22px,calc(min(56vw,28svh) - var(--plate-size))); bottom:max(6.5%,var(--phone-safe) + 24px);
-    --spark-x:1%; --spark-y:63%; --spark-angle:20deg;
+    --plate-size:min(74vw,38svh,calc((37.2svh - var(--phone-safe) - 28px) * 1.17));
+    right:min(-22px,calc(min(53vw,31svh) - var(--plate-size))); bottom:max(5.6%,var(--phone-safe) + 15px);
+    --spark-x:.35%; --spark-y:62.6%; --spark-angle:20deg; --glint-delay:-3.25s;
     --drift-time:8.2s; --delay:-2.7s; --rim-time:9.3s;
-    --drift-x:-11px; --drift-y:-9px; --turn:-2.9deg;
+    --drift-x:-9px; --drift-y:-8px; --turn:-2.9deg;
     --return-x:7px; --return-y:7px; --return-turn:2.6deg;
   }
   .crystal-title-shade {
-    background:radial-gradient(ellipse 59% 22% at 50% 49%,#0206149c,transparent),
-      linear-gradient(transparent 84%,#05091a5e 95%,#05091a9e);
+    background:radial-gradient(ellipse 63% 21% at 50% 49%,#0206149c,transparent),
+      linear-gradient(transparent 87%,#05091a54 95%,#05091a9e);
   }
   /* The thin return and the soft bloom meet at the inward vertex of each cut. */
   .crystal-edge-light::after {
     content:""; position:absolute; left:var(--spark-x); top:var(--spark-y); opacity:0;
-    width:min(28vw,120px); height:min(14vw,60px); transform:translate(-50%,-50%) rotate(var(--spark-angle));
-    background:radial-gradient(ellipse 48% 2% at center,#fff,#bdeaffad 30%,transparent),
+    width:min(33vw,158px); height:min(17vw,78px); transform:translate(-50%,-50%) rotate(var(--spark-angle));
+    background:radial-gradient(ellipse 48% 1.6% at center,#fff,#bdeaffad 30%,transparent),
       radial-gradient(ellipse 2% 40% at center,#fffff2,#d3b9ff73 35%,transparent),
       radial-gradient(circle closest-side,#fff 2%,#e1faffcd 8%,#99c8ff80 18%,#7181ff30 42%,transparent 98%);
     animation:phone-glint var(--rim-time) var(--delay) ease-in-out infinite;
@@ -392,25 +392,49 @@
     0%,19%,47%,100% {opacity:0;scale:.55}
     28% {opacity:1;scale:1}
   }
+  /* The two foreground tips take turns catching a pin of light. Only
+     opacity and transform change, on one small layer per tip. */
+  :is(.crystal-plate--renxia,.crystal-plate--airfryer) .crystal-edge-light::after {
+    width:min(34vw,150px); height:min(19vw,84px);
+    background:
+      radial-gradient(ellipse 49% 1.4%,#fff 1%,#c4edffda 22%,#76cfff5e 48%,transparent 99%),
+      radial-gradient(ellipse .85% 43%,#fff 2%,#eadbffbf 23%,transparent 99%),
+      radial-gradient(circle closest-side,#fff 3%,#ebfaffed 6%,#a1cfff7a 15%,#675fff26 45%,transparent 99%);
+    animation:phone-star 5.8s var(--glint-delay) ease-in-out infinite;
+  }
+  @keyframes phone-star {
+    0%,57%,100% {opacity:.22;transform:translate(-50%,-50%) rotate(var(--spark-angle)) scale(.54)}
+    16% {opacity:.59;transform:translate(-50%,-50%) rotate(var(--spark-angle)) scale(.71)}
+    24% {opacity:1;transform:translate(-50%,-50%) rotate(var(--spark-angle)) scale(1)}
+    33% {opacity:.71;transform:translate(-50%,-50%) rotate(var(--spark-angle)) scale(.82)}
+  }
 }
 
-@media (max-width:700px) and (orientation:landscape) {
-  .crystal-plate--renxia {--plate-size:min(31vw,49svh);left:-2%;top:6%}
-  .crystal-plate--assemble {--plate-size:min(27vw,41svh);right:-1%;top:11%;bottom:auto}
-  .crystal-plate--s1113 {--plate-size:min(22vw,29svh);left:1%;bottom:max(20%,78px);top:auto}
-  .crystal-plate--airfryer {--plate-size:min(29vw,35svh);right:-2%;bottom:max(18%,78px)}
+@media (max-width:700px) and (orientation:landscape), (max-height:500px) and (pointer:coarse) and (orientation:landscape) {
+  .crystal-plate--renxia {--plate-size:min(30vw,54svh);left:min(-2%,-18px);top:6%}
+  .crystal-plate--assemble {
+    --plate-size:min(22.5vw,39svh);right:3%;bottom:auto;
+    top:max(15%,min(24%,calc(env(safe-area-inset-top) + 69px)));
+  }
+  .crystal-plate--s1113 {--plate-size:min(22vw,30svh);left:3%;bottom:16%;top:auto}
+  .crystal-plate--airfryer {--plate-size:min(30vw,41svh);right:min(-2%,-18px);bottom:13.5%}
 }
 
 /* Match handheldView even when a phone rotates past 700px. Keep the moving
    layer composited without a separate backdrop read for each fragment. */
 @media (max-width:700px), (max-height:500px) and (pointer:coarse) {
-  #home .small-crystal {--cut-art:var(--mobile-facets,url(assets/mobile/facets.webp)) var(--cell) / 500% 300% no-repeat}
-  #home .small-crystal::before {content:none}
-  #home .small-crystal::after {background:var(--cut-art);opacity:.86}
-  #home .facet-tile {display:block;width:100%;height:100%;background:var(--cut-art);
-    animation:facet-sheen var(--float-time) var(--float-delay) ease-in-out infinite alternate}
-  #home .small-crystal--clear .facet-tile {animation:none;opacity:.79}
-  @keyframes facet-sheen {from{opacity:.24}to{opacity:.49}}
+  #home .phone-gem {
+    position:absolute;opacity:var(--glass);filter:brightness(1.34) saturate(.89);
+    transform:translate(-50%,-50%) rotate(var(--angle));
+    animation:small-crystal-float var(--float-time) var(--float-delay) ease-in-out infinite alternate;
+    background:var(--mobile-gems,url(phone-gems-v1.webp)) var(--cell) / 400% 400% no-repeat;
+  }
+  #home .phone-gem--ice {
+    background-image:var(--mobile-ice,url(phone-clear-v1.webp));
+    filter:contrast(1.18) saturate(2.45);
+    opacity:calc(var(--glass) * .92);
+  }
+  .beyond-hero #home .hero-shards {visibility:hidden}
   /* Rotate a cached strip of colour *inside* the fixed edge mask. This
      avoids repainting four conic gradients and blurred shadows every frame. */
   #home .crystal-edge-light {filter:none}
@@ -425,19 +449,25 @@
     background:linear-gradient(var(--light-angle),#09052e66 3%,#86c0ff32 17%,transparent 30% 65%,#c799f72c 78%,#14104455 94%);
   }
   #home .crystal-plate::before {filter:none}
-  #home .crystal-plate::after {opacity:.22}
-  #home .crystal-stone {filter:none}
-  #home .crystal-plate {--shell:rgba(108,170,255,.52)}
-  #home .crystal-plate--airfryer,#home .crystal-plate--assemble {--shell:rgba(201,152,255,.52)}
+  #home .crystal-plate::after {mix-blend-mode:normal;opacity:.16}
+  #home .crystal-stone {
+    filter:none;
+    mask-image:var(--polish),
+      radial-gradient(ellipse 35% 39% at var(--tip-primary),#000 13%,#000e 30%,#000a 54%,transparent 100%),
+      radial-gradient(ellipse 31% 36% at var(--tip-secondary),#000 10%,#000d 38%,#0005 70%,transparent 100%);
+    mask-size:100% 100%;
+  }
+  #home .crystal-plate {--shell:rgba(108,170,255,.27)}
+  #home .crystal-plate--airfryer,#home .crystal-plate--assemble {--shell:rgba(201,152,255,.27)}
   #home .crystal-stone::before {
     content:""; position:absolute; inset:0;
-    background:linear-gradient(var(--light-angle),#92f3ff73,transparent 24% 61%,var(--shell) 77%,#ffe0ae87 87%,transparent 94%);
+    background:linear-gradient(var(--light-angle),#92f3ff52,transparent 24% 61%,var(--shell) 77%,#ffe0ae40 87%,transparent 94%);
   }
   #home .crystal-bevel {display:block;width:100%;height:100%;position:absolute;inset:0}
   #home .crystal-rim {
     animation:none; overflow:hidden;
     mask-image:var(--fine-rim);
-    background:linear-gradient(145deg,#fff6,#a8b6ff40 39%,#c79aff42 68%,#ffe9d982);
+    background:linear-gradient(145deg,#fff5,#a8b6ff20 39%,#c79aff26 68%,#ffe9d963);
   }
   #home .crystal-rim::before {
     content:""; position:absolute; left:50%; top:50%; width:135%; height:175%;
@@ -452,7 +482,7 @@
     to {transform:translate(-50%,-50%) rotate(360deg)}
   }
   #home .crystal-lens::after {
-    inset:-10%;
+    inset:-10%; mix-blend-mode:normal;
     background:linear-gradient(var(--light-angle),transparent 29%,#818cff1c 38%,#9ee9ff5c 44%,#f8ffffa3 45%,
       #aecaff21 47%,transparent 51%,#ffa8ec4a 56%,#ffc48631 60%,transparent 67%);
     animation:phone-flare var(--rim-time) var(--delay) ease-in-out infinite;
@@ -465,7 +495,7 @@
   @media (prefers-reduced-motion:no-preference) {
     #home .crystal-plates,#home .small-crystals {transition:translate .52s cubic-bezier(.16,.78,.24,1)}
     #home .crystal-plates {translate:calc(var(--pointer-shift-x,0px) * .63) calc(var(--pointer-shift-y,0px) * .63)}
-    #home .small-crystals {translate:var(--pointer-shift-x,0px) var(--pointer-shift-y,0px)}
+    #home .small-crystals {translate:calc(var(--pointer-shift-x,0px) * .53) calc(var(--pointer-shift-y,0px) * .53)}
     #home .hero-shards.is-ready .crystal-plates {animation:phone-glass-in 1.3s cubic-bezier(.16,.8,.23,1) backwards}
     @keyframes phone-glass-in {
       from {transform:scale(1.27) rotate(-4deg);opacity:0}
