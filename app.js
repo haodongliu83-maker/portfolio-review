@@ -1312,7 +1312,7 @@ function pinchScrollableArt(surface, image, resize) {
 
     // Only a full-page boundary can start a turn. Oversized pages keep their
     // entire middle available for native reading, including at browser zoom.
-    function nextBoundary(direction, y = window.scrollY) {
+    function nextBoundary(direction, y = window.scrollY, margin = tolerance) {
       const pages = work.hasAttribute('data-render-sequence') ? sequencePages : mainPages;
       const lastTop = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
       for (let index = 1; index < pages.length; index++) {
@@ -1320,8 +1320,8 @@ function pinchScrollableArt(surface, image, resize) {
         const previousEnd = Math.max(pageTop(pages[index - 1]), top - window.innerHeight);
         // A short footer can only align its bottom edge with the viewport.
         const target = Math.min(top, lastTop);
-        if (direction > 0 && Math.abs(y - previousEnd) <= tolerance) return target;
-        if (direction < 0 && Math.abs(y - target) <= tolerance) return previousEnd;
+        if (direction > 0 && Math.abs(y - previousEnd) <= margin) return target;
+        if (direction < 0 && Math.abs(y - target) <= margin) return previousEnd;
       }
       return null;
     }
@@ -1391,12 +1391,35 @@ function pinchScrollableArt(surface, image, resize) {
 
     // Some embedded browsers lose the release velocity under load. Only help
     // a long, vertical swipe from a settled boundary that fell short of halfway.
-    let finger;
+    let finger, reboundFrame;
     // QQ WebView preserves fling inertia after a scripted smooth scroll.
-    // Keep fast flicks entirely native so they cannot advance a second page.
-    const needsSnapHelp = (start, event, dy) =>
+    // Keep forward momentum native so a flick cannot advance a second page.
+    const slowDrag = (start, event, dy) =>
       Math.abs(dy) * 1000 <= start.height * 1.15 * (event.timeStamp - start.timeStamp);
+    function watchRebound(start, dir, moved) {
+      // On consecutive short flicks QQ can drop the release velocity. Wait
+      // for an actual reversal, never race a fling travelling to its target.
+      const until = performance.now() + 160;
+      let peak = moved;
+      function sample(now) {
+        if (now > until || destination !== null || activeScene || sceneChange ||
+            innerHeight !== start.height || document.querySelector('dialog[open]')) return;
+        const offset = dir * (scrollY - start.top);
+        if (offset >= start.height * .5 || offset <= 0) return;
+        if (peak - offset > tolerance && peak > start.height * .16) {
+          // The next touch may land a few pixels before the previous snap ends.
+          const margin = start.height * .035;
+          const target = nextBoundary(dir, start.top, margin);
+          if (target !== null && Math.abs(Math.abs(target - start.top) - start.height) <= margin) turnPage(target);
+          return;
+        }
+        peak = Math.max(peak, offset);
+        reboundFrame = requestAnimationFrame(sample);
+      }
+      reboundFrame = requestAnimationFrame(sample);
+    }
     window.addEventListener('touchstart', event => {
+      cancelAnimationFrame(reboundFrame);
       restoreSnap();
       finger = null;
       if (!handheldView.matches || activeScene || sceneChange || event.touches.length !== 1 ||
@@ -1404,7 +1427,7 @@ function pinchScrollableArt(surface, image, resize) {
           event.target.closest?.('dialog, [data-free-scroll]:not(.screening-lineup), input, video, model-viewer, [role="slider"]') ||
           window.visualViewport?.scale > 1.01) return;
       const touch = event.touches[0];
-      finger = {x:touch.clientX, y:touch.clientY, top:scrollY, height:innerHeight, timeStamp:event.timeStamp};
+      finger = {x:touch.clientX, y:touch.clientY, top:scrollY, height:innerHeight, timeStamp:event.timeStamp, travel:0};
     }, {passive:true});
     // A slow release just short of halfway otherwise starts two animations:
     // the browser snaps back before the assisted turn can continue forward.
@@ -1414,8 +1437,9 @@ function pinchScrollableArt(surface, image, resize) {
       const touch = event.touches[0];
       const dy = finger.y - touch.clientY;
       const height = finger.height;
+      finger.travel = Math.max(finger.travel, Math.abs(dy));
       if (Math.abs(dy) < height * .31 || Math.abs(dy) > height * .56 ||
-          !needsSnapHelp(finger, event, dy) ||
+          !slowDrag(finger, event, dy) ||
           Math.abs(dy) < Math.abs(touch.clientX - finger.x) * 2 ||
           Math.abs(scrollY - finger.top) < height * .08) {
         restoreSnap();
@@ -1435,11 +1459,16 @@ function pinchScrollableArt(surface, image, resize) {
           activeScene || sceneChange || document.querySelector('dialog[open]')) return;
       const touch = event.changedTouches[0];
       const dy = start.y - touch.clientY;
-      if (!needsSnapHelp(start, event, dy) || Math.abs(dy) < innerHeight * .38 ||
-          Math.abs(dy) < 2 * Math.abs(start.x - touch.clientX)) return;
+      const distance = Math.abs(dy);
+      if (distance < 2 * Math.abs(start.x - touch.clientX) || start.travel - distance > 12) return;
       const dir = Math.sign(dy);
       const moved = dir * (scrollY - start.top);
       if (moved < innerHeight * .08 || moved > innerHeight * .54) return;
+      if (!slowDrag(start, event, dy)) {
+        if (distance >= innerHeight * .32 && moved < innerHeight * .5) watchRebound(start, dir, moved);
+        return;
+      }
+      if (distance < innerHeight * .38) return;
       const target = nextBoundary(dir, start.top);
       if (target !== null && Math.abs(Math.abs(target-start.top) - innerHeight) < tolerance) turnPage(target);
     }
@@ -1513,6 +1542,7 @@ function pinchScrollableArt(surface, image, resize) {
     // A user can cancel a smooth turn with the scrollbar, another anchor
     // or browser navigation; release the pending target immediately.
     function cancelTurn() {
+      cancelAnimationFrame(reboundFrame);
       restoreSnap();
       clearTimeout(turnTimeout);
       destination = null;
