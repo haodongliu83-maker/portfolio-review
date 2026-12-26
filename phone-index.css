@@ -39,18 +39,12 @@
     background:linear-gradient(transparent,currentColor 5%,#fff,currentColor 95%,transparent);
     box-shadow:0 0 5px currentColor;
   }
-  .rail-thread svg,.rail-thread::after {
-    position:absolute;top:50%;left:50%;
-    transform:translate(-50%,calc(-50% + var(--deflection,0px)));
-  }
-  .rail-thread svg {
-    width:23px;height:62px;display:block;
-    filter:drop-shadow(0 0 3px currentColor);
-  }
-  .rail-thread::after {
-    content:"";width:36px;height:2px;
-    background:linear-gradient(90deg,transparent,currentColor,#fff,currentColor,transparent);
-    clip-path:polygon(0 50%,50% 0,100% 50%,50% 100%,0 50%);
+  /* Each marker rides inside its own link, on the same arc as its label. */
+  .portfolio-header .rail-dot {
+    position:absolute;left:8px;top:calc(50% - 4px);
+    width:8px;height:8px;border-radius:50%;opacity:0;pointer-events:none;
+    background:radial-gradient(circle at 40% 36%,#fff 22%,#ecffff 47%,#90f2ff 69%,#8eb9ff);
+    box-shadow:0 0 0 1px #79dcff,0 0 0 2px #467ae263,0 0 7px 2px #82deffc9;
   }
   .rail-window {
     height:calc(var(--step)*2 + 6px);overflow:hidden;overflow:clip;
@@ -81,16 +75,6 @@
   @keyframes thread-spectrum {
     0%,100%{color:#73efff}26%{color:#869aff}51%{color:#d292ff}
     72%{color:#ffb3e2}88%{color:#b5bfff}
-  }
-  @media (prefers-reduced-motion:no-preference) {
-    .rail-thread::after {animation:thread-star 2.8s ease-in-out infinite alternate}
-    .portfolio-header:not(.rail-scrubbing) :is(.rail-thread svg,.rail-thread::after) {
-      transition:transform .42s ease-out;
-    }
-    @keyframes thread-star {
-      from {opacity:.45}
-      to {opacity:1}
-    }
   }
   @media (max-height:500px) {
     .portfolio-header {--step:80px;--rail-type:15px}
