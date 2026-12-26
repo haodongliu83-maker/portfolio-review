@@ -18,7 +18,6 @@
   let frame = 0, previous = 0, time = 0;
   let renderQuality = 1, sampleTime = 0, sampleFrames = 0;
   let smoke, smokeRequested = false;
-  const prism = new Image();
   let revealTime = null, departing = false;
   // Separate the visible reveal from the wider loading/feather margin. A deep
   // link should get the same entrance once the loading screen has cleared.
@@ -84,10 +83,10 @@
   // Both pieces have the same lighting rig; the glass changes which wavelengths
   // travel through their facets. These swatches also colour the Canvas smoke.
   const glass = [
-    { shadow:[55,66,115], body:[117,93,191], upperLeft:[102,184,238],
-      lowerRight:[173,117,201], upperRight:[249,200,161] },
-    { shadow:[74,61,117], body:[224,160,133], upperLeft:[180,131,215],
-      lowerRight:[103,171,224], upperRight:[137,220,220] }
+    { shadow:[57,54,91], body:[105,86,185], upperLeft:[100,181,216],
+      lowerRight:[185,104,157], upperRight:[238,193,140] },
+    { shadow:[46,58,69], body:[195,157,106], upperLeft:[221,153,123],
+      lowerRight:[81,172,158], upperRight:[116,167,220] }
   ];
   const rgb = value => 'vec3('+value.map(v=>(v/255).toFixed(4)).join(',')+')';
   const reflection = key => 'mix('+rgb(glass[0][key])+','+rgb(glass[1][key])+',variant)';
@@ -113,7 +112,7 @@
     precision mediump float;
     #endif
     varying vec2 uv;
-    uniform sampler2D plate, currents, crystal;
+    uniform sampler2D plate, currents;
     uniform float phase, variant, emphasis, arrival, surge;
     uniform vec2 lightDirection;
     uniform vec4 refrain;
@@ -123,15 +122,12 @@
       vec2 local = (uv-.5)/.44;
       float side = 1.-2.*variant;
       vec2 axis = vec2(side*local.x,local.y);
-      // Open the aperture along the two opposing diagonals of the crystal.
-      // Keep its centre still so the titles never drift with the moving rim.
-      vec2 p = local*vec2(1.01,1.105);
-      p.y += axis.x*(.145-.055*variant);
+      vec2 p = local;
       float push = smoothstep(.0,.75,surge)*(1.-smoothstep(.75,1.,surge));
       float heat = smoothstep(0.,.34,surge)*(1.-smoothstep(.55,1.,surge));
       p *= 1. + .115*(1.-arrival) - .24*push;
       float radius = length(p);
-      if (radius > 1.28 && length(local)>1.46) discard;
+      if (radius > 1.13) discard;
       vec2 radial = p/max(radius,.001);
       vec2 tangent = vec2(-radial.y,radial.x);
       float facing = max(dot(radial,lightDirection),0.);
@@ -181,36 +177,19 @@
       float sweep=pow(max(0.,dot(radial,lead)),18.)*refrain.z;
       float echo=pow(max(0.,dot(radial,vec2(lead.x,-lead.y))),32.)*refrain.w;
       colour+=highlight*(sweep+echo)*(.57*outerGlow+.37*corona+.22*flame)*(1.-.7*emphasis);
-      // Split the eddies into a near and far current. Interrupt the old bright
-      // circular rim in the open spaces between the shards.
-      float edge = max(abs(local.x),abs(local.y));
-      float channel = .5+.5*dot(radial,vec2(side*.56,.83));
-      float bank = smoothstep(.05,.98,abs(2.*channel-1.)+.42*wake.x);
-      colour *= (.19+.33*bank+.14*emphasis+.56*heat)*(1.-smoothstep(1.02,1.13,edge));
-      colour *= 1.-smoothstep(1.02,1.21,radius);
-
-      // The prism stays optically sharp. Only the light field travels through
-      // its facets, with two distinct sweeps for the first visit and the music.
-      vec2 cut = vec2(axis.x,axis.y+.13*axis.x)*vec2(.442,.514)+.5;
-      vec3 gem = texture2D(crystal,clamp(cut,0.,1.)).rgb;
-      float margin = max(abs(cut.x-.5),abs(cut.y-.5));
-      gem *= (1.-smoothstep(.475,.5,margin))*(1.-smoothstep(1.06,1.13,edge));
-      gem = mix(gem,mix(gem.bgr,gem, smoothstep(-.96,.65,axis.y-axis.x)*.92),variant);
-      float shine = dot(gem,vec3(.28,.55,.17));
+      // Sweep the light along the original smoke, then leave the idle ring untouched.
       float angle = dot(axis,vec2(.84,-.54))+.15*(front.y-.5);
       float fire = 1.-smoothstep(.0,.32,abs(angle - (1.5-3.*arrival)));
-      float gleam = 1.-smoothstep(.0,.22,abs(angle - 1.4*cos(phase*3.+variant)));
-      float prismLight = .87+.17*glint+.54*focus+.38*gleam+1.05*fire+.45*sweep;
-      vec3 refraction = (gem*.85+highlight*shine*.21)*prismLight;
       float unfolding = smoothstep(.05,.46,arrival+.30*angle-.13);
-      colour *= 1.-.86*smoothstep(.04,.42,shine)*unfolding;
-      colour += refraction*unfolding;
       colour += highlight*(.49*fire+.28*heat)*(.45*corona+flame+.29*peak);
-      colour *= smoothstep(.0,.43,arrival+.10*angle);
-      // A soft shoulder on the brightest facets keeps the detail during ignition.
-      vec3 hot = max(colour-.58,vec3(0.));
-      colour -= hot-hot/(1.+hot*2.45);
-      colour *= 1.-smoothstep(1.08,1.136,edge);
+      colour *= smoothstep(.0,.43,arrival+.10*angle)*(.5+.5*unfolding);
+      // Feather the expanding smoke at the edge of the viewport only during a burst.
+      if (surge > 0.) {
+        float edge = max(abs(local.x),abs(local.y));
+        vec3 hot = max(colour-.58,vec3(0.));
+        colour -= heat*(hot-hot/(1.+hot*2.45));
+        colour *= 1.-push*smoothstep(1.01,1.135,edge);
+      }
       float alpha = clamp(max(colour.r,max(colour.g,colour.b)),0.,1.);
       gl_FragColor = vec4(colour,alpha);
     }`;
@@ -340,7 +319,6 @@
           float roll=sin(11.*life+seed*4.);
           vec2 shard=station.xy*vec2(1.+1.9*life,.62+.38*roll)*dye.z;
           world=ray*(r+shard.x)+vec2(-ray.y,ray.x)*(shard.y+.25*shard.x);
-          world.y=.90*world.y-world.x*mix(.13,-.08,variant);
           gl_Position=vec4(gate.xy+world*gate.zw,0.,1.);
           ribbon=vec4(station.xy,roll,sin(life*3.14159265));
           return;
@@ -361,7 +339,6 @@
           float width = dot(edge.xy,vec2(-edge.w,edge.z));
           world=ray*r+vec2(-ray.y,ray.x)*width*(.48+1.24*energy);
         }
-        world.y = .90*world.y - world.x*mix(.13,-.08,variant);
         gl_Position=vec4(gate.xy+world*gate.zw,0.,1.);
         ribbon=vec4(u,dye);
       }`);
@@ -374,7 +351,7 @@
       uniform sampler2D weave;
       uniform vec3 other;
       uniform float yarnTime;
-      uniform vec2 pulse;
+      uniform vec3 pulse; // entrance, plume brightness (negative for sparks), rim expansion
       uniform lowp float variant;
       varying vec4 ribbon;
       varying vec2 world;
@@ -395,7 +372,9 @@
         float crest=smoothstep(.14,.78,density);
         vec3 tone=mix(mineralReflection(normalize(world),variant),vec3(.977,.961,.941),.16-.08*crest);
         float breathe=.93+.12*sin(5.*u-yarnTime*.49+seed);
-        float aperture=smoothstep(.72,.97,length(world));
+        // Match the growing rim until the interior and exterior flows meet.
+        float join = smoothstep(.45,1.,pulse.x)*(1.-pulse.z);
+        float aperture=smoothstep(mix(.72,.984,join),mix(.97,1.001,join),length(world));
         float otherLip=smoothstep(.985,1.21,length(world-other.xy)/other.z);
         float alpha=density*ribbon.w*breathe*aperture*otherLip*(.84+.16*crest);
         if(pulse.y>0.) {
@@ -403,7 +382,7 @@
           alpha *= (.78+1.13*crest)*pulse.y*plume;
           tone = mix(tone,vec3(.98,.95,1.),crest*.33);
         } else {
-          alpha *= (.79+.65*(1.-pulse.x))*smoothstep(.0,.58,pulse.x);
+          alpha *= 1.48*smoothstep(.0,.58,pulse.x);
         }
         gl_FragColor=vec4(tone*alpha,alpha);
       }`);
@@ -469,19 +448,19 @@
         gl.uniform1f(params.clock,t+i*2.8);gl.uniform1f(params.yarnTime,t+i*2.8);
         gl.uniform1f(params.variant,Number(gates[i].variant));
         const {arrival,surge} = gates[i];
+        const power = Math.sin(Math.PI*surge);
         gl.uniform2f(params.burst,0,0);
-        gl.uniform2f(params.pulse,arrival,0);
+        gl.uniform3f(params.pulse,arrival,0,power);
         gl.drawElements(gl.TRIANGLES,ribbonCount,gl.UNSIGNED_SHORT,0);
         if (surge > 0) {
-          const power = Math.sin(Math.PI*surge);
           for (let jet=1;jet<=2;jet++) {
             gl.uniform2f(params.burst,1-(1-surge)**(3/jet),jet);
-            gl.uniform2f(params.pulse,1,power);
+            gl.uniform3f(params.pulse,1,power,1);
             gl.uniform1f(params.yarnTime,t+jet*4-surge*5);
             gl.drawElements(gl.TRIANGLES,ribbonCount,gl.UNSIGNED_SHORT,0);
           }
           gl.uniform2f(params.burst,surge,-1);
-          gl.uniform2f(params.pulse,1,-1);
+          gl.uniform3f(params.pulse,1,-1,0);
           gl.drawElements(gl.TRIANGLES,indices.length-ribbonCount,gl.UNSIGNED_SHORT,ribbonCount*2);
         }
       });
@@ -737,13 +716,6 @@
     uniforms = Object.fromEntries(['phase','variant','emphasis','lightDirection','refrain','arrival','surge'].map(name => [name,gl.getUniformLocation(program,name)]));
     gl.uniform1i(gl.getUniformLocation(program,'plate'),0);
     gl.uniform1i(gl.getUniformLocation(program,'currents'),1);
-    gl.uniform1i(gl.getUniformLocation(program,'crystal'),3);
-    gl.activeTexture(gl.TEXTURE3);
-    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,prism);
     gl.activeTexture(gl.TEXTURE1);
     makeCurrentTexture();
     gl.activeTexture(gl.TEXTURE0);
@@ -760,14 +732,13 @@
   async function initialize() {
     loading = true;
     try {
-      if (!prism.src) prism.src='assets/2d/portal-ring-prism.webp';
-      await Promise.all([prism.decode(), ...gates.map(async gate => {
+      await Promise.all(gates.map(async gate => {
         if (gate.image) return;
         const image = new Image();
         image.src = 'assets/2d/portal-ring-'+gate.link.dataset.market+'.webp';
         await image.decode();
         gate.image = image;
-      })]);
+      }));
       if (!motion.matches || !visible || document.hidden) return;
       if (!gl) gl = canvas.getContext('webgl',{ alpha:true,antialias:false,depth:false,stencil:false });
       if (!gl) throw Error('WebGL unavailable');

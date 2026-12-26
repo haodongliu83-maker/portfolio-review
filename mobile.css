@@ -244,6 +244,7 @@
     .portal-arriving.portal-live .portal-flow {animation:portal-fallback-in .25s ease-out backwards}
     .commerce-portals:not(.portal-live) .portal-art::before {animation:gate-orbit 42s linear infinite}
     [data-market=crossborder] .portal-art::before {animation-direction:reverse; animation-duration:52s}
+    .commerce-portals:not(.portal-live) .portal-art::after {animation:gate-orbit 9s linear infinite}
     @keyframes gate-orbit {to {transform:rotate(1turn)}}
   }
 

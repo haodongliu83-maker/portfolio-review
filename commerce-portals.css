@@ -71,9 +71,9 @@
     opacity:.66;
   }
   .commerce-portal {
-    --gate-accent:#bcdcff;
+    --gate-accent:#dcd9f2;
     --arrow-angle:-135deg;
-    --prism-side:1;
+    --plume-angle:-25deg;
     --arrival-delay:0ms;
     --gate-ink:#f7f5fc;
     --gate-art:url("assets/2d/portal-ring-domestic.webp");
@@ -86,6 +86,7 @@
     --facet-glint:#eec18c;
     --gate-size:min(100%,calc(100svh - var(--portfolio-nav-clearance) - clamp(12px,3svh,38px)),64rem);
     --ring-period:7.4s;
+    --current-period:9s;
     position:relative;
     display:grid;
     place-items:center;
@@ -94,9 +95,9 @@
     color:var(--gate-ink);
   }
   .commerce-portal[data-market="crossborder"] {
-    --gate-accent:#edd7ff;
+    --gate-accent:#ede0d1;
     --arrow-angle:-45deg;
-    --prism-side:-1;
+    --plume-angle:25deg;
     --arrival-delay:115ms;
     --gate-ink:#f9f7f3;
     --gate-art:url("assets/2d/portal-ring-crossborder.webp");
@@ -108,15 +109,14 @@
     --facet-right:#51ac9e;
     --facet-glint:#74a7dc;
     --ring-period:8.8s;
+    --current-period:10.6s;
   }
   .commerce-portal::before {
     content:"";
     position:absolute;
     pointer-events:none;
     inset:0 -1%;
-    background:
-      radial-gradient(ellipse closest-side at center,#070b1e 8%,#0d1226b0 45%,transparent 95%),
-      radial-gradient(ellipse closest-side at center,color-mix(in srgb,var(--gate-secondary) 24%,transparent) 62%,transparent 106%);
+    background:radial-gradient(ellipse 52% 56% at center,#07080ee8 24%,#090912bf 50%,transparent 91%);
   }
   .portal-art {
     position:absolute;
@@ -138,8 +138,6 @@
     inset:0;
   }
   .portal-art::before {
-    scale:1 .89;
-    opacity:.46;
     /* The texture supplies the relief, while the same facets carry paired hues in each gate. */
     background-image:var(--gate-art),
       conic-gradient(var(--facet-shadow),color-mix(in srgb,var(--facet-shadow),var(--facet-glint) 25%) 8%,
@@ -153,11 +151,11 @@
     mask-mode:luminance;
   }
   .portal-art::after {
-    background:url("assets/2d/portal-ring-prism.webp") center / 100% 86% no-repeat;
-    transform:scaleX(var(--prism-side)) skewY(-7deg);
-    mask:url("assets/2d/portal-ring-prism.webp") center / 100% 86% no-repeat;
-    mask-mode:luminance;
+    border-radius:50%;
+    background:conic-gradient(from 15deg,transparent 3%,var(--gate-secondary) 13%,transparent 23% 43%,var(--gate-current) 52%,transparent 66% 80%,var(--gate-secondary) 86%,transparent 96%);
+    mask-image:radial-gradient(closest-side,transparent 48%,#0001 59%,#0006 68%,#0002 72%,transparent 78%);
     mix-blend-mode:screen;
+    opacity:.75;
   }
   .portal-smoke,
   .portal-flow {
@@ -305,9 +303,20 @@
   .portal-awake:not(.portal-live) .portal-art::before {
     animation:portal-shell-flare var(--ring-period) ease-in-out infinite;
   }
+  .portal-awake:not(.portal-live) .portal-art::after {
+    animation:portal-current-orbit var(--current-period) linear infinite reverse;
+  }
+  .portal-awake:not(.portal-live) [data-market="crossborder"] .portal-art::after {
+    animation-direction:normal;
+  }
   @keyframes portal-shell-flare {
     0%,100% { transform:rotate(-.8deg) scale(.998); filter:brightness(.98); }
     54% { transform:rotate(.8deg) scale(1.005); filter:brightness(1.14); }
+  }
+  @keyframes portal-current-orbit {
+    0% { transform:rotate(0) scale(1); }
+    50% { transform:rotate(.5turn) scale(.94); }
+    100% { transform:rotate(1turn) scale(1); }
   }
 }
 @media (prefers-reduced-motion:no-preference) {
@@ -338,7 +347,7 @@
     background:url("assets/overview-inflow-weave.webp") center / 145% 45% no-repeat;
     mask-image:radial-gradient(ellipse closest-side,transparent 20%,#000 61%,transparent);
     mix-blend-mode:screen;
-    rotate:calc(var(--prism-side) * -25deg);
+    rotate:var(--plume-angle);
     animation:portal-plume .44s ease-out both;
   }
   @keyframes portal-plume {
