@@ -1,6 +1,6 @@
 // Resolve a handset's new screen normal in the axes of its first pose.
 // Only a bounded two-dimensional offset reaches the glass renderer.
-function phoneViewpoint(stage,plates,fragments,surface) {
+function phoneViewpoint(stage,plates,fragments,surface,layout) {
   const hero=stage.closest('.hero');
   const orientation=window.DeviceOrientationEvent;
   const motion=window.DeviceMotionEvent;
@@ -92,11 +92,21 @@ function phoneViewpoint(stage,plates,fragments,surface) {
     clearTimeout(initial);
     initial=setTimeout(zero,380);
   }
+  let touchX=0,touchY=0;
   function follow(e){
     if(!e.isPrimary || e.pointerType!=='touch' || e.target.closest('a,button'))return;
-    const strength=read||gravity ? .36 : .86;
-    px=(e.clientX/innerWidth-.5)*strength;
-    py=(e.clientY/innerHeight-.5)*strength;
+    // Reuse the measured stage. Reading viewport dimensions here can
+    // force layout in the middle of the first swipe.
+    const box=layout();
+    if(!box)return;
+    if(e.type==='pointerdown'){
+      // Keep the current tilt when a thumb lands to start scrolling.
+      touchX=read||gravity ? e.clientX : box.w*.5;
+      touchY=read||gravity ? e.clientY : box.h*.5;
+    }
+    const strength=(read||gravity) ? .36 : .86;
+    px=(e.clientX-touchX)/box.w*strength;
+    py=(e.clientY-touchY)/box.h*strength;
     schedule();
   }
   function up(){
@@ -942,7 +952,7 @@ function mountHeroShards() {
       }
       if(mobileSurface)mobileSurface.run(active);
       else if(active)startMobileSurface();
-      viewpoint??=phoneViewpoint(stage,display,cluster,()=>mobileSurface);
+      viewpoint??=phoneViewpoint(stage,display,cluster,()=>mobileSurface,()=>mobileLayout);
       viewpoint.on(active);
     } else {
       viewpoint?.on(false);
