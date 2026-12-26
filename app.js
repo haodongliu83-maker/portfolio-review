@@ -1392,6 +1392,10 @@ function pinchScrollableArt(surface, image, resize) {
     // Some embedded browsers lose the release velocity under load. Only help
     // a long, vertical swipe from a settled boundary that fell short of halfway.
     let finger;
+    // QQ WebView preserves fling inertia after a scripted smooth scroll.
+    // Keep fast flicks entirely native so they cannot advance a second page.
+    const needsSnapHelp = (start, event, dy) =>
+      Math.abs(dy) * 1000 <= start.height * 1.15 * (event.timeStamp - start.timeStamp);
     window.addEventListener('touchstart', event => {
       restoreSnap();
       finger = null;
@@ -1400,7 +1404,7 @@ function pinchScrollableArt(surface, image, resize) {
           event.target.closest?.('dialog, [data-free-scroll]:not(.screening-lineup), input, video, model-viewer, [role="slider"]') ||
           window.visualViewport?.scale > 1.01) return;
       const touch = event.touches[0];
-      finger = {x:touch.clientX, y:touch.clientY, top:scrollY, height:innerHeight};
+      finger = {x:touch.clientX, y:touch.clientY, top:scrollY, height:innerHeight, timeStamp:event.timeStamp};
     }, {passive:true});
     // A slow release just short of halfway otherwise starts two animations:
     // the browser snaps back before the assisted turn can continue forward.
@@ -1410,7 +1414,8 @@ function pinchScrollableArt(surface, image, resize) {
       const touch = event.touches[0];
       const dy = finger.y - touch.clientY;
       const height = finger.height;
-      if (Math.abs(dy) < height * .31 || Math.abs(dy) > height * .6 ||
+      if (Math.abs(dy) < height * .31 || Math.abs(dy) > height * .56 ||
+          !needsSnapHelp(finger, event, dy) ||
           Math.abs(dy) < Math.abs(touch.clientX - finger.x) * 2 ||
           Math.abs(scrollY - finger.top) < height * .08) {
         restoreSnap();
@@ -1430,7 +1435,8 @@ function pinchScrollableArt(surface, image, resize) {
           activeScene || sceneChange || document.querySelector('dialog[open]')) return;
       const touch = event.changedTouches[0];
       const dy = start.y - touch.clientY;
-      if (Math.abs(dy) < innerHeight * .38 || Math.abs(dy) < 2 * Math.abs(start.x - touch.clientX)) return;
+      if (!needsSnapHelp(start, event, dy) || Math.abs(dy) < innerHeight * .38 ||
+          Math.abs(dy) < 2 * Math.abs(start.x - touch.clientX)) return;
       const dir = Math.sign(dy);
       const moved = dir * (scrollY - start.top);
       if (moved < innerHeight * .08 || moved > innerHeight * .54) return;

@@ -338,7 +338,7 @@ whenChapterNear(document.getElementById('packaging'), () => {
       thumbnail(model, data[i], thumbnailScale(data[i], ...bounds[i]));
     });
   }
-  let surface, pending = false, wanted = 0, turnId = 0, resetId = 0;
+  let surface, surfaceReady, pending = false, wanted = 0, turnId = 0, resetId = 0;
   const product = $('#pkg-product');
   const retry = add(product, 'retry', 'button');
   retry.type = 'button';
@@ -433,7 +433,11 @@ whenChapterNear(document.getElementById('packaging'), () => {
     }
     let atlas;
     try {
-      atlas = await preparePrint(i);
+      [atlas] = await Promise.all([preparePrint(i), surfaceReady]);
+      // If a second swipe has started, don't upload the texture mid-scroll.
+      while (token === cycle && movingOnPhone(performance.now())) {
+        await new Promise(requestAnimationFrame);
+      }
     } catch {
       if (token !== cycle) return;
       pending = false;
@@ -559,8 +563,9 @@ whenChapterNear(document.getElementById('packaging'), () => {
   desk.onclick = (e) => { if (e.target === sheet && !didPan) zoom(e); };
   $('#pkg-back').onclick = () => dialog.close();
   for (const b of all('.prev,.next')) b.onclick = () => {
-    mount();
-    choose(wanted + (b.classList.contains('prev') ? -1 : 1));
+    const next = wanted + (b.classList.contains('prev') ? -1 : 1);
+    if (mounted) choose(next);
+    else mount(next);
   };
   $('#pkg-toggle').onclick = unfold;
   stage.onpointerdown = (e) => {
@@ -578,6 +583,7 @@ whenChapterNear(document.getElementById('packaging'), () => {
     if (!gesture || e.pointerId !== gesture.id) return;
     const dx = e.clientX - gesture.x,
       dy = e.clientY - gesture.y;
+    if (!moved && e.pointerType === 'touch' && (Math.abs(dx) < 6 || Math.abs(dy) > Math.abs(dx))) return;
     if (!moved && Math.hypot(dx, dy) < 3) return;
     moved = true;
     yaw = gesture.yaw + (dx * 320) / stage.clientWidth;
@@ -727,7 +733,9 @@ whenChapterNear(document.getElementById('packaging'), () => {
       const density = Math.min(image.naturalWidth / w, (handheldView.matches ? 1440 : 2688) / width, (handheldView.matches ? 960 : 1536) / height);
       atlas.width = Math.round(width * density);
       atlas.height = Math.round(height * density);
-      const ctx = atlas.getContext('2d');
+      // This canvas is only a staging buffer. Avoid uploading the whole
+      // high-resolution print to the phone GPU before trimming it.
+      const ctx = atlas.getContext('2d', {willReadFrequently: handheldView.matches});
       ctx.scale(atlas.width / width, atlas.height / height);
       ctx.translate(-left, -top);
       ctx.beginPath();
@@ -770,7 +778,7 @@ whenChapterNear(document.getElementById('packaging'), () => {
 
   // One depth buffer for every flap. Independent preserve-3d layers used to
   // drop panels, especially when the two cartons passed through edge-on poses.
-  function makeSurface() {
+  async function makeSurface() {
     let canvas, gpu, atlas, paper, fallback;
     function makeCanvas() {
       canvas = document.createElement('canvas');
@@ -797,7 +805,8 @@ whenChapterNear(document.getElementById('packaging'), () => {
       ctx.fillStyle = data[index].id === 4 ? '#4d2e3d' : '#d9d3c9';
       ctx.fillRect(0, 0, paper.width, paper.height);
     }
-    function setup(gl) {
+    async function setup(gl) {
+      const parallel = handheldView.matches && gl.getExtension('KHR_parallel_shader_compile');
       const program = gl.createProgram();
       function compile(type, source) {
         const shader = gl.createShader(type);
@@ -831,6 +840,10 @@ whenChapterNear(document.getElementById('packaging'), () => {
           color = vec4(stock * shade, 1.);
         }`);
       gl.linkProgram(program);
+      // A synchronous link-status check can stall the first visible frame.
+      while (parallel && !gl.isContextLost() && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) {
+        await new Promise(requestAnimationFrame);
+      }
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
       gl.useProgram(program);
       gl.enable(gl.DEPTH_TEST);
@@ -883,7 +896,7 @@ whenChapterNear(document.getElementById('packaging'), () => {
     makeCanvas();
     try {
       const gl = canvas.getContext('webgl2', { antialias: true, depth: true, alpha: true });
-      if (gl && gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 2688) gpu = setup(gl);
+      if (gl && gl.getParameter(gl.MAX_TEXTURE_SIZE) >= (handheldView.matches ? 1440 : 2688)) gpu = await setup(gl);
     } catch { /* The same fold graph also runs without a GPU. */ }
     if (!gpu) useCanvas2D();
     else canvas.addEventListener('webglcontextlost', () => {
@@ -1296,8 +1309,8 @@ whenChapterNear(document.getElementById('packaging'), () => {
     prepare?.disconnect();
     makeChoices();
     thumbs();
+    surfaceReady = makeSurface().then(renderer => { surface = renderer; });
     choose(first, true);
-    surface = makeSurface();
     let width = stage.clientWidth, height = stage.clientHeight;
     new ResizeObserver(() => {
       if (!stage.clientWidth || !stage.clientHeight) return;
