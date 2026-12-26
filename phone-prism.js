@@ -175,6 +175,7 @@ uniform vec4 edge[8];
 uniform vec4 lamp;
 uniform vec4 tone;
 uniform vec2 framing;
+uniform vec2 gaze;
 uniform int kind;
 float sat(float x){return clamp(x,0.,1.);}
 float band(float d,float w){return 1.-smoothstep(0.,w,abs(d));}
@@ -233,9 +234,12 @@ void main(){
   // Leave the subject and its lettering at their original aspect ratio.
   // Near an edge, turn the refracted ray inward, fading the excess height
   // back into the mineral instead of exposing the rectangle of the film.
-  vec2 f=vec2(p.x-framing.x,(p.y-.5)*tone.y*1.7777778)/framing.y+.5;
-  float cut=1.-smoothstep(.444,.599,max(abs(f.x-.5),abs(f.y-.5)));
   float inner=smoothstep(.003,.126,d);
+  vec2 f=vec2(p.x-framing.x,(p.y-.5)*tone.y*1.7777778)/framing.y+.5;
+  // The film sits below the top facet. Slide the reflected subject a
+  // little against the rim without stretching the frame or its lettering.
+  f+=gaze*vec2(.026,.033)*(.6+.4*inner);
+  float cut=1.-smoothstep(.444,.599,max(abs(f.x-.5),abs(f.y-.5)));
   vec2 bend=normal*(.012+.037*internal)*internal;
   f+=bend;
   f.y=clamp(f.y,.002,.998);
@@ -305,51 +309,203 @@ function fit(next) {
 function surface(map,unit){
   gl.activeTexture(unit);gl.bindTexture(gl.TEXTURE_2D,map);
 }
-function draw(){
+// The reflected caustics travel on four curved sheets. Evaluate the curves
+// at the vertices, not once per display pixel. The centre is reserved for type.
+const beamV=`#version 300 es
+precision highp float;
+uniform vec4 scene;
+uniform vec3 eye;
+uniform int stars;
+out vec4 light;
+out vec4 ray;
+out vec2 pulsePosition;
+float hash(float n){return fract(sin(n*17.7+1.3)*3528.137);}
+void main(){
+  float t=scene.z;
+  vec2 size=scene.xy;
+  float gain=scene.w;
+  vec2 shift=eye.xy;
+  float spark=eye.z;
+  vec2 p;
+  bool wide=size.x>size.y;
+  if(stars==1){
+    float i=float(gl_VertexID);
+    float a=hash(i+3.),b=hash(i+13.),c=hash(i+81.);
+    float z=.22+.78*c;
+    float v=fract(b+t*(.024+.042*c));
+    float x=fract(a+sin(v*6.28+t*.36+i)*.044+v*.29);
+    p=vec2(x,1.-v)+shift*(.7-z)*vec2(.17,.095);
+    float flare=pow(.5+.5*sin(t*(1.2+z*1.71)+i*2.936),6.);
+    float fade=smoothstep(.0,.11,min(v,1.-v))*smoothstep(.18,.42,length((p-.5)*vec2(1.,1.54)));
+    float radius=(3.+z*4.+flare*14.*c*c)*clamp(min(size.x,size.y)/760.,.62,1.65);
+    gl_PointSize=radius;
+    light=vec4(mix(vec3(.34,.78,1.),vec3(1.,.72,.91),b),fade*(.24+.67*flare+.23*spark)*gain);
+    ray=vec4(c,flare,i,0.);
+    pulsePosition=vec2(0.);
+  } else {
+    int k=gl_InstanceID;
+    float u=float(gl_VertexID/2)/104.;
+    float s=float(gl_VertexID%2)*2.-1.;
+    float j=float(k);
+    float a=t*(.79+.082*j)+j*2.45;
+    float f=sin(a),g=cos(a*.81);
+    float x=u*1.4-.2;
+    float bend=sin(5.3*u-a*.65+.77*j);
+    float wave=sin(8.4*u+a)*.017;
+    // Parallel edges keep the interpolation linear between successive
+    // spans. Vary the optical width inside the strip to avoid a saw edge.
+    float w=k<2?.138:.102;
+    float drift=.117*f+.043*sin(a*1.51);
+    if(k<2){
+      // Two luminous folds curling around the diagonally opposed cuts.
+      float y=.265+.47*pow(abs(x-.65),2.)-.108*x+drift+.09*bend+wave;
+      p=vec2(x,y+s*w);
+      if(k==1)p=1.-p;
+      if(wide)p.y+=k==0?-.06:.06;
+    }else{
+      float y=x;
+      float side=.088+.097*f+.05*g+.08*bend-.23*(y-.5)+wave;
+      p=vec2(side+s*w,y);
+      if(k==3)p=1.-p;
+    }
+    p-=shift*vec2(.095,.061)*(k<2?1.:.58);
+    float pulse=sin(u*6.74-a*2.06+.8)*.5+.5;
+    float hue=.5+.5*cos(a*.79+u*6.4);
+    vec3 cool=mix(vec3(.14,.38,1.),vec3(.31,.92,1.),hue);
+    vec3 warm=mix(vec3(.57,.32,1.),vec3(1.,.63,.46),hue);
+    vec3 tint=(k%2==0)?cool:warm;
+    float edge=smoothstep(.1,.4,length((p-.5)*vec2(1.,1.7)));
+    float power=(.53+.48*pulse+.59*pow(pulse,7.)+.35*spark)*(k<2?1.:.88);
+    light=vec4(tint,gain*power*edge);
+    ray=vec4(s,bend,g+u*4.8-a*.84,.73+.19*bend+.14*sin(a+u*6.7));
+    float focus=fract(a*.225+.21+.13*j);
+    pulsePosition=vec2((u-focus)*((k<2?size.x/size.y:size.y/size.x)*10.),sin(a*.71+u*8.));
+  }
+  gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,0.,1.);
+}`;
+const beamF=`#version 300 es
+precision highp float;
+precision highp int;
+uniform int stars;
+in vec4 light;
+in vec4 ray;
+in vec2 pulsePosition;
+out vec4 pixel;
+float band(float x,float w){return 1.-smoothstep(0.,w,abs(x));}
+void main(){
+  vec3 color;
+  if(stars==1){
+    vec2 p=abs(gl_PointCoord-.5)*2.;
+    float r=dot(p,p);
+    float point=.78*band(r,.054)+.32*band(r,.76);
+    float streak=band(p.x*p.y,.012)*band(r,1.)*ray.y*.77;
+    color=(light.rgb+.21)*(point+streak);
+  }else{
+    float s=ray.x/ray.w;
+    float strip=s-.21*ray.y;
+    float halo=band(s,.99);
+    float fold=band(strip,.39);
+    float core=band(strip,.066);
+    float high=band(strip+.024,.017);
+    float veil=band(s+.29+.34*ray.y,.16);
+    float filament=band(s+.29+.34*ray.y,.016);
+    float fine=band(s-.29+.27*ray.y+.14*pulsePosition.y,.024);
+    float ripple=.5+.5*sin(17.*strip+ray.z*3.);
+    float silk=band(s-.18+.23*ray.y,.38)*ripple;
+    vec2 pin=vec2(pulsePosition.x,strip*ray.w);
+    float glint=band(pin.x,.37)*band(pin.y,.026)+band(pin.y,.13)*band(pin.x,.023);
+    float pearl=1./(1.+dot(pin,pin)*113.);
+    color=light.rgb*(halo*.19+fold*.24+veil*.18+silk*.19)
+       +mix(light.rgb,vec3(1.),.42)*(core*.39+high*.47+filament*.21+fine*.17)
+       +mix(light.rgb,vec3(1.),.62)*(glint*.61+pearl*.81)*halo;
+  }
+  color*=light.a;
+  pixel=vec4(color,max(color.r,max(color.g,color.b))*.51);
+}`;
+let beams,view,eye,stars;
+function prepareLight(){
+  beams=programFor(beamV,beamF);
+  view=gl.getUniformLocation(beams,'scene');
+  eye=gl.getUniformLocation(beams,'eye');
+  stars=gl.getUniformLocation(beams,'stars');
+}
+function sky(t,x,y,spark,calm){
+  gl.useProgram(beams);
+  gl.uniform4f(view,canvas.width,canvas.height,calm?t*.31:t,calm?.63:1.);
+  gl.uniform3f(eye,x,y,spark);
+  gl.uniform1i(stars,0);
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,210,4);
+  gl.uniform1i(stars,1);
+  gl.drawArrays(gl.POINTS,0,94);
+  gl.useProgram(program);
+}
+let lookX=0,lookY=0,depthX=0,depthY=0,lightKick=0;
+function look(x,y){
+  const energy=Math.min(.87,Math.hypot(x-lookX,y-lookY)*1.8);
+  lightKick=Math.min(1,lightKick+energy);
+  lookX=x;lookY=y;
+}
+function draw(dt){
   const {w,h,dpr,plates,pieces,calm}=layout;
   const t=clock*.001;
   const sway=calm?.17:1;
+  const ease=1-Math.exp(-dt/102);
+  depthX+=(lookX-depthX)*ease;
+  depthY+=(lookY-depthY)*ease;
+  lightKick*=Math.exp(-dt/340);
+  const tx=depthX*sway,ty=depthY*sway;
+  const speed=lightKick*sway;
+  const unit=Math.min(1.36,Math.min(w,h)/360);
   gl.clear(gl.COLOR_BUFFER_BIT);
   if(visible<.73){
     gl.enable(gl.SCISSOR_TEST);
     gl.scissor(0,0,canvas.width,Math.ceil(canvas.height*(visible+.27)));
   }
+  sky(t,tx,ty,speed,calm);
   gl.uniform1i(loc.kind,0);
+  gl.uniform2f(loc.gaze,tx,ty);
   surface(optics,gl.TEXTURE0);
   for(let i=0;i<4;i++){
     const p=plates[i];
-    const phase=t*(.55+.044*i)+.34+i*2.31;
+    const phase=t*(.84+.061*i)+.34+i*2.31;
     const theta=phase+sin(phase*1.31)*.18;
     const k=cos(theta)*sway, m=sin(theta)*sway;
-    const angle=(k+.26*sin(phase*1.73)*sway)*p.spin;
-    const x=p.x+p.dx*(k*.77+.19*m),y=p.y+p.dy*(m*.86-.09*k);
+    const front=i===0||i===3;
+    const depth=front?13.5:6.5;
+    const angle=(1.18*k+.29*sin(phase*1.73)*sway)*p.spin+tx*.042+ty*(front?-.019:.019);
+    const x=p.x+p.dx*(k*.98+.19*m)+tx*depth*unit;
+    const y=p.y+p.dy*(m*1.08-.09*k)+ty*depth*unit*.67;
     gl.uniform4f(loc.rect,x,y,p.width,p.height);
-    gl.uniform4f(loc.turn,cos(angle),sin(angle),.109*k,.139*m);
+    gl.uniform4f(loc.turn,cos(angle),sin(angle),.148*k+tx*.215,.163*m+ty*.18);
     gl.uniform4fv(loc.edge,p.normals);
     gl.uniform4fv(loc.crop,p.crop);
     gl.uniform2fv(loc.framing,p.focus);
-    const hot=.12+Math.pow((1+sin(t*1.32+4.1*i))*.5,9)*.96;
-    const dir=p.axis+.11*sin(phase);
+    const hot=.15+Math.pow((1+sin(t*1.87+4.1*i+tx*1.8))*.5,8)*.98+speed*.46;
+    const dir=p.axis+.18*sin(phase)+tx*.19+ty*.16;
     const a=cos(dir),b=sin(dir);
     gl.uniform4f(loc.tone,1/(p.width*dpr),p.height/p.width,a,b);
-    gl.uniform4f(loc.lamp,...p.tip,hot,1.36*sin(t*(.45+.05*i)+i*2.6)-(a+b)*.5);
+    gl.uniform4f(loc.lamp,...p.tip,hot,.97*sin(t*(.9+.065*i)+i*2.6)-(a+b)*.5+tx*.63+ty*.39);
     surface(tracks[i].map,gl.TEXTURE1);
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   }
   for(const item of pieces){
     const {cell,x,y,length,glass,ratio,angle}=item;
     const atlas=cell<16;
-    const phase=(t*(.48+.035*(cell%8))+cell*2.38);
-    const dx=(2.4+cell%3)*cos(phase)*sway,dy=(2.7+cell%4*.69)*sin(phase+.2)*sway;
+    const phase=(t*(.69+.048*(cell%8))+cell*2.38);
+    // Restrict fragments alongside the type, keep a longer reach above and below.
+    const flank=Math.abs(y/h-.5)<.16 && h>=w;
+    const reach=(flank?4.5:10+Math.min(1,length/62)*13.5)*unit;
+    const dx=(3.1+cell%3)*cos(phase)*sway+tx*reach;
+    const dy=(3.7+cell%4*.74)*sin(phase+.2)*sway+ty*reach*.69;
     const roll=sin(phase+.24)*sway;
-    const a=angle+roll*(.062+.012*(cell%6));
+    const a=angle+roll*(.10+.018*(cell%6))+.17*tx-.09*ty;
     const turn=cos(phase*.77)*sway;
     const offset=!atlas && cell<20?length*.12:0;
     gl.uniform4f(loc.rect,x+dx+sin(a)*offset,y+dy-cos(a)*offset,length*ratio,length);
-    gl.uniform4f(loc.turn,cos(a),sin(a),turn*.32,roll*.18);
+    gl.uniform4f(loc.turn,cos(a),sin(a),turn*.36+.21*tx,roll*.28+.18*ty);
     gl.uniform1i(loc.kind,atlas&&cell>=7?2:1);
     gl.uniform4f(loc.tone,glass*(.97+.09*cos(phase)),0,0,0);
-    gl.uniform4f(loc.lamp,.81,.45,sin(phase*1.39+.96)*.89,0);
+    gl.uniform4f(loc.lamp,.81,.45,sin(phase*1.77+.96)*.84+tx*.36-ty*.4,0);
     if(atlas)gl.uniform4f(loc.crop,(cell%5+.006)/5,(Math.floor(cell/5)+.006)/3,.988/5,.988/3);
     else gl.uniform4f(loc.crop,(cell%4+.005)/4,(Math.floor((cell-16)/4)+.005)/4,.99/4,.99/4);
     surface(atlas?crystal:polished,gl.TEXTURE0);
@@ -367,7 +523,7 @@ function tick(now){
     gl.activeTexture(gl.TEXTURE1);
     const available=tracks.map(track=>track.step(dt));
     if(available.every(Boolean)){
-      draw();
+      draw(dt);
       if(!first){
         if(gl.getError()!==gl.NO_ERROR)throw Error('Film upload');
         first=true;postMessage({type:'painted'});
@@ -378,6 +534,7 @@ function tick(now){
 }
 function sync(run){
   active=run;
+  if(!active)lookX=lookY=depthX=depthY=lightKick=0;
   clearTimeout(release);
   if(!active && frame){cancelAnimationFrame(frame);frame=0;stamp=0}
   if(!active && ready)release=setTimeout(()=>{for(const track of tracks)track.close()},1600);
@@ -391,9 +548,10 @@ async function start(options) {
   canvas.addEventListener('webglcontextlost',()=>faults('Context lost'));
   const info=await VideoDecoder.isConfigSupported({codec:'avc1.64001f',codedWidth:640,codedHeight:360,optimizeForLatency:true});
   if(!info.supported)throw Error('No AVC decoder');
+  prepareLight();
   program=programFor(vertex,fragment);
   loc={};
-  for(const key of ['viewport','rect','turn','body','scene','edge','crop','lamp','tone','kind','framing']){
+  for(const key of ['viewport','rect','turn','body','scene','edge','crop','lamp','tone','kind','framing','gaze']){
     loc[key]=gl.getUniformLocation(program,key==='edge'?'edge[0]':key);
   }
   gl.uniform1i(loc.body,0);gl.uniform1i(loc.scene,1);
@@ -410,6 +568,7 @@ onmessage=({data})=>{
   if(data.canvas){active=true;start(data).catch(faults)}
   else if(data.layout){layout=data.layout;if(ready)fit(layout)}
   else if(data.visible!==undefined)visible=data.visible;
-  else if(data.status)postMessage({type:'position',frames:tracks.map(v=>v.number)});
+  else if(data.tilt){if(active)look(data.tilt[0],data.tilt[1])}
+  else if(data.status)postMessage({type:'position',frames:tracks.map(v=>v.number),eye:[depthX,depthY]});
   else sync(data.run);
 };

@@ -1,3 +1,180 @@
+// Resolve a handset's new screen normal in the axes of its first pose.
+// Only a bounded two-dimensional offset reaches the glass renderer.
+function phoneViewpoint(stage,plates,fragments,surface) {
+  const hero=stage.closest('.hero');
+  const orientation=window.DeviceOrientationEvent;
+  const motion=window.DeviceMotionEvent;
+  const gate=orientation?.requestPermission ? orientation :
+    (!orientation && motion?.requestPermission ? motion : null);
+  const layer=document.createElement('div');
+  layer.className='phone-afterglow';
+  stage.prepend(layer);
+  let enabled=false,allowed=!gate,ref=null,gravity=null,read=false;
+  let ask,note,hide=0,check=0,angle=0,frame=0,initial=0;
+  let vx=0,vy=0,px=0,py=0,sentX=0,sentY=0;
+  const rad=Math.PI/180;
+  const clamp=x=>Math.min(1,Math.max(-1,x));
+  // Dead zone for sensor noise, soft stops just beyond a 15 degree turn.
+  const range=v=>Math.sign(v)*Math.tanh(Math.max(0,Math.abs(v)-.009)*6.35);
+  function resetSurface(){
+    for(const el of [plates,fragments,layer])el.style.removeProperty('translate');
+  }
+  function apply(){
+    frame=0;
+    if(!enabled)return;
+    const x=clamp(vx+px), y=clamp(vy+py);
+    const instance=surface();
+    if(instance){
+      instance.worker.postMessage({tilt:[x,y]});
+    }
+    if(instance?.painted){
+      if(plates.style.translate)resetSurface();
+    }else{
+      // Native full-length films in older WebViews follow the same input.
+      plates.style.translate=(x*10)+'px '+(y*7)+'px';
+      fragments.style.translate=(x*7)+'px '+(y*5)+'px';
+      layer.style.translate=(-x*24)+'px '+(-y*17)+'px';
+    }
+    sentX=x;sentY=y;
+  }
+  function schedule(force=false){
+    if(!frame && enabled && (force || Math.abs(vx+px-sentX)+Math.abs(vy+py-sentY)>.012))
+      frame=requestAnimationFrame(apply);
+  }
+  function move(x,y){
+    const a=angle*rad;
+    vx=range(x*Math.cos(a)+y*Math.sin(a));
+    vy=range(y*Math.cos(a)-x*Math.sin(a));
+    schedule();
+  }
+  function pose(e){
+    if(!enabled||!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
+    const a=(Number.isFinite(e.alpha)?e.alpha:0)*rad,b=e.beta*rad,g=e.gamma*rad;
+    const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),cg=Math.cos(g),sg=Math.sin(g);
+    if(!ref){
+      read=true;
+      window.removeEventListener('devicemotion',accelerometer);
+      ref=[ca*cg-sa*sb*sg,sa*cg+ca*sb*sg,-cb*sg,-sa*cb,ca*cb,sb];
+    }
+    const x=ca*sg+sa*sb*cg,y=sa*sg-ca*sb*cg,z=cb*cg;
+    move(x*ref[0]+y*ref[1]+z*ref[2],-(x*ref[3]+y*ref[4]+z*ref[5]));
+  }
+  function accelerometer(e){
+    const g=e.accelerationIncludingGravity;
+    if(!enabled||ref||!g||![g.x,g.y,g.z].every(Number.isFinite))return;
+    const l=Math.hypot(g.x,g.y,g.z);
+    if(l<7.6||l>12.2)return;
+    if(!gravity)gravity=[g.x/l,g.y/l,g.z/l];
+    const sign=gravity[2]<0?-1:1;
+    move((gravity[0]-g.x/l)*sign,(g.y/l-gravity[1])*sign);
+  }
+  function zero(){
+    angle=screen.orientation?.angle??window.orientation??0;
+    ref=gravity=null;
+    vx=vy=px=py=0;
+    schedule(true);
+  }
+  function rotate(){
+    zero();
+    clearTimeout(initial);
+    initial=setTimeout(zero,380);
+  }
+  function follow(e){
+    if(!e.isPrimary || e.pointerType!=='touch' || e.target.closest('a,button'))return;
+    px=(e.clientX/innerWidth-.5)*1.12;
+    py=(e.clientY/innerHeight-.5)*1.12;
+    schedule();
+  }
+  function up(){
+    px=py=0;
+    schedule();
+  }
+  function listen(){
+    if(!enabled||!allowed||!window.isSecureContext)return;
+    window.addEventListener('deviceorientation',pose,{passive:true});
+    if(motion && (!motion.requestPermission||gate)){
+      clearTimeout(check);
+      check=setTimeout(()=>{
+        if(enabled&&!read)window.addEventListener('devicemotion',accelerometer,{passive:true});
+      },orientation?1350:0);
+    }
+  }
+  function hint(text){
+    if(!note){
+      note=document.createElement('span');
+      note.className='tilt-note';
+      note.setAttribute('role','status');
+      hero.append(note);
+    }
+    note.textContent=text;
+    clearTimeout(hide);
+    hide=setTimeout(()=>{note.remove();note=null},2200);
+  }
+  // Some browsers expose requestPermission even with existing access.
+  // Querying the two permissions never opens a browser prompt.
+  async function permission(){
+    if(!gate || ask || allowed || !window.isSecureContext)return;
+    try{
+      const states=await Promise.all(['accelerometer','gyroscope'].map(
+        name=>navigator.permissions.query({name}).then(item=>item.state)));
+      if(!enabled||ask)return;
+      if(states.every(state=>state==='granted')){
+        allowed=true;
+        listen();
+        return;
+      }
+      if(states.includes('denied'))return;
+    }catch{}
+    if(!enabled||ask||allowed)return;
+    ask=document.createElement('button');
+    ask.type='button';
+    ask.className='tilt-opt-in';
+    ask.setAttribute('aria-label','开启体感视差');
+    ask.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><g transform="rotate(18 12 12)"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></g><path d="M3 11q-.8-4 3-7m15 9q.8 4-3 7"/></svg>体感';
+    ask.addEventListener('click',async()=>{
+      if(!enabled||ask.disabled)return;
+      ask.disabled=true;
+      try{allowed=(await gate.requestPermission())==='granted'}catch{allowed=false}
+      ask.remove();
+      if(allowed){zero();listen()}
+      if(enabled)hint(allowed?'轻倾手机，感受视差':'可轻触画面移动水晶');
+    });
+    hero.append(ask);
+  }
+  function on(run){
+    if(enabled===run)return;
+    enabled=run;
+    if(run){
+      zero();
+      read=false;
+      permission();
+      listen();
+      hero.addEventListener('pointerdown',follow,{passive:true});
+      hero.addEventListener('pointermove',follow,{passive:true});
+      hero.addEventListener('pointerup',up);
+      hero.addEventListener('pointercancel',up);
+      screen.orientation?.addEventListener?.('change',rotate);
+      window.addEventListener('orientationchange',rotate);
+    }else{
+      window.removeEventListener('deviceorientation',pose);
+      window.removeEventListener('devicemotion',accelerometer);
+      window.removeEventListener('orientationchange',rotate);
+      screen.orientation?.removeEventListener?.('change',rotate);
+      hero.removeEventListener('pointerdown',follow);
+      hero.removeEventListener('pointermove',follow);
+      hero.removeEventListener('pointerup',up);
+      hero.removeEventListener('pointercancel',up);
+      clearTimeout(check);clearTimeout(initial);clearTimeout(hide);
+      note?.remove();note=null;
+      cancelAnimationFrame(frame);
+      frame=0;
+      resetSurface();
+      ref=gravity=null;
+    }
+  }
+  return {on,refresh:()=>schedule(true)};
+}
+
 function mountHeroShards() {
   const stage = document.querySelector('.hero-shards');
   const plates = [...stage.querySelectorAll('.crystal-plate')];
@@ -137,7 +314,7 @@ function mountHeroShards() {
   cluster.style.setProperty('--turn','0deg');
 
   const phonePieces = [];
-  let mobileSurface, mobileLayout, nativeOnly=false;
+  let mobileSurface, mobileLayout, viewpoint, nativeOnly=false;
   const calmGlass=matchMedia('(prefers-reduced-motion:reduce)');
   function placePhoneGems(w,h,polygons) {
     const portrait = h>=w;
@@ -664,12 +841,13 @@ function mountHeroShards() {
       leaveMobileSurface();
       nativeOnly=true;
       stage.classList.toggle('is-held',!active);
+      viewpoint?.refresh();
       if(active && narrow.matches) mountFilms();
     };
     try {
       canvas.className='phone-prism';
       const output=canvas.transferControlToOffscreen();
-      const worker=new Worker('phone-prism.js?v=optics1');
+      const worker=new Worker('phone-prism.js?v=orbit2');
       const instance=mobileSurface={worker,canvas,timer:0,run(on){
         clearTimeout(instance.timer);
         if(on && !instance.painted)instance.timer=setTimeout(fallback,11000);
@@ -683,6 +861,7 @@ function mountHeroShards() {
         instance.painted=true;
         clearTimeout(instance.timer);
         stage.classList.add('prism-live');
+        viewpoint?.refresh();
         window.dispatchEvent(new Event('portfolio:film'));
       };
       display.append(canvas);
@@ -747,7 +926,10 @@ function mountHeroShards() {
       }
       if(mobileSurface)mobileSurface.run(active);
       else if(active)startMobileSurface();
+      viewpoint??=phoneViewpoint(stage,display,cluster,()=>mobileSurface);
+      viewpoint.on(active);
     } else {
+      viewpoint?.on(false);
       leaveMobileSurface();
       for (const film of films.splice(0)) {
         film.parentElement.classList.remove('has-film');
