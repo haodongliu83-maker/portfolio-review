@@ -7,10 +7,43 @@
   <meta name="description" content="刘浩东的产品视觉设计作品集。电商视觉、3D 产品渲染与产品叙事。">
   <title>Sivan 刘浩东 · 视觉设计作品集</title>
   <!-- Start the phone bundles before the artwork while keeping the loader paint independent of the stylesheet. -->
-  <link rel="preload" as="style" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.css?v=c484459557bc">
-  <link rel="preload" as="script" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.js?v=1c4624bd5ee5">
+  <link rel="preload" as="style" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.css?v=458b1f557fdd">
+  <link rel="preload" as="script" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.js?v=69442948bf77">
   <link id="phone-profile" as="image" media="(max-width:700px)" fetchpriority="low" href="assets/mobile/profile.webp">
   <link id="overview-material" as="image" media="(min-width:701px)" href="assets/overview-natural-cleavage.webp">
+  <style>
+    @supports (height:1svh) { :root { --folio-svh:1svh } }
+    @supports (height:1dvh) { :root { --folio-dvh:1dvh } }
+  </style>
+  <script>
+    // Older in-app browsers count the space under their toolbars in 100vh.
+    // Measure before the first layout, keeping snap points fixed as the bar hides.
+    (() => {
+      const small = CSS.supports('height','1svh');
+      const dynamic = CSS.supports('height','1dvh');
+      if (small && dynamic) return;
+      const root = document.documentElement;
+      const viewport = window.visualViewport;
+      let width, shortHeight, lastHeight;
+      function measure() {
+        if (viewport && viewport.scale > 1.01) return;
+        const h = Math.round(Math.min(innerHeight, viewport && viewport.height || innerHeight));
+        if (!h || !innerWidth || (lastHeight === h && width === innerWidth)) return;
+        const reset = width !== innerWidth || h > shortHeight * 1.35;
+        if (!small && (reset || h < shortHeight)) {
+          shortHeight = h;
+          root.style.setProperty('--folio-svh', h / 100 + 'px');
+        }
+        if (!dynamic) root.style.setProperty('--folio-dvh', h / 100 + 'px');
+        width = innerWidth;
+        lastHeight = h;
+      }
+      measure();
+      window.addEventListener('pageshow', measure);
+      window.addEventListener('resize', measure, {passive:true});
+      if (viewport) viewport.addEventListener('resize', measure, {passive:true});
+    })();
+  </script>
   <script>
     if (location.hash === '#/work/3d') {
       const poster = document.createElement('link');
@@ -202,8 +235,8 @@
       },Math.max(0,8000-performance.now()));
     })();
   </script>
-  <link rel="stylesheet" fetchpriority="high" href="folio.min.css?v=c484459557bc">
-  <script defer fetchpriority="high" src="folio.min.js?v=1c4624bd5ee5"></script>
+  <link rel="stylesheet" fetchpriority="high" href="folio.min.css?v=458b1f557fdd">
+  <script defer fetchpriority="high" src="folio.min.js?v=69442948bf77"></script>
   <script async src="preload.js?v=phone8" onerror="const box=document.getElementById('folio-load');box.bindHero?.();box.hidden=true;box.release()"></script>
   <a class="skip-nav" href="#work">跳到作品</a>
   <header class="portfolio-header">

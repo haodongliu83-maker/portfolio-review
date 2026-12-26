@@ -302,6 +302,9 @@ function mountHeroShards() {
     const opening = bounds(aperture);
     const media = plate.querySelector('.crystal-window');
     plate.style.aspectRatio = box.width+' / '+box.height;
+    if (!CSS.supports('aspect-ratio: 1 / 1')) {
+      plate.style.height = 'calc(var(--plate-size) * '+(box.height/box.width)+')';
+    }
     plate.style.setProperty('--cut',polygon(outline,box));
     plate.style.setProperty('--aperture',polygon(aperture,box));
     plate.style.setProperty('--art-size',percent(artSize[0]/box.width)+' '+percent(artSize[1]/box.height));
