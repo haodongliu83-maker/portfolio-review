@@ -663,6 +663,7 @@ function mountHeroShards() {
       if(mobileSurface && mobileSurface.canvas!==canvas)return;
       leaveMobileSurface();
       nativeOnly=true;
+      stage.classList.toggle('is-held',!active);
       if(active && narrow.matches) mountFilms();
     };
     try {
@@ -761,6 +762,7 @@ function mountHeroShards() {
     syncFilm();
   }
   narrow.addEventListener('change',()=>{
+    stage.classList.toggle('is-held',!active);
     placeSplinters();
     syncClips();
   });
@@ -773,7 +775,7 @@ function mountHeroShards() {
     setActive(next) {
       if (active===next) return;
       active=next;
-      stage.classList.toggle('is-held',!active);
+      if(active || !mobileSurface?.painted) stage.classList.toggle('is-held',!active);
       syncClips();
     }
   };

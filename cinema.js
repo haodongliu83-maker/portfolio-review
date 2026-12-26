@@ -213,9 +213,12 @@
   });
   // The backdrop stays mounted between sections. Stop its clock behind full-page views.
   function syncSurfaceVisibility(onScreen) {
-    if (visible === onScreen && document.body.classList.contains('beyond-hero') === !onScreen) return;
+    // The live phone canvas has its own clock. Mutating the body here
+    // restyles every fallback facet just as the profile comes to rest.
+    const liveGlass = handheldView.matches && crystalStage.classList.contains('prism-live');
+    if (visible === onScreen && (liveGlass || document.body.classList.contains('beyond-hero') === !onScreen)) return;
     visible = onScreen;
-    document.body.classList.toggle('beyond-hero', !visible);
+    if (!liveGlass || visible) document.body.classList.toggle('beyond-hero', !visible);
     syncMotion();
   }
   if ('IntersectionObserver' in window) {
