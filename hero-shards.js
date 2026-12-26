@@ -49,8 +49,16 @@ function phoneViewpoint(stage,plates,fragments,surface,layout) {
     sentX=x;sentY=y;
   }
   function schedule(force=false){
-    if(!frame && enabled && (force || Math.abs(clamp(vx+px)-sentX)+Math.abs(clamp(vy+py)-sentY)>.006))
-      frame=requestAnimationFrame(apply);
+    if(!enabled || frame)return;
+    const x=clamp(vx+px),y=clamp(vy+py);
+    if(!force && Math.abs(x-sentX)+Math.abs(y-sentY)<=.006)return;
+    // The worker owns the frame clock. Give it the newest target directly,
+    // even when layout or native scroll has delayed a main-thread frame.
+    const instance=surface();
+    if(instance?.painted && !force){
+      instance.worker.postMessage({tilt:[x,y]});
+      sentX=x;sentY=y;
+    }else frame=requestAnimationFrame(apply);
   }
   function move(x,y){
     const a=angle*rad;
@@ -165,12 +173,18 @@ function phoneViewpoint(stage,plates,fragments,surface,layout) {
     });
     hero.append(ask);
   }
+  let keepUntil=0;
   function on(run){
     if(enabled===run)return;
     enabled=run;
     if(run){
-      zero();
-      read=false;
+      if(performance.now()<keepUntil && angle===(screen.orientation?.angle??window.orientation??0)){
+        // A short round trip is still the same viewing angle.
+        schedule(true);
+      }else{
+        zero();
+        read=false;
+      }
       permission();
       listen();
       hero.addEventListener('pointerdown',follow,{passive:true});
@@ -192,8 +206,10 @@ function phoneViewpoint(stage,plates,fragments,surface,layout) {
       note?.remove();note=null;
       cancelAnimationFrame(frame);
       frame=0;
+      px=py=0;
+      keepUntil=!document.hidden && surface()?.painted ? performance.now()+1600 : 0;
       resetSurface();
-      ref=gravity=null;
+      if(!keepUntil)ref=gravity=null;
     }
   }
   return {on,refresh:()=>schedule(true)};
@@ -873,7 +889,7 @@ function mountHeroShards() {
     try {
       canvas.className='phone-prism';
       const output=canvas.transferControlToOffscreen();
-      const worker=new Worker('phone-prism.js?v=depth3');
+      const worker=new Worker('phone-prism.js?v=flow4');
       const instance=mobileSurface={worker,canvas,timer:0,run(on){
         clearTimeout(instance.timer);
         if(on && !instance.painted)instance.timer=setTimeout(fallback,11000);

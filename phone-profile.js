@@ -81,6 +81,7 @@
     ctx.restore();
   }
 
+  let fitWidth=0,fitHeight=0,fitStone;
   function fit() {
     measure=0;
     if(!compact.matches || !field.isConnected) return;
@@ -90,8 +91,14 @@
     const width=turn?h:w,height=turn?w:h;
     const fw=Math.max(w+32,section.clientWidth*1.06);
     const fh=Math.max(h+48,section.clientHeight*1.16);
-    field.style.width=Math.round(turn?fh:fw)+'px';
-    field.style.height=Math.round(turn?fw:fh)+'px';
+    const fieldWidth=Math.round(turn?fh:fw),fieldHeight=Math.round(turn?fw:fh);
+    // The panel and section share one ResizeObserver. A font swap or a
+    // return gesture can report the same box again after the first paint.
+    if(fitWidth===w && fitHeight===h && fitStone===stone &&
+        field.style.width===fieldWidth+'px' && field.style.height===fieldHeight+'px')return;
+    fitWidth=w;fitHeight=h;fitStone=stone;
+    field.style.width=fieldWidth+'px';
+    field.style.height=fieldHeight+'px';
     field.style.setProperty('--portrait-turn',turn?'90deg':'0deg');
     gem.style.width=width+'px';
     gem.style.height=height+'px';
@@ -149,7 +156,7 @@
   }
   // Prepare the contour and first smoke mesh while the cover is idle.
   // There is no running animation below the fold.
-  let queued=false;
+  let queued=false,rewind=0;
   function warm(){
     if(queued || awake || !field.isConnected || document.hidden ||
         root.hasAttribute('data-portfolio-loading') || root.classList.contains('phone-covered'))return;
@@ -158,7 +165,10 @@
       queued=false;
       if(awake || document.hidden || !compact.matches || !field.isConnected ||
           root.classList.contains('phone-covered') || scrollY>innerHeight)return;
-      if(typeof movingOnPhone==='function' && movingOnPhone(performance.now()))return;
+      if(typeof movingOnPhone==='function' && movingOnPhone(performance.now())){
+        setTimeout(warm,160);
+        return;
+      }
       mount();
       paint();
     };
@@ -191,7 +201,19 @@
     const arrived=section.classList.contains('phone-arrived');
     awake=active && !!image && arrived && !document.hidden &&
       !root.hasAttribute('data-portfolio-loading') && !root.classList.contains('phone-covered');
-    if(!arrived) time=0;
+    // Retain both interpolated smoke meshes for a quick reversal. Rebuild
+    // their entrance pose offscreen, not at the next swipe's first frame.
+    if(arrived || !active){
+      clearTimeout(rewind);
+      rewind=0;
+    }else if(time && !rewind){
+      rewind=setTimeout(()=>{
+        rewind=0;
+        if(section.classList.contains('phone-arrived'))return;
+        time=0;
+        warm();
+      },1600);
+    }
     if(!awake) {
       previous=0;
       cancelAnimationFrame(frame);
@@ -206,6 +228,8 @@
       flow?.destroy();
       stone?.dust?.destroy();
       stone=flow=null;
+      time=fitWidth=fitHeight=0;
+      fitStone=null;
       ready=false;
       field.remove();
       section.classList.remove('profile-mounted');

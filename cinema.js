@@ -136,17 +136,10 @@
   reduce.addEventListener('change', syncPreferences);
   handheldView.addEventListener('change', syncPreferences);
   window.addEventListener('pageshow', syncMotion);
-  // The two planes follow a fingertip at different depths. Leave native
-  // scrolling in charge: the browser cancels the pointer as a swipe begins.
-  function followTouch(event) {
-    if (!event.isPrimary || !handheldView.matches || reduce.matches || suspended() ||
-        !visible || event.target.closest('a,button')) return;
-    pointer.x = event.clientX / innerWidth;
-    pointer.y = event.clientY / innerHeight;
-    setDepth((pointer.x - .5) * 19, (pointer.y - .5) * 15);
-  }
+  // On phones the prism camera already handles touch, including the CSS
+  // fallback. A second translation on its parent would move the canvas edge.
   hero.addEventListener('pointermove', event => {
-    if (event.pointerType === 'touch') { followTouch(event); return; }
+    if (event.pointerType === 'touch') return;
     if (event.pointerType !== 'mouse' || paused) { setDepth(); return; }
     if (desktop.matches) {
       if (finePointer.matches && !reduce.matches) {
@@ -178,8 +171,7 @@
     if (event.pointerType === 'touch') releasePointer();
   }, {passive:true});
   hero.addEventListener('pointerdown', event => {
-    if (event.pointerType === 'touch') followTouch(event);
-    else if (event.pointerType !== 'mouse') releasePointer();
+    if (event.pointerType !== 'touch' && event.pointerType !== 'mouse') releasePointer();
   }, {passive:true});
   finePointer.addEventListener('change', releasePointer);
   window.addEventListener('blur', releasePointer);

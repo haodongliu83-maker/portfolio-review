@@ -69,7 +69,7 @@ function table(data,total) {
     description:data.slice(...avc)
   }};
 }
-async function film(name) {
+async function film(name,slot) {
   const response=await fetch('prism-'+name+'-hd2.mp4');
   if(!response.ok) throw Error('Film unavailable');
   let received=0,data,reader;
@@ -92,6 +92,9 @@ async function film(name) {
   const {key,count,config,offsets}=table(data,data.length);
   const queue=[];
   const map=texture();
+  // Phase the four independent 25 fps clocks across a 40 ms interval.
+  // Keep original timestamps and show every first frame together.
+  const phase=slot*10-15;
   let submitted=0,displayed=-1,age=0,uploaded=false;
   let decoder;
   function resume(){
@@ -132,7 +135,7 @@ async function film(name) {
           else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,video);
         }
         finally{video.close()}
-        age=uploaded?Math.max(0,age-40):0;
+        age=uploaded?Math.max(0,age-40):phase;
         uploaded=true;
       }
       feed();
@@ -141,7 +144,7 @@ async function film(name) {
     get number(){return displayed},
     close(){ for(const f of queue) f.close();queue.length=0;
       if(decoder && decoder.state!=='closed') decoder.close();
-      decoder=null;age=0; }
+      decoder=null;age=phase; }
   };
   return track;
 }
@@ -151,23 +154,39 @@ uniform vec2 viewport;
 uniform vec4 rect;
 uniform vec4 turn;
 uniform int kind;
+// Instance records are in the original back-to-front paint order.
+uniform vec4 shard[96];
+flat out vec3 facets;
+flat out vec4 tile;
 out vec2 uv;
 void main() {
   vec2 a=vec2(gl_VertexID&1,gl_VertexID>>1)-.5;
+  vec4 placement=rect,rotation=turn;
+  if(kind==1){
+    int i=gl_InstanceID*3;
+    placement=shard[i];
+    rotation=shard[i+1];
+    facets=shard[i+2].xyz;
+    int cell=int(facets.x);
+    if(cell<16)tile=vec4(float(cell%5)+.006,float(cell/5)+.006,.988,.988)/vec4(5.,3.,5.,3.);
+    else tile=vec4(float(cell%4)+.005,float((cell-16)/4)+.005,.99,.99)*.25;
+  }
   if(kind==0) a*=1.34;
   uv=a+.5;
-  vec2 v=a*rect.zw;
-  float z=dot(v,turn.zw);
-  v-=z*turn.zw*.5;
-  vec2 rotated=mat2(turn.x,turn.y,-turn.y,turn.x)*v;
+  vec2 v=a*placement.zw;
+  float z=dot(v,rotation.zw);
+  v-=z*rotation.zw*.5;
+  vec2 rotated=mat2(rotation.x,rotation.y,-rotation.y,rotation.x)*v;
   float depth=1.-z/(viewport.x*1.55);
-  vec2 pos=(rect.xy*depth+rotated)*2./viewport-depth;
+  vec2 pos=(placement.xy*depth+rotated)*2./viewport-depth;
   gl_Position=vec4(pos.x,-pos.y,0.,depth);
 }`;
 const fragment=`#version 300 es
 precision highp float;
 precision highp int;
 in vec2 uv;
+flat in vec3 facets;
+flat in vec4 tile;
 out vec4 pixel;
 uniform sampler2D body,scene;
 uniform vec4 crop;
@@ -176,6 +195,7 @@ uniform vec4 lamp;
 uniform vec4 tone;
 uniform vec2 framing;
 uniform vec2 gaze;
+uniform float invHeight;
 uniform int kind;
 float sat(float x){return clamp(x,0.,1.);}
 float band(float d,float w){return 1.-smoothstep(0.,w,abs(d));}
@@ -188,23 +208,27 @@ void main(){
     vec2 fade=smoothstep(vec2(0.),vec2(.28),.5-abs(p-.5));
     p+=gaze*vec2(.153,.098)*fade;
     vec3 base=texture(body,p).rgb*.68+vec3(.014,.021,.042);
-    pixel=vec4(base*tone.x,tone.x);
+    // Return to the fixed page artwork before reaching the moving edge.
+    float alpha=tone.x*smoothstep(.006,.245,1.-uv.y);
+    pixel=vec4(base*alpha,alpha);
     return;
   }
-  if(kind>0){
-    vec4 src=texture(body,crop.xy+uv*crop.zw);
+  float edgeFade=smoothstep(.002,.057,gl_FragCoord.y*invHeight);
+  if(kind==1){
+    vec2 st=tile.xy+uv*tile.zw;
+    vec4 src=facets.x<16. ? texture(body,st) : texture(scene,st);
     vec2 q=uv-.5;
     float core=length(q*vec2(1.68,1.85));
     float bevel=smoothstep(.28,.94,core);
-    float pass=band(dot(q,lamp.xy)-lamp.z,.18);
-    float lace=band(dot(q,lamp.xy)-lamp.z,.031);
-    float coverage=kind==2?.94:mix(.49,.97,bevel);
-    float alpha=src.a*sat(coverage*tone.x+pass*.18);
+    float pass=band(dot(q,vec2(.81,.45))-facets.z,.18);
+    float lace=band(dot(q,vec2(.81,.45))-facets.z,.031);
+    float coverage=facets.x>=7. && facets.x<16. ? .94 : mix(.49,.97,bevel);
+    float alpha=src.a*sat(coverage*facets.y+pass*.18);
     vec3 light=desat(src.rgb,.14)*(1.18+.15*bevel)
       +vec3(.52,.77,1.)*(pass*.24+lace*.48)*(.27+.73*bevel);
     // Keep clear centres on the small prisms, tint their travelling rim.
     light+=mix(vec3(.18,.64,1.),vec3(1.,.57,.28),uv.y)*(.19*bevel+.09*pass);
-    pixel=vec4(light*alpha,alpha);
+    pixel=vec4(light*alpha,alpha)*edgeFade;
     return;
   }
   // Inward distance and normal on each real cut. The two closest
@@ -221,6 +245,9 @@ void main(){
   vec2 axis=vec2(tone.z,tone.w);
   float hot=lamp.z;
   float r2=dot(ray,ray);
+  // Outside the bevel, only the tip's star and its halo can contribute.
+  // Reject pixels beyond both supports before evaluating their highlights.
+  if(d<-.084 && r2>max(.027,(114.*hot-1.)/490.))discard;
   float bloom=.95/(1.+r2*490.);
   float crossRay=dot(ray,axis);
   float ray2=dot(ray,vec2(-axis.y,axis.x));
@@ -233,7 +260,7 @@ void main(){
     float spread=band(d,.084);
     float scatter=spread*spread*(.037+.076*band(dot(uv,axis)+lamp.w,.22));
     vec3 halo=mix(vec3(.32,.72,1.),vec3(.93,.49,.89),uv.y);
-    pixel=vec4(halo*scatter+vec3(.73,.88,1.)*flash,sat(flash+scatter*.42));return;
+    pixel=vec4(halo*scatter+vec3(.73,.88,1.)*flash,sat(flash+scatter*.42))*edgeFade;return;
   }
   vec2 p=clamp(uv,vec2(.001),vec2(.999));
   vec3 stone=texture(body,crop.xy+p*crop.zw).rgb;
@@ -271,7 +298,7 @@ void main(){
   reflection+=vec3(.19,.46,.94)*band(d-.026,.033)*(.07+.19*(1.-light));
   color+=reflection*(1.-.55*min(color,vec3(1.)));
   float alpha=max(smoothstep(-px,px,d)*(.92+.08*internal),sat(flash));
-  pixel=vec4(color*alpha,alpha);
+  pixel=vec4(color*alpha,alpha)*edgeFade;
 }`;
 function programFor(v,f){
   const result=gl.createProgram();
@@ -286,6 +313,7 @@ function programFor(v,f){
   gl.useProgram(result);
   return result;
 }
+const batch=new Float32Array(32*12);
 function fit(next) {
   layout=next;
   if(!gl)return;
@@ -294,6 +322,7 @@ function fit(next) {
   if(canvas.height!==Math.round(h*dpr))canvas.height=Math.round(h*dpr);
   gl.viewport(0,0,canvas.width,canvas.height);
   gl.uniform2f(loc.viewport,w,h);
+  gl.uniform1f(loc.invHeight,1/canvas.height);
   for(const plate of plates){
     const {outline:[...vertices],height,width}=plate;
     const xs=vertices.map(p=>p[0]),ys=vertices.map(p=>p[1]);
@@ -401,6 +430,7 @@ uniform int stars;
 in vec4 light;
 in vec4 ray;
 in vec2 pulsePosition;
+uniform vec4 scene;
 out vec4 pixel;
 float band(float x,float w){return 1.-smoothstep(0.,w,abs(x));}
 void main(){
@@ -430,7 +460,7 @@ void main(){
        +mix(light.rgb,vec3(1.),.42)*(core*.39+high*.47+filament*.21+fine*.17)
        +mix(light.rgb,vec3(1.),.62)*(glint*.61+pearl*.81)*halo;
   }
-  color*=light.a;
+  color*=light.a*smoothstep(.007,.155,gl_FragCoord.y/scene.y);
   pixel=vec4(color,max(color.r,max(color.g,color.b))*.51);
 }`;
 let beams,view,eye,stars;
@@ -540,6 +570,12 @@ function draw(dt){
     surface(tracks[i].map,gl.TEXTURE1);
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   }
+  // Keep the individual orbits, refraction and both source atlases, but
+  // submit one instanced pass instead of changing textures per fragment.
+  gl.uniform1i(loc.kind,1);
+  surface(crystal,gl.TEXTURE0);
+  surface(polished,gl.TEXTURE1);
+  let write=0;
   for(const item of pieces){
     const {cell,x,y,length,glass,ratio,angle}=item;
     const atlas=cell<16;
@@ -558,28 +594,37 @@ function draw(dt){
     const a=angle+roll*(.10+.018*(cell%6))+.17*tx-.09*ty;
     const turn=cos(phase*.77)*sway;
     const offset=!atlas && cell<20?length*.12:0;
-    gl.uniform4f(loc.rect,x+dx+sin(a)*offset,y+dy-cos(a)*offset,length*ratio,length);
-    gl.uniform4f(loc.turn,cos(a),sin(a),turn*.36+.21*tx,roll*.28+.18*ty);
-    gl.uniform1i(loc.kind,atlas&&cell>=7?2:1);
-    gl.uniform4f(loc.tone,glass*(.97+.09*cos(phase)),0,0,0);
-    gl.uniform4f(loc.lamp,.81,.45,sin(phase*1.77+.96)*.84+tx*.36-ty*.4,0);
-    if(atlas)gl.uniform4f(loc.crop,(cell%5+.006)/5,(Math.floor(cell/5)+.006)/3,.988/5,.988/3);
-    else gl.uniform4f(loc.crop,(cell%4+.005)/4,(Math.floor((cell-16)/4)+.005)/4,.99/4,.99/4);
-    surface(atlas?crystal:polished,gl.TEXTURE0);
-    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    const c=cos(a),s=sin(a);
+    batch[write++]=x+dx+s*offset;batch[write++]=y+dy-c*offset;
+    batch[write++]=length*ratio;batch[write++]=length;
+    batch[write++]=c;batch[write++]=s;
+    batch[write++]=turn*.36+.21*tx;batch[write++]=roll*.28+.18*ty;
+    batch[write++]=cell;batch[write++]=glass*(.97+.09*cos(phase));
+    batch[write++]=sin(phase*1.77+.96)*.84+tx*.36-ty*.4;
+    write++;
+    if(write===batch.length || item===pieces[pieces.length-1]){
+      gl.uniform4fv(loc.shard,batch,0,write);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,write/12);
+      write=0;
+    }
   }
   if(visible<.73)gl.disable(gl.SCISSOR_TEST);
 }
 function tick(now){
   frame=0;
   if(!active||failed)return;
-  if(stamp && now-stamp<15) { frame=requestAnimationFrame(tick);return; }
+  // Match whole refresh intervals on 60/90/120/144 Hz displays. A 15 ms
+  // gate discarded every other 90 Hz tick and two of three at 144 Hz.
+  if(stamp && now-stamp<9.75) { frame=requestAnimationFrame(tick);return; }
   const dt=stamp?Math.max(0,Math.min(80,now-stamp)):0;
   stamp=now;clock+=dt;
   try {
     gl.activeTexture(gl.TEXTURE1);
-    const available=tracks.map(track=>track.step(dt));
-    if(available.every(Boolean)){
+    let available=true;
+    // Different download and decoder start times must not change the
+    // stagger. Hold the four clocks until the first composite is ready.
+    for(const track of tracks)if(!track.step(first?dt:0))available=false;
+    if(available){
       draw(dt);
       if(!first){
         if(gl.getError()!==gl.NO_ERROR)throw Error('Film upload');
@@ -591,10 +636,13 @@ function tick(now){
 }
 function sync(run){
   active=run;
-  if(!active)lookX=lookY=depthX=depthY=rateX=rateY=lightKick=0;
+  if(!active)rateX=rateY=lightKick=0;
   clearTimeout(release);
   if(!active && frame){cancelAnimationFrame(frame);frame=0;stamp=0}
-  if(!active && ready)release=setTimeout(()=>{for(const track of tracks)track.close()},1600);
+  if(!active && ready)release=setTimeout(()=>{
+    lookX=lookY=depthX=depthY=0;
+    for(const track of tracks)track.close();
+  },1600);
   if(active && ready && !frame&&!failed)frame=requestAnimationFrame(tick);
 }
 async function start(options) {
@@ -608,7 +656,8 @@ async function start(options) {
   prepareLight();
   program=programFor(vertex,fragment);
   loc={};
-  for(const key of ['viewport','rect','turn','body','scene','edge','crop','lamp','tone','kind','framing','gaze']){
+  loc.shard=gl.getUniformLocation(program,'shard[0]');
+  for(const key of ['viewport','rect','turn','body','scene','edge','crop','lamp','tone','kind','framing','gaze','invHeight']){
     loc[key]=gl.getUniformLocation(program,key==='edge'?'edge[0]':key);
   }
   gl.uniform1i(loc.body,0);gl.uniform1i(loc.scene,1);
