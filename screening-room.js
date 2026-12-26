@@ -383,7 +383,9 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
     drag = {id:event.pointerId, sideways, x:event.clientX, y:event.clientY, start:position, entry,
       height:entry.getBoundingClientRect().height, moved:false};
     list.setPointerCapture(event.pointerId);
-    list.focus({preventScroll:true});
+    // Focusing the active option during touchstart can re-snap the viewport
+    // before the browser has classified a vertical page swipe.
+    if (!sideways) list.focus({preventScroll:true});
   });
   list.addEventListener('pointermove', event => {
     if (drag?.id !== event.pointerId) return;

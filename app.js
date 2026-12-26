@@ -1,5 +1,4 @@
-// Schedule expensive setup outside an active touch scroll. Nothing here
-// cancels touch events or drives scrollTop. Native scroll snap owns the motion.
+// Schedule expensive setup outside an active touch scroll.
 const handheldView = matchMedia('(max-width:700px), (max-height:500px) and (pointer:coarse)');
 // Leave room for the compositor while two full-screen scenes overlap.
 let pageMovingUntil = 0;
@@ -1287,6 +1286,12 @@ function pinchScrollableArt(surface, image, resize) {
     const mainPages = [home, overview, work];
     const sequencePages = [home, overview, ...stageRoutes.map(stage => stage.page), tail];
     let turnTimeout;
+    let assistingSwipe = false;
+    function restoreSnap() {
+      if (!assistingSwipe) return;
+      assistingSwipe = false;
+      document.documentElement.style.removeProperty('scroll-snap-type');
+    }
 
     // A full-screen reader suspends page snapping. Keep its source in view
     // when rotation or the browser toolbars change the height of each chapter.
@@ -1324,9 +1329,16 @@ function pinchScrollableArt(surface, image, resize) {
     function turnPage(target) {
       clearTimeout(turnTimeout);
       destination = target;
-      window.scrollTo({ top: target, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+      const scroll = () => {
+        if (destination === target)
+          window.scrollTo({ top: target, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+      };
+      // Let touchend commit its last delta before starting the remaining distance.
+      if (assistingSwipe) requestAnimationFrame(scroll);
+      else scroll();
       // A compositor can cancel a smooth scroll without firing scrollend.
       turnTimeout = setTimeout(() => {
+        restoreSnap();
         if (destination !== target) return;
         destination = null;
         syncVisibleSection();
@@ -1334,6 +1346,7 @@ function pinchScrollableArt(surface, image, resize) {
     }
 
     function syncVisibleSection() {
+      if (assistingSwipe && destination !== null && Math.abs(scrollY - destination) <= tolerance) restoreSnap();
       if (activeScene || sceneChange || marketScenes.some(scene => scene.portal.hash === location.hash) ||
           document.querySelector('dialog[open]')) return;
       // A click on a table of contents link or an intercepted turn can still
@@ -1380,15 +1393,37 @@ function pinchScrollableArt(surface, image, resize) {
     // a long, vertical swipe from a settled boundary that fell short of halfway.
     let finger;
     window.addEventListener('touchstart', event => {
+      restoreSnap();
       finger = null;
       if (!handheldView.matches || activeScene || sceneChange || event.touches.length !== 1 ||
-          event.target.closest?.('dialog, [data-free-scroll], input, video, model-viewer, [role="slider"]') ||
+          // On touch screens the film list only uses the horizontal axis.
+          event.target.closest?.('dialog, [data-free-scroll]:not(.screening-lineup), input, video, model-viewer, [role="slider"]') ||
           window.visualViewport?.scale > 1.01) return;
       const touch = event.touches[0];
       finger = {x:touch.clientX, y:touch.clientY, top:scrollY, height:innerHeight};
     }, {passive:true});
-    window.addEventListener('touchcancel', () => { finger = null; }, {passive:true});
-    window.addEventListener('touchend', event => {
+    // A slow release just short of halfway otherwise starts two animations:
+    // the browser snaps back before the assisted turn can continue forward.
+    // Yield only in this range, leaving short drags and long flings native.
+    window.addEventListener('touchmove', event => {
+      if (!finger || event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      const dy = finger.y - touch.clientY;
+      const height = finger.height;
+      if (Math.abs(dy) < height * .31 || Math.abs(dy) > height * .6 ||
+          Math.abs(dy) < Math.abs(touch.clientX - finger.x) * 2 ||
+          Math.abs(scrollY - finger.top) < height * .08) {
+        restoreSnap();
+        return;
+      }
+      if (assistingSwipe) return;
+      const target = nextBoundary(Math.sign(dy), finger.top);
+      if (target === null || Math.abs(Math.abs(target - finger.top) - height) >= tolerance) return;
+      assistingSwipe = true;
+      document.documentElement.style.scrollSnapType = 'y proximity';
+    }, {passive:true});
+    window.addEventListener('touchcancel', () => { finger = null; restoreSnap(); }, {passive:true});
+    function finishSwipe(event) {
       const start = finger;
       finger = null;
       if (!start || event.touches.length || event.defaultPrevented || start.height !== innerHeight ||
@@ -1401,6 +1436,10 @@ function pinchScrollableArt(surface, image, resize) {
       if (moved < innerHeight * .08 || moved > innerHeight * .54) return;
       const target = nextBoundary(dir, start.top);
       if (target !== null && Math.abs(Math.abs(target-start.top) - innerHeight) < tolerance) turnPage(target);
+    }
+    window.addEventListener('touchend', event => {
+      finishSwipe(event);
+      if (destination === null) restoreSnap();
     }, {passive:true});
 
     // Passive scrolling updates the current entry instead of adding one
@@ -1468,6 +1507,7 @@ function pinchScrollableArt(surface, image, resize) {
     // A user can cancel a smooth turn with the scrollbar, another anchor
     // or browser navigation; release the pending target immediately.
     function cancelTurn() {
+      restoreSnap();
       clearTimeout(turnTimeout);
       destination = null;
       usedGesture = false;
