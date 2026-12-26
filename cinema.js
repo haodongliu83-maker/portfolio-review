@@ -40,6 +40,7 @@
   let nextFrame = 0;
   let lastDraw = 0;
   let lastBandUpdate = 0;
+  let previousTick = 0, slowTicks = 0;
   let sliding = false, settleTimer;
 
   const menu = document.querySelector('#menu');
@@ -88,8 +89,15 @@
     if (!animateFoil() || suspended()) return;
     const elapsed = (now - lastDraw) / 1000;
     const phoneHome = handheldView.matches && visible;
+    // During sustained frame pressure, give the films priority over the
+    // background shader. A one-off layout or scroll costs no quality.
+    if (phoneHome && previousTick) {
+      slowTicks = Math.min(48,Math.max(0,slowTicks + (now-previousTick > 35 ? 2 : -1)));
+    }
+    previousTick = now;
     const interval = handheldView.matches ?
-      1 / (portfolioSoundtrack.state === 'playing' || (phoneHome && !lowPower) ? 30 : lowPower ? 15 : 20) : 1 / (lowPower ? 30 : 72);
+      1 / (phoneHome && slowTicks >= 16 ? 12 :
+        portfolioSoundtrack.state === 'playing' || (phoneHome && !lowPower) ? 30 : lowPower ? 15 : 20) : 1 / (lowPower ? 30 : 72);
     if (!lastDraw || elapsed >= interval - .001) {
       const dt = lastDraw ? Math.min(.12, elapsed) : 1 / 30;
       lastDraw = now;
@@ -123,6 +131,7 @@
     cancelAnimationFrame(nextFrame);
     nextFrame = 0;
     lastDraw = 0;
+    previousTick = 0;
     if (stage.hidden) stage.hidden = false;
     const obscured = suspended();
     stage.classList.toggle('hold-light',paused || obscured);

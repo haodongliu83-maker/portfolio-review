@@ -7,7 +7,7 @@
   const bar = panel.querySelector('.fl-track');
   const fill = bar.firstElementChild;
   const retry = panel.querySelector('.fl-retry');
-  // Match the hero's single video and facet sheet, including landscape phones.
+  // Match the hero’s native motion images, including landscape phones.
   const desktop = !matchMedia('(max-width:700px), (max-height:500px) and (pointer:coarse)').matches;
   const media = new Map();
   const pending = new Map();
@@ -193,7 +193,7 @@
     // Let a slow first visit show the stills while the four crystal clips
     // continue the same transfers. Never start a second set on entry.
     for (const item of items) {
-      if (item.digest && (item.url.includes('/assets/crystal-') || item.url.includes('/mobile/hero-glass.mp4'))) {
+      if (item.digest && item.url.includes('/assets/crystal-')) {
         pending.set(item.url,new Promise(resolve => { item.notify = resolve; }));
       }
     }

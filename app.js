@@ -7,10 +7,8 @@ window.addEventListener('scroll', () => {
 }, {passive:true});
 const movingOnPhone = now => now < pageMovingUntil && handheldView.matches;
 
-// The phone's two silent films share one playback policy. Some WebViews play
-// the file but never send video frame callbacks for a composited decoder.
-// Follow the media clock and only paint a frame once. If playback is blocked
-// or stalls, use the small 6 x 10 contact sheet made from the same film.
+// The closing scene may be blocked by autoplay policy. Its local preview
+// is only for the footer. The four home films are independent native images.
 function phoneFilm(video, sheetURL, fps, present) {
   video.defaultMuted = video.muted = video.playsInline = video.loop = true;
   for (const key of ['muted','playsinline','webkit-playsinline','x5-playsinline']) video.setAttribute(key,'');

@@ -12,7 +12,6 @@
 .gallery-retry[hidden] {display:none}
 .gallery-zoom:disabled {opacity:.5}
 [aria-current] .gallery-preview {opacity:1}
-@media(min-width:701px){.hero-tile,.hero-mosaic{display:none}}
 .ep-world canvas {display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 17%}
 .ep-world[data-loop] canvas {display:block}
 .ep-world[data-loop] video {opacity:0}
@@ -46,6 +45,9 @@
     }
     #home .hero-shards:not(.is-held) .crystal-lens::after {
       animation:phone-flare var(--rim-time) var(--delay) ease-in-out infinite!important
+    }
+    #home .hero-shards:not(.is-held) .crystal-rim::before {
+      animation:phone-rim 13s var(--delay) linear infinite!important
     }
     .profile-visible .overview-core::before {animation:profile-glaze 9s -2.5s ease-in-out infinite alternate!important}
     .commerce-portals.portal-awake:not(.portal-live) .portal-art::after {animation:gate-orbit 18s linear infinite!important}

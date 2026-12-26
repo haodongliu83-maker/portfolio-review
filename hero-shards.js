@@ -1,8 +1,22 @@
 function mountHeroShards() {
   const stage = document.querySelector('.hero-shards');
   const plates = [...stage.querySelectorAll('.crystal-plate')];
-  const videos = plates.map(plate => plate.querySelector('video'));
-  // A phone turned sideways still has the same decoder and bandwidth.
+  const posters = plates.map(plate => {
+    const poster = plate.querySelector('.crystal-poster');
+    if (poster) return poster;
+    // A cached copy of the previous page can request the updated bundle.
+    const old = plate.querySelector('video');
+    const image = new Image();
+    image.className = 'crystal-poster';
+    image.alt = '';
+    image.src = old.poster;
+    image.dataset.desktop = old.dataset.src;
+    image.dataset.film = old.dataset.src.replace('assets/crystal-','facet-').replace('.mp4','-v1.webp');
+    old.replaceWith(image);
+    return image;
+  });
+  const videos = [], films = [];
+  // Keep the same full films when a phone turns sideways.
   const narrow = handheldView;
   const artSize = [1672, 941];
   const ns = 'http://www.w3.org/2000/svg';
@@ -328,67 +342,72 @@ function mountHeroShards() {
     const path = outline.map(([x,y]) => ((x-box.left)/box.width*1000).toFixed(2)+' '+((y-box.top)/box.height*1000).toFixed(2));
     const stencil = '<svg xmlns="'+ns+'" viewBox="0 0 1000 1000" preserveAspectRatio="none"><path d="M'+path.join('L')+'Z" fill="none" stroke="white" stroke-width="3.3" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>';
     rim.style.setProperty('--rim-mask','url("data:image/svg+xml,'+encodeURIComponent(stencil)+'")');
+    rim.style.setProperty('--fine-rim','url("data:image/svg+xml,'+encodeURIComponent(stencil.replace('width="3.3"','width="1.65"'))+'")');
     const edge = document.createElement('span');
     edge.className = 'crystal-edge-light';
     // Keep the facets registered with the source silhouette, even as it
     // rotates. Long faces catch the key light differently from their ends.
     const bevel = svg('svg',{class:'crystal-bevel',viewBox:detail.getAttribute('viewBox'),display:'none'});
-    const inset = outline.map(([x,y]) => [
-      x*.87+(box.left+box.width*.5)*.13,
-      y*.87+(box.top+box.height*.5)*.13
-    ]);
+    const inset = outline.map(([x,y],i) => {
+      const depth = [.14,.09,.16,.105,.12][i%5];
+      return [x+(box.left+box.width*.5-x)*depth,y+(box.top+box.height*.5-y)*depth];
+    });
+    const id='bevel-'+plates.indexOf(plate);
+    const spectrum=svg('linearGradient',{id,gradientUnits:'userSpaceOnUse',
+      x1:box.left,y1:box.top,x2:box.left+box.width,y2:box.top+box.height*.35});
+    for (const [offset,color,opacity] of [
+      [0,'#4337b4',.18],[.19,'#6acbff',.73],[.24,'#f8ffff',1],[.34,'#aa8ef7',.2],
+      [.54,'#140e48',.73],[.72,'#ceaaff',.33],[.83,'#ffdda1',.85],[.86,'#fffaff',1],[1,'#8779ea',.27]
+    ]) spectrum.append(svg('stop',{offset,'stop-color':color,'stop-opacity':opacity}));
+    const defs = svg('defs',{});
+    defs.append(spectrum);
+    bevel.append(defs);
     outline.forEach(([x,y],i) => {
       const next = (i+1)%outline.length;
       const [u,v] = outline[next];
       const light = (u-x + (v-y)*.6)/Math.hypot(u-x,v-y);
       bevel.append(svg('polygon',{
         points:[outline[i],outline[next],inset[next],inset[i]].join(' '),
-        fill:light>0 ? (u>x ? '#d1faff' : '#ffc4ed') : '#32266f',
-        opacity:.09+.16*Math.abs(light)
+        fill:light>0 ? (u>x ? '#9fdaff' : '#ffaff6') : '#160c55',
+        opacity:.08+.18*Math.abs(light)
       }));
+      // Split each edge at the inner cut so adjacent planes return the
+      // same coloured light at different intensities, without live filters.
+      const p=[x*.67+u*.33,y*.67+v*.33];
+      bevel.append(svg('polygon',{points:[outline[i],p,inset[next],inset[i]].join(' '),
+        fill:'url(#'+id+')',opacity:.25+.33*Math.abs(light)}));
+      bevel.append(svg('polyline',{points:[p,inset[next],outline[next]].join(' '),fill:'none',
+        stroke:'#ebf9ff','stroke-opacity':.45,'stroke-width':1}));
     });
-    bevel.append(svg('polygon',{points:inset.join(' '),stroke:'#c1eaff','stroke-opacity':.46,'stroke-width':1.4,fill:'none'}));
+    bevel.append(svg('polygon',{points:inset.join(' '),stroke:'url(#'+id+')','stroke-width':2.4,fill:'none'}));
     edge.append(bevel,rim);
     plate.append(stone, edge);
     return {surface:detail, outline};
   }
 
-  function makeSurface(plate, video, tile = null) {
+  function makeSurface(plate, video) {
     const media = video.parentElement;
     const canvas = document.createElement('canvas');
-    const tiled = tile !== null;
-    canvas.className = tiled ? 'hero-tile' : 'crystal-film';
-    // Each mobile tile fills every pixel, including the extended edges.
-    const ctx = canvas.getContext('2d', {alpha:!tiled});
+    canvas.className = 'crystal-film';
+    const ctx = canvas.getContext('2d');
     if(!ctx) return () => {};
     media.append(canvas);
     let lastTime = -1;
     let lastWidth = 0, lastHeight = 0;
     let geometry;
-    let sizeDirty = true, ready = false;
-    if (tiled) new ResizeObserver(() => { sizeDirty = true; }).observe(plate);
-    function frame(image = video, time = video.currentTime) {
-      if (!tiled && (video.readyState < 2 || !video.videoWidth || !video.videoHeight)) return;
-      const sourceWidth = tiled ? image.width : video.videoWidth;
-      const sourceHeight = tiled ? image.height : video.videoHeight;
-      if (tiled && geometry && geometry.vw !== sourceWidth/2) {
-        sizeDirty = true;
-        lastWidth = 0;
-      }
-      let w = lastWidth, h = lastHeight;
-      if (!tiled || sizeDirty) {
-        const width = plate.clientWidth;
-        const fit = Math.min(devicePixelRatio,tiled ? 2 : 1.18,(tiled ? sourceWidth/2 : 670)/Math.max(1,width));
-        w = Math.max(1,Math.round(width*fit));
-        h = Math.max(1,Math.round(plate.clientHeight*fit));
-        sizeDirty = false;
-      }
+    let ready = false;
+    function frame() {
+      if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
+      const width = plate.clientWidth;
+      const fit = Math.min(devicePixelRatio,1.18,670/Math.max(1,width));
+      const w = Math.max(1,Math.round(width*fit));
+      const h = Math.max(1,Math.round(plate.clientHeight*fit));
       if(lastWidth!==w || lastHeight!==h) {
         canvas.width=w;
         canvas.height=h;
         lastWidth=w;
         lastHeight=h;
-        const vw=sourceWidth/(tiled ? 2 : 1), vh=sourceHeight/(tiled ? 2 : 1);
+        const vw=video.videoWidth, vh=video.videoHeight;
         const fitInside=Math.min(w/vw,h/vh);
         const iw=Math.max(1,Math.round(vw*fitInside)), ih=Math.max(1,Math.round(vh*fitInside));
         const padX=(w-iw)/2,padY=(h-ih)/2;
@@ -401,12 +420,12 @@ function mountHeroShards() {
         geometry={iw,ih,padX,padY,vw,vh,shade};
         lastTime=null;
       }
-      if (lastTime === time) return;
-      lastTime=time;
+      if (lastTime === video.currentTime) return;
+      lastTime=video.currentTime;
       const {iw,ih,padX,padY,vw,vh,shade}=geometry;
       // Keep the center at its source aspect ratio. Extend only the outermost
       // pixels into the facets so a product or subtitle is never painted twice.
-      const sx=tiled ? (tile%2)*vw : 0, sy=tiled ? (tile>>1)*vh : 0;
+      const image = video, sx = 0, sy = 0;
       ctx.drawImage(image,sx,sy,vw,vh,padX,padY,iw,ih);
       if(padY>0) {
         ctx.drawImage(image,sx,sy,vw,1,0,0,w,padY+.5);
@@ -419,12 +438,9 @@ function mountHeroShards() {
       ctx.fillRect(0,0,w,h);
       if (ready) return;
       ready = true;
-      if (tiled) {
-        canvas.classList.add('ready');
-        media.classList.add('has-tile');
-      } else media.classList.add('is-composited');
+      media.classList.add('is-composited');
     }
-    if (!tiled) video.addEventListener('loadeddata',()=>{if(!narrow.matches)frame()});
+    video.addEventListener('loadeddata',()=>{if(!narrow.matches)frame()});
     return frame;
   }
 
@@ -471,73 +487,46 @@ function mountHeroShards() {
     for(const surface of surfaces) surface();
     if(active) frameId=requestAnimationFrame(drawFilm);
   }
-  // One hardware decoder for the four mobile facets. The poster stays visible
-  // until the first frame, including on browsers that require a user gesture.
-  let mosaic, tiles, film, atlas;
-  function createMosaic() {
-    mosaic = document.createElement('video');
-    mosaic.className = 'hero-mosaic';
-    mosaic.dataset.src = 'assets/mobile/hero-glass.mp4?v=glass2';
-    stage.append(mosaic);
-    // Convert the decoder frame once. The four faces and their eight edge
-    // extensions can then sample one RGB surface, including on Android WebView.
-    atlas = document.createElement('canvas').getContext('2d', {alpha:false});
-    tiles = plates.map((plate,i)=>makeSurface(plate,videos[i],i));
-    film = phoneFilm(mosaic,'glass-loop-1.webp',12,paintTiles);
-    // If even the MP4 header never arrives, retry once on a fresh request.
-    // Never discard buffered footage or override an autoplay refusal.
-    let headerTimer, retried = false;
-    function tryFreshSource() {
-      if (retried || !active || !narrow.matches || document.hidden || mosaic.readyState ||
-          (mosaic.paused && !mosaic.error) || !mosaic.src.startsWith('http')) return;
-      retried = true;
-      const replacement = new URL(mosaic.src);
-      replacement.searchParams.set('retry','1');
-      mosaic.src = replacement.href;
-      film.start();
+  // Each mobile cut contains its own full native animation. No HTML video
+  // surface, play request or JS frame copy for an embedded browser to intercept.
+  function mountFilms() {
+    if (films.length) return;
+    for (const poster of posters) {
+      const film = new Image();
+      film.alt = '';
+      film.className = 'facet-film';
+      film.decoding = 'async';
+      film.draggable = false;
+      const media = poster.parentElement;
+      media.append(film);
+      films.push(film);
+      const src = poster.dataset.film;
+      let retries = 0;
+      film.onload = () => {
+        if (!film.isConnected) return;
+        media.classList.add('has-film');
+        window.dispatchEvent(new Event('portfolio:film'));
+      };
+      film.onerror = () => {
+        if (retries++ || !film.isConnected) return;
+        const retry = () => { if (film.isConnected) film.src = src + '?retry=1'; };
+        if (navigator.onLine) setTimeout(retry,750);
+        else window.addEventListener('online',retry,{once:true});
+      };
+      film.src = src;
     }
-    function watchHeader() {
-      clearTimeout(headerTimer);
-      if (!retried && !mosaic.readyState && !mosaic.paused) headerTimer = setTimeout(tryFreshSource,4500);
-    }
-    mosaic.addEventListener('play', watchHeader);
-    mosaic.addEventListener('progress', watchHeader);
-    mosaic.addEventListener('pause', () => clearTimeout(headerTimer));
-    mosaic.addEventListener('loadedmetadata', () => clearTimeout(headerTimer));
-    mosaic.addEventListener('error', tryFreshSource);
   }
-  // Some hardware overlays report a running clock but keep returning a black
-  // or frozen bitmap. Sample a tiny copy, never read back the full atlas.
-  let sample, stamp, changedAt = 0, sampleAt = 0, frozen = false;
-  function freshFrame(now) {
-    if (now < sampleAt) return !frozen;
-    sampleAt = now + 600;
-    if (!sample) {
-      const canvas = document.createElement('canvas');
-      canvas.width = 8;
-      canvas.height = 4;
-      sample = canvas.getContext('2d',{willReadFrequently:true});
+  function mountDesktop() {
+    if (videos.length) return;
+    for (const poster of posters) {
+      const video = document.createElement('video');
+      video.muted = video.defaultMuted = video.loop = video.playsInline = true;
+      video.preload = 'none';
+      video.poster = poster.src;
+      video.dataset.src = poster.dataset.desktop;
+      poster.parentElement.append(video);
+      videos.push(video);
     }
-    if (!sample) return true;
-    sample.drawImage(atlas.canvas,0,0,8,4);
-    const colors = sample.getImageData(0,0,8,4).data;
-    const next = colors.join(',');
-    if (stamp !== next) { stamp = next; changedAt = now; }
-    frozen = now - changedAt > 1700 || !colors.some((value,i)=>i%4!==3 && value>12);
-    return !frozen;
-  }
-  function paintTiles(image, time) {
-    if (image === mosaic) {
-      if (!atlas) return false;
-      try {
-        if (atlas.canvas.width !== mosaic.videoWidth) atlas.canvas.width = mosaic.videoWidth;
-        if (atlas.canvas.height !== mosaic.videoHeight) atlas.canvas.height = mosaic.videoHeight;
-        atlas.drawImage(mosaic,0,0);
-        if (!freshFrame(performance.now())) return false;
-      } catch { return false; }
-      image = atlas.canvas;
-    }
-    for (const paint of tiles) paint(image,time);
   }
   function playClip(video) {
     if (!video.hasAttribute('src')) {
@@ -545,7 +534,7 @@ function mountHeroShards() {
       const pending = window.portfolioHeroFilm?.(path);
       if (pending) {
         pending.then(url=>{
-          if(!active || narrow.matches !== (video === mosaic) || video.hasAttribute('src')) return;
+          if(!active || narrow.matches || !video.isConnected || video.hasAttribute('src')) return;
           video.src = url;
           playClip(video);
         });
@@ -553,22 +542,32 @@ function mountHeroShards() {
       }
       video.src = window.portfolioMedia?.(path) || path;
     }
-    if (video === mosaic) film.start();
-    else video.play().catch(()=>{});
+    video.play().catch(()=>{});
   }
   function syncClips() {
-    if (active && narrow.matches && !mosaic) createMosaic();
-    if (mosaic) {
-      if (active && narrow.matches) playClip(mosaic);
-      else {
-        film.stop();
-        stamp = null;
-        sampleAt = 0;
+    if (narrow.matches) {
+      for (const video of videos.splice(0)) {
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+        video.parentElement.classList.remove('is-composited');
+        video.remove();
       }
-    }
-    for (const video of videos) {
-      if (active && !narrow.matches) playClip(video);
-      else video.pause();
+      if (surfaces.length) {
+        stage.querySelectorAll('.crystal-film').forEach(canvas=>canvas.remove());
+        surfaces.length = 0;
+      }
+      if (active) mountFilms();
+    } else {
+      for (const film of films.splice(0)) {
+        film.parentElement.classList.remove('has-film');
+        film.remove();
+      }
+      mountDesktop();
+      for (const video of videos) {
+        if (active) playClip(video);
+        else video.pause();
+      }
     }
     syncFilm();
   }

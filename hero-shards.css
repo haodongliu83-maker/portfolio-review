@@ -271,7 +271,7 @@
   .crystal-lens { clip-path:var(--cut); }
   .crystal-window { inset:0; width:100%; height:100%; }
   .crystal-window video { mask-image:none; opacity:.85; }
-  .crystal-film, .hero-tile {
+  .crystal-film {
     display:block;
     position:absolute;
     inset:0;
@@ -304,6 +304,7 @@
   }
   .crystal-stone svg { width:100%; height:100%; mix-blend-mode:screen; }
 }
+.crystal-poster,.facet-film {display:none}
 @media screen {
   .crystal-edge-light {
     display:block;
@@ -341,7 +342,7 @@
      right-hand pair are positioned from the type, independent of film size. */
   .crystal-plate--renxia {
     --tip-primary:10% 100%; --tip-secondary:100% 47%;
-    --plate-size:min(75vw,37svh); left:min(-22px,calc(min(62vw,32svh) - var(--plate-size))); top:3.8%;
+    --plate-size:min(75vw,37svh); left:min(-22px,calc(min(62vw,32svh) - var(--plate-size))); top:5.4%;
     --spark-x:99%; --spark-y:47%; --spark-angle:-23deg;
     --drift-time:6.4s; --delay:-1.2s; --rim-time:7.4s;
     --drift-x:11px; --drift-y:10px; --turn:-3.6deg;
@@ -381,7 +382,7 @@
   /* The thin return and the soft bloom meet at the inward vertex of each cut. */
   .crystal-edge-light::after {
     content:""; position:absolute; left:var(--spark-x); top:var(--spark-y); opacity:0;
-    width:min(28vw,120px); height:min(14vw,60px); translate:-50% -50%; rotate:var(--spark-angle);
+    width:min(28vw,120px); height:min(14vw,60px); transform:translate(-50%,-50%) rotate(var(--spark-angle));
     background:radial-gradient(ellipse 48% 2% at center,#fff,#bdeaffad 30%,transparent),
       radial-gradient(ellipse 2% 40% at center,#fffff2,#d3b9ff73 35%,transparent),
       radial-gradient(circle closest-side,#fff 2%,#e1faffcd 8%,#99c8ff80 18%,#7181ff30 42%,transparent 98%);
@@ -405,21 +406,42 @@
 @media (max-width:700px), (max-height:500px) and (pointer:coarse) {
   #home .small-crystal {--cut-art:var(--mobile-facets,url(assets/mobile/facets.webp)) var(--cell) / 500% 300% no-repeat}
   #home .small-crystal::before {content:none}
-  #home .small-crystal::after {background:var(--cut-art)}
+  #home .small-crystal::after {background:var(--cut-art);opacity:.86}
   #home .facet-tile {display:block;width:100%;height:100%;background:var(--cut-art);
     animation:facet-sheen var(--float-time) var(--float-delay) ease-in-out infinite alternate}
-  #home .small-crystal--clear .facet-tile {animation:none;opacity:.97}
-  @keyframes facet-sheen {from{opacity:.32}to{opacity:.61}}
+  #home .small-crystal--clear .facet-tile {animation:none;opacity:.79}
+  @keyframes facet-sheen {from{opacity:.24}to{opacity:.49}}
   /* Rotate a cached strip of colour *inside* the fixed edge mask. This
      avoids repainting four conic gradients and blurred shadows every frame. */
   #home .crystal-edge-light {filter:none}
+  #home .crystal-poster,#home .facet-film {
+    display:block; position:absolute; left:0; top:50%; transform:translateY(-50%);
+    width:100%; height:auto; max-width:none; opacity:.95;
+    mask-image:linear-gradient(180deg,transparent,#000a 5%,#000 16% 84%,#000a 95%,transparent);
+  }
+  #home .crystal-window.has-film .crystal-poster {display:none}
+  #home .crystal-window::after {
+    content:""; position:absolute; inset:0;
+    background:linear-gradient(var(--light-angle),#09052e66 3%,#86c0ff32 17%,transparent 30% 65%,#c799f72c 78%,#14104455 94%);
+  }
+  #home .crystal-plate::before {filter:none}
+  #home .crystal-plate::after {opacity:.22}
+  #home .crystal-stone {filter:none}
+  #home .crystal-plate {--shell:rgba(108,170,255,.52)}
+  #home .crystal-plate--airfryer,#home .crystal-plate--assemble {--shell:rgba(201,152,255,.52)}
+  #home .crystal-stone::before {
+    content:""; position:absolute; inset:0;
+    background:linear-gradient(var(--light-angle),#92f3ff73,transparent 24% 61%,var(--shell) 77%,#ffe0ae87 87%,transparent 94%);
+  }
   #home .crystal-bevel {display:block;width:100%;height:100%;position:absolute;inset:0}
   #home .crystal-rim {
     animation:none; overflow:hidden;
+    mask-image:var(--fine-rim);
     background:linear-gradient(145deg,#fff6,#a8b6ff40 39%,#c79aff42 68%,#ffe9d982);
   }
   #home .crystal-rim::before {
-    content:""; position:absolute; left:50%; top:50%; width:135%; aspect-ratio:1;
+    content:""; position:absolute; left:50%; top:50%; width:135%; height:175%;
+    transform:translate(-50%,-50%);
     background:conic-gradient(transparent 6%,#8a82ff73 11%,#6bdcff 15%,#fff 17%,#86efff 18%,transparent 24% 41%,
       #d9adff80 46%,#fff1ff 50%,#ffbe93 52%,transparent 57% 71%,#827aff 76%,#fff 78%,#97d3ff 81%,transparent 87%);
     animation:phone-rim var(--rim-time) var(--rim-delay) linear infinite;
@@ -451,15 +473,13 @@
     }
   }
   @keyframes rim-breathe {from{opacity:.4}to{opacity:1}}
-  #home .hero-tile.ready {display:block}
-  #home .crystal-window .hero-tile:not(.ready), #home .crystal-film, #home #crystal-light {display:none}
+  #home .crystal-film, #home #crystal-light {display:none}
   #home .crystal-stone::after {content:none}
   /* Retain light changes only when the device requests less movement. */
   @media (prefers-reduced-motion:reduce) {
     body:not(.beyond-hero) #home .hero:not(.motion-paused) .crystal-edge-light {animation:rim-breathe 7s ease-in-out infinite alternate !important}
   }
-  #home .crystal-window.has-tile video {visibility:hidden}
-  #home .hero-mosaic {display:block;position:absolute;top:10%;left:8%;width:42%;height:17%;opacity:.001;pointer-events:none}
+  .beyond-hero #home .facet-film {visibility:hidden}
   #home .hero-shards.is-held *, #home .hero-shards.is-held .crystal-lens::after, #home .hero-shards.is-held .crystal-edge-light::after,
   #home .hero-shards.is-held .crystal-rim::before {animation-play-state:paused!important}
 }
