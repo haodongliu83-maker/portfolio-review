@@ -669,6 +669,10 @@
     gl.clear(gl.COLOR_BUFFER_BIT);
     const song=portfolioSoundtrack.read();
     gl.uniform4f(uniforms.refrain,song.relay,song.travel,song.chorus*(.55+.39*song.voice),song.finale*.55);
+    // Stacked portals can overlap on short screens. Composite their transparent
+    // edges so the second viewport cannot punch a hole in the first plume.
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     for (const gate of gates) {
       if (!gate.viewport) continue;
       const variant = gate.variant;
@@ -697,6 +701,7 @@
       gl.uniform2f(uniforms.lightDirection,gate.lightX,gate.lightY);
       gl.drawArrays(gl.TRIANGLES,0,3);
     }
+    gl.disable(gl.BLEND);
     smoke?.draw(time);
     if (!stage.classList.contains('portal-live')) stage.classList.add('portal-live');
   }
