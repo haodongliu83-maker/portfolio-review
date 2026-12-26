@@ -357,7 +357,7 @@
     };
   }
 
-  window.createOverviewInflow=(scene,gem,contour,requestPaint)=>{
+  const createOverviewInflow=(scene,gem,contour,requestPaint,surface)=>{
     const compact=typeof requestPaint==='function';
     const ribbons=makeRibbons(compact);
     const mains=ribbons.filter(r=>r.parent===-1);
@@ -569,7 +569,7 @@
     }
 
     function paint() {
-      if(!renderer || disposed || !frameWidth || !gemRadius || !contour.revision || document.hidden)return;
+      if(!renderer || disposed || !frameWidth || !gemRadius || !contour.revision || (!surface && document.hidden))return;
       const [time,progress,rotation,growth,orbit]=last;
       const reset=meshRevision!==contour.revision || time<lastPaint || time-lastPaint>.5;
       if(!reset && !redraw && time===lastPaint)return;
@@ -624,25 +624,32 @@
     }
     function install() {
       if(disposed)return;
-      canvas=newCanvas();
+      canvas=surface?.canvas || newCanvas();
       try{
         gl=canvas.getContext('webgl',{alpha:compact,depth:false,stencil:false,antialias:false,powerPreference:'low-power'});
         if(gl)renderer=gpuRenderer(gl,loaded,ribbons,compact);
       }catch{}
+      if(surface){
+        if(!renderer)throw Error('No offscreen inflow');
+        resize();paint();
+        return;
+      }
       if(!renderer){useFlatCanvas();return;}
       canvas.addEventListener('webglcontextlost',useFlatCanvas,{once:true});
       scene.append(canvas);resize();paint();
     }
-    const img=new Image();
-    img.onload=()=>{
-      if(disposed) return;
-      loaded=img;
-      // A late response may arrive after a phone has scrolled away. Create
-      // its renderer on the next visible, settled frame, not in onload.
-      if(compact) requestPaint();
-      else install();
-    };
-    img.src='assets/overview-inflow-weave.webp';
+    let img;
+    if(surface)loaded=surface.weave;
+    else {
+      img=new Image();
+      img.onload=()=>{
+        if(disposed) return;
+        loaded=img;
+        if(compact) requestPaint();
+        else install();
+      };
+      img.src='assets/overview-inflow-weave.webp';
+    }
     return {
       ports, resize,
       draw(t,p,angle=0,growth=1,orbit=1){
@@ -655,7 +662,45 @@
         if(compact && loaded && !canvas) install();
         else paint();
       },
-      destroy(){disposed=true;img.onload=null;releaseRenderer();canvas?.remove();canvas=null;loaded=null;}
+      destroy(){disposed=true;if(img)img.onload=null;releaseRenderer();canvas?.remove?.();canvas=null;loaded=null;}
     };
+  };
+  if(typeof document!=='undefined'){
+    window.createOverviewInflow=createOverviewInflow;
+    return;
+  }
+  // On phones the same renderer can run in a dedicated worker. Only a
+  // resize transmits the contour. The clock comes from the profile.
+  const stage={},mineral={};
+  const contour={
+    distance(angle){
+      const t=angle/(Math.PI*2),x=(t-Math.floor(t))*this.samples.length;
+      const i=Math.floor(x),r=x-i,n=this.samples.length;
+      return this.samples[i%n]*(1-r)+this.samples[(i+1)%n]*r;
+    }
+  };
+  let flow,weave;
+  const fallback=()=>postMessage({fallback:true});
+  self.onmessage=async({data})=>{
+    try{
+      if(data.canvas){
+        const canvas=data.canvas;
+        canvas.addEventListener('webglcontextlost',fallback,{once:true});
+        const response=await fetch('assets/overview-inflow-weave.webp');
+        if(!response.ok)throw Error('Missing weave');
+        weave=await createImageBitmap(await response.blob());
+        flow=createOverviewInflow(stage,mineral,contour,()=>{},{canvas,weave});
+        postMessage({ready:true});
+      }else if(data.size){
+        const {w,h,diameter,quality,revision,maximum,samples}=data.size;
+        stage.clientWidth=w;stage.clientHeight=h;mineral.clientHeight=diameter;
+        Object.assign(contour,{samples,revision,maximum});
+        flow.resize(quality);
+      }else if(data.frame){
+        flow.draw(...data.frame);
+        if(weave){weave.close();weave=null}
+        postMessage({ports:flow.ports});
+      }
+    }catch{fallback()}
   };
 })();

@@ -29,6 +29,9 @@
   #home .hero-shards .crystal-plates,#home .hero-shards .small-crystals {
     transition:translate .25s cubic-bezier(.19,.6,.29,1);
   }
+  #home .hero-shards:not(.prism-live) .crystal-plate--assemble {
+    transition:translate .25s cubic-bezier(.19,.6,.29,1),scale .25s cubic-bezier(.19,.6,.29,1);
+  }
   @supports not (translate:1px) {
     #home .hero-shards .crystal-plates,#home .hero-shards .small-crystals,#home .phone-afterglow {
       transition:transform .25s cubic-bezier(.19,.6,.29,1);
@@ -86,7 +89,15 @@
       radial-gradient(ellipse 44% 10% at 50% 96%,#05092099,transparent)
   }
   #home .crystal-plate--renxia {--drift-time:9.6s;--turn:-2.35deg}
-  #home .crystal-plate--assemble {--drift-time:10.7s;--turn:2.84deg}
+  #home .crystal-plate--assemble {
+    --drift-time:10.7s;--turn:2.84deg;
+    --plate-size:min(49vw,29.5svh);right:max(1.6%,6px);bottom:66.9%;
+  }
+  @media (orientation:landscape) {
+    #home .crystal-plate--assemble {
+      --plate-size:min(26vw,46svh);right:2%;bottom:auto;
+    }
+  }
   #home .crystal-plate--s1113 {--drift-time:10.1s;--turn:2.54deg}
   #home .crystal-plate--airfryer {--drift-time:11.2s;--turn:-2.14deg}
   #home .crystal-window::after {

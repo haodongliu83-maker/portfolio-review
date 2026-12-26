@@ -24,11 +24,16 @@ function phoneViewpoint(stage,plates,fragments,surface,layout) {
   }
   const range=v=>Math.sign(v)*Math.tanh(Math.max(0,Math.abs(v)-.0065)*19.8);
   const shift='translate' in layer.style ? 'translate':'transform';
+  const shoulder=shift==='translate' && plates.querySelector('.crystal-plate--assemble');
   function offset(el,x,y){
     el.style[shift]=shift==='translate' ? x+'px '+y+'px' : 'translate3d('+x+'px,'+y+'px,0)';
   }
   function resetSurface(){
     for(const el of [plates,fragments,layer])el.style.removeProperty(shift);
+    if(shoulder){
+      shoulder.style.removeProperty('translate');
+      shoulder.style.removeProperty('scale');
+    }
   }
   function apply(){
     frame=0;
@@ -42,7 +47,12 @@ function phoneViewpoint(stage,plates,fragments,surface,layout) {
       if(plates.style[shift])resetSurface();
     }else{
       // Native full-length films in older WebViews follow the same input.
-      offset(plates,x*19,y*15);
+      const left=Math.max(0,-x);
+      offset(plates,x*19-(shoulder?0:left*3),y*15);
+      if(shoulder){
+        offset(shoulder,-left*23+Math.max(0,x)*10,-left*3-Math.max(0,y)*11);
+        shoulder.style.scale=String(1+left*.112);
+      }
       offset(fragments,x*14,y*9);
       offset(layer,-x*56,-y*39);
     }
@@ -55,7 +65,8 @@ function phoneViewpoint(stage,plates,fragments,surface,layout) {
     // The worker owns the frame clock. Give it the newest target directly,
     // even when layout or native scroll has delayed a main-thread frame.
     const instance=surface();
-    if(instance?.painted && !force){
+    if(instance?.painted){
+      if(plates.style[shift])resetSurface();
       instance.worker.postMessage({tilt:[x,y]});
       sentX=x;sentY=y;
     }else frame=requestAnimationFrame(apply);
@@ -112,9 +123,13 @@ function phoneViewpoint(stage,plates,fragments,surface,layout) {
       touchX=read||gravity ? e.clientX : box.w*.5;
       touchY=read||gravity ? e.clientY : box.h*.5;
     }
+    const dx=e.clientX-touchX,dy=e.clientY-touchY;
+    // A native pan cancels its pointer. Do not add a brief second tilt
+    // to the sensor while the browser is deciding to start that pan.
+    if((read||gravity) && Math.abs(dy)>=Math.abs(dx))return up();
     const strength=(read||gravity) ? .36 : .86;
-    px=(e.clientX-touchX)/box.w*strength;
-    py=(e.clientY-touchY)/box.h*strength;
+    px=dx/box.w*strength;
+    py=dy/box.h*strength;
     schedule();
   }
   function up(){
@@ -889,7 +904,7 @@ function mountHeroShards() {
     try {
       canvas.className='phone-prism';
       const output=canvas.transferControlToOffscreen();
-      const worker=new Worker('phone-prism.js?v=flow4');
+      const worker=new Worker('phone-prism.js?v=balance5');
       const instance=mobileSurface={worker,canvas,timer:0,run(on){
         clearTimeout(instance.timer);
         if(on && !instance.painted)instance.timer=setTimeout(fallback,11000);

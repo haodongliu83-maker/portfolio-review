@@ -96,7 +96,7 @@ async function film(name,slot) {
   // Keep original timestamps and show every first frame together.
   const phase=slot*10-15;
   let submitted=0,displayed=-1,age=0,uploaded=false;
-  let decoder;
+  let decoder,deferred;
   function resume(){
     // Rejoin at the preceding sync sample, preserving the last texture.
     // Never seek or re-fetch a film on a short scroll reversal.
@@ -122,20 +122,28 @@ async function film(name,slot) {
   }
   const track={
     map,
-    step(delta){
+    step(delta,inView){
       if(!decoder)resume();
       if(uploaded)age=Math.min(80,age+delta);
       if(queue.length && (!uploaded || age>=39.98)) {
         let video=queue.shift();
         if(uploaded && age>=79.98 && queue.length){video.close();video=queue.shift();age-=40}
         displayed=Math.round(video.timestamp/40000);
+        age=uploaded?Math.max(0,age-40):phase;
+        deferred?.close();
+        deferred=video;
+      }
+      // Keep time even out of view, but only transfer the latest frame
+      // when the pane can be seen again. Always prime the first texture.
+      if(deferred && (inView || !uploaded)){
+        const video=deferred;
+        deferred=null;
         gl.bindTexture(gl.TEXTURE_2D,map);
         try{
           if(uploaded)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,video);
           else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,video);
         }
         finally{video.close()}
-        age=uploaded?Math.max(0,age-40):phase;
         uploaded=true;
       }
       feed();
@@ -143,6 +151,7 @@ async function film(name,slot) {
     },
     get number(){return displayed},
     close(){ for(const f of queue) f.close();queue.length=0;
+      deferred?.close();deferred=null;
       if(decoder && decoder.state!=='closed') decoder.close();
       decoder=null;age=phase; }
   };
@@ -156,6 +165,9 @@ uniform vec4 turn;
 uniform int kind;
 // Instance records are in the original back-to-front paint order.
 uniform vec4 shard[96];
+layout(location=0) in vec4 cut;
+layout(location=1) in vec3 plane;
+out vec2 bevels;
 flat out vec3 facets;
 flat out vec4 tile;
 out vec2 uv;
@@ -171,7 +183,11 @@ void main() {
     if(cell<16)tile=vec4(float(cell%5)+.006,float(cell/5)+.006,.988,.988)/vec4(5.,3.,5.,3.);
     else tile=vec4(float(cell%4)+.005,float((cell-16)/4)+.005,.99,.99)*.25;
   }
-  if(kind==0) a*=1.34;
+  if(kind==0){
+    a=cut.xy-.5;
+    bevels=cut.zw;
+    facets=plane;
+  }
   uv=a+.5;
   vec2 v=a*placement.zw;
   float z=dot(v,rotation.zw);
@@ -185,12 +201,12 @@ const fragment=`#version 300 es
 precision highp float;
 precision highp int;
 in vec2 uv;
+in vec2 bevels;
 flat in vec3 facets;
 flat in vec4 tile;
 out vec4 pixel;
 uniform sampler2D body,scene;
 uniform vec4 crop;
-uniform vec4 edge[8];
 uniform vec4 lamp;
 uniform vec4 tone;
 uniform vec2 framing;
@@ -231,16 +247,10 @@ void main(){
     pixel=vec4(light*alpha,alpha)*edgeFade;
     return;
   }
-  // Inward distance and normal on each real cut. The two closest
-  // planes define the broad bevel and its narrower prismatic return.
-  float d=10.,d2=10.;
-  vec2 normal=vec2(0.);
-  float index=0.;
-  for(int i=0;i<8;i++){
-    float t=dot(vec3(uv,1.),edge[i].xyz);
-    if(t<d){d2=d;d=t;normal=edge[i].xy;index=edge[i].w;}
-    else d2=min(d2,t);
-  }
+  // The same exact distances, perspective-interpolated within each cut.
+  float d=bevels.x,d2=bevels.y;
+  vec2 normal=facets.xy;
+  float index=facets.z;
   vec2 ray=(uv-lamp.xy)*vec2(1.,tone.y);
   vec2 axis=vec2(tone.z,tone.w);
   float hot=lamp.z;
@@ -314,6 +324,59 @@ function programFor(v,f){
   return result;
 }
 const batch=new Float32Array(32*12);
+let cutArray,cutBuffer;
+// Both edge distances are affine wherever the nearest two edges stay the
+// same. Partition that region once on resize. This avoids eight plane tests
+// per pixel and keeps the bevels sharp at any device pixel ratio.
+function clip(poly,a,b,c){
+  if(!poly.length)return poly;
+  const out=[];
+  let prev=poly[poly.length-1],d=a*prev[0]+b*prev[1]+c;
+  for(const point of poly){
+    const x=point[0],y=point[1],s=a*x+b*y+c;
+    if((s>=0)!==(d>=0)){
+      const k=d/(d-s);
+      out.push([prev[0]+(x-prev[0])*k,prev[1]+(y-prev[1])*k]);
+    }
+    if(s>=0)out.push(point);
+    prev=point;d=s;
+  }
+  return out;
+}
+function buildCuts(plate,data){
+  const planes=plate.planes,box=[[-.17,-.17],[1.17,-.17],[1.17,1.17],[-.17,1.17]];
+  function nearest(poly,plane,skip){
+    for(const e of planes){
+      if(e===plane || e===skip)continue;
+      poly=clip(poly,e[0]-plane[0],e[1]-plane[1],e[2]-plane[2]);
+      if(poly.length<3)break;
+    }
+    return poly;
+  }
+  function emit(poly,e,f){
+    for(let i=2;i<poly.length;i++){
+      for(const [x,y] of [poly[0],poly[i-1],poly[i]]){
+        data.push(x,y,x*e[0]+y*e[1]+e[2],x*f[0]+y*f[1]+f[2],e[0],e[1],e[3]);
+      }
+    }
+  }
+  plate.first=data.length/7;
+  for(const e of planes){
+    const cell=nearest(box,e);
+    if(cell.length<3)continue;
+    const core=clip(cell,e[0],e[1],e[2]+.084);
+    for(const f of planes)if(f!==e && core.length>=3)emit(nearest(core,f,e),e,f);
+    // Outside the reflected rim only the tip flare contributes. Its
+    // maximum intensity is 1.59. Keep the entire .004 support plus margin.
+    let flare=clip(cell,-e[0],-e[1],-e[2]-.084);
+    for(let i=0;i<12 && flare.length>=3;i++){
+      const a=cos(i*PI/6),b=sin(i*PI/6)*plate.height/plate.width;
+      flare=clip(flare,a,b,.62-a*plate.tip[0]-b*plate.tip[1]);
+    }
+    emit(flare,e,e);
+  }
+  plate.count=data.length/7-plate.first;
+}
 function fit(next) {
   layout=next;
   if(!gl)return;
@@ -323,6 +386,7 @@ function fit(next) {
   gl.viewport(0,0,canvas.width,canvas.height);
   gl.uniform2f(loc.viewport,w,h);
   gl.uniform1f(loc.invHeight,1/canvas.height);
+  const data=[];
   for(const plate of plates){
     const {outline:[...vertices],height,width}=plate;
     const xs=vertices.map(p=>p[0]),ys=vertices.map(p=>p[1]);
@@ -330,21 +394,33 @@ function fit(next) {
     const w=Math.max(...xs)-left,h=Math.max(...ys)-top;
     const u=vertices.map(([x,y])=>[(x-left)/w,(y-top)/h]);
     plate.crop=[left/1672,top/941,w/1672,h/941];
-    plate.normals=new Float32Array(32);
-    for(let j=0;j<8;j++){
-      if(j>=u.length){plate.normals[4*j+2]=5;continue}
+    plate.planes=[];
+    for(let j=0;j<u.length;j++){
       const [a,b]=u[j],[c,d]=u[(j+1)%u.length];
       const len=Math.hypot((a-c)*width,(b-d)*height);
       const nx=(b-d)*height/len,ny=(c-a)*width/len;
       const k=nx*(.5-a)+ny*(.5-b)>0?1:-1;
       const x=k*nx,y=k*ny*height/width;
-      plate.normals.set([x,y,-a*x-b*y,(j*7%5)*.46],j*4);
+      plate.planes.push([x,y,-a*x-b*y,(j*7%5)*.46]);
     }
     plate.tip=u[plate.tipIndex];
+    plate.corners=u;
+    buildCuts(plate,data);
     plate.trim=u.filter(p=>p[0]===0 || p[0]===1);
     const clipped=Math.max(0,width*.5-plate.x,plate.x+width*.5-layout.w)/width;
     plate.focus=[.5+(plate.x>layout.w*.5?-.36:.33)*clipped,1.-clipped*.48];
   }
+  if(!cutArray){
+    cutArray=gl.createVertexArray();
+    cutBuffer=gl.createBuffer();
+    gl.bindVertexArray(cutArray);
+    gl.bindBuffer(gl.ARRAY_BUFFER,cutBuffer);
+    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,28,0);
+    gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,28,16);
+    gl.bindVertexArray(null);
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER,cutBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
 }
 function surface(map,unit){
   gl.activeTexture(unit);gl.bindTexture(gl.TEXTURE_2D,map);
@@ -517,6 +593,24 @@ function cropPlane(p,x,side,zoom,c,s,rx,ry,w){
 function approach(value,gap){
   return gap>0 ? gap*Math.tanh(value/gap) : 0;
 }
+// Project both outlines onto the diagonals along which their shoulders
+// meet. Reuse the scratch space and ease apart only as the cuts converge.
+const axes=[.4,.55,.7,.86,1.05,1.28,1.53];
+const edges=[new Float32Array(axes.length),new Float32Array(axes.length)];
+function shoulderSpace(i,p,x,y,zoom,c,s,rx,ry,w,unit){
+  const side=edges[i],sign=i===0?1:-1;
+  side.fill(-Infinity);
+  for(const point of p.corners){
+    const dx=(point[0]-.5)*p.width*zoom,dy=(point[1]-.5)*p.height*zoom,z=dx*rx+dy*ry;
+    const u=dx-z*rx*.5,v=dy-z*ry*.5,depth=1-z/(w*1.55);
+    const a=x+(u*c-v*s)/depth,b=y+(u*s+v*c)/depth;
+    for(let j=0;j<axes.length;j++)side[j]=Math.max(side[j],sign*(a+axes[j]*b));
+  }
+  if(!i)return 0;
+  let shift=Infinity;
+  for(let j=0;j<axes.length;j++)shift=Math.min(shift,edges[0][j]+side[j]+unit*8);
+  return .5*(shift+Math.sqrt(shift*shift+16));
+}
 function draw(dt){
   const {w,h,dpr,plates,pieces,calm,copyW=w*.6,copyH=h*.28}=layout;
   const t=clock*.001;
@@ -524,6 +618,10 @@ function draw(dt){
   advance(dt);
   const travel=calm?.55:1;
   const tx=depthX*travel,ty=depthY*travel;
+  // Ease through centre without a kink in the sensor response. The two
+  // shoulders follow separate arcs so the inner tips can pass each other.
+  const leftward=tx<0 ? tx*tx/(.05-tx) : 0;
+  const rightward=tx>0 && h>=w ? tx*tx/(.05+tx) : 0;
   const speed=lightKick*sway;
   const unit=Math.min(1.36,Math.min(w,h)/360);
   gl.clear(gl.COLOR_BUFFER_BIT);
@@ -534,15 +632,19 @@ function draw(dt){
   gl.uniform2f(loc.gaze,tx,ty);
   const movement=Math.max(Math.abs(tx),Math.abs(ty));
   if(horizon && movement>.002){
+    // The first pass replaces transparent black. No destination read.
+    gl.disable(gl.BLEND);
     gl.uniform1i(loc.kind,3);
     gl.uniform4f(loc.rect,w*.5,h*.5,w,h);
     gl.uniform4f(loc.turn,1,0,0,0);
     gl.uniform4f(loc.tone,.93*Math.min(1,movement*3.3),0,0,0);
     surface(horizon,gl.TEXTURE0);
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    gl.enable(gl.BLEND);
   }
   sky(t,tx,ty,speed,calm);
   gl.uniform1i(loc.kind,0);
+  gl.bindVertexArray(cutArray);
   surface(optics,gl.TEXTURE0);
   for(let i=0;i<4;i++){
     const p=plates[i];
@@ -553,13 +655,24 @@ function draw(dt){
     const depth=front?42:19;
     const angle=(1.18*k+.29*sin(phase*1.73)*sway)*p.spin+tx*.077+ty*(front?-.03:.03);
     let x=p.x+p.dx*(k*.98+.19*m)+tx*depth*unit;
-    const y=p.y+p.dy*(m*1.08-.09*k)+ty*unit*(front?30:13);
-    const zoom=1+(front?.135:.043)*Math.max(0,i===0||i===2?tx:-tx);
+    let y=p.y+p.dy*(m*1.08-.09*k)+ty*unit*(front?30:13);
+    const zoom=1+(front?.135:.043)*Math.max(0,i===0||i===2?tx:-tx)+(i===1?.075*leftward:0);
+    if(i===0 && h>=w)y-=unit*(rightward*13+Math.max(0,ty)*9);
+    if(i===1)x+=(rightward*13-leftward*26)*unit;
     const c=cos(angle),s=sin(angle),rx=.148*k+tx*.26,ry=.163*m+ty*.23;
     if(front)x=cropPlane(p,x,i===0?-1:1,zoom,c,s,rx,ry,w);
+    if(i===1 && h>=w){
+      // The inner tip is the lowest vertex. Bound its actual projection,
+      // leaving the full horizontal stroke to pass over the distant light.
+      const dx=-p.width*.5*zoom,dy=p.height*.5*zoom,z=dx*rx+dy*ry;
+      const tip=((dx-z*rx*.5)*s+(dy-z*ry*.5)*c)/(1-z/(w*1.55));
+      const limit=(h-copyH)*.5-10-tip;
+      const gap=limit-y;
+      y=limit-.5*(gap+Math.sqrt(gap*gap+49));
+    }
+    if(i<2 && h>=w)x+=shoulderSpace(i,p,x,y,zoom,c,s,rx,ry,w,unit);
     gl.uniform4f(loc.rect,x,y,p.width*zoom,p.height*zoom);
     gl.uniform4f(loc.turn,c,s,rx,ry);
-    gl.uniform4fv(loc.edge,p.normals);
     gl.uniform4fv(loc.crop,p.crop);
     gl.uniform2fv(loc.framing,p.focus);
     const hot=.15+Math.pow((1+sin(t*1.87+4.1*i+tx*1.8))*.5,8)*.98+speed*.46;
@@ -568,8 +681,9 @@ function draw(dt){
     gl.uniform4f(loc.tone,1/(p.width*dpr),p.height/p.width,a,b);
     gl.uniform4f(loc.lamp,...p.tip,hot,.97*sin(t*(.9+.065*i)+i*2.6)-(a+b)*.5+tx*.63+ty*.39);
     surface(tracks[i].map,gl.TEXTURE1);
-    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    gl.drawArrays(gl.TRIANGLES,p.first,p.count);
   }
+  gl.bindVertexArray(null);
   // Keep the individual orbits, refraction and both source atlases, but
   // submit one instanced pass instead of changing textures per fragment.
   gl.uniform1i(loc.kind,1);
@@ -623,7 +737,10 @@ function tick(now){
     let available=true;
     // Different download and decoder start times must not change the
     // stagger. Hold the four clocks until the first composite is ready.
-    for(const track of tracks)if(!track.step(first?dt:0))available=false;
+    const topVisible=visible>(layout.h>=layout.w ? .48 : .24);
+    for(let i=0;i<tracks.length;i++){
+      if(!tracks[i].step(first?dt:0,i>=2 || topVisible))available=false;
+    }
     if(available){
       draw(dt);
       if(!first){
@@ -657,8 +774,8 @@ async function start(options) {
   program=programFor(vertex,fragment);
   loc={};
   loc.shard=gl.getUniformLocation(program,'shard[0]');
-  for(const key of ['viewport','rect','turn','body','scene','edge','crop','lamp','tone','kind','framing','gaze','invHeight']){
-    loc[key]=gl.getUniformLocation(program,key==='edge'?'edge[0]':key);
+  for(const key of ['viewport','rect','turn','body','scene','crop','lamp','tone','kind','framing','gaze','invHeight']){
+    loc[key]=gl.getUniformLocation(program,key);
   }
   gl.uniform1i(loc.body,0);gl.uniform1i(loc.scene,1);
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);

@@ -137,6 +137,71 @@
     flow?.draw(reduced.matches?0:time,p,0,1,reduced.matches?1:Math.min(1,time/1.8));
     stone?.dust?.draw(time,reflect);
   }
+  function makeFlow(contour) {
+    const local=()=>window.createOverviewInflow(field,gem,contour,()=>{
+      if(awake)sync();
+      else warm();
+    });
+    if(!window.Worker || !window.OffscreenCanvas || !HTMLCanvasElement.prototype.transferControlToOffscreen)
+      return local();
+    const canvas=document.createElement('canvas');
+    canvas.className='overview-inflow';
+    canvas.setAttribute('aria-hidden','true');
+    let worker,waiting=true,busy=false,latest,size,disposed=false,timer;
+    const fallback=()=>{
+      if(disposed)return;
+      bridge.destroy();
+      if(!compact.matches || !field.isConnected)return;
+      flow=local();
+      flow.resize(slow ? .78 : 1);
+    };
+    // While a frame is rendering, coalesce requests into one clock value.
+    // A late worker can resume at the latest time, never replay old gestures.
+    function send(){
+      if(disposed || waiting || busy || !size || !latest)return;
+      busy=true;
+      worker.postMessage({frame:latest});
+      latest=null;
+    }
+    const bridge={
+      ports:[],
+      resize(quality){
+        const samples=new Float32Array(512);
+        for(let i=0;i<samples.length;i++)samples[i]=contour.distance(i*Math.PI/256);
+        size={w:field.clientWidth,h:field.clientHeight,diameter:gem.clientHeight,
+          quality,maximum:contour.maximum,revision:contour.revision,samples};
+        if(!waiting)worker.postMessage({size});
+      },
+      draw(...args){latest=args;send()},
+      destroy(){disposed=true;clearTimeout(timer);worker?.terminate();canvas.remove()}
+    };
+    try{
+      const output=canvas.transferControlToOffscreen();
+      worker=new Worker('overview-inflow.js?v=balance5');
+      worker.onerror=fallback;
+      worker.onmessage=({data})=>{
+        if(disposed)return;
+        if(data.fallback){fallback();return;}
+        if(data.ready){
+          waiting=false;
+          if(size)worker.postMessage({size});
+        }
+        if(data.ports){
+          clearTimeout(timer);
+          bridge.ports=data.ports;
+          busy=false;
+        }
+        send();
+      };
+      field.append(canvas);
+      worker.postMessage({canvas:output},[output]);
+      timer=setTimeout(fallback,9000);
+      return bridge;
+    }catch{
+      bridge.destroy();
+      return local();
+    }
+  }
   function mount() {
     if(ready) return;
     ready=true;
@@ -145,10 +210,7 @@
       if(!stone) return;
       if(!lamps.length) lamps.push(halo('116,216,255'),halo('255,181,113'),halo('210,160,255'));
       fit();
-      flow=window.createOverviewInflow(field,gem,stone.contour,()=>{
-        if(awake) sync();
-        else warm();
-      });
+      flow=makeFlow(stone.contour);
       flow.resize(slow ? .78 : 1);
     } catch {
       // Keep the CSS-lit mineral on restricted canvas surfaces.
