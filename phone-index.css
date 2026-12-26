@@ -1,60 +1,60 @@
-/* The thread is independent of the chapter text. Only the text translates
-   during a drag. Leave the full screen free of tint outside the left edge. */
+/* Full-height light is decorative. Keep normal page swipes and the music
+   button available outside the middle of the wheel. */
 @media (max-width:700px), (max-height:500px) and (pointer:coarse) {
   :root {
     --rail-safe:env(safe-area-inset-left,0px);
-    --rail-gutter:calc(var(--rail-safe) + clamp(43px,11.8vw,54px));
+    --rail-gutter:calc(var(--rail-safe) + clamp(44px,11.8vw,54px));
     --portfolio-nav-top:calc(env(safe-area-inset-top) + 10px);
     --portfolio-nav-clearance:calc(var(--portfolio-nav-top) + 43px);
   }
   .portfolio-header {
-    --thread-length:clamp(238px,41svh,362px);
-    --step:clamp(72px,10.5svh,88px);
-    --rail-type:clamp(13px,3.55vw,16px);
-    position:fixed;z-index:10;top:50%;left:var(--rail-safe);right:auto;
-    transform:translateY(-50%);width:44px;height:var(--thread-length);
-    display:none;isolation:isolate;
-    user-select:none;-webkit-user-select:none;touch-action:pinch-zoom;
-    -webkit-tap-highlight-color:transparent;cursor:ns-resize;
+    --step:clamp(91px,13svh,112px);
+    --rail-type:clamp(16px,4.65vw,20px);
+    position:fixed;z-index:10;inset:0 auto 0 var(--rail-safe);
+    width:44px;display:none;isolation:isolate;pointer-events:none;
+    user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
   }
   .portfolio-header.rail-ready {display:block}
+  .portfolio-header::before,.rail-window {
+    position:absolute;top:50%;width:100%;transform:translateY(-50%);
+    pointer-events:auto;touch-action:pinch-zoom;cursor:ns-resize;
+  }
   .portfolio-header::before {
-    content:"";position:absolute;inset:-8% -11px;
-    background:radial-gradient(ellipse 54% 47% at 35% 50%,#040922a8 0%,#060c255e 56%,transparent);
-    pointer-events:none;
+    content:"";height:clamp(252px,41svh,354px);
+    background:radial-gradient(ellipse 74% 50% at 43% 50%,#040822be,#060c2566 57%,transparent);
+    border-radius:42%;
   }
   .portfolio-header .rail-thread {
-    color:#b8f7ff;position:absolute;left:1px;top:0;width:22px;height:100%;
-    pointer-events:none;animation:thread-spectrum 16s linear infinite;
+    position:absolute;left:0;top:0;bottom:0;width:24px;
+    color:#acf6ff;pointer-events:none;
+    animation:thread-spectrum 8.4s ease-in-out infinite;
+  }
+  .rail-thread canvas {
+    display:block;width:100%;height:100%;
+    -webkit-mask-image:linear-gradient(transparent,#000 3%,#000 97%,transparent);
+    mask-image:linear-gradient(transparent,#000 3%,#000 97%,transparent);
+  }
+  .rail-thread:not(.has-mist)::before {
+    content:"";position:absolute;inset:0 auto 0 11px;width:1px;
+    background:linear-gradient(transparent,currentColor 5%,#fff,currentColor 95%,transparent);
+    box-shadow:0 0 5px currentColor;
+  }
+  .rail-thread svg,.rail-thread::after {
+    position:absolute;top:50%;left:50%;
+    transform:translate(-50%,calc(-50% + var(--deflection,0px)));
   }
   .rail-thread svg {
-    width:100%;height:100%;display:block;
-    filter:drop-shadow(0 0 2px currentColor);
-    transform:translateY(var(--deflection,0));
-  }
-  .rail-thread::before,.rail-thread::after,.rail-thread i {
-    position:absolute;content:"";top:50%;left:50%;transform:translate(-50%,-50%);
-    pointer-events:none;
-  }
-  .rail-thread::before {
-    width:23px;height:76%;
-    background:radial-gradient(ellipse,currentColor,transparent 70%);
-    opacity:.26;
+    width:23px;height:62px;display:block;
+    filter:drop-shadow(0 0 3px currentColor);
   }
   .rail-thread::after {
-    width:36px;height:2px;
+    content:"";width:36px;height:2px;
     background:linear-gradient(90deg,transparent,currentColor,#fff,currentColor,transparent);
-    clip-path:polygon(0 50%,50% 0,100% 50%,50% 100%);
-  }
-  .rail-thread i {
-    margin-left:-3px;top:0;width:6px;height:32px;
-    background:radial-gradient(ellipse,#fff 0%,currentColor 12%,transparent 66%);
-    opacity:0;
+    clip-path:polygon(0 50%,50% 0,100% 50%,50% 100%,0 50%);
   }
   .rail-window {
-    position:absolute;top:50%;width:100%;height:calc(var(--step)*2 + 18px);
-    transform:translateY(-50%);overflow:hidden;overflow:clip;
-    --ends:linear-gradient(transparent,#0009 10%,#000b 18%,#000 30%,#000 70%,#000b 82%,#0009 90%,transparent);
+    height:calc(var(--step)*2 + 6px);overflow:hidden;overflow:clip;
+    --ends:linear-gradient(transparent,#000d 5%,#000 18%,#000 82%,#000d 95%,transparent);
     -webkit-mask-image:var(--ends);mask-image:var(--ends);
   }
   .portfolio-header .portfolio-nav {
@@ -64,45 +64,35 @@
     will-change:transform;
   }
   .portfolio-header .portfolio-nav a {
-    position:relative;width:100%;height:100%;padding:0 0 0 15px;
+    position:relative;width:100%;height:100%;padding:0 0 0 18px;
     display:flex;flex-direction:column;justify-content:center;align-items:center;
-    gap:calc(var(--rail-type) * .17);
-    font:500 var(--rail-type)/1 var(--phone-sans);
-    letter-spacing:0;color:#d4dcfa;background:none;border:0;
-    text-decoration:none;text-shadow:0 1px 3px #020617,0 0 5px #030718;
-    transform:scale(.86);opacity:.86;
+    gap:calc(var(--rail-type) * .14);
+    font:620 var(--rail-type)/1 var(--phone-sans);
+    letter-spacing:0;color:#f7f8ff;background:none;border:0;
+    text-decoration:none;
+    text-shadow:0 1px 2px #01071e,0 0 4px #020418,0 0 8px #202149,0 0 11px #89b4ff99;
     cursor:pointer;outline-offset:-2px;
   }
   .portfolio-header .portfolio-nav a span {pointer-events:none}
-  .portfolio-header .portfolio-nav .rail-pair {font-size:.87em;line-height:1.14;letter-spacing:-.045em}
-  .portfolio-header .portfolio-nav a[data-lit] {
-    color:#fffaf2;font-weight:660;transform:none;opacity:1;
-    text-shadow:0 1px 2px #020414,0 0 5px #050b25,0 0 11px #9acaef8c;
-  }
+  .portfolio-header .portfolio-nav .rail-pair {font-size:.89em;line-height:1.12;letter-spacing:-.04em}
   .portfolio-header .portfolio-nav a:focus-visible {outline:1px solid #a3eaff99;border-radius:8px}
   @keyframes thread-spectrum {
-    0%,100%{color:#83ebff}22%{color:#a59bff}44%{color:#ffa9db}
-    65%{color:#ffd384}82%{color:#7affd7}
+    0%,100%{color:#73efff}26%{color:#869aff}51%{color:#d292ff}
+    72%{color:#ffb3e2}88%{color:#b5bfff}
   }
   @media (prefers-reduced-motion:no-preference) {
-    .rail-thread i {animation:thread-light 4.6s ease-in-out infinite}
-    .rail-thread::after {animation:thread-star 3.8s ease-in-out infinite alternate}
-    .portfolio-header:not(.rail-scrubbing) .portfolio-nav {transition:transform .48s cubic-bezier(.2,.73,.19,1)}
-    .portfolio-header:not(.rail-scrubbing) .rail-thread svg {transition:transform .42s ease-out}
-    .portfolio-header .portfolio-nav a {transition:opacity .27s,color .3s,transform .36s}
-    @keyframes thread-light {
-      0% {opacity:0;transform:translateY(0)}
-      17%,67% {opacity:.82}
-      44% {opacity:1}
-      80%,100% {opacity:0;transform:translateY(calc(var(--thread-length) - 32px))}
+    .rail-thread::after {animation:thread-star 2.8s ease-in-out infinite alternate}
+    .portfolio-header:not(.rail-scrubbing) :is(.rail-thread svg,.rail-thread::after) {
+      transition:transform .42s ease-out;
     }
     @keyframes thread-star {
-      from {opacity:.5;transform:translate(-50%,-50%) scaleX(.5)}
-      to {opacity:1;transform:translate(-50%,-50%) scaleX(1.22)}
+      from {opacity:.45}
+      to {opacity:1}
     }
   }
   @media (max-height:500px) {
-    .portfolio-header {--thread-length:min(68svh,236px);--step:68px;--rail-type:12px}
+    .portfolio-header {--step:80px;--rail-type:15px}
+    .portfolio-header::before {height:min(64svh,214px)}
     :root {--portfolio-nav-top:calc(env(safe-area-inset-top) + 5px);--portfolio-nav-clearance:calc(var(--portfolio-nav-top) + 34px)}
   }
   /* One unobtrusive music control and the same right-hand signature as desktop. */
