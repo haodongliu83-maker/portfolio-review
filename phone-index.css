@@ -30,11 +30,11 @@
     animation:thread-spectrum 8.4s ease-in-out infinite;
   }
   .rail-thread canvas,.rail-thread:not(.has-mist)::before {
-    --mist-fade:linear-gradient(transparent,#0002 4%,#0006 10%,#000b 18%,#000e 26%,#000 35%,
-      #000 65%,#000e 74%,#000b 82%,#0006 90%,#0002 96%,transparent);
+    --mist-fade:linear-gradient(transparent,#00000009 9%,#0000001c 17%,#00000044 23%,#00000096 29%,#000 36%,
+      #000 64%,#00000096 71%,#00000044 77%,#0000001c 83%,#00000009 91%,transparent);
     -webkit-mask-image:var(--mist-fade);mask-image:var(--mist-fade);
   }
-  .rail-thread canvas {display:block;width:100%;height:100%}
+  .rail-thread canvas {display:block;width:42px;height:100%}
   .rail-thread:not(.has-mist)::before {
     content:"";position:absolute;inset:0 auto 0 11px;width:1px;
     background:linear-gradient(transparent,currentColor 5%,#fff,currentColor 95%,transparent);
