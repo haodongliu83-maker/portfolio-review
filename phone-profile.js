@@ -242,7 +242,8 @@
     if(!awake) return;
     // The CSS-lit mineral and lettering are already in place. On QQ wait
     // until a real stop here before allocating smoke and particle surfaces.
-    if(!ready && qqPhone() && movingOnPhone(now)){
+    if(qqPhone() && movingOnPhone(now)){
+      previous=0;
       frame=requestAnimationFrame(tick);
       return;
     }
@@ -271,7 +272,7 @@
       !root.hasAttribute('data-portfolio-loading') && !root.classList.contains('phone-covered');
     // Retain both interpolated smoke meshes for a quick reversal. Rebuild
     // their entrance pose offscreen, not at the next swipe's first frame.
-    if(arrived || !active){
+    if(arrived || !active || qqPhone()){
       clearTimeout(rewind);
       rewind=0;
     }else if(time && !rewind){

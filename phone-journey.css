@@ -82,6 +82,28 @@
   [data-qq-phone] #home .crystal-plate::before,
   [data-qq-phone] #home .crystal-stone {-webkit-clip-path:var(--cut);clip-path:var(--cut)}
   [data-qq-phone] #home .crystal-lens {-webkit-clip-path:var(--aperture);clip-path:var(--aperture)}
+  /* The QQ software compositor otherwise re-rasterizes the full screen's
+     translucent gradients and SVG masks on every film frame. These are
+     transparent renders of the original layers, with the same transforms. */
+  [data-qq-phone] #prism-stage {background:#070b18 url(qq-sky0-v1.webp) center/100% 100%}
+  [data-qq-phone] #prism-stage::before {content:none}
+  [data-qq-phone] #prism-stage.is-diffuse::after {background:url(qq-sky1-v1.webp) center/100% 100%}
+  [data-qq-phone] #home .phone-afterglow::before {background:url(qq-sky2-v1.webp) center/100% 100%}
+  [data-qq-phone] #home .phone-afterglow::after {background:url(qq-sky3-v1.webp) center/100% 100%}
+  [data-qq-phone] #home .crystal-title-shade {
+    -webkit-mask:none;mask:none;background:url(qq-sky4-v1.webp) center/100% 100%;
+  }
+  [data-qq-phone] #home .hero-shards:not(.prism-live) {-webkit-mask:none;mask:none}
+  [data-qq-phone] #home .crystal-plate--renxia {--glass-cut:url(qq-cut0-v1.webp)}
+  [data-qq-phone] #home .crystal-plate--assemble {--glass-cut:url(qq-cut1-v1.webp)}
+  [data-qq-phone] #home .crystal-plate--s1113 {--glass-cut:url(qq-cut2-v1.webp)}
+  [data-qq-phone] #home .crystal-plate--airfryer {--glass-cut:url(qq-cut3-v1.webp)}
+  [data-qq-phone] #home .crystal-plate .crystal-stone {
+    -webkit-clip-path:none;clip-path:none;-webkit-mask:none;mask:none;
+    background:var(--glass-cut) center/100% 100% no-repeat;
+  }
+  [data-qq-phone] #home .crystal-stone::before {content:none}
+  [data-qq-phone] #home .crystal-stone svg,[data-qq-phone] #home .crystal-bevel {display:none}
   /* QQ night mode can darken a gradient clipped to text and the bright
      centre of the dot. Use foreground ink and retain the coloured halo. */
   [data-qq-phone] #home .signature-word {

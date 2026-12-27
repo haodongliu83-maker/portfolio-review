@@ -199,7 +199,7 @@
     function run(now){
       // Use the display cadence while rolling. Idle drift is capped.
       const rolling=press||Math.abs(velocity)>.01;
-      const interval=reduced.matches?65:(qqPhone()?32:(rolling?14:24));
+      const interval=reduced.matches?65:(qqPhone()?(movingOnPhone(now)?64:32):(rolling?14:24));
       if(!last||now-last>=interval){
         const dt=last?Math.min(.08,(now-last)*.001):0;
         last=now;

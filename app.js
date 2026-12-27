@@ -12,49 +12,6 @@ if (qqClient) {
   handheldView.addEventListener('change',markView);
   markView();
 }
-// In-app browsers may bring a live document back without requesting its
-// URL again. Revalidate the entry on return and keep the current chapter
-// and any playing media untouched when the release is still current.
-(() => {
-  const build = document.documentElement.dataset.folioBuild;
-  if (!build || !/^https?:$/.test(location.protocol)) return;
-  let request, reloading = false;
-  const cancel = () => {
-    request?.abort();
-    request = null;
-  };
-  async function checkRelease() {
-    if (request || reloading || document.hidden || !handheldView.matches) return;
-    const controller = request = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 7000);
-    try {
-      const response = await fetch(location.pathname + location.search, {
-        cache: 'no-cache', mode: 'same-origin', signal: controller.signal
-      });
-      if (!response.ok || response.redirected) return;
-      const head = (await response.text()).slice(0, 512);
-      const latest = head.match(/<html\b[^>]* data-folio-build="([a-f0-9]{12})"/i)?.[1];
-      if (!latest || latest === build || controller.signal.aborted ||
-          document.hidden || !handheldView.matches) return;
-      reloading = true;
-      location.reload();
-    } catch {
-      // Offline, interrupted and timed-out checks must leave the page usable.
-    } finally {
-      clearTimeout(timeout);
-      if (request === controller) request = null;
-    }
-  }
-  window.addEventListener('pageshow', event => {
-    const nav = performance.getEntriesByType('navigation')[0];
-    // Skip fresh transfers and our own reload. A cache hit can have no
-    // transferSize, especially in an embedded browser.
-    if (event.persisted || (!nav?.transferSize && nav?.type !== 'reload')) checkRelease();
-  });
-  window.addEventListener('pagehide', cancel);
-  document.addEventListener('visibilitychange', () => document.hidden ? cancel() : checkRelease());
-  window.addEventListener('online', checkRelease);
-})();
 // Leave room for the compositor while two full-screen scenes overlap.
 let pageMovingUntil = 0;
 window.addEventListener('scroll', () => {

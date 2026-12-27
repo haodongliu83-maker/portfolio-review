@@ -848,24 +848,46 @@ function mountHeroShards() {
   // successful draw without ever presenting it to the in-app compositor.
   // Native animated images each hold one complete, independent film.
   let filmTimer=0;
+  // [width, height, x, original width] in source pixels. Match the
+  // aperture cut in tools/build-mobile-films.cjs --qq. Keep the fade in
+  // the original 16:9 coordinate system even when the bottom is cropped.
+  const paneCrops = [[236,138,48,384],[200,180,106,320],[240,162,36,288],[320,172,16,384]];
+  function queueFilm(ms) {
+    filmTimer=setTimeout(()=>{filmTimer=0;mountFilms()},ms);
+  }
   function mountFilms() {
     if (!active || !narrow.matches || filmTimer) return;
+    const qq = qqPhone();
+    if (qq && films.length < posters.length && movingOnPhone(performance.now())) {
+      queueFilm(155);
+      return;
+    }
     while (films.length < posters.length) {
-      const poster=posters[films.length];
+      const slot = qq ? [0,3,1,2][films.length] : films.length;
+      const poster=posters[slot];
       const film = new Image();
       film.alt = '';
       film.className = 'facet-film';
       film.decoding = 'async';
       film.draggable = false;
-      if (qqPhone()) {
+      if (qq) {
         // A lazy image doesn't hold the WebView's navigation progress open.
         film.loading = 'lazy';
-        film.fetchPriority = 'low';
+        film.fetchPriority = films.length < 2 ? 'auto' : 'low';
       }
       const media = poster.parentElement;
       media.append(film);
       films.push(film);
       const src = poster.dataset.film;
+      let cropped = qq && src.startsWith('facet-') && CSS.supports('clip-path','polygon(0 0,100% 0,0 100%)');
+      if (cropped) {
+        const [w,h,x,full] = paneCrops[slot], ratio = full*9/16/h;
+        Object.assign(film.style,{
+          left:percent(x/full),width:percent(w/full),aspectRatio:w+' / '+h,
+          transform:'translate3d(0,'+percent(-ratio/2)+',0)',
+          webkitMaskSize:'100% '+percent(ratio),maskSize:'100% '+percent(ratio)
+        });
+      }
       let retries = 0;
       film.onload = () => {
         if (!film.isConnected || !film.naturalWidth) return;
@@ -875,16 +897,22 @@ function mountHeroShards() {
       film.onerror = () => {
         if (!film.isConnected) return;
         media.classList.remove('has-film');
+        if (cropped) {
+          cropped=false;
+          film.removeAttribute('style');
+          film.src=src;
+          return;
+        }
         if (retries++) return;
         const retry = () => { if (film.isConnected) film.src = src + '?retry=1'; };
         if (navigator.onLine) setTimeout(retry,750);
         else window.addEventListener('online',retry,{once:true});
       };
-      film.src = src;
+      film.src = cropped ? src.replace(/^facet-/,'pane-') : src;
       // Separate decoder starts, even on a warm cache. Scrolling away
       // cancels the next start. Resume with the same elements on return.
-      if (qqPhone() && films.length < posters.length) {
-        filmTimer=setTimeout(()=>{filmTimer=0;mountFilms()},300);
+      if (qq && films.length < posters.length) {
+        queueFilm(230);
         break;
       }
     }

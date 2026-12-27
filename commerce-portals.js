@@ -684,6 +684,10 @@
   function draw(now) {
     frame = requestAnimationFrame(draw);
     const moving = movingOnPhone(now);
+    if (moving && qqPhone() && !departing && !gates.some(g=>g.ignition !== null)) {
+      previous = 0;
+      return;
+    }
     if (handheldView.matches && previous && now - previous < (moving ? 64 : 32) && !gates.some(g=>g.ignition !== null)) return;
     for (const gate of gates) {
       // Match the already visible CSS ring when the GPU takes over.
@@ -788,6 +792,7 @@
         gate.image = image;
       }));
       if (!motion.matches || !visible || document.hidden || phoneDialogOpen()) return;
+      if (qqPhone() && !departing && movingOnPhone(performance.now())) return;
       if (!gl) gl = canvas.getContext('webgl',{ alpha:true,antialias:false,depth:false,stencil:false });
       if (!gl) throw Error('WebGL unavailable');
       stage.append(canvas); setup(); resize();
@@ -798,7 +803,9 @@
       loading = false; sync();
     }
   }
+  let settleTimer = 0;
   function sync() {
+    clearTimeout(settleTimer);
     const active = (motion.matches || handheldView.matches) && (visible || departing) && !document.hidden && !phoneDialogOpen();
     stage.classList.toggle('portal-awake',active);
     if (!active || !motion.matches) {
@@ -808,6 +815,12 @@
       return;
     }
     if (!prepared) return;
+    // Leave the lit CSS rings on screen until the user's finger settles.
+    // Avoid compiling shaders or rebuilding the smoke midway through a swipe.
+    if (qqPhone() && !departing && movingOnPhone(performance.now())) {
+      settleTimer = setTimeout(sync,155);
+      return;
+    }
     if (!smokeRequested && (!handheldView.matches || program) && !navigator.connection?.saveData) loadSmoke();
     if (!program && !failed && !loading) initialize();
     if (!program) stage.classList.remove('portal-live');
