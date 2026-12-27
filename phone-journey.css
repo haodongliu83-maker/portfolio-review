@@ -108,6 +108,20 @@
   [data-qq-phone] #home .prism-live .phone-prism {transition:none;max-width:none;contain:strict}
   [data-qq-phone][data-qq-cover] #prism-stage {visibility:hidden}
   [data-qq-phone][data-qq-cover] #home .hero-shards.prism-live {animation:none!important;opacity:1}
+  /* Only substitute the original layers once the worker has delivered
+     their first opaque composite. A failed worker leaves the CSS intact. */
+  [data-qq-phone][data-qq-scene] #prism-stage {visibility:visible;background:none}
+  [data-qq-phone][data-qq-scene] #prism-stage.is-diffuse::after,
+  [data-qq-phone][data-qq-scene] #overview .profile-mineral::before {content:none}
+  [data-qq-phone][data-qq-scene] #prism-stage canvas.qq-scene {
+    display:block;opacity:1;transition:none;max-width:none;contain:strict;
+  }
+  [data-qq-phone][data-qq-scene] #home .hero-shards.prism-live {
+    visibility:hidden;animation:none!important;opacity:1;
+  }
+  [data-qq-phone][data-qq-scene][data-qq-aura] #overview .profile-field {
+    visibility:hidden;animation:none!important;
+  }
   /* Android QQ composites this layer in software. The opaque optical pass
      already shades the title. Avoid recomputing wide blur kernels over it.
      The fallback plates keep their geometry for future viewport changes. */
@@ -115,6 +129,7 @@
     width:100%;height:100%;display:block;
   }
   @media (min-resolution:2.5dppx) {
+    [data-qq-phone][data-qq-scene] #prism-stage canvas.qq-scene {image-rendering:pixelated}
     [data-qq-phone][data-qq-glass] #home .prism-live .phone-prism canvas {image-rendering:pixelated}
     [data-qq-phone][data-qq-glass] #overview .profile-mineral::before,
     [data-qq-phone][data-qq-glass] #prism-stage,[data-qq-phone][data-qq-glass] #prism-stage::after {image-rendering:pixelated}
@@ -301,6 +316,13 @@
         0%,100% {opacity:.26}
         22%,78% {opacity:.82}
         39%,61% {opacity:1}
+      }
+      /* Once the optical planes share a buffer, only the type needs
+         the CSS fade. Avoid an extra viewport-sized opacity group. */
+      [data-qq-scene] #portfolio-main > #overview {animation:none}
+      [data-qq-scene] #portfolio-main > #overview.phone-arrived .overview-content {
+        animation:turn-light linear both;
+        animation-duration:auto;animation-timeline:--profile-turn;animation-range:cover;
       }
     }
   }

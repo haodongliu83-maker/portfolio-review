@@ -956,6 +956,7 @@ function mountHeroShards() {
         else if(!covered){covered=true;root.setAttribute('data-qq-cover','')}
       }
       function touch(){
+        if(root.hasAttribute('data-qq-scene'))return;
         revealBack();
         clearTimeout(unlock);
         unlock=setTimeout(()=>{unlock=0;alignBack()},680);
@@ -989,7 +990,7 @@ function mountHeroShards() {
       }
       display.append(canvas);
       instance.run(active);
-      import('./qq-glass-v1.js?v=prism60a').then(({createGlass})=>{
+      import('./qq-glass-v1.js?v=turn1').then(({createGlass})=>{
         if(mobileSurface!==instance)return;
         instance.worker=createGlass({canvas,layout:mobileLayout,posters,optics,crops:paneCrops,fail,present});
         instance.run(active);

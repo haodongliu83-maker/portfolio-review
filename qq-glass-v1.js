@@ -7,27 +7,111 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
   let renderer,worker,running=false,stopped=false,shown=false,watch=0;
   let tilt=[0,0],pending=null,frame=0,accelerated=false;
   const view=document.createElement('canvas');
-  const screen=view.getContext('2d',{willReadFrequently:true});
+  const screen=view.getContext('2d',{willReadFrequently:true,alpha:false});
   if(!screen)throw Error('No frame destination');
   output.append(view);
+  const root=document.documentElement,stage=document.getElementById('prism-stage');
+  const section=document.getElementById('overview');
+  let enabled=false,unified=false,near=false,wanted=false,busy=false,bed,geometry;
+  let resize,state;
+  function place(on){
+    if(unified===on)return;
+    unified=on;
+    root.toggleAttribute('data-qq-scene',on);
+    if(!on)root.removeAttribute('data-qq-aura');
+    (on?stage:output).append(view);
+    view.classList.toggle('qq-scene',on);
+  }
+  function position(){
+    const y=Math.max(0,scrollY);
+    near=!!geometry && y<geometry.top+geometry.height && !document.hidden &&
+      !root.classList.contains('phone-covered');
+    if(near)worker.postMessage({pageY:y});
+    else place(false);
+    drive(wanted||near);
+  }
+  function measure(){
+    const scene=section.querySelector('.overview-scene');
+    const field=section.querySelector('.profile-field');
+    const panel=section.querySelector('.overview-copy');
+    if(!field||!scene||!panel||!enabled)return;
+    const width=panel.offsetWidth,length=panel.offsetHeight;
+    const top=section.getBoundingClientRect().top+scrollY;
+    if(width>=length || !field.offsetWidth || Math.abs(layout.h-top)>4 ||
+        Math.abs(stage.clientHeight-layout.h)>5){
+      geometry=null;
+      worker.postMessage({pageY:0});
+    }else{
+      geometry={top,height:section.offsetHeight,width,length,
+        cx:scene.offsetLeft+panel.offsetLeft+width/2,
+        cy:scene.offsetTop+panel.offsetTop+length/2,
+        fw:field.offsetWidth,fh:field.offsetHeight,arrived:section.classList.contains('phone-arrived')};
+      worker.postMessage({portrait:geometry});
+    }
+    position();
+  }
+  // A shared clock keeps the original rim lighting, smoke mesh and dust
+  // in registration. Transfer only their current samples, never a backlog.
+  async function lights({detail}){
+    if(busy||!near||!enabled||!geometry)return;
+    const [base,spark,ribbon]=detail;
+    if(!base?.width||!spark?.width||!ribbon?.width)return;
+    const owner=worker,stamp=base.width+'x'+base.height;
+    busy=true;
+    try{
+      const layers=await Promise.all([bed===stamp?null:createImageBitmap(base),
+        createImageBitmap(spark),createImageBitmap(ribbon)]);
+      if(owner===worker&&enabled&&near){
+        owner.postMessage({layers},layers.filter(Boolean));bed=stamp;
+      }else for(const layer of layers)layer?.close();
+    }catch{ /* Original canvases stay visible until the first successful pass. */ }
+    finally{busy=false}
+  }
+  function enable(){
+    if(enabled||!stage||!section||!window.ResizeObserver)return;
+    enabled=true;
+    resize=new ResizeObserver(measure);
+    for(const el of [stage,section,section.querySelector('.overview-copy')])if(el)resize.observe(el);
+    state=new MutationObserver(measure);
+    state.observe(root,{attributes:true,attributeFilter:['class']});
+    state.observe(section,{attributes:true,attributeFilter:['class']});
+    window.addEventListener('scroll',position,{passive:true});
+    document.addEventListener('visibilitychange',position);
+    section.addEventListener('portfolio:lights',lights);
+    measure();
+  }
+  function drive(on){
+    if(stopped||running===on)return;
+    running=on;
+    if(!on){
+      cancelAnimationFrame(frame);frame=0;
+      accept(pending);pending=null;
+    }
+    if(worker)worker.postMessage(accelerated?{run:on}:{on});
+    else renderer?.run(on);
+    arm();
+  }
 
   function arm(){
     clearTimeout(watch);
     if(worker&&running)watch=setTimeout(fallback,shown?3500:5400);
   }
-  function show(image){
+  function show(packet){
+    const image=packet.image||packet;
     if(view.width!==image.width||view.height!==image.height){
       view.width=image.width;
       view.height=image.height;
     }
     screen.putImageData(image,0,0);
+    place(!!packet.book && near);
+    if(unified && packet.aura && !root.hasAttribute('data-qq-aura'))root.setAttribute('data-qq-aura','');
     if(!shown){shown=true;present()}
     arm();
   }
   function accept(image){
     if(!worker||!image)return;
     if(!accelerated){worker.postMessage({accepted:true});return}
-    const recycle=image.data.buffer;
+    const recycle=(image.image||image).data.buffer;
     worker.postMessage({recycle},[recycle]);
   }
   function paintLatest(){
@@ -41,6 +125,16 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
     }catch{fallback()}
   }
   function cleanup(){
+    if(enabled){
+      enabled=false;
+      resize.disconnect();state.disconnect();
+      window.removeEventListener('scroll',position);
+      document.removeEventListener('visibilitychange',position);
+      section.removeEventListener('portfolio:lights',lights);
+      near=false;geometry=null;
+      place(false);
+      running=wanted;
+    }
     clearTimeout(watch);
     cancelAnimationFrame(frame);
     pending=null;frame=0;
@@ -62,12 +156,13 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
     accelerated=gpu;
     try{
       if(!window.OffscreenCanvas)throw Error('No worker surface');
-      const target=worker=gpu?new Worker('phone-prism.js?v=qq60a&qq-frame'):
+      const target=worker=gpu?new Worker('phone-prism.js?v=turn1&qq-frame'):
         new Worker(import.meta.url,{type:'module'});
       target.onerror=()=>{if(worker===target)fallback()};
       target.onmessage=({data})=>{
         if(worker!==target||stopped)return;
         if(data.failed||data.type==='fallback'){fallback();return}
+        if(data.type==='book'){enable();return}
         if(data.type)return;
         if(!running){accept(data);return}
         // Match the phone's presentation clock. If a later pose arrives
@@ -90,19 +185,12 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
     postMessage(data){
       if(stopped)return;
       if(data.tilt)tilt=data.tilt;
-      if(data.layout)layout=data.layout;
+      if(data.layout){layout=data.layout;if(enabled)measure()}
       (renderer||worker)?.postMessage(data);
     },
     run(on){
-      if(stopped||running===on)return;
-      running=on;
-      if(!on){
-        cancelAnimationFrame(frame);frame=0;
-        accept(pending);pending=null;
-      }
-      if(worker)worker.postMessage(accelerated?{run:on}:{on});
-      else renderer?.run(on);
-      arm();
+      wanted=on;
+      drive(on||near);
     },
     terminate(){
       stopped=true;

@@ -136,6 +136,10 @@
     const p=reduced.matches?1:Math.min(1,.095+time/2.7);
     flow?.draw(reduced.matches?0:time,p,0,1,reduced.matches?1:Math.min(1,time/1.8));
     stone?.dust?.draw(time,reflect);
+    if(qqPhone() && root.hasAttribute('data-qq-scene')){
+      const layers=field.querySelectorAll('.overview-stardust canvas,canvas.overview-inflow');
+      if(layers.length===3)section.dispatchEvent(new CustomEvent('portfolio:lights',{detail:layers}));
+    }
   }
   function makeFlow(contour) {
     const local=()=>window.createOverviewInflow(field,gem,contour,()=>{
@@ -220,7 +224,7 @@
   // There is no running animation below the fold.
   let queued=false,rewind=0;
   function warm(){
-    if(qqPhone() || queued || awake || !field.isConnected || document.hidden ||
+    if((qqPhone()&&!root.hasAttribute('data-qq-scene')) || queued || awake || !field.isConnected || document.hidden ||
         root.hasAttribute('data-portfolio-loading') || root.classList.contains('phone-covered'))return;
     queued=true;
     const once=()=>{
@@ -242,7 +246,7 @@
     if(!awake) return;
     // The CSS-lit mineral and lettering are already in place. On QQ wait
     // until a real stop here before allocating smoke and particle surfaces.
-    if(qqPhone() && movingOnPhone(now)){
+    if(qqPhone() && !root.hasAttribute('data-qq-scene') && movingOnPhone(now)){
       previous=0;
       frame=requestAnimationFrame(tick);
       return;
@@ -306,7 +310,7 @@
   }
   const state=new MutationObserver(sync);
   state.observe(section,{attributes:true,attributeFilter:['class']});
-  state.observe(root,{attributes:true,attributeFilter:['class','data-defer-profile','data-portfolio-loading']});
+  state.observe(root,{attributes:true,attributeFilter:['class','data-defer-profile','data-portfolio-loading','data-qq-scene']});
   for(const query of [compact,reduced]) {
     if(query.addEventListener) query.addEventListener('change',sync);
     else query.addListener(sync);

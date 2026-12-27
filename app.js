@@ -1543,7 +1543,65 @@ function pinchScrollableArt(surface, image, resize) {
 
     // Some embedded browsers lose the release velocity under load. Only help
     // a long, vertical swipe from a settled boundary that fell short of halfway.
-    let finger, reboundFrame;
+    let finger, reboundFrame, settleFrame;
+    // In Android QQ a native mandatory snap can start before touchend gets
+    // to the JS thread. Keep native finger tracking, but give the first
+    // seam a single settling animation in both directions.
+    function coverPair(start) {
+      if (!qqPhone() || start.top > start.height * 1.12) return;
+      const first = pageTop(home), second = pageTop(overview);
+      const gap = second - first, margin = start.height * .045;
+      if (Math.abs(gap - start.height) > margin) return; // zoom / oversized chapter
+      if (Math.abs(start.top - first) < margin) return {from:first, to:second, dir:1, gap};
+      if (Math.abs(start.top - second) < margin) return {from:second, to:first, dir:-1, gap};
+    }
+    function unsnapCover() {
+      if (assistingSwipe) return;
+      assistingSwipe = true;
+      document.documentElement.style.scrollSnapType = 'none';
+    }
+    function settleCover(start, dy, dx, elapsed, cancelled) {
+      const pair = start.pair;
+      if (!pair || !qqPhone() || window.visualViewport?.scale > 1.01 ||
+          Math.abs(innerHeight - start.height) > pair.gap * .045) return false;
+      const {from, to, dir, gap} = pair;
+      const dragged = dir * dy, offset = dir * (scrollY - from);
+      if (offset < -gap * .045 || offset > gap * 1.05 ||
+          (!start.owns && (dragged < 12 || dragged < 1.45 * Math.abs(dx)))) return false;
+      // An explicit change of mind should return to the page under the
+      // thumb. Use the release, not the furthest point of the drag.
+      const travel = cancelled ? offset : dragged;
+      const flick = !cancelled && travel > gap * .12 && elapsed > 0 && travel / elapsed > .55;
+      const forward = travel >= gap * .25 || flick ||
+        (offset >= gap * .5 && start.travel - travel < gap * .08);
+      const target = forward ? to : from;
+      unsnapCover();
+      destination = target;
+      const initial = scrollY;
+      const duration = reducedMotion.matches ? 0 : 165 + 178 * Math.min(1, Math.abs(target - initial) / gap);
+      const began = performance.now();
+      function ease(now) {
+        if (destination !== target || !qqPhone() || document.hidden || activeScene || sceneChange ||
+            document.querySelector('dialog[open]')) {
+          restoreSnap();
+          if (destination === target) destination = null;
+          return;
+        }
+        const p = duration ? Math.min(1, Math.max(0, (now - began) / duration)) : 1;
+        const next = target + (initial - target) * (1-p)**3;
+        // A native fling may have made progress after release. Never
+        // rewind it just to get back onto our interpolation curve.
+        const y = target > initial ? Math.min(target, Math.max(scrollY, next)) :
+          Math.max(target, Math.min(scrollY, next));
+        const done = Math.abs(y - target) <= 1 || p >= 1;
+        window.scrollTo({top:done ? target : y, behavior:'instant'});
+        if (!done) { settleFrame = requestAnimationFrame(ease); return; }
+        restoreSnap();
+        syncVisibleSection();
+      }
+      settleFrame = requestAnimationFrame(ease);
+      return true;
+    }
     // QQ WebView preserves fling inertia after a scripted smooth scroll.
     // Keep forward momentum native so a flick cannot advance a second page.
     const slowDrag = (start, event, dy) =>
@@ -1580,6 +1638,7 @@ function pinchScrollableArt(surface, image, resize) {
     }
     window.addEventListener('touchstart', event => {
       cancelAnimationFrame(reboundFrame);
+      cancelAnimationFrame(settleFrame);
       restoreSnap();
       finger = null;
       if (!handheldView.matches || activeScene || sceneChange || event.touches.length !== 1 ||
@@ -1592,6 +1651,7 @@ function pinchScrollableArt(surface, image, resize) {
       clearTimeout(turnTimeout);
       destination = null;
       finger = {x:touch.clientX, y:touch.clientY, top:scrollY, height:innerHeight, timeStamp:event.timeStamp, travel:0};
+      finger.pair = coverPair(finger);
     }, {passive:true});
     // A slow release just short of halfway otherwise starts two animations:
     // the browser snaps back before the assisted turn can continue forward.
@@ -1602,6 +1662,13 @@ function pinchScrollableArt(surface, image, resize) {
       const dy = finger.y - touch.clientY;
       const height = finger.height;
       finger.travel = Math.max(finger.travel, Math.abs(dy));
+      if (finger.pair) {
+        if (!finger.owns && dy * finger.pair.dir >= 12 && Math.abs(dy) > Math.abs(touch.clientX - finger.x) * 1.45) {
+          finger.owns = true;
+          unsnapCover();
+        }
+        if (finger.owns || dy * finger.pair.dir >= 0) return;
+      }
       if (Math.abs(dy) < height * .28 || Math.abs(dy) > height * .56 ||
           !slowDrag(finger, event, dy) ||
           Math.abs(dy) < Math.abs(touch.clientX - finger.x) * 2 ||
@@ -1618,14 +1685,22 @@ function pinchScrollableArt(surface, image, resize) {
       const fromCover = dy>0 && Math.abs(finger.top)<=tolerance;
       document.documentElement.style.scrollSnapType = fromCover ? 'none' : 'y proximity';
     }, {passive:true});
-    window.addEventListener('touchcancel', () => { finger = null; restoreSnap(); }, {passive:true});
+    window.addEventListener('touchcancel', () => {
+      const start = finger;
+      finger = null;
+      if (start?.owns && !document.hidden && !document.querySelector('dialog[open]') &&
+          settleCover(start,0,0,0,true)) return;
+      restoreSnap();
+    }, {passive:true});
     function finishSwipe(event) {
       const start = finger;
       finger = null;
-      if (!start || event.touches.length || event.defaultPrevented || start.height !== innerHeight ||
+      if (!start || event.touches.length || event.defaultPrevented ||
           activeScene || sceneChange || document.querySelector('dialog[open]')) return;
       const touch = event.changedTouches[0];
       const dy = start.y - touch.clientY;
+      if (settleCover(start,dy,start.x-touch.clientX,event.timeStamp-start.timeStamp,false)) return;
+      if (start.height !== innerHeight) return;
       const distance = Math.abs(dy);
       if (distance < 2 * Math.abs(start.x - touch.clientX) || start.travel - distance > 12) return;
       const dir = Math.sign(dy);
@@ -1716,6 +1791,7 @@ function pinchScrollableArt(surface, image, resize) {
     // or browser navigation; release the pending target immediately.
     function cancelTurn() {
       cancelAnimationFrame(reboundFrame);
+      cancelAnimationFrame(settleFrame);
       restoreSnap();
       clearTimeout(turnTimeout);
       destination = null;
