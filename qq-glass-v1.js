@@ -1,8 +1,10 @@
 // Android QQ can paint its WebView in software. Draw the animated optical
 // layers into one opaque surface. All headings and hit targets stay native.
 // In particular, do not attach a transferred canvas or a video to the page.
-export function createGlass({canvas,layout,posters,optics,crops,fail,present}) {
-  const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+export function createGlass({canvas:output,layout,posters,optics,crops,fail,present}) {
+  const canvas=document.createElement('canvas');
+  canvas.className='phone-prism';
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
   if(!ctx) throw Error('No cover surface');
   const stop=new AbortController();
   const tracks=[];
@@ -62,7 +64,7 @@ export function createGlass({canvas,layout,posters,optics,crops,fail,present}) {
   }
   function fit(){
     const {w,h}=layout;
-    const d=Math.min(layout.dpr,2.25,Math.sqrt(1010000/(w*h)));
+    const d=Math.min(layout.dpr,2.1,Math.sqrt(885000/(w*h)));
     canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
     ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
     plates=layout.plates.map(({width:a,height:b,...pose},i)=>{
@@ -137,10 +139,34 @@ export function createGlass({canvas,layout,posters,optics,crops,fail,present}) {
   function request(){
     if(!done && running && ready && !frame)frame=requestAnimationFrame(draw);
   }
+  // Some QQ builds acknowledge a canvas update yet only show a white
+  // rectangle. Keep the drawing buffer detached. Present through the same
+  // native image path as the posters, with one encode and one URL in flight.
+  let encoding=false,url='',next='';
+  output.onerror=error;
+  output.onload=()=>{
+    if(done)return;
+    if(url)URL.revokeObjectURL(url);
+    url=next;next='';encoding=false;
+    if(!shown){shown=true;present()}
+  };
+  function publish(){
+    if(!shown){
+      const pixel=ctx.getImageData(canvas.width>>1,canvas.height>>1,1,1).data;
+      if(pixel[3]<200||Math.min(pixel[0],pixel[1],pixel[2])>220){error();return}
+    }
+    encoding=true;
+    canvas.toBlob(blob=>{
+      if(done)return;
+      if(!blob || blob.size<4000){error();return}
+      next=URL.createObjectURL(blob);
+      output.src=next;
+    },'image/jpeg',.94);
+  }
   function draw(now){
     frame=0;
     if(done||!running)return;
-    if(last&&now-last<29){request();return}
+    if(encoding || (last&&now-last<29)){request();return}
     const dt=last?Math.min(80,now-last):0;
     last=now;clock+=dt;
     const t=clock*.001,amp=layout.calm?.26:1;
@@ -159,7 +185,7 @@ export function createGlass({canvas,layout,posters,optics,crops,fail,present}) {
         ctx.restore();
       }
       ctx.drawImage(sky[4],0,0,layout.w,layout.h);
-      if(!shown){shown=true;present()}
+      publish();
     } catch {error();return}
     request();
   }
@@ -194,6 +220,9 @@ export function createGlass({canvas,layout,posters,optics,crops,fail,present}) {
     },
     terminate(){
       done=true;stop.abort();cancelAnimationFrame(frame);
+      output.onload=output.onerror=null;
+      if(url)URL.revokeObjectURL(url);
+      if(next)URL.revokeObjectURL(next);
       for(const t of tracks)if(t){t.reader.close();t.image?.close();t.next?.close()}
     }
   };

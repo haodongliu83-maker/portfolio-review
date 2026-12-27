@@ -105,7 +105,7 @@
   [data-qq-phone] #home .crystal-stone::before {content:none}
   [data-qq-phone] #home .crystal-stone svg,[data-qq-phone] #home .crystal-bevel {display:none}
   [data-qq-phone] #home .prism-live .crystal-title-shade {display:none}
-  [data-qq-phone] #home .prism-live .phone-prism {transition:none}
+  [data-qq-phone] #home .prism-live .phone-prism {transition:none;max-width:none}
   [data-qq-phone] body:not(.beyond-hero):has(#home .prism-live) #prism-stage::after {content:none}
   /* The profile artwork includes both static tints and its alpha edge.
      Leave its animated contour, dust, light and smoke as separate passes. */
