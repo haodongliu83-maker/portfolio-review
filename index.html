@@ -1,8 +1,19 @@
 <!doctype html>
-<html data-folio-build="0a568acf9968" lang="zh-CN">
+<html data-folio-build="0c871d672675" lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <script>
+    // The two projects have independent releases. Keep links and anchors portable.
+    if (/^https?:$/.test(location.protocol) &&
+        !matchMedia('(max-width:700px), (max-height:500px) and (pointer:coarse)').matches) {
+      const desktopEntry = new URL('pc-index.html', location.href);
+      desktopEntry.search = location.search;
+      desktopEntry.hash = location.hash;
+      window.stop();
+      location.replace(desktopEntry.href);
+    }
+  </script>
   <meta name="theme-color" content="#080b11">
   <meta name="description" content="刘浩东的产品视觉设计作品集。电商视觉、3D 产品渲染与产品叙事。">
   <title>Sivan 刘浩东 · 视觉设计作品集</title>

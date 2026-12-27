@@ -1,0 +1,1115 @@
+<!doctype html>
+<html data-folio-build="08dd957619ce" lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080b11">
+  <meta name="description" content="刘浩东的产品视觉设计作品集。电商视觉、3D 产品渲染与产品叙事。">
+  <title>Sivan 刘浩东 · 视觉设计作品集</title>
+  <script>
+    (() => {
+      if (!/\/pc-index\.html$/.test(location.pathname) || !/^https?:$/.test(location.protocol)) return;
+      const canonical = new URL('./', location.href);
+      canonical.search = location.search;
+      canonical.hash = location.hash;
+      history.replaceState(history.state,'',canonical);
+    })();
+  </script>
+  <link rel="preload" as="image" href="pc-sivan-familiar-v1.webp">
+  <link rel="preload" as="style" fetchpriority="high" href="pc-folio.min.css?v=49fe9af81336">
+  <link rel="preload" as="script" fetchpriority="high" href="pc-folio.min.js?v=89b0af18795b">
+  <link id="phone-profile" as="image" media="(max-width:700px)" fetchpriority="low" href="assets/overview-natural-cleavage.webp">
+  <link id="overview-material" as="image" media="(min-width:701px)" href="assets/overview-natural-cleavage.webp">
+  <style>
+    @supports (height:1svh) { :root { --folio-svh:1svh } }
+    @supports (height:1dvh) { :root { --folio-dvh:1dvh } }
+  </style>
+  <script>
+    // Older in-app browsers count the space under their toolbars in 100vh.
+    // Measure before the first layout, keeping snap points fixed as the bar hides.
+    (() => {
+      const small = CSS.supports('height','1svh');
+      const dynamic = CSS.supports('height','1dvh');
+      if (small && dynamic) return;
+      const root = document.documentElement;
+      const viewport = window.visualViewport;
+      let width, shortHeight, lastHeight;
+      function measure() {
+        if (viewport && viewport.scale > 1.01) return;
+        const h = Math.round(Math.min(innerHeight, viewport && viewport.height || innerHeight));
+        if (!h || !innerWidth || (lastHeight === h && width === innerWidth)) return;
+        const reset = width !== innerWidth || h > shortHeight * 1.35;
+        if (!small && (reset || h < shortHeight)) {
+          shortHeight = h;
+          root.style.setProperty('--folio-svh', h / 100 + 'px');
+        }
+        if (!dynamic) root.style.setProperty('--folio-dvh', h / 100 + 'px');
+        width = innerWidth;
+        lastHeight = h;
+      }
+      measure();
+      window.addEventListener('pageshow', measure);
+      window.addEventListener('resize', measure, {passive:true});
+      if (viewport) viewport.addEventListener('resize', measure, {passive:true});
+    })();
+  </script>
+  <script>
+    if (location.hash === '#/work/3d') {
+      const poster = document.createElement('link');
+      poster.rel = 'preload';
+      poster.as = 'image';
+      poster.fetchPriority = 'high';
+      poster.href = 'assets/render/turntable-poster.webp?v=stand-arm3';
+      const viewer = document.createElement('link');
+      viewer.rel = 'modulepreload';
+      viewer.href = 'vendor/model-viewer-4.1.0/model-viewer.min.js';
+      document.head.append(poster, viewer);
+    } else if (location.hash === '#overview') {
+      document.getElementById('phone-profile').rel = 'preload';
+      document.getElementById('overview-material').rel = 'preload';
+    } else if ((!location.hash || location.hash === '#home') && !matchMedia('(max-height:500px) and (pointer:coarse)').matches) {
+      document.getElementById('overview-material').rel = 'preload';
+    }
+  </script>
+  <link rel="preload" as="image" media="(min-width:701px) and (any-hover:hover) and (any-pointer:fine) and (forced-colors:none)" href="assets/cursor-crystal-open.png">
+  <link rel="preload" as="image" media="(min-width:701px) and (any-hover:hover) and (any-pointer:fine) and (forced-colors:none)" href="assets/cursor-crystal-grip.png">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%230b101b'/%3E%3Cpath d='M47 14H22l-8 17 25 5-5 10H14l-4 7h28l10-22-25-5 3-5h18z' fill='%23dce8fe'/%3E%3C/svg%3E">
+  <link rel="preload" href="pc-preload-map.json?v=bee0be5d21a8" as="fetch" fetchpriority="low" crossorigin>
+  <link rel="preload" href="assets/BarlowCondensed-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/sivan-inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    #folio-load[hidden],#folio-load [hidden]{display:none!important}
+    #folio-load{
+      position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;
+      isolation:isolate;overflow:hidden;background:#040710;color:#edeffd;
+      font:500 14px/1.4 "Portfolio Latin","Segoe UI","Microsoft YaHei",sans-serif;
+      font-variant-numeric:tabular-nums;touch-action:none;
+    }
+    #folio-load:not(.fl-small)::before,#folio-load:not(.fl-small)::after{
+      content:"";position:absolute;inset:-24%;z-index:-1;
+      background:radial-gradient(ellipse at 17% 65%,#1845774f,transparent 37%),
+        radial-gradient(ellipse at 80% 37%,#57348250,transparent 37%),
+        linear-gradient(128deg,transparent 19%,#489df31a 27%,#aab9ff25 27.2%,transparent 28% 70%,#8f73ff12 75%,transparent 84%);
+      animation:fl-air 10s ease-in-out infinite alternate;
+    }
+    #folio-load:not(.fl-small)::after{
+      background:url("assets/crystal-optics.webp") center/cover no-repeat;
+      mix-blend-mode:screen;opacity:.32;filter:blur(4px);mask-image:radial-gradient(ellipse,transparent 22%,#000 73%);
+      animation-direction:alternate-reverse;
+    }
+    @keyframes fl-air{to{transform:translate3d(1.8%,-2.6%,0) scale(1.07)}}
+    #folio-load .fl-body{width:min(76vw,500px);text-align:left}
+    #folio-load .fl-title{font:italic 800 clamp(68px,7vw,100px)/1 Barlow,"Arial Black",sans-serif;letter-spacing:-.05em;
+      padding:0 .17em .08em 0;display:inline-block;
+      background:linear-gradient(122deg,#94deff,#fff 38%,#bcbcf6 78%,#f5cdf3);color:transparent;background-clip:text}
+    #folio-load .fl-row{display:flex;align-items:baseline;gap:.5em;margin-top:24px}
+    #folio-load .fl-state{letter-spacing:.12em;font-size:14px}
+    #folio-load .fl-bytes{color:#abb6d3;font-size:12px;line-height:1.3;font-weight:550}
+    #folio-load .fl-amount{margin-left:auto;font-size:25px;line-height:1.2;font-weight:620}
+    #folio-load .fl-track{position:relative;margin:14px 0 12px;background:#454f6a85;height:3px}
+    #folio-load .fl-fill{display:block;position:relative;width:0;height:100%;background:linear-gradient(90deg,#8fcbff,#f4faff 52%,#c6aaff);box-shadow:0 0 13px #89bafba6}
+    #folio-load .fl-track:not([aria-valuenow="0"]) .fl-fill::after{content:"";position:absolute;right:-3px;top:-2px;width:7px;height:7px;transform:rotate(45deg);background:#fff;box-shadow:0 0 8px 2px #c5adff}
+    #folio-load button{appearance:none;border:0;color:#c6d2f3;background:transparent;font:inherit;letter-spacing:.06em;padding:10px 0;cursor:pointer}
+    #folio-load button:hover{color:#fff}
+    #folio-load .fl-base{display:flex;align-items:center;justify-content:space-between;min-height:40px}
+    #folio-load.fl-small{inset:0 auto auto 0;width:auto;display:block;pointer-events:none;
+      background:linear-gradient(110deg,#060b1ade,transparent);padding:3px 32px 5px 12px;touch-action:auto}
+    #folio-load.fl-small .fl-body{width:145px}
+    #folio-load.fl-small .fl-title,#folio-load.fl-small .fl-base{display:none}
+    #folio-load.fl-small .fl-row{margin:0;align-items:center}
+    #folio-load.fl-small :is(.fl-state,.fl-amount,button){font-size:11px;letter-spacing:.03em}
+    #folio-load.fl-small .fl-track{height:2px;margin:3px 0 0}
+    #folio-load.fl-small button{pointer-events:auto;padding:4px 0}
+    #folio-load.fl-small .fl-track .fl-fill::after{display:none}
+    #folio-load.fl-done{opacity:0;pointer-events:none;transition:opacity .32s}
+    html[data-portfolio-loading] body>:not(#folio-load){interactivity:inert}
+    @media(max-width:700px),(max-height:500px) and (pointer:coarse){
+      #folio-load:not(.fl-small)::before{animation:none;inset:0}
+      #folio-load:not(.fl-small)::after{content:none}
+    }
+    @media(max-width:700px){
+      #folio-load.fl-small{inset:calc(env(safe-area-inset-top) + 62px) 6vw auto auto;padding:6px 12px 7px;
+        background:linear-gradient(110deg,#0c1732ec,#171229eb);border:1px solid #bdccf92b;border-radius:12px}
+      #folio-load.fl-small .fl-body{width:116px}
+      #folio-load.fl-small:has(.fl-retry:not([hidden])) .fl-body{width:162px}
+      #folio-load.fl-small .fl-retry{min-width:44px;min-height:42px;margin:-5px -8px -5px 0;color:#c1e3ff}
+    }
+    @media(prefers-reduced-motion:reduce){
+      #folio-load::before,#folio-load::after{animation:none!important}
+      #folio-load.fl-done{transition:none}
+    }
+  </style>
+</head>
+<body>
+  <div id="folio-load" hidden>
+    <div class="fl-body">
+      <div class="fl-title" aria-hidden="true">Sivan.</div>
+      <div class="fl-row">
+        <span class="fl-state" role="status">正在准备作品集</span>
+        <span class="fl-amount">0%</span>
+        <button type="button" class="fl-retry" hidden>重试</button>
+      </div>
+      <div class="fl-track" role="progressbar" aria-label="作品资源加载进度" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><i class="fl-fill"></i></div>
+      <div class="fl-base"><span class="fl-bytes"></span><button class="fl-enter" type="button">先看作品 ↗</button></div>
+    </div>
+  </div>
+  <script>
+    // Independent of the asset queue, including when its script or map cannot load.
+    (() => {
+      const root = document.documentElement;
+      const panel = document.getElementById('folio-load');
+      const enter = panel.querySelector('.fl-enter');
+      // Only an explicit review request may preload the entire catalogue.
+      // Shared links and data-saving connections always stream on demand.
+      const params = new URLSearchParams(location.search);
+      panel.onDemand = params.get('preload') !== 'all' || params.has('share') || !!navigator.connection?.saveData;
+      // In full review mode the bundle may start before the async
+      // manifest. Join its transfers without delaying page interaction.
+      if (!panel.onDemand) {
+        const mediaReady = new Promise(resolve => { panel.bindHero = resolve; });
+        window.portfolioHeroFilm = path => mediaReady.then(lookup => lookup?.(path) || path);
+      }
+      panel.progressLabel = panel.onDemand ? '基础素材' : '全站资源';
+      panel.backgroundLabel = panel.onDemand ? '基础素材' : '后台加载';
+      panel.querySelector('.fl-track').setAttribute('aria-label',panel.progressLabel+'加载进度');
+      const lock = new AbortController();
+      const watch = new AbortController();
+      panel.entered = new Promise(resolve => lock.signal.addEventListener('abort',resolve,{once:true}));
+      // The profile is below the fold. Prioritize the hero until playback begins,
+      // but never delay it beyond two seconds.
+      const profile = document.getElementById('phone-profile');
+      if (panel.onDemand && (!location.hash || location.hash === '#home') && matchMedia(profile.media).matches) {
+        const warmup = new AbortController();
+        const {signal} = warmup;
+        let deadline;
+        root.dataset.deferProfile = '';
+        function showProfile() {
+          warmup.abort();
+          clearTimeout(deadline);
+          profile.onerror = () => {
+            const retry = () => root.style.setProperty('--mobile-profile','url("' + profile.href + '?retry=1")');
+            if (navigator.onLine) retry();
+            else window.addEventListener('online',retry,{once:true});
+          };
+          profile.rel = 'preload';
+          delete root.dataset.deferProfile;
+        }
+        window.addEventListener('scroll',showProfile,{passive:true,signal});
+        window.addEventListener('hashchange',showProfile,{signal});
+        panel.entered.then(() => {
+          if (signal.aborted) return;
+          window.addEventListener('portfolio:film',showProfile,{signal});
+          deadline = setTimeout(showProfile,2000);
+        });
+      }
+      document.addEventListener('error',e => {
+        if (e.target.matches?.('script[src],link[rel="stylesheet"]')) panel.pageError = true;
+      },{capture:true,signal:watch.signal});
+      panel.ready = new Promise(resolve => document.addEventListener('DOMContentLoaded',() => {
+        watch.abort();
+        resolve();
+      },{once:true}));
+      panel.hidden = false;
+      root.dataset.portfolioLoading = '';
+      function release() {
+        if (lock.signal.aborted) return;
+        lock.abort();
+        delete root.dataset.portfolioLoading;
+        performance.mark('portfolio-entry');
+        panel.classList.add('fl-small');
+        if (!panel.classList.contains('fl-done')) panel.querySelector('.fl-state').textContent = panel.backgroundLabel;
+        if (enter === document.activeElement) enter.blur();
+        window.dispatchEvent(new Event('portfolio:enter'));
+      }
+      panel.release = release;
+      enter.onclick = release;
+      // The site's styles and deferred interaction scripts are ready here.
+      // The full catalogue has its own progress and never gates first use.
+      panel.ready.then(() => requestAnimationFrame(release));
+      const options = {capture:true,passive:false,signal:lock.signal};
+      window.addEventListener('wheel', e => {
+        if (!e.ctrlKey) {e.stopImmediatePropagation();e.preventDefault();}
+      },options);
+      window.addEventListener('keydown', e => {
+        if (e.key === 'Escape') release();
+        else if (e.key === 'Tab') enter.focus({preventScroll:true});
+        else if (!['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' '].includes(e.key) || e.target === enter) return;
+        e.stopImmediatePropagation();
+        e.preventDefault();
+      },options);
+      setTimeout(() => {
+        release();
+        if (!panel.started) panel.bindHero?.();
+        if (!panel.started && !panel.pageError) panel.hidden = true;
+      },Math.max(0,8000-performance.now()));
+    })();
+  </script>
+  <link rel="stylesheet" fetchpriority="high" href="pc-folio.min.css?v=49fe9af81336">
+  <script defer fetchpriority="high" src="pc-folio.min.js?v=89b0af18795b"></script>
+  <script async src="pc-preload.js?v=2442e3e30ea3" onerror="const box=document.getElementById('folio-load');box.bindHero?.();box.hidden=true;box.release()"></script>
+  <a class="skip-nav" href="#work">跳到作品</a>
+  <header class="portfolio-header at-cover">
+    <nav class="portfolio-nav" aria-label="作品集导航">
+      <a href="#home" aria-current="location">首页</a>
+      <a href="#overview">自我概述</a>
+      <a href="#/work/2d" id="commerce-nav" data-collection="commerce">2D平面</a>
+      <a href="#/work/3d" data-collection="render">3D渲染</a>
+      <a href="#/work/ai-video" data-collection="ai-video">AI视频</a>
+      <a href="#/work/manuals" data-collection="manuals">说明书</a>
+      <a href="#/work/packaging" data-collection="packaging">包装盒</a>
+      <a href="#portfolio-end">尾页</a>
+    </nav>
+  </header>
+  <aside class="music-wizard" aria-label="音乐与导览">
+    <button type="button" id="header-sound" aria-label="展开音乐控制" aria-expanded="false" aria-controls="wizard-panel" title="点击调节音乐">
+      <span class="wizard-portrait" aria-hidden="true">
+        <span class="wizard-gesture">
+          <span class="wizard-smoke"></span>
+          <span class="wizard-character">
+            <span class="wizard-doll-body"></span>
+            <span class="wizard-doll-hand wizard-doll-hand--rest"></span>
+            <span class="wizard-doll-hand wizard-doll-hand--wave"></span>
+          </span>
+        </span>
+        <span class="wizard-notes"><i>♪</i><i>♫</i><i>♪</i><i>✦</i></span>
+      </span>
+      <span class="wizard-label" aria-hidden="true">音乐</span>
+      <span class="chime" aria-hidden="true">
+        <span class="chime-spirit">
+          <span class="chime-body"></span>
+          <span class="chime-face"><i></i><i></i><b></b></span>
+          <span class="chime-hand chime-wave"></span><span class="chime-hand chime-rest"></span>
+        </span>
+        <span class="chime-meter"><i></i><i></i><i></i><i></i><i></i></span>
+      </span>
+    </button>
+    <div class="chime-speech" id="header-sound-tip" hidden>
+      <strong id="wizard-portal-hint" role="status"></strong>
+      <div class="chime-answers">
+        <button type="button" id="header-sound-prompt" aria-controls="soundtrack">听听看</button>
+        <button type="button" class="chime-first"></button>
+        <button type="button" class="chime-second"></button>
+      </div>
+      <button type="button" id="header-sound-dismiss" class="chime-close" aria-label="关闭气泡"></button>
+    </div>
+    <div class="wizard-dock" id="wizard-panel" hidden>
+      <div class="wizard-card" role="group" aria-labelledby="wizard-panel-title">
+        <span class="chime-vinyl" aria-hidden="true"><i></i></span>
+        <button type="button" class="chime-close" aria-label="收起唱片机"></button>
+        <div class="wizard-panel-heading">
+          <strong id="wizard-panel-title">音乐控制</strong>
+          <span id="wizard-playback-status" role="status">已关闭</span>
+        </div>
+        <div class="wizard-control-row">
+          <button type="button" id="header-sound-play" aria-controls="soundtrack" aria-pressed="false">开启音乐</button>
+          <button type="button" id="header-sound-stop" aria-controls="soundtrack" aria-pressed="true">关闭音乐</button>
+        </div>
+        <div class="chime-track">
+          <time>0:00</time>
+          <input type="range" min="0" max="100" value="0" step="0.1" disabled aria-label="音乐进度">
+          <time>–:––</time>
+        </div>
+        <div class="wizard-volume-row">
+          <label for="wizard-volume">音量</label>
+          <output for="wizard-volume" id="wizard-volume-value">42%</output>
+        </div>
+        <input type="range" id="wizard-volume" min="0" max="100" value="42" aria-label="音乐音量">
+        <label class="chime-guide">逛作品时给我提示<input type="checkbox" checked></label>
+      </div>
+    </div>
+  </aside>
+  <main id="portfolio-main">
+    <div id="prism-stage" aria-hidden="true" hidden><canvas></canvas></div>
+    <div id="home">
+    <section class="hero" aria-labelledby="welcome">
+      <div class="projection" aria-hidden="true">
+        <canvas id="refraction"></canvas>
+        <canvas id="traces"></canvas>
+      </div>
+      <div class="hero-shards" aria-hidden="true">
+        <div class="crystal-plates">
+          <div class="crystal-plate crystal-plate--renxia">
+            <div class="crystal-lens"><div class="crystal-window">
+              <img class="crystal-poster" alt="" decoding="async" src="assets/crystal-renxia-full.webp"
+                data-film="facet-renxia-full-v1.webp" data-desktop="assets/crystal-renxia-full.mp4">
+            </div></div>
+          </div>
+          <div class="crystal-plate crystal-plate--assemble">
+            <div class="crystal-lens"><div class="crystal-window">
+              <img class="crystal-poster" alt="" decoding="async" src="assets/crystal-assemble.webp"
+                data-film="facet-assemble-v1.webp" data-desktop="assets/crystal-assemble.mp4">
+            </div></div>
+          </div>
+          <div class="crystal-plate crystal-plate--s1113">
+            <div class="crystal-lens"><div class="crystal-window">
+              <img class="crystal-poster" alt="" decoding="async" src="assets/crystal-s1113.webp"
+                data-film="facet-s1113-v1.webp" data-desktop="assets/crystal-s1113.mp4">
+            </div></div>
+          </div>
+          <div class="crystal-plate crystal-plate--airfryer">
+            <div class="crystal-lens"><div class="crystal-window">
+              <img class="crystal-poster" alt="" decoding="async" src="assets/crystal-airfryer.webp"
+                data-film="facet-airfryer-v1.webp" data-desktop="assets/crystal-airfryer.mp4">
+            </div></div>
+          </div>
+        </div>
+        <canvas id="crystal-light" aria-hidden="true"></canvas>
+        <div class="crystal-title-shade"></div>
+      </div>
+      <header class="masthead">
+        <a class="signature signature--desktop" href="#home" aria-label="Sivan，回到首页">
+          <span class="panel-sign" lang="en" aria-hidden="true">
+            <span class="signature-word">Sivan</span>
+            <svg class="signature-gem" viewBox="0 0 32 32" focusable="false">
+              <defs>
+                <linearGradient id="sivan-facet" x1="0" y1="0" x2=".75" y2="1">
+                  <stop stop-color="#f8ffff"/>
+                  <stop offset=".42" stop-color="#98e4ff"/>
+                  <stop offset=".7" stop-color="#8586ff"/>
+                  <stop offset="1" stop-color="#edcaff"/>
+                </linearGradient>
+              </defs>
+              <path fill="url(#sivan-facet)" stroke="#d4e6ff" stroke-width="1.2" d="M3 11 15 2 26 5 31 17 21 29 8 30 1 21Z"/>
+              <path fill="#edfaff" d="M3 11 15 2 11 12 1 21Z"/>
+              <path fill="#fff" d="M15 2 26 5 11 12Z"/>
+              <path fill="#719fff" d="M11 12 26 5 23 13Z"/>
+              <path fill="#e6dfff" d="M26 5 31 17 23 13Z"/>
+              <path fill="#6d5ada" d="M23 13 31 17 21 29 18 22Z"/>
+              <path fill="#f3d7ff" d="M18 22 21 29 8 30Z"/>
+              <path fill="#6384e6" d="M1 21 11 12 8 30Z"/>
+              <path fill="#c2f6ff" d="M11 12 18 22 8 30Z"/>
+            </svg>
+          </span>
+        </a>
+      </header>
+      <div class="greeting">
+        <div class="greet-composition">
+          <p class="overline"><span class="desktop-copy">视觉&amp;AI-设计展示</span><span class="mobile-copy">视觉&amp;AI-设计展示</span></p>
+          <h1 id="welcome" class="greet-title">
+            <span class="greet-line greet-first">
+              <span class="greet-word"><span><i>很</i></span><span><i>高</i></span><span><i>兴</i></span></span>
+            </span>
+            <span class="greet-line greet-second">
+              <span class="greet-word"><span><i>认</i></span><span><i>识</i></span><span><i>您</i></span></span>
+              <span class="english-caption" lang="en" aria-hidden="true">It’s a pleasure to meet you</span>
+            </span>
+          </h1>
+          <p class="manifesto"><span class="desktop-copy">从创意构想到完整的视觉落地</span><span class="mobile-copy">从创意构想到完整的视觉落地</span><span class="english-caption" lang="en">From concept to finished visuals</span></p>
+        </div>
+      </div>
+      <div class="hero-bottom">
+        <a class="explore" href="#overview"><span class="down" aria-hidden="true"><svg width="16" height="21" viewBox="0 0 16 21" fill="none"><path d="M8 1v18m-6-6 6 6 6-6" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg></span><span>向下探索我的作品</span></a>
+        <div class="controls" role="group" aria-label="背景音乐">
+          <div id="sound-tip" class="sound-tip" role="group" aria-label="背景音乐提示" hidden>
+            <p>要听着音乐逛作品集吗？</p>
+            <button type="button" id="sound-tip-play" aria-controls="soundtrack">开启音乐</button>
+            <button type="button" id="sound-tip-dismiss" aria-label="关闭音乐提示">×</button>
+          </div>
+          <button type="button" id="sound" aria-label="开启音乐" aria-controls="soundtrack"><span class="sound-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="sound-text">开启音乐</span></button>
+        </div>
+      </div>
+      <audio id="soundtrack" preload="none" loop src="assets/sivan-portfolio-loop-v6.mp3"></audio>
+    </section>
+    </div>
+    <section id="overview" aria-labelledby="overview-label overview-title">
+      <div class="overview-scene">
+        <div class="overview-copy">
+          <span class="overview-core" aria-hidden="true"></span>
+          <span class="overview-underpolish" aria-hidden="true"></span>
+          <div class="overview-content">
+            <div class="overview-transcript">
+              <p id="overview-label">自我概述</p>
+              <h2 id="overview-title">刘浩东</h2>
+              <p lang="en">Creative Designer</p>
+              <p>6年视觉积累，3年工作经验</p>
+              <h3>跨越三维与平面<br>构建商业视觉</h3>
+              <p>从2020年开始接触商业产品视觉，逐步积累了3D建模与产品渲染、品牌视觉及电商设计经验。近三年持续参与国内电商与俄罗斯跨境电商项目，涉及飞利浦、usmile等品牌</p>
+            </div>
+            <span class="overview-identity" aria-hidden="true">
+              <span class="overview-lettering"></span>
+              <span class="overview-role" lang="en">Creative Designer</span>
+            </span>
+            <span class="overview-lettering overview-experience" aria-hidden="true"></span>
+            <span class="overview-lettering overview-headline" aria-hidden="true"></span>
+            <svg class="overview-body" viewBox="0 0 1498 408" aria-hidden="true" focusable="false">
+              <text x="749" y="59" textLength="1470" lengthAdjust="spacingAndGlyphs">从 2020 年开始接触商业产品视觉，逐步积累了 <tspan lang="en">3D</tspan> 建</text>
+              <text x="749" y="171">模与产品渲染、品牌视觉及电商设计经验。近三年持续</text>
+              <text x="749" y="282">参与国内电商与俄罗斯跨境电商项目，涉及飞利浦、</text>
+              <text x="749" y="394"><tspan lang="en">usmile</tspan> 等品牌</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="work" aria-labelledby="work-title">
+      <nav class="commerce-portals" aria-label="选择平面作品方向" hidden>
+        <a class="commerce-portal" data-market="domestic" href="#/work/2d/domestic" aria-label="进入国内电商作品">
+          <span class="portal-art" aria-hidden="true"></span>
+          <span class="portal-label"><span class="portal-en" lang="en">Domestic</span><strong class="portal-title">国内电商作品</strong></span>
+          <span class="portal-arrow" aria-hidden="true">↖</span>
+        </a>
+        <a class="commerce-portal" data-market="crossborder" href="#/work/2d/crossborder" aria-label="进入跨境电商作品">
+          <span class="portal-art" aria-hidden="true"></span>
+          <span class="portal-label"><span class="portal-en" lang="en">Cross-border</span><strong class="portal-title">跨境电商作品</strong></span>
+          <span class="portal-arrow" aria-hidden="true">↗</span>
+        </a>
+      </nav>
+      <div class="commerce-gallery" hidden>
+        <header class="gallery-header">
+          <a class="gallery-back" href="#/work/2d"><span aria-hidden="true">←</span> 选择方向</a>
+          <h2 tabindex="-1" id="gallery-title">2D 平面</h2>
+          <span id="gallery-count" role="status"></span>
+        </header>
+        <div class="gallery-grid">
+          <article class="gallery-card" data-market="crossborder">
+            <a class="gallery-link" href="#/2d/ep1221" data-images="5" aria-label="飞利浦 EP1221 咖啡机，Ozon，查看套图">
+              <div class="gallery-frame"><img class="gallery-art" src="assets/2d/ep1221-cover.webp" alt="" loading="lazy"><img class="gallery-flag" src="assets/2d/flag-ozon.webp" alt="Ozon" width="200" height="58" loading="lazy"></div>
+              <div class="gallery-caption"><h3>飞利浦 EP1221 咖啡机</h3><p>俄语主图与卖点套图</p></div>
+            </a>
+          </article>
+          <article class="gallery-card" data-market="crossborder">
+            <a class="gallery-link" href="#/2d/na555" data-images="5" aria-label="飞利浦 NA555 双仓空气炸锅，Ozon，查看套图">
+              <div class="gallery-frame"><img class="gallery-art" src="assets/2d/na555-cover.webp" alt="" loading="lazy"><img class="gallery-flag" src="assets/2d/flag-ozon.webp" alt="Ozon" width="200" height="58" loading="lazy"></div>
+              <div class="gallery-caption"><h3>飞利浦 NA555 双仓空气炸锅</h3><p>俄语商品套图</p></div>
+            </a>
+          </article>
+          <article class="gallery-card" data-market="crossborder">
+            <a class="gallery-link" href="#/2d/bt529" data-images="5" aria-label="BT529 汽车电池检测仪，Ozon，查看套图">
+              <div class="gallery-frame"><img class="gallery-art" src="assets/2d/bt529-cover.webp" alt="" loading="lazy"><img class="gallery-flag" src="assets/2d/flag-ozon.webp" alt="Ozon" width="200" height="58" loading="lazy"></div>
+              <div class="gallery-caption"><h3>BT529 汽车电池检测仪</h3><p>俄语商品套图</p></div>
+            </a>
+          </article>
+          <article class="gallery-card" data-market="crossborder">
+            <a class="gallery-link" href="#/2d/clutch" data-images="4" aria-label="摩托车离合器，Ozon，查看套图">
+              <div class="gallery-frame"><img class="gallery-art" src="assets/2d/clutch-cover.webp" alt="" loading="lazy"><img class="gallery-flag" src="assets/2d/flag-ozon.webp" alt="Ozon" width="200" height="58" loading="lazy"></div>
+              <div class="gallery-caption"><h3>摩托车离合器</h3><p>俄语结构卖点</p></div>
+            </a>
+          </article>
+        </div>
+      </div>
+      <div class="work-toolbar">
+        <h2 id="work-title" tabindex="-1">精选作品</h2>
+        <div class="work-filters" role="group" aria-label="按设计类别筛选作品">
+          <button type="button" data-filter="all" aria-pressed="true">全部</button>
+          <button type="button" data-filter="commerce" aria-pressed="false">电商视觉</button>
+          <button type="button" data-filter="render" aria-pressed="false">3D 产品渲染</button>
+        </div>
+        <span class="work-sr" id="work-count" role="status"></span>
+      </div>
+      <p class="collection-empty" id="collection-empty" hidden>这个分类的作品正在整理。</p>
+      <article class="work-chapter" hidden data-project="shaver" data-group="commerce">
+        <a class="chapter-link" href="#/project/shaver" aria-labelledby="shaver-title shaver-action">
+          <div class="chapter-art"><img src="assets/shaver.webp" width="1254" height="1254" loading="lazy" alt="黑色机身与玫红底盖悬在镜面展台上"></div>
+          <div class="chapter-copy">
+            <p class="chapter-category">电商视觉 · 个护产品</p>
+            <h3 id="shaver-title">飞利浦 S716 剃须刀</h3>
+            <p class="chapter-summary">一束边光勾出圆润的黑色机身。</p>
+            <span class="chapter-action" id="shaver-action">查看项目</span>
+          </div>
+        </a>
+      </article>
+      <article class="work-chapter" hidden data-project="drone" data-group="render">
+        <a class="chapter-link" href="#/project/drone" aria-labelledby="drone-title drone-action">
+          <div class="chapter-art"><img src="assets/drone.webp" width="1440" height="960" loading="lazy" alt="折叠无人机前部的银色云台、镜头与黑色机臂"></div>
+          <div class="chapter-copy">
+            <p class="chapter-category">3D 产品渲染 · 智能硬件</p>
+            <h3 id="drone-title">折叠无人机</h3>
+            <p class="chapter-summary">从云台的金属切面，看向展开的四支机臂。</p>
+            <span class="chapter-action" id="drone-action">查看项目</span>
+          </div>
+        </a>
+      </article>
+      <article class="work-chapter" hidden data-project="sonicare" data-group="commerce">
+        <a class="chapter-link" href="#/project/sonicare" aria-labelledby="sonicare-title sonicare-action">
+          <div class="chapter-art"><img src="assets/sonicare.webp" width="1254" height="1254" loading="lazy" alt="香槟金刷柄面板上的青色麦克风图标与圆形电源键"></div>
+          <div class="chapter-copy">
+            <p class="chapter-category">电商视觉 · 口腔护理</p>
+            <h3 id="sonicare-title">飞利浦 Sonicare HX5681</h3>
+            <p class="chapter-summary">用一抹青色，把视线引向刷柄的语音面板。</p>
+            <span class="chapter-action" id="sonicare-action">查看项目</span>
+          </div>
+        </a>
+      </article>
+    </section>
+    <section id="render-stage" class="render-studio" aria-labelledby="render-title" hidden>
+      <header class="render-heading">
+        <h2 id="render-title" tabindex="-1"><span class="print-monogram" lang="en">3D</span> <strong>产品建模&amp;渲染</strong></h2>
+        <h3 id="render-name" aria-live="polite" aria-atomic="true">电脑显示屏支架</h3>
+      </header>
+      <div class="render-bench" id="render-bench">
+        <div class="render-model-slot">
+          <div class="render-turntable">
+            <template id="render-model-template">
+              <model-viewer loading="eager" camera-controls disable-zoom disable-pan
+                interaction-prompt="none" touch-action="pan-y" environment-image="neutral" shadow-intensity=".55"
+                shadow-softness=".95" exposure="1.12" camera-orbit="-50deg 80deg 104%" field-of-view="26deg">
+                <span slot="progress-bar" hidden></span>
+              </model-viewer>
+            </template>
+          </div>
+          <div class="render-model-caption">
+            <p class="render-model-hint" role="status"><i class="render-orbit-mark" aria-hidden="true"></i><span class="print-foil-type">正在加载模型…</span></p>
+            <p class="render-model-note print-foil-type">底模展示--非实机渲染--仅供预览</p>
+          </div>
+        </div>
+        <div class="render-gallery" role="region" aria-label="四张产品渲染图">
+          <div class="render-grid">
+            <button type="button" class="render-tile" aria-label="双臂全貌与桌夹" aria-haspopup="dialog" aria-controls="viewer"><img alt="" draggable="false"></button>
+            <button type="button" class="render-tile" aria-label="双屏安装背视图" aria-haspopup="dialog" aria-controls="viewer"><img alt="" draggable="false"></button>
+            <button type="button" class="render-tile" aria-label="气弹簧结构剖视" aria-haspopup="dialog" aria-controls="viewer"><img alt="" draggable="false"></button>
+            <button type="button" class="render-tile" aria-label="内六角阻尼调节" aria-haspopup="dialog" aria-controls="viewer"><img alt="" draggable="false"></button>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="render-arrow render-prev" aria-label="上一个 3D 产品" aria-controls="render-name render-bench"></button>
+      <button type="button" class="render-arrow render-next" aria-label="下一个 3D 产品" aria-controls="render-name render-bench"></button>
+    </section>
+    <section id="ai-screening" class="screening-room" aria-labelledby="screening-title" hidden>
+      <div class="screening-layout">
+        <div class="screening-program">
+          <header>
+            <h2 id="screening-title" tabindex="-1">
+              <span class="print-monogram" lang="en">AI</span>
+              <span class="screening-heading-text">影像放映厅</span>
+            </h2>
+          </header>
+          <div class="screening-lineup" data-free-scroll>
+            <div class="screening-lineup-head">
+              <h3 id="screening-list-title">展映片单</h3>
+              <span class="screening-count" aria-hidden="true"><b>01</b> / 08</span>
+              <button class="screening-prev" type="button" aria-label="上一部影片" aria-controls="screening-list"></button>
+              <button class="screening-next" type="button" aria-label="下一部影片" aria-controls="screening-list"></button>
+            </div>
+            <ol id="screening-list" role="listbox" tabindex="0" aria-labelledby="screening-list-title" aria-orientation="vertical">
+              <li role="option" data-kind="Dior · AI 概念片" data-duration="00:15"
+                  data-src="assets/screening/poison-girl-2k.mp4" data-mobile="assets/mobile/poison-girl-720.mp4" data-poster="assets/screening/poison-girl-2k.webp">暗夜香氛</li>
+              <li role="option" data-kind="iPhone · AI 概念片" data-duration="00:15"
+                  data-src="assets/screening/liquid-gold-2k.mp4" data-mobile="assets/mobile/liquid-gold-720.mp4" data-poster="assets/screening/liquid-gold-2k.webp">流金手机</li>
+              <li role="option" data-kind="New Balance · AI 概念片" data-duration="00:15"
+                  data-src="assets/screening/silver-motion-2k.mp4" data-mobile="assets/mobile/silver-motion-720.mp4" data-poster="assets/screening/silver-motion-2k.webp">银色跑鞋</li>
+              <li role="option" data-kind="Harman Kardon · AI 概念片" data-duration="00:30"
+                  data-src="assets/screening/luminous-sound-2k.mp4" data-mobile="assets/mobile/luminous-sound-720.mp4" data-poster="assets/screening/luminous-sound-2k.webp">光纤织声</li>
+              <li role="option" data-kind="COOLKILLER · AI 概念片" data-duration="00:30"
+                  data-src="assets/screening/clear-switch-2k.mp4" data-mobile="assets/mobile/clear-switch-720.mp4" data-poster="assets/screening/clear-switch-2k.webp">透明键盘</li>
+              <li role="option" data-kind="山泽 HDMI · AI 概念片" data-duration="00:30"
+                  data-src="assets/screening/signal-2k.mp4" data-mobile="assets/mobile/signal-720.mp4" data-poster="assets/screening/signal-2k.webp">高速传输</li>
+              <li role="option" data-kind="电脑显示屏支架 · AI 概念片" data-duration="00:30"
+                  data-src="assets/screening/balanced-arms-2k.mp4" data-mobile="assets/mobile/balanced-arms-720.mp4" data-poster="assets/screening/balanced-arms-2k.webp">双臂之间</li>
+              <li role="option" data-kind="旅行自行车 · AI 概念片" data-duration="00:30"
+                  data-src="assets/screening/alpine-ride-2k.mp4" data-mobile="assets/mobile/alpine-ride-720.mp4" data-poster="assets/screening/alpine-ride-2k.webp">向湖而行</li>
+            </ol>
+            <div class="screening-progress" hidden>
+              <input type="range" min="0" max="1" step="any" value="0" aria-label="影片播放进度">
+            </div>
+          </div>
+        </div>
+        <button type="button" class="screening-screen" aria-label="放大查看影片 01 待映封面" aria-haspopup="dialog" aria-controls="screening-player">
+          <span class="screening-aperture">
+            <img class="screening-poster" data-src="assets/screening/refraction-poster.webp" width="1440" height="810" loading="lazy" decoding="async" alt="">
+            <video class="screening-preview" muted playsinline loop preload="none" aria-hidden="true"></video>
+            <span class="screening-overlay" aria-hidden="true">
+              <span class="screening-film-label"><small>待映</small><b>影片 01</b></span>
+              <span class="screening-play">
+                <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/></svg>
+                <span>放大查看</span>
+              </span>
+            </span>
+          </span>
+        </button>
+      </div>
+    </section>
+    <section id="manuals" class="manual-stage" aria-labelledby="manual-heading" hidden>
+      <div class="manual-layout">
+        <div class="manual-intro">
+          <h2 id="manual-heading" tabindex="-1">
+            <svg viewBox="0 0 90 72" aria-hidden="true">
+              <defs>
+                <linearGradient id="fold-ice" x2=".67" y2="1"><stop stop-color="#fcffff"/><stop offset=".42" stop-color="#e3f5ff"/><stop offset=".8" stop-color="#8ea9e2"/><stop offset="1" stop-color="#c4b9f0"/></linearGradient>
+                <linearGradient id="fold-shadow" x2=".68" y2="1"><stop stop-color="#acb3df"/><stop offset=".52" stop-color="#776ba8"/><stop offset="1" stop-color="#e4d7fe"/></linearGradient>
+              </defs>
+              <path fill="url(#fold-ice)" d="M2 17 33 4 27 55 0 67ZM58 17 86 5 81 56 52 68Z"/>
+              <path fill="url(#fold-shadow)" d="M33 4 58 17 52 68 27 55Z"/>
+              <path fill="#7a75b3" opacity=".32" d="M33 4 40 55 27 55Z"/>
+              <path fill="#eeeaff" opacity=".23" d="M86 5 81 56 52 68Z"/>
+              <path fill="none" stroke="#effaff" stroke-width=".7" d="M2 17 33 4 58 17 86 5M33 4 27 55M58 17 52 68"/>
+            </svg>
+            <i aria-hidden="true"></i>说明书设计
+          </h2>
+          <div class="manual-copy" aria-live="polite" aria-atomic="true">
+            <div class="manual-edition"><b></b><span>/</span><span></span><i></i><span></span></div>
+            <h3 id="manual-name"></h3>
+            <p id="manual-summary"></p>
+          </div>
+        </div>
+        <div class="manual-spread">
+          <button class="manual-arrow" type="button" data-step="-1" aria-label="上一份说明书"></button>
+          <button class="manual-desk" type="button" aria-haspopup="dialog" aria-controls="manual-reader" aria-label="点击放大说明书，左右拖动切换作品">
+            <span class="manual-bed" aria-hidden="true"><span class="manual-shadow"></span><span class="manual-fold"></span></span>
+          </button>
+          <button class="manual-read" type="button" aria-haspopup="dialog" aria-controls="manual-reader">放大阅读</button>
+          <button class="manual-arrow" type="button" data-step="1" aria-label="下一份说明书"></button>
+        </div>
+      </div>
+      <div class="manual-selector">
+        <div class="manual-list" role="group" aria-label="选择说明书"></div>
+      </div>
+    </section>
+    <section id="packaging" aria-labelledby="packaging-title" hidden>
+      <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+      <linearGradient id="pkg-gl" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#fff"/><stop offset=".4" stop-color="#cfeaff"/><stop offset=".87" stop-color="#9493d0"/><stop offset="1" stop-color="#dcc7f5"/></linearGradient>
+      <linearGradient id="pkg-prism" x1=".16" x2=".8" y1="0" y2="1"><stop stop-color="#585589"/><stop offset=".48" stop-color="#b4bde7"/><stop offset="1" stop-color="#e8dcff"/></linearGradient>
+      <linearGradient id="pkg-frost" x1="0" y1=".2" x2=".95" y2=".65"><stop stop-color="#effbff"/><stop offset=".78" stop-color="#b5d4ff"/><stop offset="1" stop-color="#ffe4ff"/></linearGradient>
+      <symbol id="pkg-mark" viewBox="0 0 96 86">
+      <g stroke="#e4eeff" stroke-width=".6" stroke-linejoin="round">
+      <path fill="url(#pkg-prism)" d="M13 33 43 15 83 29 51 51Z"/>
+      <path fill="url(#pkg-gl)" d="M13 32 51 48 49 82 13 65Z"/>
+      <path fill="url(#pkg-prism)" d="M51 48 83 29 81 63 49 82Z"/>
+      <path fill="url(#pkg-frost)" d="M13 32 43 15 32 5 2 21Z"/>
+      <path fill="url(#pkg-gl)" d="M43 15 83 29 92 17 54 3Z"/>
+      <path fill="url(#pkg-frost)" d="M13 32 51 48 40 60 2 44Z"/>
+      <path fill="url(#pkg-gl)" d="M51 48 83 29 94 40 62 60Z"/>
+      </g></symbol>
+      <symbol id="pkg-arrow" viewBox="0 0 40 40"><path d="M4 20H36 M25 9 36 20 25 31" fill="none" stroke="currentColor" stroke-width="1.45"/></symbol>
+      <symbol id="pkg-net" viewBox="0 0 26 26"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 2h8v6h7v10h-7v6H9v-6H2V8h7Z"/><path stroke-dasharray="2 1.6" d="M9 8h8v10H9Z"/></g></symbol>
+      </defs></svg>
+      <div class="packaging-layout">
+        <div class="headline"><h2 id="packaging-title" tabindex="-1"><svg aria-hidden="true"><use href="#pkg-mark"/></svg><i></i>包装盒设计</h2>
+        <div class="meta"><em id="pkg-num"></em><span>/</span>06<i></i><strong id="pkg-structure"></strong></div>
+        <div class="caption" aria-live="polite"><h3 id="pkg-name"></h3><span id="pkg-brand"></span></div>
+        <button type="button" id="pkg-toggle" aria-controls="pkg-product" aria-pressed="false"><svg><use href="#pkg-net"/></svg><span>展开包装</span></button>
+        </div>
+        <div class="scene">
+        <button type="button" class="prev round" aria-label="上一件作品"><svg><use href="#pkg-arrow"/></svg></button>
+        <button type="button" class="drawing" id="pkg-view" aria-haspopup="dialog" aria-controls="packaging-reader" aria-label="放大查看完整刀版和尺寸">
+        <span class="draw-head"><b>结构刀模 <small>mm</small></b><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M10 4H4V10 M16 4H22V10 M4 16V22H10 M16 22H22V16" stroke="currentColor" fill="none" stroke-width="1.5"/></svg></span>
+        <span class="blueprint" aria-hidden="true"></span>
+        <span class="measure">成盒尺寸 <b id="pkg-dims"></b></span>
+        <span class="legend"><i></i>裁切线<i></i>折叠线</span></button>
+        <div id="pkg-product">
+        <div class="pool"></div><div class="shadow"></div>
+        <div id="pkg-stage" tabindex="0" role="group" aria-label="立体包装。拖动旋转，双击回正，左右方向键切换包装"><div id="pkg-intro"><div id="pkg-rotor" aria-hidden="true"></div></div></div>
+        <div class="hint"><svg viewBox="0 0 55 28"><path d="M48 14c0 5-9 9-21 9S6 19 6 14s9-9 21-9c7 0 13 1 17 4M40 10l6 .6-1-6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="9" cy="18" r="2.35" fill="#edf4ff"/></svg>拖动旋转<span>双击回正</span></div>
+        </div>
+        <button type="button" class="next round" aria-label="下一件作品"><svg><use href="#pkg-arrow"/></svg></button>
+        </div>
+        <div role="group" aria-label="选择包装作品" id="pkg-works"></div>
+      </div>
+    </section>
+    <footer id="portfolio-end">
+      <span class="footer-signature--mobile">Sivan<span class="accent">.</span> <span class="footer-name">刘浩东</span></span>
+      <div class="ep-world" aria-hidden="true" hidden>
+        <video muted playsinline preload="none" loop></video>
+      </div>
+      <div class="ep-credits" hidden>
+        <div class="ep-author">
+          <span class="panel-sign">Sivan.</span>
+          <h2>刘浩东</h2>
+        </div>
+        <p class="ep-role">商业视觉与数字创意设计师</p>
+        <div class="ep-contacts">
+          <button type="button" data-copy="W986358201" title="复制微信号"><span>微信</span><b>W986358201</b></button>
+          <button type="button" data-copy="986358201" title="复制 QQ 号"><span>QQ</span><b>986358201</b></button>
+          <a href="mailto:986358201@qq.com"><span>邮箱</span><b>986358201@qq.com</b></a>
+          <button class="ep-copy-mail" type="button" data-copy="986358201@qq.com" aria-label="复制邮箱地址"></button>
+        </div>
+        <span class="ep-notice" role="status"></span>
+      </div>
+      <button class="ep-about" type="button" data-open="about">关于我 ↗</button>
+      <div class="ep-legal">
+        <span>© 2026 Sivan</span>
+        <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">粤ICP备2026216141号-1</a>
+      </div>
+      <a class="ep-home" href="#home">返回顶部 ↑</a>
+    </footer>
+  </main>
+  <main id="domestic-page" class="domestic-page" aria-labelledby="domestic-title" hidden>
+    <canvas class="domestic-sky" aria-hidden="true"></canvas>
+    <div class="domestic-wrap">
+      <header class="domestic-heading print-heading">
+        <div class="print-lockup">
+          <span class="print-monogram" aria-hidden="true">2D</span>
+          <div class="print-titles">
+            <h1 id="domestic-title" tabindex="-1"><b>国内电商</b>作品</h1>
+            <p lang="en">Domestic e-commerce</p>
+          </div>
+        </div>
+        <a class="print-return" data-domestic-return href="#/work/2d"><span class="print-return-arrow" aria-hidden="true"></span>查看其他作品</a>
+      </header>
+      <template id="domestic-deck-controls">
+        <div class="deck-switch" hidden>
+          <button type="button" class="deck-prev" aria-label="上一张系列作品"></button>
+          <button type="button" class="deck-next" aria-label="下一张系列作品"></button>
+        </div>
+        <span class="deck-index" role="status" aria-atomic="true"></span>
+      </template>
+      <ol class="domestic-works" aria-label="国内作品">
+        <li class="domestic-work domestic-work--feature">
+          <div class="deck-stage" role="group" aria-label="飞利浦 HX9996 系列作品">
+            <button type="button" class="domestic-deck" data-title="飞利浦 HX9996 · 肖战" aria-label="放大肖战主视觉，可左右拖动或用方向键翻图" aria-keyshortcuts="ArrowLeft ArrowRight" aria-haspopup="dialog" aria-controls="viewer">
+              <img class="domestic-frame deck-cover" src="assets/2d/philips-hx9996-xiao-zhan.webp?v=90" data-cover="assets/mobile/cover-85be6027ae63.webp" width="2508" height="2508" loading="lazy" decoding="async" alt="飞利浦 HX9996 钻石 AI 刷主视觉，左侧是午夜蓝牙刷，右侧是肖战人像和银白细线手写姓名字标">
+            </button>
+          </div>
+          <template class="deck-slides" data-strip="assets/mobile/deck-0aee0ea5e9c8.webp">
+            <img src="assets/2d/hx9996-control.webp" alt="一体式触控：午夜蓝机身与无缝控制区的近景">
+            <img src="assets/2d/hx9996-flow.webp" alt="微泡水流：刷头带动水流进入齿间">
+            <img src="assets/2d/hx9996-bristles.webp" alt="A3 三效刷头：不同形态的刷毛兼顾清洁、亮白与牙龈护理">
+            <img src="assets/2d/hx9996-pressure.webp" alt="力度感应：刷牙用力过大时提供反馈">
+            <img src="assets/2d/hx9996-app.webp" alt="刷牙记录：在手机 App 中查看刷牙情况">
+            <img src="assets/2d/hx9996-replacement.webp?v=94" alt="HX9996 的 A3 刷头特写，内置 RFID 智感芯片，可提醒更换刷头">
+            <img src="assets/2d/hx9996-charging.webp" alt="两种充电方式：居家充电座和外出携带的旅行充电盒">
+          </template>
+          <div class="domestic-platform-mark">
+            <span>拼多多</span>
+            <img src="assets/2d/pinduoduo-heart.png" width="209" height="185" loading="lazy" decoding="async" alt="">
+          </div>
+        </li>
+        <li class="domestic-work domestic-work--feature">
+          <div class="deck-stage" role="group" aria-label="飞利浦 S716 系列作品">
+            <button type="button" class="domestic-deck" data-title="飞利浦 S716 · 周杰伦" aria-label="放大周杰伦主视觉，可左右拖动或用方向键翻图" aria-keyshortcuts="ArrowLeft ArrowRight" aria-haspopup="dialog" aria-controls="viewer">
+              <img class="domestic-frame deck-cover" src="assets/2d/philips-s716-jay-chou.webp" data-cover="assets/mobile/cover-1b0d99c05003.webp" width="850" height="850" loading="lazy" decoding="async" alt="飞利浦 S716 剃须刀主视觉，周杰伦手持红黑配色的便携剃须刀">
+            </button>
+          </div>
+          <template class="deck-slides" data-strip="assets/mobile/deck-50678e9ece81.webp">
+            <img src="assets/2d/s716-motor.webp" alt="TurboMax 剃须引擎，黑红机身与双刀头传动剖面">
+            <img src="assets/2d/s716-steady.webp" alt="剃须稳定性，振动曲线与刀锋结构对照">
+            <img src="assets/2d/s716-portable.webp" alt="便携机身，掌心握持与口袋收纳细节">
+            <img src="assets/2d/s716-daily.webp" alt="通勤、办公室与差旅的剃须场景">
+            <img src="assets/2d/s716-lift-cut.webp" alt="微提切旋护，刀网与提拉切剃结构特写">
+            <img src="assets/2d/s716-floating-heads.webp" alt="浮动双刀头沿面部曲线贴合剃须">
+            <img src="assets/2d/s716-packaging.webp" alt="黑红色便携剃须刀与深蓝金色礼盒">
+          </template>
+          <div class="domestic-platform-mark">
+            <span>淘宝</span>
+            <span class="domestic-taobao-logo" aria-hidden="true"></span>
+          </div>
+        </li>
+        <li class="domestic-work domestic-work--feature">
+          <div class="deck-stage" role="group" aria-label="飞利浦 HX5681 系列作品">
+            <button type="button" class="domestic-deck" data-title="飞利浦 HX5681 · 毕雯珺" aria-label="放大毕雯珺主视觉，可左右拖动或用方向键翻图" aria-keyshortcuts="ArrowLeft ArrowRight" aria-haspopup="dialog" aria-controls="viewer">
+              <img class="domestic-frame deck-cover" src="assets/2d/philips-hx5681-bi-wenjun.webp" data-cover="assets/mobile/cover-69fc3f3b8f9d.webp" width="1148" height="1148" loading="lazy" decoding="async" alt="飞利浦 HX5681 电动牙刷主视觉，毕雯珺与浅金色牙刷同框">
+            </button>
+          </div>
+          <template class="deck-slides" data-strip="assets/mobile/deck-fbb7df230f77.webp">
+            <img src="assets/2d/hx5681-navigation.webp" alt="360° 智能语音导航，展示刷前、刷中与刷后的提示">
+            <img src="assets/2d/hx5681-flow.webp" alt="刷头运动与声波动力传导示意">
+            <img src="assets/2d/hx5681-plaque.webp" alt="刷毛贴合牙面清洁牙菌斑">
+            <img src="assets/2d/hx5681-modes.webp?v=95" alt="薄雾蓝 HX5681 正面及模式指示区特写，展示清洁、专业亮白、护龈、敏感和新手五种刷牙模式">
+            <img src="assets/2d/hx5681-brushhead.webp" alt="刷头与不同排列的刷丝细节">
+            <img src="assets/2d/hx5681-rinse.webp" alt="机身冲洗与续航说明">
+            <img src="assets/2d/hx5681-colors.webp?v=94" alt="薄雾蓝与浅金色的 HX5681 牙刷，斜置在蓝金色缎面上">
+          </template>
+          <div class="domestic-platform-mark">
+            <span>拼多多</span>
+            <img src="assets/2d/pinduoduo-heart.png" width="209" height="185" loading="lazy" decoding="async" alt="">
+          </div>
+        </li>
+        <li class="domestic-work domestic-work--feature">
+          <div class="deck-stage" role="group" aria-label="樊振东主视觉 · P20 PROS 产品副图 系列作品">
+            <button type="button" class="domestic-deck" data-title="樊振东主视觉 · P20 PROS 产品副图" aria-label="放大樊振东主视觉，可左右拖动或用方向键翻图" aria-keyshortcuts="ArrowLeft ArrowRight" aria-haspopup="dialog" aria-controls="viewer">
+              <img class="domestic-frame deck-cover" src="assets/2d/usmile-p10s-fan-zhendong.webp" data-cover="assets/mobile/cover-955d5aa906ff.webp" width="1148" height="1148" loading="lazy" decoding="async" alt="usmile P10S 电动牙刷主视觉，樊振东身穿浅蓝外套，与白色电动牙刷同框">
+            </button>
+          </div>
+          <template class="deck-slides" data-strip="assets/mobile/deck-f36d704fb67d.webp">
+            <img loading="lazy" src="assets/2d/p20pros-grip.webp" alt="P20 PROS 冰河白机身的手持展示与握柄设计线稿">
+            <img loading="lazy" src="assets/2d/p20pros-sensing.webp" alt="刷头感应咬合面和牙龈面的两种扫刷动作示意">
+            <img loading="lazy" src="assets/2d/p20pros-drive.webp" alt="驱动芯片与智能 60° 大摆幅的动力系统示意">
+            <img loading="lazy" src="assets/2d/p20pros-cushion.webp" alt="蓝色软胶气垫与双色刷毛的缓震结构特写">
+            <img loading="lazy" src="assets/2d/p20pros-zones.webp" alt="四区提示光环与 30 秒换区提醒示意">
+            <img loading="lazy" src="assets/2d/p20pros-water.webp" alt="冰河白牙刷的防水与续航展示">
+            <img loading="lazy" src="assets/2d/p20pros-accessories.webp" alt="牙刷款式与刷头配件的两步搭配说明">
+          </template>
+          <div class="domestic-platform-mark">
+            <span>京东</span>
+            <span class="domestic-jd-logo" aria-hidden="true"></span>
+          </div>
+        </li>
+        <li class="domestic-work domestic-work--feature">
+          <div class="deck-stage" role="group" aria-label="成毅主视觉 · 卓效清新牙膏副图 系列作品">
+            <button type="button" class="domestic-deck" data-title="成毅主视觉 · 卓效清新牙膏副图" aria-label="放大成毅主视觉，可左右拖动或用方向键翻图" aria-keyshortcuts="ArrowLeft ArrowRight" aria-haspopup="dialog" aria-controls="viewer">
+              <img class="domestic-frame deck-cover" src="assets/2d/usmile-orange-cheng-yi.webp" width="680" height="680" loading="lazy" decoding="async" alt="usmile 雪涧橙花牙膏主视觉，成毅与橙花、牙膏和礼盒同框">
+            </button>
+          </div>
+          <template class="deck-slides" data-strip="assets/mobile/deck-46474bb78ad9.webp">
+            <img loading="lazy" src="assets/2d/fresh-breath-overview.jpg" alt="卓效清新牙膏的 12 小时清新主题原图">
+            <img loading="lazy" src="assets/2d/fresh-breath-cooling.webp" alt="清新牙膏管身与环绕的冰蓝水带">
+            <img loading="lazy" src="assets/2d/fresh-breath-probiotics.webp" alt="清透的水面与益生菌配方示意">
+            <img loading="lazy" src="assets/2d/fresh-breath-gel.webp" alt="管口挤出冰蓝透明膏体的刷毛特写">
+            <img loading="lazy" src="assets/2d/fresh-breath-flavours.webp" alt="薄冰海洋与初雪森林两款牙膏及包装展示">
+            <img loading="lazy" src="assets/2d/fresh-breath-formula.webp" alt="密泡科技、含氟因子与无酒精配方的三组局部图">
+            <img loading="lazy" src="assets/2d/fresh-breath-details.jpg" alt="清新牙膏的膏体、凉感与双口味细节总览">
+          </template>
+          <div class="domestic-platform-mark">
+            <span>淘宝</span>
+            <span class="domestic-taobao-logo" aria-hidden="true"></span>
+          </div>
+        </li>
+        <li class="domestic-work domestic-work--feature">
+          <div class="deck-stage" role="group" aria-label="usmile 刷冲礼盒主视觉与 Y50 电动牙刷系列作品">
+            <button type="button" class="domestic-deck" data-title="usmile 刷冲礼盒 · Y50 电动牙刷" aria-label="放大刷冲礼盒主视觉，可左右拖动或用方向键翻图" aria-keyshortcuts="ArrowLeft ArrowRight" aria-haspopup="dialog" aria-controls="viewer">
+              <img class="domestic-frame deck-cover" src="assets/2d/usmile-ai-care-gift.webp" data-cover="assets/mobile/cover-b89dc5ba170f.webp" width="1148" height="1148" loading="lazy" decoding="async" alt="usmile AI 刷冲护理礼盒主视觉，蓝紫色礼盒与电动牙刷、冲牙器和替换刷头">
+            </button>
+          </div>
+          <template class="deck-slides" data-strip="assets/mobile/deck-2a57de7f8540.webp">
+            <img loading="lazy" src="assets/2d/y50-voice-companion.webp" alt="Y50 语音搭子陪刷、切换搭子和自定义声音的展示">
+            <img loading="lazy" src="assets/2d/y50-voice-navigation.webp" alt="智能语音引导与漏刷提醒，配合刷牙场景和语音气泡">
+            <img loading="lazy" src="assets/2d/y50-day-night.webp" alt="早晚双效刷牙与力度调节的日夜双人像示意">
+            <img loading="lazy" src="assets/2d/y50-brush-heads.webp" alt="亮白与护龈两款刷头的紫色、橙色刷毛特写">
+            <img loading="lazy" src="assets/2d/y50-design.webp" alt="Y50 机身、搭子社区、续航与防水功能合集">
+            <img loading="lazy" src="assets/2d/y50-custom-audio.webp" alt="将音乐、故事和声音片段录入 Y50 的个性声音陪伴场景">
+            <img loading="lazy" src="assets/2d/y50-features.webp" alt="Y50 电池、圆屏防水、Type-C 充电口和飞行模式细节">
+          </template>
+          <div class="domestic-platform-mark">
+            <span>京东</span>
+            <span class="domestic-jd-logo" aria-hidden="true"></span>
+          </div>
+        </li>
+        <li class="domestic-work domestic-work--portrait" id="domestic-work-07" tabindex="-1">
+          <img class="domestic-frame" src="assets/2d/philips-sonicare-qiu-signed.webp" data-cover="assets/mobile/cover-a919974fba2a.webp" width="1086" height="1448" loading="lazy" decoding="async" alt="飞利浦 Sonicare 钻石系列海报，邱鼎杰手持白色牙刷，配有竖排署名与签名。底部标牌写着「官方正品」「假一赔十」和「政府补贴 立减15%」">
+          <div class="domestic-platform-mark">
+            <span>京东</span>
+            <span class="domestic-jd-logo" aria-hidden="true"></span>
+          </div>
+        </li>
+        <li class="domestic-work domestic-work--portrait">
+          <img class="domestic-frame" src="assets/2d/philips-s9935-jay-campaign.webp" data-cover="assets/mobile/cover-785a8103618a.webp" width="1086" height="1448" loading="lazy" decoding="async" alt="飞利浦蜂巢 9 系 S9935/50 剃须刀海报。周杰伦在左，深蓝色三刀头剃须刀在右。主标题为「智能光环，净享舒适」，底牌写有官方正品、全国联保、售后无忧、品质保证和快速发货。">
+          <div class="domestic-platform-mark">
+            <span>京东</span>
+            <span class="domestic-jd-logo" aria-hidden="true"></span>
+          </div>
+        </li>
+        <li class="domestic-work domestic-work--portrait">
+          <img class="domestic-frame" src="assets/2d/philips-ep3341-da-portrait.webp" data-cover="assets/mobile/cover-e3ba18db965f.webp" width="786" height="1048" loading="lazy" decoding="async" alt="飞利浦 EP3341/82 全自动咖啡机详情图，暖色厨房台面上的咖啡机与拿铁，标题为「把咖啡馆的日常带回家」">
+          <div class="domestic-platform-mark">
+            <span>京东</span>
+            <span class="domestic-jd-logo" aria-hidden="true"></span>
+          </div>
+        </li>
+        <li class="domestic-work domestic-work--portrait">
+          <img class="domestic-frame" src="assets/2d/usmile-mint-floss-tmall-portrait.webp" data-cover="assets/mobile/cover-7692aa86910a.webp" width="960" height="1280" loading="lazy" decoding="async" alt="usmile 罐装牙线，成毅与三罐牙线同框，薄荷绿色主视觉">
+          <div class="domestic-platform-mark">
+            <span>天猫</span>
+            <img class="domestic-tmall-logo" src="assets/2d/tmall-logo.png" width="80" height="80" loading="lazy" decoding="async" alt="">
+          </div>
+        </li>
+        <li class="domestic-work domestic-work--portrait">
+          <img class="domestic-frame" src="assets/2d/usmile-cold-whitening-tmall-portrait.webp" data-cover="assets/mobile/cover-71dc4ca7d884.webp" width="960" height="1280" loading="lazy" decoding="async" alt="usmile 冷光修白牙膏 2.0，银紫色包装和晶面倒影">
+          <div class="domestic-platform-mark">
+            <span>天猫</span>
+            <img class="domestic-tmall-logo" src="assets/2d/tmall-logo.png" width="80" height="80" loading="lazy" decoding="async" alt="">
+          </div>
+        </li>
+        <li class="domestic-work domestic-work--portrait">
+          <img class="domestic-frame" src="assets/2d/usmile-mouthwash-tmall-portrait.webp" data-cover="assets/mobile/cover-ef043c56c372.webp" width="960" height="1280" loading="lazy" decoding="async" alt="usmile 便携漱口水，粉蓝色袋装漱口水置于蓝色水面之上">
+          <div class="domestic-platform-mark">
+            <span>天猫</span>
+            <img class="domestic-tmall-logo" src="assets/2d/tmall-logo.png" width="80" height="80" loading="lazy" decoding="async" alt="">
+          </div>
+        </li>
+      </ol>
+      <footer class="domestic-end print-end">
+        <a class="print-return" data-domestic-return href="#/work/2d"><span class="print-return-arrow" aria-hidden="true"></span>查看其他作品</a>
+      </footer>
+    </div>
+  </main>
+  <main id="crossborder-page" class="domestic-page" aria-labelledby="crossborder-title" hidden>
+    <canvas class="domestic-sky" aria-hidden="true"></canvas>
+    <div class="domestic-wrap">
+      <header class="domestic-heading print-heading">
+        <div class="print-lockup">
+          <span class="print-monogram" aria-hidden="true">2D</span>
+          <div class="print-titles">
+            <h1 id="crossborder-title" tabindex="-1"><b>跨境电商</b>作品</h1>
+            <p lang="en">Cross-border e-commerce</p>
+          </div>
+        </div>
+        <a class="print-return" data-domestic-return href="#/work/2d"><span class="print-return-arrow" aria-hidden="true"></span>查看其他作品</a>
+      </header>
+      <ol class="domestic-works" aria-label="跨境作品">
+        <li class="domestic-work domestic-work--feature">
+          <div class="deck-stage" role="group" aria-label="工业内窥镜系列作品">
+            <button type="button" class="domestic-deck" data-title="工业内窥镜 · Ozon" aria-label="放大工业内窥镜作品，可左右拖动或用方向键翻图" aria-keyshortcuts="ArrowLeft ArrowRight" aria-haspopup="dialog" aria-controls="viewer">
+              <img class="domestic-frame deck-cover" src="assets/2d/crossborder/endoscope/01.webp" data-cover="assets/mobile/cover-3b8e72f8fdb3.webp" width="1086" height="1448" loading="lazy" decoding="async" alt="工业内窥镜套装，显示器、探头和盘绕的线缆">
+            </button>
+          </div>
+          <template class="deck-slides" data-strip="assets/mobile/deck-b49f0ec2b86c.webp">
+            <img loading="lazy" src="assets/2d/crossborder/endoscope/02.webp" alt="4.3 英寸 IPS 屏幕展示检测画面">
+            <img loading="lazy" src="assets/2d/crossborder/endoscope/03.webp" alt="探头镜片与八颗 LED 灯的结构特写">
+            <img loading="lazy" src="assets/2d/crossborder/endoscope/04.webp" alt="细径探头和五米线缆的管道应用">
+            <img loading="lazy" src="assets/2d/crossborder/endoscope/05.webp" alt="镜头在潮湿管道内工作的防水场景">
+            <img loading="lazy" src="assets/2d/crossborder/endoscope/06.webp" alt="发动机舱内的免拆检测">
+          </template>
+          <div class="domestic-platform-mark crossborder-mark--ozon" role="img" aria-label="Ozon"></div>
+        </li>
+        <li class="domestic-work domestic-work--feature">
+          <div class="deck-stage" role="group" aria-label="隐形线性地漏系列作品">
+            <button type="button" class="domestic-deck" data-title="隐形线性地漏 · Ozon" aria-label="放大隐形线性地漏作品，可左右拖动或用方向键翻图" aria-keyshortcuts="ArrowLeft ArrowRight" aria-haspopup="dialog" aria-controls="viewer">
+              <img class="domestic-frame deck-cover" src="assets/2d/crossborder/linear-drain/01.webp" data-cover="assets/mobile/cover-62769388ed24.webp" width="1086" height="1448" loading="lazy" decoding="async" alt="水流汇入瓷砖地面上的细长隐形地漏">
+            </button>
+          </div>
+          <template class="deck-slides" data-strip="assets/mobile/deck-a42310cf8776.webp">
+            <img loading="lazy" src="assets/2d/crossborder/linear-drain/02.webp" alt="304 不锈钢盖板的拉丝表面">
+            <img loading="lazy" src="assets/2d/crossborder/linear-drain/03.webp" alt="防臭阀的剖面与阻隔示意">
+            <img loading="lazy" src="assets/2d/crossborder/linear-drain/04.webp" alt="毛发滤网与接水槽的拆解展示">
+            <img loading="lazy" src="assets/2d/crossborder/linear-drain/05.webp" alt="取出盖板、清理滤网和冲洗的步骤">
+            <img loading="lazy" src="assets/2d/crossborder/linear-drain/06.webp" alt="线性地漏的安装结构和配件平铺">
+          </template>
+          <div class="domestic-platform-mark crossborder-mark--ozon" role="img" aria-label="Ozon"></div>
+        </li>
+        <li class="domestic-work domestic-work--feature">
+          <div class="deck-stage" role="group" aria-label="R134a 空调快接阀系列作品">
+            <button type="button" class="domestic-deck" data-title="R134a 空调快接阀 · Ozon" aria-label="放大R134a 空调快接阀作品，可左右拖动或用方向键翻图" aria-keyshortcuts="ArrowLeft ArrowRight" aria-haspopup="dialog" aria-controls="viewer">
+              <img class="domestic-frame deck-cover" src="assets/2d/crossborder/r134a-valves/01.webp" data-cover="assets/mobile/cover-09259bab4d4a.webp" width="1086" height="1448" loading="lazy" decoding="async" alt="红蓝两只 R134a 高低压快接阀">
+            </button>
+          </div>
+          <template class="deck-slides" data-strip="assets/mobile/deck-7c155a7ae8de.webp">
+            <img loading="lazy" src="assets/2d/crossborder/r134a-valves/02.webp" alt="铝合金旋钮、密封圈和接口的特写">
+            <img loading="lazy" src="assets/2d/crossborder/r134a-valves/03.webp" alt="红蓝旋钮对应的高压阀与低压阀">
+            <img loading="lazy" src="assets/2d/crossborder/r134a-valves/04.webp" alt="接头螺纹、可拆连接和锁定结构">
+            <img loading="lazy" src="assets/2d/crossborder/r134a-valves/05.webp" alt="空调管路接入阀门的分步操作">
+            <img loading="lazy" src="assets/2d/crossborder/r134a-valves/06.webp" alt="R134a 阀门及两种转接头规格">
+          </template>
+          <div class="domestic-platform-mark crossborder-mark--ozon" role="img" aria-label="Ozon"></div>
+        </li>
+        <li class="domestic-work domestic-work--feature">
+          <div class="deck-stage" role="group" aria-label="越野摩托离合器系列作品">
+            <button type="button" class="domestic-deck" data-title="越野摩托离合器 · Ozon" aria-label="放大越野摩托离合器作品，可左右拖动或用方向键翻图" aria-keyshortcuts="ArrowLeft ArrowRight" aria-haspopup="dialog" aria-controls="viewer">
+              <img class="domestic-frame deck-cover" src="assets/2d/crossborder/clutch/01.webp?v=track1" data-cover="assets/mobile/cover-0f9ba36f73b0.webp" width="1086" height="1448" loading="lazy" decoding="async" alt="越野摩托骑手在训练场压弯，前景展示离合器总成">
+            </button>
+          </div>
+          <template class="deck-slides" data-strip="assets/mobile/deck-0c2c3a5cfea0.webp">
+            <img loading="lazy" src="assets/2d/crossborder/clutch/02.webp?v=track1" alt="越野骑手在赛道过弯，展示离合器的骑行应用">
+            <img loading="lazy" src="assets/2d/crossborder/clutch/03.webp?v=track1" alt="五只独立弹簧和压紧方向示意">
+            <img loading="lazy" src="assets/2d/crossborder/clutch/04.webp?v=track1" alt="七片摩擦片分层悬浮，展示叠放结构">
+            <img loading="lazy" src="assets/2d/crossborder/clutch/05.webp?v=track1" alt="骑手握住离合手柄的动作与过弯场景">
+            <img loading="lazy" src="assets/2d/crossborder/clutch/06.webp?v=track1" alt="戴手套使用游标卡尺核对安装尺寸">
+          </template>
+          <div class="domestic-platform-mark crossborder-mark--ozon" role="img" aria-label="Ozon"></div>
+        </li>
+        <li class="domestic-work domestic-work--feature">
+          <div class="deck-stage" role="group" aria-label="软木护照套系列作品">
+            <button type="button" class="domestic-deck" data-title="软木护照套 · Ozon" aria-label="放大软木护照套作品，可左右拖动或用方向键翻图" aria-keyshortcuts="ArrowLeft ArrowRight" aria-haspopup="dialog" aria-controls="viewer">
+              <img class="domestic-frame deck-cover" src="assets/2d/crossborder/work-04.webp" data-cover="assets/mobile/cover-93db6e13cd85.webp" width="1086" height="1448" loading="lazy" decoding="async" alt="软木护照套在机场行李箱上的旅行场景">
+            </button>
+          </div>
+          <template class="deck-slides" data-strip="assets/mobile/deck-5026fa734611.webp">
+            <img loading="lazy" src="assets/2d/crossborder/passport-cover/02.webp" alt="展开护照套展示卡槽与证件夹层">
+            <img loading="lazy" src="assets/2d/crossborder/passport-cover/03.webp" alt="弯折的软木面料与天然纹理特写">
+            <img loading="lazy" src="assets/2d/crossborder/passport-cover/04.webp" alt="将轻薄护照套放入随身提包">
+            <img loading="lazy" src="assets/2d/crossborder/passport-cover/05.webp" alt="缝线、圆角和内衬的做工特写">
+            <img loading="lazy" src="assets/2d/crossborder/passport-cover/06.webp" alt="旅客在机场手持软木护照套">
+          </template>
+          <div class="domestic-platform-mark crossborder-mark--ozon" role="img" aria-label="Ozon"></div>
+        </li>
+        <li class="domestic-work domestic-work--feature">
+          <div class="deck-stage" role="group" aria-label="金色流苏长耳饰系列作品">
+            <button type="button" class="domestic-deck" data-title="金色流苏长耳饰 · Ozon" aria-label="放大金色流苏长耳饰作品，可左右拖动或用方向键翻图" aria-keyshortcuts="ArrowLeft ArrowRight" aria-haspopup="dialog" aria-controls="viewer">
+              <img class="domestic-frame deck-cover" src="assets/2d/crossborder/work-01.webp" data-cover="assets/mobile/cover-43315e680bf2.webp" width="1086" height="1448" loading="lazy" decoding="async" alt="黑金色调下模特侧脸佩戴金色流苏长耳饰">
+            </button>
+          </div>
+          <template class="deck-slides" data-strip="assets/mobile/deck-29069a1e425c.webp">
+            <img loading="lazy" src="assets/2d/crossborder/gold-earrings/02.webp?v=editorial1" alt="模特侧面佩戴金色长耳饰，标注总长 11.7 厘米、横杆宽 2.3 厘米">
+            <img loading="lazy" src="assets/2d/crossborder/gold-earrings/03.webp?v=editorial1" alt="深色石面上的金色流苏微距，展示链条的细密编织纹理">
+            <img loading="lazy" src="assets/2d/crossborder/gold-earrings/04.webp?v=editorial1" alt="暖光下弧形横杆与流苏连接处的金属细节">
+            <img loading="lazy" src="assets/2d/crossborder/gold-earrings/05.webp?v=editorial1" alt="香槟色丝绸上的一对垂坠耳饰，标注重量 8.4 克">
+            <img loading="lazy" src="assets/2d/crossborder/gold-earrings/06.webp?v=editorial1" alt="晚装佩戴场景，露肩造型与金色流苏耳饰">
+          </template>
+          <div class="domestic-platform-mark crossborder-mark--ozon" role="img" aria-label="Ozon"></div>
+        </li>
+        <li class="domestic-work crossborder-work--wide">
+          <div class="deck-stage" role="group" aria-label="金属 U 盘系列作品">
+            <button type="button" class="domestic-deck" data-title="金属 U 盘 · Amazon" aria-label="放大金属 U 盘作品，可左右拖动或用方向键翻图" aria-keyshortcuts="ArrowLeft ArrowRight" aria-haspopup="dialog" aria-controls="viewer">
+              <img class="domestic-frame deck-cover" src="assets/2d/crossborder/amazon-usb/01.webp" data-cover="assets/mobile/cover-ab14a70fe29c.webp" width="1600" height="900" loading="lazy" decoding="async" alt="红色与石墨色金属 U 盘的拉丝外壳和一体挂孔">
+            </button>
+          </div>
+          <template class="deck-slides" data-strip="assets/mobile/deck-e2512c23fab2.webp">
+            <img loading="lazy" src="assets/2d/crossborder/amazon-usb/02.webp" alt="金属 U 盘的传输规格与产品细节">
+            <img loading="lazy" src="assets/2d/crossborder/amazon-usb/03.webp" alt="石墨色 U 盘通过一体挂孔挂在钥匙圈上">
+            <img loading="lazy" src="assets/2d/crossborder/amazon-usb/04.webp" alt="红色 U 盘的金属拉丝纹理与倒角特写">
+          </template>
+          <div class="domestic-platform-mark crossborder-mark--amazon" role="img" aria-label="亚马逊"></div>
+        </li>
+        <li class="domestic-work crossborder-work--wide">
+          <div class="deck-stage" role="group" aria-label="PSYRON TERRA 智能割草机系列作品">
+            <button type="button" class="domestic-deck" data-title="PSYRON TERRA 智能割草机 · Amazon" aria-label="放大PSYRON TERRA 智能割草机作品，可左右拖动或用方向键翻图" aria-keyshortcuts="ArrowLeft ArrowRight" aria-haspopup="dialog" aria-controls="viewer">
+              <img class="domestic-frame deck-cover" src="assets/2d/crossborder/amazon-mower/01.webp" data-cover="assets/mobile/cover-7c3083404c77.webp" width="1600" height="900" loading="lazy" decoding="async" alt="晨光草坪上的 PSYRON TERRA 智能割草机">
+            </button>
+          </div>
+          <template class="deck-slides" data-strip="assets/mobile/deck-94bbc64905db.webp">
+            <img loading="lazy" src="assets/2d/crossborder/amazon-mower/02.webp" alt="智能割草机的金属刀盘与刀刃细节">
+            <img loading="lazy" src="assets/2d/crossborder/amazon-mower/03.webp" alt="草叶间的割草机轮胎与轮毂特写">
+            <img loading="lazy" src="assets/2d/crossborder/amazon-mower/04.webp" alt="从上方俯瞰割草机与修剪后的草纹">
+          </template>
+          <div class="domestic-platform-mark crossborder-mark--amazon" role="img" aria-label="亚马逊"></div>
+        </li>
+        <li class="domestic-work crossborder-work--wide">
+          <div class="deck-stage" role="group" aria-label="FOSSIBOT F2400 户外储能电源系列作品">
+            <button type="button" class="domestic-deck" data-title="FOSSIBOT F2400 户外储能电源 · Amazon" aria-label="放大FOSSIBOT F2400 户外储能电源作品，可左右拖动或用方向键翻图" aria-keyshortcuts="ArrowLeft ArrowRight" aria-haspopup="dialog" aria-controls="viewer">
+              <img class="domestic-frame deck-cover" src="assets/2d/crossborder/amazon-power/01.webp" data-cover="assets/mobile/cover-e5710828e3e2.webp" width="1600" height="900" loading="lazy" decoding="async" alt="山间湖畔的 FOSSIBOT F2400 便携电源">
+            </button>
+          </div>
+          <template class="deck-slides" data-strip="assets/mobile/deck-ecd4c51d0ff6.webp">
+            <img loading="lazy" src="assets/2d/crossborder/amazon-power/02.webp" alt="F2400 电芯结构与电池循环寿命介绍">
+            <img loading="lazy" src="assets/2d/crossborder/amazon-power/03.webp" alt="营地入夜后，电源的前置照明灯照亮地图">
+            <img loading="lazy" src="assets/2d/crossborder/amazon-power/04.webp" alt="F2400 机身侧面一体提手与散热结构特写">
+          </template>
+          <div class="domestic-platform-mark crossborder-mark--amazon" role="img" aria-label="亚马逊"></div>
+        </li>
+      </ol>
+      <footer class="domestic-end print-end">
+        <a class="print-return" data-domestic-return href="#/work/2d"><span class="print-return-arrow" aria-hidden="true"></span>查看其他作品</a>
+      </footer>
+    </div>
+  </main>
+  <dialog id="packaging-reader" aria-label="刀版展开图">
+  <div class="bar"><div><em id="pkg-sheetNum"></em><b id="pkg-sheetName"></b></div><div class="tools"><button type="button" id="pkg-zoom">放大查看</button><button type="button" id="pkg-back" autofocus>返回展示 <span>×</span></button></div></div>
+  <div id="pkg-desk" data-free-scroll>
+    <img id="pkg-sheet" draggable="false" alt="">
+    <div id="pkg-message" role="status" hidden><span></span> <button type="button" hidden>重新加载</button></div>
+  </div>
+  <div class="foot"><button type="button" class="prev round" aria-label="上一张刀版"><svg><use href="#pkg-arrow"/></svg></button><span id="pkg-sheetType"></span><button type="button" class="next round" aria-label="下一张刀版"><svg><use href="#pkg-arrow"/></svg></button></div>
+  </dialog>
+  <dialog id="manual-reader" aria-labelledby="manual-reader-title">
+    <div class="manual-reader-head">
+      <div><small></small><h2 id="manual-reader-title"></h2></div>
+      <button type="button" class="manual-close" aria-label="关闭说明书" title="关闭（Esc）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5L19 19M5 19 19 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+    </div>
+    <div class="manual-viewport" data-free-scroll><div class="manual-sheet"></div></div>
+    <div class="manual-actions">
+      <div class="manual-prevnext">
+        <button class="manual-arrow" type="button" data-step="-1" aria-label="上一份说明书"></button>
+        <button class="manual-arrow" type="button" data-step="1" aria-label="下一份说明书"></button>
+      </div>
+      <div class="manual-chapters" role="group" aria-label="定位折页"></div>
+      <div class="manual-zoom">
+        <button type="button" aria-label="缩小" data-zoom="out">−</button>
+        <button type="button" aria-label="恢复整张" data-zoom="fit" title="恢复整张">100%</button>
+        <button type="button" aria-label="放大" data-zoom="in">＋</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="screening-player" aria-labelledby="screening-now-title">
+    <div class="screening-player-shell">
+      <header class="screening-player-head">
+        <div><span class="screening-now-kind"></span><h2 id="screening-now-title"></h2></div>
+        <button type="button" class="screening-quality" hidden aria-label="切换到 2K 原片">2K 原片</button>
+        <button type="button" class="screening-fullscreen" title="全屏查看，按 Esc 退出全屏">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 3H3v5m0 4v5h5m4 0h5v-5m0-4V3h-5"/></svg>
+          <span>全屏</span>
+        </button>
+        <button type="button" class="screening-close" autofocus>返回放映厅 <span aria-hidden="true">×</span></button>
+      </header>
+      <img class="screening-still" hidden alt="">
+      <p class="screening-error" role="status" hidden>影片暂时无法播放。<a>打开原片</a></p>
+      <div class="screening-reel" role="group" aria-label="切换影片"></div>
+    </div>
+  </dialog>
+  <dialog id="viewer" aria-labelledby="panel-title">
+    <div class="panel">
+      <canvas id="gallery-projection" class="domestic-sky" aria-hidden="true" hidden></canvas>
+      <div class="panel-head"><button type="button" id="back" hidden>返回作品目录</button><span class="panel-sign" lang="en">Sivan.</span><button type="button" id="close">关闭 <b aria-hidden="true">×</b></button></div>
+      <div id="panel-content"></div>
+    </div>
+  </dialog>
+  <noscript><p class="no-script">请启用 JavaScript 以使用音乐控件和查看作品详情。</p></noscript>
+</body>
+</html>
