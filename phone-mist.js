@@ -13,113 +13,6 @@
   art.append(document.createElement('canvas'));
   const main=document.getElementById('portfolio-main');
   const reduced=matchMedia('(prefers-reduced-motion:reduce)');
-  function createBloom(ctx){
-    // Reuse one point sprite for ions and the moving pulse.
-    const sprite=document.createElement('canvas');
-    sprite.width=sprite.height=24;
-    const pen=sprite.getContext('2d');
-    const falloff=pen.createRadialGradient(12,12,0,12,12,12);
-    falloff.addColorStop(0,'#ffffff');
-    falloff.addColorStop(.22,'#bcddffb8');
-    falloff.addColorStop(.52,'#928aff46');
-    falloff.addColorStop(1,'#809aff00');
-    pen.fillStyle=falloff;
-    pen.fillRect(0,0,24,24);
-    return (x,y,r,energy)=>{
-      ctx.globalAlpha=energy;
-      ctx.drawImage(sprite,x-r,y-r,2*r,2*r);
-    };
-  }
-  // Independent of the stroke and plume. Time is absolute, in seconds.
-  // offsetX(y, t) optionally returns the plume's displacement from x = 12.
-  function createDust(ctx, width, height, bloom) {
-    const tau = 2 * Math.PI;
-    const colors = ['#b3d8ff', '#8ecaff', '#b4acff', '#97aaff', '#e6f6ff'];
-    const nests = [];
-    const count = Math.max(3, Math.round(height / 72));
-    const axis = 12;
-    let seed = Math.random()*4294967296 >>> 0;
-    function random() {
-      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
-      return seed / 4294967296;
-    }
-    function smooth(u) {
-      u = Math.min(1, Math.max(0, u));
-      return u * u * (3 - 2 * u);
-    }
-    function dot(x, y, radius, alpha) {
-      ctx.globalAlpha = alpha;
-      ctx.beginPath();
-      ctx.arc(x, y, radius, 0, tau);
-      ctx.fill();
-    }
-    for (let k = 0; k < count; k++) {
-      const side = random() < .39 ? -1 : 1;
-      const nest = {
-        y: (k + .03 + random() * .94) * height / count,
-        source: side * (2.7 + random() * (side > 0 ? 5.2 : 3.1)),
-        rise: (random() < .19 ? 1 : -1) * (34 + random() * 55),
-        spread: side * (side > 0 ? 6 + random() * 11 : 1 + random() * 3),
-        spin: (random() < .5 ? -1 : 1) * (3.4 + random() * 3.2),
-        phase: random() * tau, offset: random(), cycles: 4 + Math.floor(random() * 3),
-        motes: []
-      };
-      const size = 3 + Math.floor(random() * 4);
-      for (let j = 0; j < size; j++) {
-        const glint = j === 0 && random() < .68;
-        nest.motes.push({
-          start: random() * .22, life: .5 + random() * .27,
-          angle: random() * tau, reach: .42 + random() * .76,
-          shear: (random() - .5) * 17, speed: .66 + random() * .61,
-          tint: glint ? colors[4] : colors[Math.floor(random() * colors.length)],
-          radius: glint ? 1.07 : .52 + random() * .39,
-          intensity: glint ? .84 : .50 + random() * .36,
-          spark: glint ? .27 + random() * .45 : -1
-        });
-      }
-      nests.push(nest);
-    }
-
-    return function draw(t, offsetX) {
-      const clock = ((t % 36) + 36) % 36 / 36;
-      const light = ctx.globalAlpha;
-      ctx.save();
-      for (const n of nests) {
-        const age = (clock * n.cycles + n.offset) % 1;
-        const turn = clock * tau + n.phase;
-        const y0 = n.y + n.rise * (age - .46) + 16 * Math.sin(turn * 2);
-        const drift = offsetX ? offsetX(y0, t) : 0;
-        const x0 = axis + (Number.isFinite(drift) ? drift : 0) + n.source +
-          n.spread * age * age + 2.2 * Math.sin(turn * 3 + age * n.spin);
-        for (const m of n.motes) {
-          const u = (age - m.start) / m.life;
-          if (u <= 0 || u >= 1) continue;
-          // The filament opens into a loose eddy and separates as it fades.
-          const a = m.angle + n.spin * m.speed * u + .8 * Math.sin(turn);
-          const r = (1.25 + 7 * u) * m.reach;
-          const x = x0 + r * Math.cos(a);
-          const y = y0 + 1.6 * r * Math.sin(a) + m.shear * u;
-          if (x <= 0 || x >= width || y <= 0 || y >= height) continue;
-          const edge = smooth(Math.min(x, width - x) / 4) * smooth(Math.min(y, height - y) / 22);
-          const text = 1 - smooth((x - 16) / 5) * smooth((148 - Math.abs(y - height / 2)) / 28);
-          const fade = light * edge * text * smooth(u / .21) * smooth((1 - u) / .43);
-          if (fade < .025) continue;
-          const flash = smooth(1 - Math.abs(u - m.spark) * 15);
-          const alpha = fade * (m.intensity * (.89 + .11 * Math.sin(2.6 * a)) + flash * .25);
-          const radius = m.radius * (1.05 - .27 * u + flash * .26);
-          ctx.fillStyle = m.tint;
-          if (alpha > .31) bloom(x,y,radius*(4.6+flash),alpha*(.58+.28*flash));
-          dot(x, y, radius, alpha);
-          if (flash > .1) {
-            ctx.globalAlpha = alpha * flash * .69;
-            ctx.fillRect(x - 2.6, y - .24, 5.2, .48);
-            ctx.fillRect(x - .21, y - 1.7, .42, 3.4);
-          }
-        }
-      }
-      ctx.restore();
-    };
-  }
   // Reproject the two desktop portal materials once. The rim is sampled
   // along the circumference. Mirror the woven sheet at both seams, as in
   // commerce-portals.js, so the smoke can keep moving without a jump.
@@ -179,8 +72,6 @@
   function createAir(ctx,width,height,materials){
     const sin=Math.sin,mid=height/2,phase=Math.random()*Math.PI*2;
     const colors=['#30e1ff','#709dff','#af74ff','#ff94d9','#ffcc9c','#a88aff'];
-    const bloom=createBloom(ctx);
-    const dust=createDust(ctx,width,height,bloom);
     const n=Math.ceil(height/2.7),dy=height/n,line=new Float32Array(n+1);
     const at=y=>{
       const i=Math.min(n-.001,Math.max(0,y/dy)),j=i|0;
@@ -200,7 +91,7 @@
     edge.addColorStop(.43,'#fff');edge.addColorStop(.68,'#ffffff39');edge.addColorStop(1,'#ffffff00');
     // Inward-rolling rim, a slow translucent sheet and a narrow return
     // current. The texture coordinates, widths and tangents move separately.
-    function portal(t,force,roll,hue){
+    function portal(t,roll,hue){
       function layer(tex,span,length,travel,x,lean,gain){
         if(!tex)return;
         ctx.save();
@@ -212,28 +103,26 @@
         ctx.restore();
       }
       const a=t*.81+phase,b=sin(a*1.23),c=sin(a*.76+1.8);
-      const size=1+force*.07;
-      layer(materials.silk,(45+6*b)*size,426,t*58+roll*16,
+      layer(materials.silk,(45+6*b),426,t*58+roll*16,
         -5+5*c,.033*sin(a),.26);
-      layer(materials.silk,(-28+4*c)*size,294,-t*65+roll*15,
+      layer(materials.silk,(-28+4*c),294,-t*65+roll*15,
         32+7*sin(a),.037*sin(a+2.42),.13);
-      layer(materials.rim,(33+5*c)*size,592,t*103+roll*31,
+      layer(materials.rim,(33+5*c),592,t*103+roll*31,
         4+4.3*b,.015*c,.20);
       ctx.globalCompositeOperation='source-in';
       ctx.fillStyle=hue;ctx.fillRect(0,0,width,height);
       ctx.globalCompositeOperation='destination-in';
       ctx.fillStyle=edge;ctx.fillRect(0,0,width,height);
     }
-    // The core stays collimated. Three phase-separated strands share its
-    // centreline. A shorter travelling wave runs down each strand so the
-    // current is visible even when the wheel is stationary.
+    // Match the compact light band in the phone recording. Keep the
+    // coloured reflections close to the central line on every phone.
     const strands=['#53eaff','#b398ff','#ff9cde'].map((tint,i)=>({
-      x:new Float32Array(n+1),phase:i*2*Math.PI/3,tint,
+      phase:i*2*Math.PI/3,tint,
       shades:['5b','7b','99','bc','dc','ff'].map(alpha=>tint+alpha)
     }));
-    function beam(t,force,roll,quiet,hue){
+    function beam(t,roll,hue){
       const lean=sin(t*1.69+phase)*.006;
-      const power=quiet ? .27:1;
+      const power=.27;
       const turn=4.35*t+roll*2.12+phase+.46*sin(t*1.67);
       ctx.globalCompositeOperation='lighter';
       ctx.beginPath();
@@ -245,7 +134,7 @@
       stroke(13,.034,hue);stroke(6,.099,hue);stroke(2.8,.23,hue);
       stroke(1.46,.53,hue);stroke(.82,.93,'#ecffff');
       for(let i=0;i<strands.length;i++){
-        const {x,phase:p,tint,shades}=strands[i];
+        const {phase:p,tint,shades}=strands[i];
         const colour=ctx.createLinearGradient(0,0,0,height);
         const direction=i===1?-1:1;
         const packet=t*(8.5+i*.8)*direction+roll*2.6;
@@ -260,54 +149,20 @@
           const charge=crest*crest*crest;
           const bend=d*.042+orbit+.51*sin(d*.028-1.94*t+phase)+.19*sin(d*.063+packet*.7);
           const front=Math.cos(bend);
-          const r=7.1+1.37*sin(.019*d+t*2.7+p)+.96*force-3.45*charge;
+          const r=7.1+1.37*sin(.019*d+t*2.7+p)-3.45*charge;
           const pulse=d*.098+packet+p;
           const flick=sin(pulse)*(.72+.42*sin(d*.031-2.5*t+p))
             +(.2+charge)*sin(2.26*pulse+phase)+charge*.56*sin(.38*d+1.45*packet);
-          // Softly contain the motion in a 20px lane next to the labels.
-          const dx=line[j]-12+power*(r*sin(bend)+flick);
-          x[j]=Math.abs(dx)<8?12+dx:12+Math.sign(dx)*(8+2*Math.tanh((Math.abs(dx)-8)*.5));
-          ctx.lineTo(x[j],y);
+          ctx.lineTo(line[j]+power*(r*sin(bend)+flick),y);
           if(j%4===0||j===n)colour.addColorStop(j/n,shades[Math.round(2.5*(1+front))]);
         }
         stroke(3.4,.1*power,tint);stroke(1.44,.24*power,colour);
         stroke(.72,.98*power,colour);
-        if(quiet)continue;
-        const cycle=t*(.54+.038*i)+roll*.16+phase*.15+i/3;
-        const y=mid+direction*(.5-(cycle-Math.floor(cycle)))*(height+116);
-        const head=Math.round(y/dy);
-        if(head<-18||head>n+18)continue;
-        // Each pulse stays on its own filament, including at crossings.
-        const energy=ctx.createLinearGradient(0,y-48*direction,0,y+48*direction);
-        energy.addColorStop(0,tint+'00');energy.addColorStop(.41,tint+'a0');
-        energy.addColorStop(.5,'#ecffff');energy.addColorStop(1,tint+'00');
-        ctx.beginPath();
-        for(let j=Math.max(0,head-18);j<=Math.min(n,head+18);j++)ctx.lineTo(x[j],j*dy);
-        stroke(3.5,.2,energy);stroke(1.02,.89,energy);
-        if(head>=0&&head<=n)bloom(x[head],y,5.4,.7);
       }
-    }
-    function wave(y,len,alpha){
-      if(y < -len||y>height+len)return;
-      const x=at(y);
-      const glow=ctx.createLinearGradient(0,y-len,0,y+len);
-      glow.addColorStop(0,'#63eaff00');glow.addColorStop(.37,'#80ddff7a');
-      glow.addColorStop(.5,'#ffffff');glow.addColorStop(.56,'#efd0ffb8');
-      glow.addColorStop(1,'#8667ff00');
-      ctx.beginPath();
-      for(let j=Math.max(0,Math.floor((y-len)/dy));j<=Math.min(n,Math.ceil((y+len)/dy));j++)ctx.lineTo(line[j],j*dy);
-      stroke(6,.24*alpha,glow);stroke(2.1,.87*alpha,glow);
-      bloom(x,y,10,alpha*.97);
-      ctx.globalAlpha=alpha;
-      ctx.fillStyle='#ddfaff';
-      ctx.beginPath();ctx.moveTo(x,y-11);ctx.lineTo(x+.96,y-.82);
-      ctx.lineTo(x+8,y);ctx.lineTo(x+.96,y+.82);ctx.lineTo(x,y+11);
-      ctx.lineTo(x-.96,y+.82);ctx.lineTo(x-8,y);ctx.lineTo(x-.96,y-.82);
-      ctx.closePath();ctx.fill();
     }
     // Dim ruler marks move with the labels. Reserve the centre for the
     // actual rolling dot rather than drawing a stationary reticle over it.
-    function ticks(t,force,roll,quiet){
+    function ticks(roll){
       const gap=Math.min(10,height*.014);
       ctx.fillStyle='#ccf6ff';
       for(const side of [-1,1]){
@@ -317,36 +172,22 @@
           if(v<=0||v>=1)continue;
           const y=mid+side*(20+step*gap);
           const arm=i%4===0?4.1:2;
-          const pass=quiet?0:.5+.5*sin(v*6.28-t*5);
-          ctx.globalAlpha=sin(Math.PI*v)**.55*(.29+.25*pass+.18*force);
+          ctx.globalAlpha=sin(Math.PI*v)**.55*.29;
           ctx.fillRect(at(y)-arm-1.4,y-.35,arm,.7);
         }
       }
     }
-    return function paint(t,force,quiet,roll=0,settle=1){
+    return function paint(t,roll){
       ctx.clearRect(0,0,width,height);
       const hue=spectrum(t*.164+.03*roll);
-      portal(t,force,roll,hue);
-      beam(t,force,roll,quiet,hue);
-      if(!quiet){
-        const travel=height+160;
-        wave(height+80-((t*.43+.14)%1)*travel,70,.67);
-        const hit=Math.max(0,1-settle/.56);
-        if(hit>0){
-          const reach=9+(1-hit*hit)*Math.min(154,height*.23);
-          wave(mid+reach,32,.68*hit);
-          wave(mid-reach,32,.68*hit);
-        }
-        ctx.globalAlpha=.78;
-        dust(t*1.68,y=>at(y)-12);
-      }
-      ticks(t,force,roll,quiet);
+      portal(t,roll,hue);
+      beam(t,roll,hue);
+      ticks(roll);
       ctx.globalAlpha=1;
       ctx.globalCompositeOperation='source-over';
     };
   }
   let materialCache;
-  let impulse=null;
   function startMist(){
     const canvas=art.querySelector('canvas');
     const ctx=canvas.getContext('2d');
@@ -354,24 +195,16 @@
     const root=document.documentElement;
     const materials=materialCache??=portalMaterials();
     const width=42;
-    let frame=0,last=0,time=Math.random()*9,draw,h=0,force=0,settle=1,locked=-1;
+    let frame=0,last=0,time=Math.random()*9,draw,h=0;
     function run(now){
       // Use the display cadence while rolling. Idle drift is capped.
-      const rolling=force>.045||press||settle<.53;
+      const rolling=press||Math.abs(velocity)>.01;
       const interval=reduced.matches?65:(rolling?14:24);
       if(!last||now-last>=interval){
         const dt=last?Math.min(.08,(now-last)*.001):0;
         last=now;
-        const speed=reduced.matches ? .18:1+force*.43;
-        time+=dt*speed;
-        force*=Math.exp(-dt*3.4);
-        settle+=dt;
-        const snap=Math.round(displayed);
-        if(!press&&Math.abs(displayed-snap)<.035&&snap!==locked){
-          if(locked>=0&&!reduced.matches)settle=0;
-          locked=snap;
-        }
-        draw(time,force,reduced.matches,displayed,settle);
+        time+=dt*.18;
+        draw(time,displayed);
       }
       frame=requestAnimationFrame(run);
     }
@@ -401,10 +234,6 @@
       if(event?.type==='resize')last=stamp;
       if(!document.hidden)frame=requestAnimationFrame(fit);
     }
-    impulse=delta=>{
-      if(reduced.matches||Math.abs(delta)<.001)return;
-      force=Math.min(1,force+Math.abs(delta)*2.35);
-    };
     const visible=new MutationObserver(refit);
     visible.observe(main,{attributes:true,attributeFilter:['hidden']});
     visible.observe(root,{attributes:true,attributeFilter:['data-portfolio-loading']});
@@ -416,7 +245,7 @@
     reduced.addEventListener('change',refit);
     refit();
     return ()=>{
-      halt();visible.disconnect();dialogs.disconnect();impulse=null;
+      halt();visible.disconnect();dialogs.disconnect();
       window.removeEventListener('resize',refit);
       document.removeEventListener('visibilitychange',refit);
       window.removeEventListener('pagehide',halt);
@@ -446,7 +275,6 @@
   }
   function position(index) {
     if(!strip)readWheel();
-    if(selection>=0)impulse?.(index-displayed);
     displayed=index;
     nav.style.transform='translate3d(0,'+(-index*100)+'%,0)';
     const next=Math.round(index);
