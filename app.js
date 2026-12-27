@@ -1,5 +1,17 @@
 // Schedule expensive setup outside an active touch scroll.
 const handheldView = matchMedia('(max-width:700px), (max-height:500px) and (pointer:coarse)');
+// Both Tencent WebViews can advertise MQQBrowser and TBS. WeChat can
+// present the accelerated cover. Match QQ itself, including its Android
+// distribution tag, without changing the renderer in WeChat or on desktop.
+const qqClient = !/MicroMessenger|WeChat/i.test(navigator.userAgent) &&
+  (/\bQQ\/\d|\bQQTheme\/|\bV1_(?:AND|IPH)_SQ(?:_|\b)/i.test(navigator.userAgent) ||
+    (/MQQBrowser/i.test(navigator.userAgent) && !!window.mqq));
+const qqPhone = () => qqClient && handheldView.matches;
+if (qqClient) {
+  const markView = () => document.documentElement.toggleAttribute('data-qq-phone',handheldView.matches);
+  handheldView.addEventListener('change',markView);
+  markView();
+}
 // In-app browsers may bring a live document back without requesting its
 // URL again. Revalidate the entry on return and keep the current chapter
 // and any playing media untouched when the release is still current.

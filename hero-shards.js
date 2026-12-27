@@ -844,33 +844,49 @@ function mountHeroShards() {
     for(const surface of surfaces) surface();
     if(active) frameId=requestAnimationFrame(drawFilm);
   }
-  // Each mobile cut contains its own full native animation. No HTML video
-  // surface, play request or JS frame copy for an embedded browser to intercept.
+  // In QQ keep the glass itself in the page. An OffscreenCanvas can report a
+  // successful draw without ever presenting it to the in-app compositor.
+  // Native animated images each hold one complete, independent film.
+  let filmTimer=0;
   function mountFilms() {
-    if (films.length) return;
-    for (const poster of posters) {
+    if (!active || !narrow.matches || filmTimer) return;
+    while (films.length < posters.length) {
+      const poster=posters[films.length];
       const film = new Image();
       film.alt = '';
       film.className = 'facet-film';
       film.decoding = 'async';
       film.draggable = false;
+      if (qqPhone()) {
+        // A lazy image doesn't hold the WebView's navigation progress open.
+        film.loading = 'lazy';
+        film.fetchPriority = 'low';
+      }
       const media = poster.parentElement;
       media.append(film);
       films.push(film);
       const src = poster.dataset.film;
       let retries = 0;
       film.onload = () => {
-        if (!film.isConnected) return;
+        if (!film.isConnected || !film.naturalWidth) return;
         media.classList.add('has-film');
         window.dispatchEvent(new Event('portfolio:film'));
       };
       film.onerror = () => {
-        if (retries++ || !film.isConnected) return;
+        if (!film.isConnected) return;
+        media.classList.remove('has-film');
+        if (retries++) return;
         const retry = () => { if (film.isConnected) film.src = src + '?retry=1'; };
         if (navigator.onLine) setTimeout(retry,750);
         else window.addEventListener('online',retry,{once:true});
       };
       film.src = src;
+      // Separate decoder starts, even on a warm cache. Scrolling away
+      // cancels the next start. Resume with the same elements on return.
+      if (qqPhone() && films.length < posters.length) {
+        filmTimer=setTimeout(()=>{filmTimer=0;mountFilms()},300);
+        break;
+      }
     }
   }
   // A single offscreen WebGL canvas owns all four mobile film tracks.
@@ -887,7 +903,7 @@ function mountHeroShards() {
     stage.classList.remove('prism-live');
   }
   function startMobileSurface() {
-    if(nativeOnly || !mobileLayout || !window.Worker || !window.VideoDecoder ||
+    if(qqPhone() || nativeOnly || !mobileLayout || !window.Worker || !window.VideoDecoder ||
        !window.OffscreenCanvas || !HTMLCanvasElement.prototype.transferControlToOffscreen) {
       mountFilms();
       return;
@@ -969,6 +985,10 @@ function mountHeroShards() {
     video.play().catch(()=>{});
   }
   function syncClips() {
+    if (!active || !narrow.matches) {
+      clearTimeout(filmTimer);
+      filmTimer=0;
+    }
     if (narrow.matches) {
       for (const video of videos.splice(0)) {
         video.pause();

@@ -72,7 +72,7 @@
   function createAir(ctx,width,height,materials){
     const sin=Math.sin,mid=height/2,phase=Math.random()*Math.PI*2;
     const colors=['#30e1ff','#709dff','#af74ff','#ff94d9','#ffcc9c','#a88aff'];
-    const n=Math.ceil(height/2.7),dy=height/n,line=new Float32Array(n+1);
+    const n=Math.ceil(height/(qqPhone()?4.5:2.7)),dy=height/n,line=new Float32Array(n+1);
     const at=y=>{
       const i=Math.min(n-.001,Math.max(0,y/dy)),j=i|0;
       return line[j]+(i-j)*(line[j+1]-line[j]);
@@ -199,7 +199,7 @@
     function run(now){
       // Use the display cadence while rolling. Idle drift is capped.
       const rolling=press||Math.abs(velocity)>.01;
-      const interval=reduced.matches?65:(rolling?14:24);
+      const interval=reduced.matches?65:(qqPhone()?32:(rolling?14:24));
       if(!last||now-last>=interval){
         const dt=last?Math.min(.08,(now-last)*.001):0;
         last=now;

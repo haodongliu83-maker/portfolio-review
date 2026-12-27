@@ -68,6 +68,34 @@
     opacity:0;transition:opacity .36s ease-out;
   }
   #home .prism-live .phone-prism {opacity:1}
+  /* Keep a cutout under each native film until that particular image
+     finishes loading. Never clear the other three, even on a failed load. */
+  [data-qq-phone] #home .crystal-window .facet-film {
+    aspect-ratio:16/9;opacity:0;transition:opacity .28s ease-out;
+  }
+  [data-qq-phone] #home .crystal-window.has-film .facet-film {opacity:.95}
+  [data-qq-phone] #home .crystal-window.has-film .crystal-poster {
+    display:block;opacity:0;transition:opacity .28s ease-out;
+  }
+  [data-qq-phone] #home .hero-shards.is-held .facet-film {display:none}
+  [data-qq-phone] #home .hero-shards.is-held .crystal-poster {opacity:.95;transition:none}
+  [data-qq-phone] #home .crystal-plate::before,
+  [data-qq-phone] #home .crystal-stone {-webkit-clip-path:var(--cut);clip-path:var(--cut)}
+  [data-qq-phone] #home .crystal-lens {-webkit-clip-path:var(--aperture);clip-path:var(--aperture)}
+  /* QQ night mode can darken a gradient clipped to text and the bright
+     centre of the dot. Use foreground ink and retain the coloured halo. */
+  [data-qq-phone] #home .signature-word {
+    color:#e4edff;background:none;text-shadow:0 0 10px #7794ff73;
+  }
+  [data-qq-phone] .rail-dot::after {
+    content:"";position:absolute;inset:1px;border-radius:50%;border:3px solid #f3ffff;
+  }
+  [data-qq-phone] .rail-thread.has-mist::before {
+    content:"";position:absolute;inset:10% auto 10% 11px;
+    border-left:1px solid #c8f5ff;opacity:.46;
+    -webkit-mask-image:linear-gradient(transparent,#000 38% 62%,transparent);
+    mask-image:linear-gradient(transparent,#000 38% 62%,transparent);
+  }
   #home .prism-live :is(.crystal-plate,.small-crystals) {
     visibility:hidden;opacity:0;animation:none;will-change:auto;
     transition:opacity .36s ease-out,visibility 0s .36s;

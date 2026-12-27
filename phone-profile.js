@@ -142,7 +142,7 @@
       if(awake)sync();
       else warm();
     });
-    if(!window.Worker || !window.OffscreenCanvas || !HTMLCanvasElement.prototype.transferControlToOffscreen)
+    if(qqPhone() || !window.Worker || !window.OffscreenCanvas || !HTMLCanvasElement.prototype.transferControlToOffscreen)
       return local();
     const canvas=document.createElement('canvas');
     canvas.className='overview-inflow';
@@ -220,7 +220,7 @@
   // There is no running animation below the fold.
   let queued=false,rewind=0;
   function warm(){
-    if(queued || awake || !field.isConnected || document.hidden ||
+    if(qqPhone() || queued || awake || !field.isConnected || document.hidden ||
         root.hasAttribute('data-portfolio-loading') || root.classList.contains('phone-covered'))return;
     queued=true;
     const once=()=>{
@@ -240,6 +240,12 @@
   function tick(now) {
     frame=0;
     if(!awake) return;
+    // The CSS-lit mineral and lettering are already in place. On QQ wait
+    // until a real stop here before allocating smoke and particle surfaces.
+    if(!ready && qqPhone() && movingOnPhone(now)){
+      frame=requestAnimationFrame(tick);
+      return;
+    }
     mount();
     if(!stone) return;
     // Interpolate the same ribbons during the gesture and after release.
