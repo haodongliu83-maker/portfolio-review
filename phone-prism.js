@@ -637,10 +637,10 @@ function shoulderSpace(i,p,x,y,zoom,c,s,rx,ry,w,unit){
   for(let j=0;j<axes.length;j++)shift=Math.min(shift,edges[0][j]+side[j]+unit*8);
   return .5*(shift+Math.sqrt(shift*shift+16));
 }
-// QQ draws every visible translucent DOM surface in software. During the
-// first turn, shade the sky, drifting light and portrait in the same opaque
-// buffer as the cover. Keep the lettering and all hit targets in the DOM.
-let book, pageY=0, portrait, breath=0, resting=false;
+// QQ shares one opaque backdrop across the first three chapters. Between
+// the moving cover and the portals only the sky and drifting mist are here.
+// The second chapter's sculpture, text and interactions stay in the DOM.
+let book, pageY=0, pages, resting=false;
 const plateV=`#version 300 es
 out vec2 uv;
 void main(){
@@ -651,14 +651,13 @@ const plateF=`#version 300 es
 precision highp float;
 in vec2 uv;
 out vec4 pixel;
-uniform sampler2D paper, mist, gem, cover, bed, dust, stream, rings;
-uniform vec4 drift, pose, bounds, field, fade;
+uniform sampler2D paper, mist, cover, rings;
+uniform vec4 drift;
+uniform vec3 fade, gate;
 uniform vec2 size;
-uniform bool atmosphere;
 vec2 inverseTurn(vec2 v,vec2 cs){
   return vec2(dot(v,cs),dot(v,vec2(-cs.y,cs.x)));
 }
-bool inside(vec2 v){return all(lessThan(abs(v-.5),vec2(.5)));}
 void main(){
   vec2 xy=uv*size;
   vec2 sky=inverseTurn(xy-size*(.5+drift.xy),drift.zw)/(size*1.14)+.5;
@@ -671,53 +670,27 @@ void main(){
     float edge=smoothstep(0.,feather,1.-uv.y-fade.y);
     bg=mix(bg,texture(cover,uv+vec2(0.,fade.y)).rgb,fade.z*edge);
   }
-  if(xy.y>=bounds.z && xy.y<bounds.w && fade.w>0.){
-    vec2 p=inverseTurn(xy-pose.xy,pose.zw);
-    vec2 q=p/bounds.xy+.5;
-    vec3 base=bg;
-    if(inside(q)){
-      vec4 mineral=texture(gem,q);
-      bg=mix(bg,mineral.rgb,mineral.a);
-      if(atmosphere){
-        vec2 st=vec2(q.y,1.-q.x);
-        vec4 grains=texture(bed,st),shine=texture(dust,st);
-        vec2 border=min(q,1.-q)*bounds.xy;
-        shine*=smoothstep(0.,12.,min(border.x,border.y));
-        bg=bg*(1.-grains.a)+grains.rgb;
-        bg=bg*(1.-shine.a)+shine.rgb;
-      }
-    }
-    if(atmosphere){
-      vec2 f=vec2(p.y,-p.x)/field.xy+.5;
-      if(inside(f)){
-        float edge=min(xy.y-bounds.z,bounds.w-xy.y);
-        vec4 smoke=texture(stream,f)*smoothstep(0.,size.y*.092,edge);
-        bg=bg*(1.-.94*smoke.a)+smoke.rgb*.94;
-      }
-    }
-    bg=mix(base,bg,fade.w*smoothstep(0.,size.y*.057,min(xy.y-bounds.z,bounds.w-xy.y)));
-  }
   // Keep the same two portal textures and their animated smoke mesh.
   // Apply the soft edge here so Android need not rasterize a CSS mask
   // over a full-screen transparent WebGL layer on every frame.
-  if(field.z>0. && xy.y>=bounds.w && xy.y<bounds.w+field.z){
-    float y=(xy.y-bounds.w)/field.z;
+  if(gate.y>0. && xy.y>=gate.x && xy.y<gate.x+gate.y){
+    float y=(xy.y-gate.x)/gate.y;
     float feather=smoothstep(0.,.105,y)*smoothstep(0.,.04,1.-y);
     vec4 light=texture(rings,vec2(uv.x,y))*feather;
     vec3 room=mix(bg,vec3(.0235,.043,.125),.68);
-    bg=mix(bg,room*(1.-light.a)+light.rgb,field.w);
+    bg=mix(bg,room*(1.-light.a)+light.rgb,gate.z);
   }
   pixel=vec4(bg,1.);
 }`;
 async function prepareBook(){
-  const maps=await Promise.all(['qq-sky0-v1.webp','qq-sky1-v1.webp','qq-bio-v1.webp'].map(still));
+  const maps=await Promise.all(['qq-sky0-v1.webp','qq-sky1-v1.webp'].map(still));
   const pass=programFor(plateV,plateF);
   const uniforms={};
-  for(const key of ['size','drift','pose','bounds','field','fade','atmosphere'])
+  for(const key of ['size','drift','gate','fade'])
     uniforms[key]=gl.getUniformLocation(pass,key);
-  for(const [i,key] of ['paper','mist','gem','cover','bed','dust','stream','rings'].entries()){
+  for(const [i,key] of ['paper','mist','cover','rings'].entries()){
     gl.uniform1i(gl.getUniformLocation(pass,key),i);
-    if(i>=3){
+    if(i>=2){
       maps.push(texture());
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
     }
@@ -726,43 +699,22 @@ async function prepareBook(){
   book={pass,maps,uniforms};
   postMessage({type:'book'});
 }
-function updateLight(layers){
-  try{
-    if(!book)return;
-    for(let i=0;i<layers.length;i++){
-      const source=layers[i];
-      if(!source)continue;
-      surface(book.maps[4+i],gl.TEXTURE4+i);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
-    }
-    book.aura=true;
-  }finally{for(const image of layers)image?.close()}
-}
 function ramp(p,keys){
   for(let i=2;i<keys.length;i+=2){
     if(p<=keys[i])return keys[i-1]+(keys[i+1]-keys[i-1])*(p-keys[i-2])/(keys[i]-keys[i-2]);
   }
   return keys[keys.length-1];
 }
-function enter(t){
-  // Same cubic-bezier(.2,.36,.55,1) as the DOM lettering.
-  let a=0,b=1;
-  for(let i=0;i<10;i++){
-    const m=(a+b)*.5;
-    if(m*(.6+m*(.45-.05*m))<t)a=m;else b=m;
-  }
-  return b*(1.08+b*(.84-.92*b));
-}
-function turn(dt){
+function turn(){
   const {pass,maps,uniforms:u}=book;
   const {w,h}=layout;
-  const {top,height,cx,cy,width,length,fw,fh,arrived}=portrait;
+  const {gateTop,gates}=pages;
   const t=Math.min(1,pageY/h),offset=Math.min(1,t+Math.min(1,t/.96)*.04);
   const opacity=ramp(t,[0,1,.22,1,.4,.93,.64,.55,.83,.14,.96,0]);
   if(opacity>0){
     // Copy just the remaining visible rows. Never sample the drawing
     // attachment while it is bound as a render target.
-    surface(maps[3],gl.TEXTURE3);
+    surface(maps[2],gl.TEXTURE2);
     if(book.width!==canvas.width||book.height!==canvas.height){
       book.width=canvas.width;book.height=canvas.height;
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,canvas.width,canvas.height,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
@@ -776,21 +728,11 @@ function turn(dt){
   const wave=-cos((clock+1800)*PI/7000),rot=wave*PI/60;
   gl.uniform2f(u.size,w,h);
   gl.uniform4f(u.drift,.0456*wave,.0342*wave,cos(rot),sin(rot));
-  const entry=enter(Math.max(0,Math.min(1,(h+pageY-top)/Math.min(height,h))));
-  if(arrived)breath+=dt;else breath=0;
-  const pulse=.5-.5*cos(breath*PI/7000);
-  const angle=((entry-1)*6+pulse*.84)*PI/180,scale=(.84+.16*entry)*(1+.013*pulse);
-  gl.uniform4f(u.pose,cx,top-pageY+cy-.13*length*(1-entry)-fh*.005*pulse,
-    cos(angle)/scale,sin(angle)/scale);
-  gl.uniform4f(u.bounds,width,length,top-pageY,top+height-pageY);
-  const gateHeight=book.hasRings?portrait.gates:0;
-  const gateProgress=gateHeight?(h+pageY-top-height)/(h+gateHeight):0;
+  const gateHeight=book.hasRings?gates:0;
+  const gateProgress=gateHeight?(h+pageY-gateTop)/(h+gateHeight):0;
   const gateGain=ramp(Math.max(0,Math.min(gateProgress,1-gateProgress)),[0,.26,.22,.82,.39,1]);
-  gl.uniform4f(u.field,fw,fh,gateHeight,gateGain);
-  const progress=(h+pageY-top)/(h+height);
-  const gain=ramp(Math.max(0,Math.min(progress,1-progress)),[0,.26,.22,.82,.39,1]);
-  gl.uniform4f(u.fade,.775+.225*wave,offset,opacity,gain);
-  gl.uniform1i(u.atmosphere,book.aura?1:0);
+  gl.uniform3f(u.gate,gateTop-pageY,gateHeight,gateGain);
+  gl.uniform3f(u.fade,.775+.225*wave,offset,opacity);
   gl.drawArrays(gl.TRIANGLES,0,3);
   gl.enable(gl.BLEND);
   gl.useProgram(program);
@@ -912,13 +854,18 @@ function draw(dt){
 // While QQ is compositing a swipe, wait for a returned buffer instead of
 // queueing old poses. The display can have at most one waiting frame and
 // the worker at most one in progress. Use a timer on the detached surface.
-let outstanding=0;
+let outstanding=0, lastPan=0, mistTick=false;
 const pool=[];
 function schedule(){
   if(frame||!ready||!active||failed)return;
   if(!packed){frame=requestAnimationFrame(tick);return}
   // Avoid queueing a second full-screen transfer while the page moves.
-  if(outstanding<(pageY>0?1:2))frame=setTimeout(()=>tick(performance.now()),Math.max(1,16.67-performance.now()+stamp));
+  if(outstanding>=(pageY>0?1:2))return;
+  const now=performance.now();
+  // Only the seven-second mist drift remains behind the DOM sculpture.
+  // Halve readbacks at rest, without slowing the cover, a turn or the gates.
+  mistTick=!!pages && pageY>=layout.h*.96 && pageY+layout.h<=pages.gateTop && now-lastPan>125;
+  frame=setTimeout(()=>tick(performance.now()),Math.max(1,(mistTick?33.33:16.67)-now+stamp));
 }
 function publish(){
   const w=canvas.width,h=canvas.height,size=w*h*4;
@@ -928,7 +875,8 @@ function publish(){
   if(!first && bytes[4*((h>>1)*w+(w>>1))+3]<240)throw Error('Incomplete cover');
   outstanding++;
   const image=new ImageData(new Uint8ClampedArray(bytes.buffer),w,h);
-  postMessage(book&&portrait?{image,book:true,y:pageY,aura:!!book.aura,gates:!!(book.hasRings&&portrait.gates)}:image,[bytes.buffer]);
+  const gates=!!(book?.hasRings && pages?.gates && pageY+layout.h>pages.gateTop && pageY<pages.gateTop+pages.gates);
+  postMessage(book&&pages?{image,book:true,y:pageY,generation:pages.generation,gates}:image,[bytes.buffer]);
 }
 function tick(now){
   frame=0;
@@ -943,7 +891,7 @@ function tick(now){
     let available=true;
     // Different download and decoder start times must not change the
     // stagger. Hold the four clocks until the first composite is ready.
-    const turning=packed&&book&&portrait&&pageY>0;
+    const turning=packed&&book&&pages&&pageY>0;
     if(packed)visible=turning?Math.max(0,1-pageY/layout.h):1;
     const coverVisible=!first||!turning||visible>.04;
     if(!coverVisible&&!resting){
@@ -958,7 +906,7 @@ function tick(now){
     }
     if(available){
       if(coverVisible)draw(dt);
-      if(turning)turn(dt);
+      if(turning)turn();
       if(packed)publish();
       if(!first){
         if(gl.getError()!==gl.NO_ERROR)throw Error('Film upload');
@@ -1017,19 +965,28 @@ onmessage=({data})=>{
     schedule();
   }else if(packed && data.ring){
     try{
-      if(book){
-        surface(book.maps[7],gl.TEXTURE7);
+      if(book && pages?.gates){
+        surface(book.maps[3],gl.TEXTURE3);
         gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,data.ring);
         book.hasRings=true;
       }
     }finally{data.ring.close()}
-  }else if(packed && data.layers)updateLight(data.layers);
-  else if(packed && data.pageY!==undefined)pageY=data.pageY;
-  else if(packed && data.portrait)portrait=data.portrait;
+  }else if(packed && data.pages!==undefined){
+    pages=data.pages;
+    if(!pages)pageY=0;
+    if(book)book.hasRings=false;
+  }else if(packed && data.pageY!==undefined){
+    pageY=data.pageY;
+    lastPan=performance.now();
+    if(frame && mistTick){
+      clearTimeout(frame);frame=0;
+      schedule();
+    }
+  }
   else if(data.canvas){active=true;start(data).catch(faults)}
   else if(data.layout){layout=data.layout;if(ready)fit(layout)}
   else if(data.visible!==undefined)visible=data.visible;
   else if(data.tilt){if(active)look(data.tilt[0],data.tilt[1])}
   else if(data.status)postMessage({type:'position',frames:tracks.map(v=>v.number),eye:[depthX,depthY]});
-  else sync(data.run);
+  else if(data.run!==undefined)sync(data.run);
 };

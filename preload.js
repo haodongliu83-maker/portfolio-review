@@ -160,7 +160,6 @@
     if (path.startsWith('assets/splinter-')) return desktop && homeEntry;
     if (/^assets\/crystal-.*\.webp$/.test(path)) return homeEntry;
     if (!homeEntry && location.hash !== '#overview') return false;
-    if (path === 'assets/overview-natural-cleavage.webp' && !desktop) return !homeEntry && matchMedia('(max-width:700px)').matches;
     if (/^assets\/(overview-|2d\/portal-ring-)/.test(path)) return desktop;
     if (path.startsWith('assets/profile-type-')) {
       const large = matchMedia('(min-width:1921px) and (min-height:1037px)').matches;
@@ -277,8 +276,8 @@
       if (!response.ok) throw Error('Map unavailable');
       const rows = await response.json();
       const items = rows.filter(([path,,phone]) => panel.onDemand ? (desktop || phone) && baseAsset(path) :
-        (desktop ? !/^assets\/(?:mobile\/|manuals\/small-)/.test(path) :
-          !/^assets\/(?:splinter-|screening\/.*-2k\.webp$|(?:finale\/|crystal-).*\.mp4$)/.test(path))).map(([path,size,,digest]) =>
+        (desktop ? !path.startsWith('profile-') && !/^assets\/(?:mobile\/|manuals\/small-)/.test(path) :
+          !/^assets\/(?:overview-natural-cleavage|profile-type-|splinter-|screening\/.*-2k\.webp$|(?:finale\/|crystal-).*\.mp4$)/.test(path))).map(([path,size,,digest]) =>
         ({url:absolute(path),size,digest,loaded:0,rank:priority(path)}));
       items.sort((a,b)=>a.rank-b.rank);
       total = items.reduce((sum,item)=>sum+item.size,0);

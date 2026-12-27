@@ -4,45 +4,18 @@
   const panel = section?.querySelector('.overview-copy');
   if (!scene || !panel) return;
 
-  // A narrow screen uses the portrait stone and CSS light passes. Keep its
-  // entrance independent of the desktop canvas, texture loading and RAF loop.
+  // Keep the phone sculpture and tilt sensor on the same visibility signal.
   const phone = matchMedia('(max-width:700px), (max-height:500px) and (pointer:coarse)');
-  const portraitArt = matchMedia('(max-width:700px)');
-  let fetchingType = false;
-  function prepareLettering() {
-    if (!portraitArt.matches || fetchingType || section.classList.contains('phone-lettered')) return;
-    fetchingType = true;
-    // The original 1x plates cover a 3x mobile layout. Keep HTML as the
-    // readable fallback until all three transparent plates have loaded.
-    const plates = [
-      ['.overview-identity .overview-lettering', 'assets/profile-type-identity-1x.png'],
-      ['.overview-experience', 'assets/profile-type-stats-1x.png'],
-      ['.overview-headline', 'assets/profile-type-headline-1x.png']
-    ];
-    Promise.all(plates.map(([selector,src]) => new Promise((resolve,reject) => {
-      const layer = panel.querySelector(selector);
-      if (!layer) { reject(); return; }
-      const image = new Image();
-      image.decoding = 'async';
-      image.fetchPriority = 'low';
-      image.alt = '';
-      image.className = 'phone-profile-art';
-      image.onload = () => resolve([layer,image]);
-      image.onerror = reject;
-      image.src = src;
-    }))).then(images => {
-      for (const [layer,image] of images) layer.append(image);
-      section.classList.add('phone-lettered');
-    }).catch(() => { fetchingType = false; });
-  }
   function revealPhone(height, area) {
     const ratio = area > 0 ? height / area : 0;
+    // The headline reaches the viewport after the name. Cue each group once,
+    // even during a slow drag or a reversal near the middle of the screen.
+    if (ratio >= .53) section.classList.add('profile-reading');
     if (ratio >= .2) {
-      prepareLettering();
       section.classList.add('phone-arrived');
     } else if (ratio <= .02) {
       // Do not replay on small scroll corrections or toolbar resizes.
-      section.classList.remove('phone-arrived');
+      section.classList.remove('phone-arrived','profile-reading');
     }
   }
   const phoneObserver = window.IntersectionObserver && new IntersectionObserver(entries => {
@@ -50,7 +23,7 @@
     const entry = entries[entries.length - 1];
     revealPhone(entry.intersectionRect.height,
       Math.min(entry.rootBounds?.height || innerHeight,entry.boundingClientRect.height));
-  }, {threshold:[0,.01,.02,.1,.2,.32,.5]});
+  }, {threshold:[0,.01,.02,.1,.2,.32,.5,.53,.65,.82]});
   let phoneFrame = 0;
   function measurePhone() {
     if (phoneFrame) return;
@@ -63,7 +36,6 @@
   }
   function syncPhone() {
     if (phone.matches) {
-      if (!document.documentElement.hasAttribute('data-portfolio-loading')) prepareLettering();
       if (phoneObserver) phoneObserver.observe(section);
       else {
         window.addEventListener('scroll',measurePhone,{passive:true});
@@ -74,15 +46,11 @@
       phoneObserver?.disconnect();
       window.removeEventListener('scroll',measurePhone);
       window.removeEventListener('resize',measurePhone);
-      section.classList.remove('phone-arrived');
+      section.classList.remove('phone-arrived','profile-reading');
     }
   }
-  for (const query of [phone,portraitArt]) {
-    if (query.addEventListener) query.addEventListener('change',syncPhone);
-    else query.addListener(syncPhone);
-  }
-  window.addEventListener('portfolio:enter',prepareLettering,{once:true});
-  window.addEventListener('online',prepareLettering);
+  if (phone.addEventListener) phone.addEventListener('change',syncPhone);
+  else phone.addListener(syncPhone);
   syncPhone();
 
   if (!window.IntersectionObserver || !window.ResizeObserver) return;

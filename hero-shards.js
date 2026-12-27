@@ -1,14 +1,16 @@
 // Resolve a handset's new screen normal in the axes of its first pose.
 // Only a bounded two-dimensional offset reaches the glass renderer.
-function phoneViewpoint(stage,plates,fragments,surface,layout) {
-  const hero=stage.closest('.hero');
+// The portrait can be the first page of a shared link. Its pose must work
+// even if no cover, decoder or prism worker has ever been mounted.
+const phoneViewpoint=(()=>{
+  const hero=document.querySelector('.hero'),profile=document.getElementById('overview');
+  const root=document.documentElement;
   const orientation=window.DeviceOrientationEvent;
   const motion=window.DeviceMotionEvent;
   const gate=orientation?.requestPermission ? orientation :
     (!orientation && motion?.requestPermission ? motion : null);
-  const layer=document.createElement('div');
-  layer.className='phone-afterglow';
-  stage.prepend(layer);
+  let plates,fragments,surface,layout,layer,shift,shoulder;
+  let requested=false,home=false,portrait=false,away=false;
   let enabled=false,allowed=!gate,ref=null,gravity=null,read=false;
   let ask,note,hide=0,check=0,angle=0,frame=0,initial=0;
   let vx=0,vy=0,px=0,py=0,sentX=0,sentY=0;
@@ -23,8 +25,6 @@ function phoneViewpoint(stage,plates,fragments,surface,layout) {
     return Math.max(value-.0035,Math.min(held,value+.0035));
   }
   const range=v=>Math.sign(v)*Math.tanh(Math.max(0,Math.abs(v)-.0065)*19.8);
-  const shift='translate' in layer.style ? 'translate':'transform';
-  const shoulder=shift==='translate' && plates.querySelector('.crystal-plate--assemble');
   function offset(el,x,y){
     el.style[shift]=shift==='translate' ? x+'px '+y+'px' : 'translate3d('+x+'px,'+y+'px,0)';
   }
@@ -35,9 +35,34 @@ function phoneViewpoint(stage,plates,fragments,surface,layout) {
       shoulder.style.removeProperty('scale');
     }
   }
+  // The cover's worker already interpolates the raw targets. Only the
+  // portrait needs a local easing clock, and only until the target settles.
+  let profileFrame=0,stamp=0,tx=0,ty=0,xNow=0,yNow=0;
+  function easePortrait(now){
+    profileFrame=0;
+    if(!portrait || document.hidden)return;
+    const weight=1-Math.exp(-(stamp ? Math.min(64,now-stamp) : 1000/60)/64);
+    xNow+=(tx-xNow)*weight;
+    yNow+=(ty-yNow)*weight;
+    if(Math.abs(tx-xNow)+Math.abs(ty-yNow)<.002){
+      xNow=tx;yNow=ty;
+      stamp=0;
+    }else{
+      stamp=now;
+      profileFrame=requestAnimationFrame(easePortrait);
+    }
+    window.dispatchEvent(new CustomEvent('portfolio:profile-tilt',{detail:{x:xNow,y:yNow}}));
+  }
+  function aimPortrait(force){
+    const x=clamp(vx+px),y=clamp(vy+py);
+    if(!force && Math.abs(x-tx)+Math.abs(y-ty)<=.006 &&
+       !(x===0 && tx!==0 || y===0 && ty!==0))return;
+    tx=x;ty=y;
+    if(!profileFrame)profileFrame=requestAnimationFrame(easePortrait);
+  }
   function apply(){
     frame=0;
-    if(!enabled)return;
+    if(!home)return;
     const x=clamp(vx+px), y=clamp(vy+py);
     const instance=surface();
     if(instance){
@@ -58,8 +83,8 @@ function phoneViewpoint(stage,plates,fragments,surface,layout) {
     }
     sentX=x;sentY=y;
   }
-  function schedule(force=false){
-    if(!enabled || frame)return;
+  function updateCover(force){
+    if(!home || frame)return;
     const x=clamp(vx+px),y=clamp(vy+py);
     if(!force && Math.abs(x-sentX)+Math.abs(y-sentY)<=.006)return;
     // The worker owns the frame clock. Give it the newest target directly,
@@ -71,16 +96,20 @@ function phoneViewpoint(stage,plates,fragments,surface,layout) {
       sentX=x;sentY=y;
     }else frame=requestAnimationFrame(apply);
   }
+  function schedule(force=false){
+    if(portrait)aimPortrait(force);
+    if(home)updateCover(force);
+  }
   function move(x,y){
     const a=angle*rad;
     heldX=steady(x*Math.cos(a)+y*Math.sin(a),heldX);
     heldY=steady(y*Math.cos(a)-x*Math.sin(a),heldY);
     vx=range(heldX);
     vy=range(heldY);
-    schedule((vx===0 && sentX!==px)||(vy===0 && sentY!==py));
+    schedule(home && ((vx===0 && sentX!==px)||(vy===0 && sentY!==py)));
   }
   function pose(e){
-    if(!enabled||!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
+    if(!enabled||initial||!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
     const a=(Number.isFinite(e.alpha)?e.alpha:0)*rad,b=e.beta*rad,g=e.gamma*rad;
     const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),cg=Math.cos(g),sg=Math.sin(g);
     if(!ref){
@@ -93,7 +122,7 @@ function phoneViewpoint(stage,plates,fragments,surface,layout) {
   }
   function accelerometer(e){
     const g=e.accelerationIncludingGravity;
-    if(!enabled||ref||!g||![g.x,g.y,g.z].every(Number.isFinite))return;
+    if(!enabled||initial||ref||!g||![g.x,g.y,g.z].every(Number.isFinite))return;
     const l=Math.hypot(g.x,g.y,g.z);
     if(l<7.6||l>12.2)return;
     if(!gravity)gravity=[g.x/l,g.y/l,g.z/l];
@@ -107,32 +136,47 @@ function phoneViewpoint(stage,plates,fragments,surface,layout) {
     schedule(true);
   }
   function rotate(){
-    zero();
+    // Some phones fire both orientation events as the viewport turns.
+    if(!initial)zero();
     clearTimeout(initial);
-    initial=setTimeout(zero,380);
+    initial=setTimeout(()=>{
+      initial=0;
+      read=false;
+      zero();
+      listen();
+    },380);
   }
-  let touchX=0,touchY=0;
+  let touchX=0,touchY=0,contact,profileBox;
   function follow(e){
     if(!e.isPrimary || e.pointerType!=='touch' || e.target.closest('a,button'))return;
     // Reuse the measured stage. Reading viewport dimensions here can
     // force layout in the middle of the first swipe.
-    const box=layout();
+    const second=e.currentTarget===profile;
+    if(second && e.type==='pointerdown')profileBox={w:innerWidth,h:innerHeight};
+    const box=second ? profileBox : layout();
     if(!box)return;
     if(e.type==='pointerdown'){
+      contact=e.currentTarget;
       // Keep the current tilt when a thumb lands to start scrolling.
       touchX=read||gravity ? e.clientX : box.w*.5;
       touchY=read||gravity ? e.clientY : box.h*.5;
     }
+    if(second && (contact!==profile || movingOnPhone(performance.now())))return up();
     const dx=e.clientX-touchX,dy=e.clientY-touchY;
     // A native pan cancels its pointer. Do not add a brief second tilt
     // to the sensor while the browser is deciding to start that pan.
-    if((read||gravity) && Math.abs(dy)>=Math.abs(dx))return up();
+    if((read||gravity) && Math.abs(dy)>=Math.abs(dx)){
+      px=py=0;
+      schedule();
+      return;
+    }
     const strength=(read||gravity) ? .36 : .86;
     px=dx/box.w*strength;
     py=dy/box.h*strength;
     schedule();
   }
   function up(){
+    contact=profileBox=null;
     px=py=0;
     schedule();
   }
@@ -151,7 +195,7 @@ function phoneViewpoint(stage,plates,fragments,surface,layout) {
       note=document.createElement('span');
       note.className='tilt-note';
       note.setAttribute('role','status');
-      hero.append(note);
+      (portrait?profile:hero).append(note);
     }
     note.textContent=text;
     clearTimeout(hide);
@@ -186,13 +230,56 @@ function phoneViewpoint(stage,plates,fragments,surface,layout) {
       if(allowed){zero();listen()}
       if(enabled)hint(allowed?'轻倾手机，感受视差':'可轻触画面移动水晶');
     });
-    hero.append(ask);
+    (portrait?profile:hero).append(ask);
   }
   let keepUntil=0;
-  function on(run){
-    if(enabled===run)return;
-    enabled=run;
+  function bindTouch(target,on){
+    const method=on?'addEventListener':'removeEventListener';
+    target[method]('pointerdown',follow,{passive:true});
+    target[method]('pointermove',follow,{passive:true});
+    target[method]('pointerup',up);
+    target[method]('pointercancel',up);
+    if(!on && contact===target)up();
+  }
+  function sync(){
+    const open=handheldView.matches && !away && !document.hidden &&
+      !root.hasAttribute('data-portfolio-loading') && !root.classList.contains('phone-covered');
+    const nextHome=open && requested;
+    const nextPortrait=open && !!profile?.classList.contains('phone-arrived');
+    const homeChange=home!==nextHome,profileChange=portrait!==nextPortrait;
+    if(!homeChange && !profileChange)return;
+    home=nextHome;
+    portrait=nextPortrait;
+    if(homeChange){
+      bindTouch(hero,home);
+      if(!home){
+        cancelAnimationFrame(frame);
+        frame=0;
+        resetSurface();
+      }
+    }
+    if(profileChange){
+      bindTouch(profile,portrait);
+      if(!portrait){
+        cancelAnimationFrame(profileFrame);
+        profileFrame=stamp=0;
+      }
+    }
+    const run=home||portrait;
+    // Move the same opt-in, including a pending permission request, with
+    // the reader. There is never a second prompt when changing chapters.
     if(run){
+      const host=portrait?profile:hero;
+      if(ask && !ask.disabled && ask.parentElement!==host)host.append(ask);
+      if(note && note.parentElement!==host)host.append(note);
+    }
+    if(enabled===run){
+      if(homeChange && home)updateCover(true);
+      if(profileChange && portrait)aimPortrait(true);
+      return;
+    }
+    enabled=run;
+    if(enabled){
       if(performance.now()<keepUntil && angle===(screen.orientation?.angle??window.orientation??0)){
         // A short round trip is still the same viewing angle.
         schedule(true);
@@ -202,10 +289,6 @@ function phoneViewpoint(stage,plates,fragments,surface,layout) {
       }
       permission();
       listen();
-      hero.addEventListener('pointerdown',follow,{passive:true});
-      hero.addEventListener('pointermove',follow,{passive:true});
-      hero.addEventListener('pointerup',up);
-      hero.addEventListener('pointercancel',up);
       screen.orientation?.addEventListener?.('change',rotate);
       window.addEventListener('orientationchange',rotate);
     }else{
@@ -213,22 +296,38 @@ function phoneViewpoint(stage,plates,fragments,surface,layout) {
       window.removeEventListener('devicemotion',accelerometer);
       window.removeEventListener('orientationchange',rotate);
       screen.orientation?.removeEventListener?.('change',rotate);
-      hero.removeEventListener('pointerdown',follow);
-      hero.removeEventListener('pointermove',follow);
-      hero.removeEventListener('pointerup',up);
-      hero.removeEventListener('pointercancel',up);
       clearTimeout(check);clearTimeout(initial);clearTimeout(hide);
+      initial=0;
+      ask?.remove();
       note?.remove();note=null;
-      cancelAnimationFrame(frame);
-      frame=0;
       px=py=0;
-      keepUntil=!document.hidden && surface()?.painted ? performance.now()+1600 : 0;
-      resetSurface();
+      keepUntil=!away && !document.hidden && (profileChange || surface?.()?.painted) ? performance.now()+1600 : 0;
       if(!keepUntil)ref=gravity=null;
     }
   }
-  return {on,refresh:()=>schedule(true)};
-}
+  // Reuse the chapter's existing intersection hysteresis (20% in, 2% out).
+  // Neither the scroll handler nor the sensor reads layout to decide visibility.
+  const state=new MutationObserver(sync);
+  if(profile)state.observe(profile,{attributes:true,attributeFilter:['class']});
+  state.observe(root,{attributes:true,attributeFilter:['class','data-portfolio-loading']});
+  handheldView.addEventListener('change',sync);
+  document.addEventListener('visibilitychange',sync);
+  window.addEventListener('pagehide',()=>{away=true;sync()});
+  window.addEventListener('pageshow',()=>{away=false;sync()});
+  sync();
+  return (stage,panes,chips,getSurface,getLayout)=>{
+    plates=panes;fragments=chips;surface=getSurface;layout=getLayout;
+    layer=document.createElement('div');
+    layer.className='phone-afterglow';
+    stage.prepend(layer);
+    shift='translate' in layer.style ? 'translate':'transform';
+    shoulder=shift==='translate' && plates.querySelector('.crystal-plate--assemble');
+    return {
+      on(run){requested=run;sync()},
+      refresh(){updateCover(true)}
+    };
+  };
+})();
 
 function mountHeroShards() {
   const stage = document.querySelector('.hero-shards');
@@ -990,7 +1089,7 @@ function mountHeroShards() {
       }
       display.append(canvas);
       instance.run(active);
-      import('./qq-glass-v1.js?v=5dfc56aaf17d').then(({createGlass})=>{
+      import('./qq-glass-v1.js?v=4ec92e4bf457').then(({createGlass})=>{
         if(mobileSurface!==instance)return;
         instance.worker=createGlass({canvas,layout:mobileLayout,posters,optics,crops:paneCrops,fail,present});
         instance.run(active);
@@ -1015,7 +1114,7 @@ function mountHeroShards() {
     try {
       canvas.className='phone-prism';
       const output=canvas.transferControlToOffscreen();
-      const worker=new Worker('phone-prism.js?v=ee3fd12ec941');
+      const worker=new Worker('phone-prism.js?v=ce4c1e2d74fc');
       const instance=mobileSurface={worker,canvas,timer:0,run(on){
         clearTimeout(instance.timer);
         if(on && !instance.painted)instance.timer=setTimeout(fallback,11000);

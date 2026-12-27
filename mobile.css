@@ -45,7 +45,6 @@
     #home .hero-shards:not(.is-held) .crystal-lens::after {
       animation:phone-flare var(--rim-time) var(--delay) ease-in-out infinite!important
     }
-    .profile-visible .overview-core::before {animation:profile-glaze 9s -2.5s ease-in-out infinite alternate!important}
     .commerce-portals.portal-awake:not(.portal-live) .portal-art::after {animation:gate-orbit 18s linear infinite!important}
   }
 }
@@ -112,17 +111,6 @@
   #portfolio-main .hero {min-height:100svh}
   #home .hero .overline,#home .hero .manifesto {font-size:13px}
   #home .hero .greeting {--display-size:11svh}
-  #overview .overview-scene {width:min(98%,590px)}
-  #overview .overview-transcript {
-    display:grid;grid-template-columns:.87fr 1.13fr;gap:3px 18px;padding:11svh 11%;
-    min-height:69svh;align-content:center
-  }
-  #overview .overview-transcript #overview-title {font-size:clamp(31px,6vw,40px);margin-top:6px}
-  #overview .overview-transcript p[lang] {font-size:16px}
-  #overview .overview-transcript p[lang]+p {font-size:12px;margin-top:6px}
-  #overview .overview-transcript h3 {grid-area:1/2/3;align-self:center;font-size:min(2.52vw,17px);margin:0 0 2px}
-  #overview .overview-transcript h3 br {display:none}
-  #overview .overview-transcript p:last-child {grid-area:3/2/5;font-size:12px;line-height:1.5;align-self:start;margin-top:-14px}
   #portfolio-main #work>.commerce-portals:not([hidden]) {grid-template-columns:1fr 1fr;grid-template-rows:1fr}
   #work .commerce-portal {--gate-size:min(54vw,92svh)}
   #work .portal-title {font-size:20px}
@@ -201,34 +189,6 @@
       35% {transform:translateY(4px);opacity:1}
     }
   }
-  /* The mobile mineral has a tall, angled crown and a clear centre for live text. */
-  #overview {display:grid;place-items:center;position:relative;min-height:100svh;
-    padding:var(--portfolio-nav-clearance) var(--edge) var(--phone-safe)}
-  .overview-scene {width:min(100%,456px)}
-  .overview-copy {position:relative;text-align:center;isolation:isolate}
-  .overview-core,.overview-underpolish {position:absolute;inset:0;z-index:-1;pointer-events:none}
-  html[data-defer-profile] .overview-core {display:none}
-  .overview-core {--profile-art:var(--mobile-profile,url(assets/overview-natural-cleavage.webp));
-    background:var(--profile-art) center/100% 100% no-repeat;
-    mask:var(--profile-art) center/100% 100% no-repeat;overflow:hidden}
-  .overview-core::before {content:"";position:absolute;inset:0;
-    mask-image:radial-gradient(ellipse closest-side,#000 55%,transparent);
-    background:linear-gradient(127deg,transparent 31%,#acdbff18 39%,#b9dfff66 45%,#dfd5ff1c 46%,transparent 54%);
-    mix-blend-mode:screen}
-  .profile-visible .overview-core::before {animation:profile-glaze 6s -1.3s ease-in-out infinite alternate}
-  @keyframes profile-glaze {from{transform:translate3d(-70%,40%,0)}to{transform:translate3d(82%,-45%,0)}}
-  .overview-underpolish {background:radial-gradient(ellipse closest-side,#080f28bd 55%,transparent 97%)}
-  .overview-body,.overview-lettering,.overview-identity {display:none}
-  .overview-transcript {padding:clamp(112px,18svh,170px) 14% clamp(86px,14svh,154px)}
-  .overview-transcript p,.overview-transcript h2,.overview-transcript h3 {margin:0}
-  #overview-label {font-size:12px;letter-spacing:.4em;padding-left:.4em;color:#b9d5ff}
-  #overview-title {font-size:clamp(45px,13vw,71px);letter-spacing:.05em;line-height:1.3;margin-top:14px}
-  .overview-transcript p[lang] {font:560 clamp(16px,4.6vw,22px) var(--english);letter-spacing:var(--english-tracking);color:#e3e7ff}
-  .overview-transcript p[lang]+p {font-size:14px;margin-top:14px;color:#d0d7f5}
-  .overview-transcript h3 {margin:24px 0 14px;font-size:clamp(22px,6.25vw,32px);line-height:1.36;
-    background:var(--phone-pearl);background-clip:text;-webkit-background-clip:text;color:transparent}
-  .overview-transcript p:last-child {font-size:clamp(13px,3.6vw,17px);line-height:1.78;color:#e3eaff;text-align:justify;
-    text-wrap:pretty;line-break:strict;text-shadow:0 1px 5px #080e31}
   #work>.commerce-portals:not([hidden]) {
     min-height:100svh; padding:var(--portfolio-nav-clearance) 0 var(--phone-safe);
     grid-template-columns:100%;grid-template-rows:repeat(2,minmax(222px,1fr));
@@ -516,8 +476,6 @@
   }
   @media (max-height:730px) {
     :root {--phone-safe:max(12px,env(safe-area-inset-bottom))}
-    .overview-transcript {padding-block:14svh 10svh}
-    .overview-transcript h3 {margin:16px 0 10px}
     .render-studio {--tiles:min(100%,43svh)}
     .render-model-slot {row-gap:6px}
     .screening-lineup {--rows:3;height:clamp(220px,38svh,266px)}
@@ -536,10 +494,6 @@
     .ep-credits .ep-contacts {margin-top:8px;padding-top:5px}
   }
   @media (max-height:620px) {
-    .overview-transcript {padding-block:10.5svh 13svh}
-    .overview-transcript h3 {margin:11px 0 8px}
-    .overview-transcript p[lang]+p {margin-top:9px}
-    .overview-transcript p:last-child {line-height:1.65}
     #portfolio-end .ep-credits {top:63%;font-size:13px}
     .ep-credits .ep-author .panel-sign {font-size:3em}
     .ep-credits .ep-notice {bottom:-19px}

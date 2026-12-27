@@ -14,92 +14,71 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
   const section=document.getElementById('overview');
   const work=document.getElementById('work'),gates=work?.querySelector('.commerce-portals');
   let gateBusy=false,lastY=-1,movingUntil=0;
-  let enabled=false,unified=false,near=false,wanted=false,busy=false,bed,geometry;
+  let enabled=false,unified=false,near=false,wanted=false,geometry,generation=0;
   let resize,state;
   function place(on){
     if(unified===on)return;
     unified=on;
     root.toggleAttribute('data-qq-scene',on);
-    if(!on){root.removeAttribute('data-qq-aura');root.removeAttribute('data-qq-gates')}
+    if(!on)root.removeAttribute('data-qq-gates');
     (on?stage:output).append(view);
     view.classList.toggle('qq-scene',on);
   }
   function position(event){
     const y=Math.max(0,event?.type==='portfolio:pan'?event.detail:scrollY);
-    near=!!geometry && y<geometry.top+geometry.height+geometry.gates && !document.hidden &&
+    near=!!geometry && y<geometry.gateTop+geometry.gates && !document.hidden &&
       !root.classList.contains('phone-covered');
     if(near){
       if(lastY<0 || Math.abs(lastY-y)>.5 || y===0&&lastY!==0){
         movingUntil=performance.now()+115;
         worker.postMessage({pageY:y});
+        lastY=y;
       }
-      lastY=y;
     }else{lastY=-1;place(false)}
     drive(wanted||near);
   }
   function measure(){
-    const scene=section.querySelector('.overview-scene');
-    const field=section.querySelector('.profile-field');
-    const panel=section.querySelector('.overview-copy');
-    if(!field||!scene||!panel||!enabled)return;
-    const width=panel.offsetWidth,length=panel.offsetHeight;
+    if(!enabled)return;
+    // The sculpture and text move with the page. Only its outer bounds
+    // determine where the cover ends and the two live portals begin.
     const top=section.getBoundingClientRect().top+scrollY;
-    if(width>=length || !field.offsetWidth || Math.abs(layout.h-top)>4 ||
-        Math.abs(stage.clientHeight-layout.h)>5){
+    const height=section.offsetHeight;
+    const gateTop=top+height;
+    const gateHeight=gates&&!gates.hidden&&work.hasAttribute('data-render-sequence')?gates.offsetHeight:0;
+    if(!height || Math.abs(layout.h-top)>4 || Math.abs(stage.clientHeight-layout.h)>5){
+      if(geometry)worker.postMessage({pages:null});
       geometry=null;
-      worker.postMessage({pageY:0});
-    }else{
-      geometry={top,height:section.offsetHeight,width,length,
-        gates:gates&&!gates.hidden&&work.hasAttribute('data-render-sequence')?gates.offsetHeight:0,
-        cx:scene.offsetLeft+panel.offsetLeft+width/2,
-        cy:scene.offsetTop+panel.offsetTop+length/2,
-        fw:field.offsetWidth,fh:field.offsetHeight,arrived:section.classList.contains('phone-arrived')};
-      worker.postMessage({portrait:geometry});
+    }else if(!geometry || geometry.width!==layout.w || geometry.height!==layout.h ||
+             Math.abs(geometry.gateTop-gateTop)>.5 || geometry.gates!==gateHeight){
+      geometry={gateTop,gates:gateHeight,width:layout.w,height:layout.h,generation:++generation};
+      worker.postMessage({pages:geometry});
+      root.removeAttribute('data-qq-gates');
     }
     position();
   }
   async function rings({detail:canvas}){
     if(gateBusy||!enabled||!near||!geometry?.gates)return;
     gateBusy=true;
-    const owner=worker;
+    const owner=worker,pages=geometry;
     try{
       const ring=await createImageBitmap(canvas);
-      if(owner===worker&&enabled&&near)owner.postMessage({ring},[ring]);
+      if(owner===worker&&enabled&&near&&geometry===pages)owner.postMessage({ring},[ring]);
       else ring.close();
     }catch{ /* Keep the live DOM surface until a complete composite is available. */ }
     finally{gateBusy=false}
-  }
-  // A shared clock keeps the original rim lighting, smoke mesh and dust
-  // in registration. Transfer only their current samples, never a backlog.
-  async function lights({detail}){
-    if(busy||!near||!enabled||!geometry)return;
-    const [base,spark,ribbon]=detail;
-    if(!base?.width||!spark?.width||!ribbon?.width)return;
-    const owner=worker,stamp=base.width+'x'+base.height;
-    busy=true;
-    try{
-      const layers=await Promise.all([bed===stamp?null:createImageBitmap(base),
-        createImageBitmap(spark),createImageBitmap(ribbon)]);
-      if(owner===worker&&enabled&&near){
-        owner.postMessage({layers},layers.filter(Boolean));bed=stamp;
-      }else for(const layer of layers)layer?.close();
-    }catch{ /* Original canvases stay visible until the first successful pass. */ }
-    finally{busy=false}
   }
   function enable(){
     if(enabled||!stage||!section||!window.ResizeObserver)return;
     enabled=true;
     resize=new ResizeObserver(measure);
-    for(const el of [stage,section,section.querySelector('.overview-copy'),gates])if(el)resize.observe(el);
+    for(const el of [stage,section,gates])if(el)resize.observe(el);
     state=new MutationObserver(measure);
     state.observe(root,{attributes:true,attributeFilter:['class']});
-    state.observe(section,{attributes:true,attributeFilter:['class']});
     if(work)state.observe(work,{attributes:true,attributeFilter:['data-render-sequence']});
     gates?.addEventListener('portfolio:rings',rings);
     window.addEventListener('portfolio:pan',position);
     window.addEventListener('scroll',position,{passive:true});
     document.addEventListener('visibilitychange',position);
-    section.addEventListener('portfolio:lights',lights);
     measure();
   }
   function drive(on){
@@ -119,6 +98,9 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
     if(worker&&running)watch=setTimeout(fallback,shown?3500:5400);
   }
   function show(packet){
+    // A frame can still be in transit after a resize or a route change.
+    // Never show an old portal composite in the cover's canvas.
+    if(packet.book && (packet.generation!==geometry?.generation || (packet.y>0&&!near)))return;
     const image=packet.image||packet;
     if(view.width!==image.width||view.height!==image.height){
       view.width=image.width;
@@ -127,9 +109,8 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
     screen.putImageData(image,0,0);
     // At the top the ordinary cover already fills the screen. Do not
     // make QQ redraw a fixed background behind it on every sensor pose.
-    place(!!packet.book && near && (packet.y>0 || lastY>0));
+    place(!!packet.book && near && packet.y>0);
     if(unified && packet.gates!==root.hasAttribute('data-qq-gates'))root.toggleAttribute('data-qq-gates',!!packet.gates);
-    if(unified && packet.aura && !root.hasAttribute('data-qq-aura'))root.setAttribute('data-qq-aura','');
     if(!shown){shown=true;present()}
     arm();
   }
@@ -157,7 +138,6 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
       window.removeEventListener('portfolio:pan',position);
       gates?.removeEventListener('portfolio:rings',rings);
       document.removeEventListener('visibilitychange',position);
-      section.removeEventListener('portfolio:lights',lights);
       near=false;geometry=null;
       place(false);
       running=wanted;
@@ -183,7 +163,7 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
     accelerated=gpu;
     try{
       if(!window.OffscreenCanvas)throw Error('No worker surface');
-      const target=worker=gpu?new Worker('phone-prism.js?v=ee3fd12ec941&qq-frame'):
+      const target=worker=gpu?new Worker('phone-prism.js?v=ce4c1e2d74fc&qq-frame'):
         new Worker(import.meta.url,{type:'module'});
       target.onerror=()=>{if(worker===target)fallback()};
       target.onmessage=({data})=>{

@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-folio-build="ee7a131f0e6e" lang="zh-CN">
+<html data-folio-build="0a568acf9968" lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -77,10 +77,11 @@
     })();
   </script>
   <!-- Start the phone bundles before the artwork while keeping the loader paint independent of the stylesheet. -->
-  <link rel="preload" as="style" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.css?v=f0d230205772">
-  <link rel="preload" as="script" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.js?v=25a368771d0b">
-  <link id="phone-profile" as="image" media="(max-width:700px)" fetchpriority="low" href="assets/overview-natural-cleavage.webp">
-  <link id="overview-material" as="image" media="(min-width:701px)" href="assets/overview-natural-cleavage.webp">
+  <link rel="preload" as="style" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.css?v=fd11575197dc">
+  <link rel="preload" as="script" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.js?v=15f614b39d4a">
+  <link id="phone-profile" as="image" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="low" href="profile-sapphire-v1.webp">
+  <link id="phone-pieces" as="image" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="low" href="profile-shards-v1.webp">
+  <link id="overview-material" as="image" media="(min-width:701px) and (min-height:501px), (min-width:701px) and (pointer:fine)" href="assets/overview-natural-cleavage.webp">
   <style>
     @supports (height:1svh) { :root { --folio-svh:1svh } }
     @supports (height:1dvh) { :root { --folio-dvh:1dvh } }
@@ -135,7 +136,7 @@
   <link rel="preload" as="image" media="(min-width:701px) and (any-hover:hover) and (any-pointer:fine) and (forced-colors:none)" href="assets/cursor-crystal-open.png">
   <link rel="preload" as="image" media="(min-width:701px) and (any-hover:hover) and (any-pointer:fine) and (forced-colors:none)" href="assets/cursor-crystal-grip.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%230b101b'/%3E%3Cpath d='M47 14H22l-8 17 25 5-5 10H14l-4 7h28l10-22-25-5 3-5h18z' fill='%23dce8fe'/%3E%3C/svg%3E">
-  <link rel="preload" href="preload-map.json?v=86bbf9b9f1" as="fetch" fetchpriority="low" crossorigin>
+  <link rel="preload" href="preload-map.json?v=1272ddda61" as="fetch" fetchpriority="low" crossorigin>
   <link rel="preload" href="assets/BarlowCondensed-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/sivan-inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <style>
@@ -247,12 +248,6 @@
         function showProfile() {
           warmup.abort();
           clearTimeout(deadline);
-          profile.onerror = () => {
-            const retry = () => root.style.setProperty('--mobile-profile','url("' + profile.href + '?retry=1")');
-            if (navigator.onLine) retry();
-            else window.addEventListener('online',retry,{once:true});
-          };
-          profile.rel = 'preload';
           delete root.dataset.deferProfile;
         }
         window.addEventListener('scroll',showProfile,{passive:true,signal});
@@ -305,9 +300,9 @@
       },Math.max(0,8000-performance.now()));
     })();
   </script>
-  <link rel="stylesheet" fetchpriority="high" href="folio.min.css?v=f0d230205772">
-  <script defer fetchpriority="high" src="folio.min.js?v=25a368771d0b"></script>
-  <script async src="preload.js?v=phone11" onerror="const box=document.getElementById('folio-load');box.bindHero?.();box.hidden=true;box.release()"></script>
+  <link rel="stylesheet" fetchpriority="high" href="folio.min.css?v=fd11575197dc">
+  <script defer fetchpriority="high" src="folio.min.js?v=15f614b39d4a"></script>
+  <script async src="preload.js?v=dac4093ccb70" onerror="const box=document.getElementById('folio-load');box.bindHero?.();box.hidden=true;box.release()"></script>
   <a class="skip-nav" href="#work">跳到作品</a>
   <header class="portfolio-header at-cover">
     <nav class="portfolio-nav" aria-label="作品集导航">
@@ -459,12 +454,16 @@
           <span class="overview-underpolish" aria-hidden="true"></span>
           <div class="overview-content">
             <div class="overview-transcript">
-              <p id="overview-label">自我概述</p>
-              <h2 id="overview-title">刘浩东</h2>
-              <p lang="en">Creative Designer</p>
-              <p>6年视觉积累，3年工作经验</p>
-              <h3>跨越三维与平面<br>构建商业视觉</h3>
-              <p>从2020年开始接触商业产品视觉，逐步积累了3D建模与产品渲染、品牌视觉及电商设计经验。近三年持续参与国内电商与俄罗斯跨境电商项目，涉及飞利浦、usmile等品牌</p>
+              <div class="profile-intro">
+                <p id="overview-label">自我概述</p>
+                <h2 id="overview-title">刘浩东</h2>
+                <p lang="en">Creative Designer</p>
+              </div>
+              <p class="profile-years"><span><b>6</b><i>年</i>视觉积累</span><span class="profile-separator">，</span><span><b>3</b><i>年</i>工作经验</span></p>
+              <div class="profile-tablet">
+                <h3>跨越三维与平面<br><span>构建商业视觉</span></h3>
+                <p class="profile-story"><span>从<em>2020</em>年开始接触商业产品视觉，<span>逐步积累了<em>3D</em>建模与产品渲染、</span><span>品牌视觉及电商设计经验。</span></span><span>近三年持续参与国内电商<span>与俄罗斯跨境电商项目，</span><span>涉及飞利浦、<strong>usmile</strong>等品牌。</span></span></p>
+              </div>
             </div>
             <span class="overview-identity" aria-hidden="true">
               <span class="overview-lettering"></span>
