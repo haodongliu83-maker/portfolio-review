@@ -933,9 +933,7 @@ function mountHeroShards() {
   function startMobileSurface() {
     if(qqPhone() && /Android/i.test(navigator.userAgent) && !nativeOnly && mobileLayout &&
        window.ImageDecoder && window.Path2D){
-      const canvas=new Image();
-      canvas.alt='';
-      canvas.decoding='async';
+      const canvas=document.createElement('span');
       canvas.className='phone-prism';
       const instance=mobileSurface={canvas,timer:0,worker:{postMessage(){},terminate(){}},
         run(on){
@@ -961,7 +959,7 @@ function mountHeroShards() {
       }
       display.append(canvas);
       instance.run(active);
-      import('./qq-glass-v1.js?v=present2').then(({createGlass})=>{
+      import('./qq-glass-v1.js?v=clock4').then(({createGlass})=>{
         if(mobileSurface!==instance)return;
         instance.worker=createGlass({canvas,layout:mobileLayout,posters,optics,crops:paneCrops,fail,present});
         instance.run(active);

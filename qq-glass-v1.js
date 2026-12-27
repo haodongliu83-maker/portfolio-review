@@ -1,9 +1,101 @@
-// Android QQ can paint its WebView in software. Draw the animated optical
-// layers into one opaque surface. All headings and hit targets stay native.
-// In particular, do not attach a transferred canvas or a video to the page.
-export function createGlass({canvas:output,layout,posters,optics,crops,fail,present}) {
-  const canvas=document.createElement('canvas');
-  canvas.className='phone-prism';
+// The worker never owns a visible surface. It sends a completed frame to
+// the native image element, which also works in QQ's software compositor.
+const threaded=typeof document==='undefined';
+export function createGlass({canvas:output,posters,layout,optics,crops,present,fail}){
+  const inputs=posters.map(p=>({src:p.src,film:p.dataset.film}));
+  let renderer,worker,running=false,stopped=false,shown=false,watch=0;
+  let url='',next='',tilt=[0,0],queued;
+  const frames=[new Image(),new Image()];
+  for(const frame of frames){
+    frame.alt='';
+    frame.style.cssText='display:block;width:100%;height:100%;max-width:none';
+  }
+  let front=0;
+  function show(blob){
+    if(stopped)return;
+    if(next){queued=blob;return}
+    next=URL.createObjectURL(blob);
+    const image=frames[1-front];
+    image.src=next;
+    image.decode().then(()=>{
+      if(stopped)return;
+      // Finish decoding away from the visible image. A single src swap
+      // can clear the current frame before the next paint in a WebView.
+      output.replaceChildren(image);
+      front=1-front;
+      displayed();
+    }).catch(()=>{if(!stopped)fail()});
+  }
+  function displayed(){
+    if(stopped)return;
+    clearTimeout(watch);
+    if(url)URL.revokeObjectURL(url);
+    url=next;next='';
+    if(!shown){shown=true;present()}
+    if(queued){const blob=queued;queued=null;show(blob)}
+    if(worker && running)watch=setTimeout(local,3500);
+  }
+  function local(){
+    if(stopped||renderer)return;
+    clearTimeout(watch);
+    worker?.terminate();
+    worker=null;
+    try {
+      renderer=paint({inputs,layout,optics,crops},show,fail);
+      renderer.postMessage({tilt});
+      renderer.run(running);
+    } catch {fail()}
+  }
+  try{
+    if(!window.OffscreenCanvas)throw Error();
+    worker=new Worker(import.meta.url,{type:'module'});
+    worker.onerror=local;
+    worker.onmessage=({data})=>{
+      if(!worker||stopped)return;
+      if(data.failed){local();return}
+      show(data);
+      worker.postMessage({accepted:true});
+    };
+    worker.postMessage({start:{inputs,layout,optics,crops}});
+  }catch{local()}
+  return {
+    postMessage(data){
+      if(stopped)return;
+      if(data.tilt)tilt=data.tilt;
+      if(data.layout)layout=data.layout;
+      (renderer||worker).postMessage(data);
+    },
+    run(on){
+      if(stopped||running===on)return;
+      running=on;
+      clearTimeout(watch);
+      if(worker&&on)watch=setTimeout(local,shown?3500:6300);
+      if(worker)worker.postMessage({on});else renderer.run(on);
+    },
+    terminate(){
+      stopped=true;clearTimeout(watch);
+      worker?.terminate();renderer?.terminate();
+      if(url)URL.revokeObjectURL(url);
+      if(next)URL.revokeObjectURL(next);
+    }
+  };
+}
+if(threaded){
+  let renderer;
+  const fail=()=>postMessage({failed:true});
+  self.onmessage=({data})=>{
+    try{
+      if(data.start)renderer=paint(data.start,blob=>postMessage(blob),fail);
+      else if('on' in data)renderer.run(data.on);
+      else renderer.postMessage(data);
+    }catch{fail()}
+  };
+}
+function paint({inputs,layout,optics,crops},deliver,fail){
+  const surface=()=>threaded?new OffscreenCanvas(1,1):document.createElement('canvas');
+  const canvas=surface();
+  if(!threaded)canvas.className='phone-prism';
+  let posters;
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
   if(!ctx) throw Error('No cover surface');
   const stop=new AbortController();
@@ -12,6 +104,11 @@ export function createGlass({canvas:output,layout,posters,optics,crops,fail,pres
   let x=0,y=0,targetX=0,targetY=0,sky,crystal,sheets,edges,plates,pieces,star;
   const {sin,cos,PI}=Math;
   const load=async src=>{
+    if(threaded){
+      const r=await fetch(src,{signal:stop.signal});
+      if(!r.ok)throw Error('Missing optic');
+      return createImageBitmap(await r.blob());
+    }
     const image=new Image();
     image.decoding='async';
     image.src=src;
@@ -27,11 +124,12 @@ export function createGlass({canvas:output,layout,posters,optics,crops,fail,pres
       track.next=image;
       track.pending=false;
       track.index=(track.index+1)%track.count;
+      if(running)advance(track);
       request();
     }).catch(error);
   }
   async function open(poster,i){
-    const url=poster.dataset.film.replace(/^facet-/,'pane-');
+    const url=poster.film.replace(/^facet-/,'pane-');
     const response=await fetch(url,{signal:stop.signal});
     if(!response.ok)throw Error('Missing crystal film');
     const data=await response.arrayBuffer();
@@ -44,16 +142,20 @@ export function createGlass({canvas:output,layout,posters,optics,crops,fail,pres
     if(!(track.count>1))throw Error('Incomplete animation');
     decode(track);
   }
+  // Decode against the film time, not the number of screen refreshes.
+  // The next frame is held only until its presentation time. A late paint
+  // can consume several elapsed samples without accumulating a queue.
+  function advance(track) {
+    if(!track.next || track.delay>0)return;
+    track.image?.close();
+    track.image=track.next;track.next=null;
+    track.delay+=(track.image.duration||40000)/1000;
+    decode(track);
+  }
   function film(track,elapsed){
     if(!track)return;
-    track.delay-=elapsed;
-    if(track.delay<=0 && track.next){
-      track.image?.close();
-      track.image=track.next;
-      track.next=null;
-      track.delay=Math.max(-16,track.delay)+(track.image.duration||40000)/1000;
-      decode(track);
-    }
+    if(track.image)track.delay=Math.max(-300,track.delay-elapsed);
+    advance(track);
     return track.image;
   }
   function polygon(list,box,w,h){
@@ -82,7 +184,7 @@ export function createGlass({canvas:output,layout,posters,optics,crops,fail,pres
     });
     pieces=layout.pieces.map(p=>{
       const atlas=p.cell<16,im=sheets[+atlas],cols=atlas?5:4,rows=atlas?3:4,n=atlas?p.cell:p.cell-16;
-      const w=im.naturalWidth/cols,h=im.naturalHeight/rows;
+      const w=(im.naturalWidth||im.width)/cols,h=(im.naturalHeight||im.height)/rows;
       return {...p,im,src:[n%cols*w,Math.floor(n/cols)*h,w,h],offset:!atlas&&n<4?.12:0};
     });
   }
@@ -118,7 +220,7 @@ export function createGlass({canvas:output,layout,posters,optics,crops,fail,pres
     ctx.globalAlpha=.94;
     const image=film(tracks[i],dt);
     if(image)ctx.drawImage(image,...p.dest);
-    else if(posters[i].naturalWidth)ctx.drawImage(posters[i],-a/2,-a*9/32,a,a*9/16);
+    else if(posters[i].width)ctx.drawImage(posters[i],-a/2,-a*9/32,a,a*9/16);
     ctx.fillStyle=p.tint;ctx.fillRect(-a/2,-b/2,a,b);
     const light=((t*.125+i*.39)%1)*2.5-1.1;
     if(light<.96){
@@ -137,37 +239,34 @@ export function createGlass({canvas:output,layout,posters,optics,crops,fail,pres
     ctx.restore();
   }
   function request(){
-    if(!done && running && ready && !frame)frame=requestAnimationFrame(draw);
+    if(done||!running||!ready||frame||encoding||inFlight>=2)return;
+    if(threaded)frame=setTimeout(()=>draw(performance.now()),Math.max(1,34-performance.now()+last));
+    else frame=requestAnimationFrame(draw);
   }
   // Some QQ builds acknowledge a canvas update yet only show a white
   // rectangle. Keep the drawing buffer detached. Present through the same
   // native image path as the posters, with one encode and one URL in flight.
-  let encoding=false,url='',next='';
-  output.onerror=error;
-  output.onload=()=>{
-    if(done)return;
-    if(url)URL.revokeObjectURL(url);
-    url=next;next='';encoding=false;
-    if(!shown){shown=true;present()}
-  };
+  let encoding=false,inFlight=0;
   function publish(){
     if(!shown){
       const pixel=ctx.getImageData(canvas.width>>1,canvas.height>>1,1,1).data;
       if(pixel[3]<200||Math.min(pixel[0],pixel[1],pixel[2])>220){error();return}
     }
     encoding=true;
-    canvas.toBlob(blob=>{
+    const send=blob=>{
       if(done)return;
       if(!blob || blob.size<4000){error();return}
-      next=URL.createObjectURL(blob);
-      output.src=next;
-    },'image/jpeg',.94);
+      if(threaded)inFlight++;
+      encoding=false;shown=true;deliver(blob);request();
+    };
+    if(threaded)canvas.convertToBlob({type:'image/jpeg',quality:.94}).then(send).catch(error);
+    else canvas.toBlob(send,'image/jpeg',.94);
   }
   function draw(now){
     frame=0;
     if(done||!running)return;
     if(encoding || (last&&now-last<29)){request();return}
-    const dt=last?Math.min(80,now-last):0;
+    const dt=last?Math.min(300,now-last):0;
     last=now;clock+=dt;
     const t=clock*.001,amp=layout.calm?.26:1;
     const follow=1-Math.exp(-dt/84);
@@ -190,7 +289,7 @@ export function createGlass({canvas:output,layout,posters,optics,crops,fail,pres
     request();
   }
   function glint(){
-    const el=document.createElement('canvas');el.width=240;el.height=80;
+    const el=surface();el.width=240;el.height=80;
     const c=el.getContext('2d');
     c.translate(120,40);
     for(const [width,height,alpha] of [[40,38,.54],[119,1.6,1],[1.1,36,.95],[13,12,.89]]){
@@ -202,27 +301,26 @@ export function createGlass({canvas:output,layout,posters,optics,crops,fail,pres
     return el;
   }
   async function init(){
-    [sky,edges,crystal,sheets]=await Promise.all([
+    [sky,edges,crystal,sheets,posters]=await Promise.all([
       Promise.all([0,1,2,3,4].map(i=>load('qq-sky'+i+'-v1.webp'))),
       Promise.all([0,1,2,3].map(i=>load('qq-cut'+i+'-v1.webp'))),
-      load('assets/crystal-optics.webp'),Promise.all(['phone-gems-v1.webp','assets/mobile/facets.webp'].map(load))
+      load('assets/crystal-optics.webp'),Promise.all(['phone-gems-v1.webp','assets/mobile/facets.webp'].map(load)),
+      Promise.all(inputs.map(p=>load(p.src)))
     ]);
     if(done)return;
     star=glint();fit();ready=true;request();
-    await Promise.all(posters.map(open));
+    await Promise.all(inputs.map(open));
   }
   init().catch(error);
   return {
-    run(on){running=on;if(on)request();else{cancelAnimationFrame(frame);frame=last=0}},
+    run(on){running=on;if(on)request();else{threaded?clearTimeout(frame):cancelAnimationFrame(frame);frame=last=0}},
     postMessage(data){
+      if(data.accepted){inFlight--;request()}
       if(data.layout){layout=data.layout;if(ready)fit()}
       if(data.tilt)[targetX,targetY]=data.tilt;
     },
     terminate(){
-      done=true;stop.abort();cancelAnimationFrame(frame);
-      output.onload=output.onerror=null;
-      if(url)URL.revokeObjectURL(url);
-      if(next)URL.revokeObjectURL(next);
+      done=true;stop.abort();threaded?clearTimeout(frame):cancelAnimationFrame(frame);
       for(const t of tracks)if(t){t.reader.close();t.image?.close();t.next?.close()}
     }
   };
