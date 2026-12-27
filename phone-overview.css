@@ -115,6 +115,7 @@
     transform:translateY(-50%) rotate(-11deg);
   }
   .profile-air::after {top:var(--tide,88%);filter:hue-rotate(37deg);transform:translateY(-50%) rotate(8deg)}
+  #overview .profile-sculpture[data-cuts] :is(.profile-far,.profile-near) {display:none}
   #overview .profile-sculpture i {
     position:absolute;display:block;aspect-ratio:1;background-size:400% 400%;background-repeat:no-repeat;
     transform:translate(-50%,-50%) rotate(var(--cut));filter:brightness(1.21) saturate(.88);
@@ -142,7 +143,7 @@
     #overview .profile-story>span {--cue:335ms}
     #overview .profile-story>span+span {--cue:470ms}
     @keyframes profile-line-in {from {opacity:0;transform:translate3d(0,17px,0)}}
-    #overview.profile-live .profile-sculpture i {
+    #overview.profile-live .profile-sculpture:not([data-cuts]) i {
       animation:profile-glide var(--period) ease-in-out var(--phase) infinite alternate;
     }
     @keyframes profile-glide {
@@ -152,12 +153,17 @@
     }
     #overview.profile-live .profile-sculpture:not([data-lit]) .profile-air::before,
     #overview.profile-live .profile-sculpture:not([data-lit]) .profile-air::after {
-      animation:profile-tide 4.2s ease-in-out infinite alternate;
+      animation:profile-tide 13.7s cubic-bezier(.43,.02,.54,.97) -4.9s infinite;
     }
-    #overview.profile-live .profile-sculpture:not([data-lit]) .profile-air::after {animation-delay:-3s}
+    #overview.profile-live .profile-sculpture:not([data-lit]) .profile-air::after {
+      animation-duration:17.3s;animation-delay:-9.2s;animation-direction:reverse;
+    }
     @keyframes profile-tide {
-      from {opacity:.63;transform:translate3d(-4%,-56%,0) rotate(-9deg)}
-      to {opacity:1;transform:translate3d(6%,-43%,0) rotate(5deg)}
+      0%,100% {opacity:.83;transform:translate3d(-3%,-48%,0) rotate(-6deg) scale(1.04,.97)}
+      17% {opacity:.98;transform:translate3d(5%,-51%,0) rotate(-9deg) scale(1.11,1.12)}
+      37% {opacity:.67;transform:translate3d(8%,-42%,0) rotate(-5deg) scale(1.04,.91)}
+      64% {opacity:.94;transform:translate3d(-5%,-55%,0) rotate(4deg) scale(1.12,1.09)}
+      89% {opacity:.73;transform:translate3d(-8%,-47%,0) rotate(-2deg) scale(1,.89)}
     }
   }
   @media (orientation:landscape) {

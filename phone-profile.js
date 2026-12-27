@@ -1,4 +1,4 @@
-// Only the mobile profile owns this scene. Its three planes share the
+// Only the mobile profile owns this scene. The floating planes share the
 // calibrated tilt with the cover and never move the live typography.
 (() => {
   const section=document.getElementById('overview');
@@ -21,24 +21,70 @@
   const gaps=new Float32Array(4);
   const smoke=new Image();
   smoke.decoding='async';
-  // Keep the cover's two families of cuts around the name only.
-  const chips=[
-    [17,9,19,15,26,.8,1],[11,18,12,7,22,.56,0],[9,15,26,4,38,.43,0],
-    [4,88,11,19,25,.89,1],[19,78,19,9,-37,.85,1],[12,95,22,8,53,.74,0],
-    [21,69,7,4,39,.66,0],[18,5,33,6,-22,.53,0],[22,94,32,10,-39,.75,0]
+  const plates=[new Image(),new Image()];
+  // The first two zones sit above and beside the identity, then the
+  // crossing, the page margins and the open space below the last line.
+  // Each tuple gives the atlas cell, position in the zone, size, roll
+  // from horizontal, depth and transmission. Draw distant splinters first.
+  const clusters=[
+    [[20,32,63,10,-32,-.48,.65],[7,40,34,6,19,.12,.64],[28,50,65,4,27,-.22,.47],
+     [17,62,35,16,-19,.83,.91],[10,74,50,6,-27,.16,.76]],
+    [[3,16,46,14,19,.76,.85],[25,21,20,8,62,-.44,.66],[9,10,68,9,-38,.15,.66],
+     [0,83,7,19,-44,.99,.91],[30,77,38,10,-39,.30,.72],[10,90,61,10,-56,-.5,.54],
+     [22,88,83,6,34,.52,.66]],
+    [[24,24,52,10,-22,-.37,.74],[11,32,31,4,20,.52,.54],[26,76,65,7,-41,-.27,.66]],
+    [[13,93,18,8,52,-.6,.49],[16,89,61,6,-30,.32,.65],[7,15,68,7,-58,-.31,.55]],
+    [[23,24,40,7,16,-.62,.63],[1,30,65,19,-27,.99,.90],[14,44,60,11,-9,.32,.69],
+     [29,56,81,7,41,-.47,.61],[2,71,40,15,-32,.60,.8],[18,83,22,9,25,-.56,.69],
+     [9,70,77,6,42,-.19,.58],[21,15,74,6,-25,.24,.57],[27,51,27,4,-34,-.61,.59]]
   ];
+  const chips=clusters.flatMap((list,zone)=>list.map(row=>[...row,zone])).sort((a,b)=>a[5]-b[5]);
+  const poses=new Float32Array(chips.length*12),spares=[];
+  let revision=0;
   function scatter(){
-    for(const [i,[n,x,y,w,r,alpha,z]] of chips.entries()){
-      const chip=document.createElement('i');
-      const long=n<16,cell=long?n:n-16;
+    // A non-WebGL browser keeps the same composition and tilt.
+    chips.forEach(([n,x,y,size,angle,z,alpha],i)=>{
+      const chip=document.createElement('i'),long=n<16,cell=long?n:n-16,cols=long?5:4;
       if(long)chip.className='long-cut';
-      chip.style.cssText='left:'+x+'%;top:'+y+'%;width:min('+(long?w/2:w)+'vw,'+w*(long?2.5:5)+'px);'+
-        'opacity:'+alpha+';--cut:'+r+'deg;--phase:-'+(i*.73)+'s;--period:'+(2.55+i%5*.42)+'s';
+      chip.style.cssText='opacity:'+alpha+';--cut:'+(angle+(long?90:0))+'deg;--phase:-'+i*.73+'s;--period:'+(3.6+i%7*.61)+'s';
       chip.style.backgroundImage='url("'+(long?'assets/mobile/facets.webp':atlas.href)+'")';
-      const cols=long?5:4;
       chip.style.backgroundPosition=(cell%cols)*100/(cols-1)+'% '+Math.floor(cell/cols)*100/(long?2:3)+'%';
-      (z?near:far).append(chip);
-    }
+      (z>.36?near:far).append(chip);spares.push(chip);
+    });
+    plates[0].src='assets/mobile/facets.webp';plates[1].src=atlas.href;
+    fit();
+  }
+  function compose(w,h,end){
+    const wide=w>h,unit=Math.min(w,h*.62,470)/100;
+    const name=section.querySelector('#overview-title'),start=offset(section.querySelector('#overview-label'));
+    const room=[[0,start],[start,offset(years)+years.offsetHeight],[offset(years)+years.offsetHeight,offset(heading)],
+      [offset(heading),end],[end,h]];
+    chips.forEach(([n,x,y,size,angle,z,alpha,zone],i)=>{
+      const [a,b]=room[zone],height=b-a;
+      let px=x*w*.01,py=a+y*height*.01;
+      const span=Math.min(size*unit,height*(zone===0 ? .58:zone===1 ? .54:zone===4 ? .64:.41));
+      if(wide && (zone===0 || zone===4))px=(x<50?x*.64:100-(100-x)*.64)*w*.01;
+      if(wide && zone===1)py=Math.max(py,span*.81+3);
+      const half=span*.48;
+      const lean=Math.min(w*.135,h*.084)*z;
+      let dx=lean,dy=lean*.57;
+      if(zone===1){
+        const halfText=Math.max(name.offsetWidth/2,w*.21);
+        const safe=Math.max(3,Math.abs(px-w*.5)-halfText-half-4);
+        dx=Math.sign(lean)*Math.min(Math.abs(lean),safe);
+      }else if(zone===3){
+        dx=lean*.19;
+      }else{
+        const safe=Math.max(1,Math.min(py-a,b-py)-half*.73-3);
+        dy=Math.sign(lean)*Math.min(Math.abs(dy),safe);
+      }
+      // Keep the foreground out of the opt-in and audio controls on short pages.
+      if(zone===1 && px<w*.3 && !wide)py=Math.max(76+span*.55,py);
+      const dim=height<43&&zone===0 ? .26:1;
+      poses.set([px/w,py/h,span/w,span/h,angle*Math.PI/180,n,z,alpha*dim,dx/w,dy/h,unit/w,unit/h],i*12);
+      if(spares[i])Object.assign(spares[i].style,{left:px+'px',top:py+'px',width:span*(n<16 ? .5:1)+'px',opacity:alpha*dim});
+    });
+    revision++;
   }
   // Measure only after a layout change. Scroll and tilt transforms must not
   // change the height of the reading area or shift the two light paths.
@@ -55,6 +101,7 @@
     const cw=Math.round(w*scale),ch=Math.round(h*scale);
     if(canvas.width!==cw || canvas.height!==ch){canvas.width=cw;canvas.height=ch}
     const top=offset(heading),end=offset(story)+story.offsetHeight;
+    compose(w,h,end);
     gaps[0]=(offset(years)+years.offsetHeight+top)*.5/h;
     gaps[1]=(end+.47*(h-end))/h;
     gaps[2]=top/h;gaps[3]=end/h;
@@ -78,22 +125,62 @@
     gl.useProgram(program);
     const loc=name=>gl.getUniformLocation(program,name);
     const scene=loc('scene'),eye=loc('eye'),stars=loc('stars'),gap=loc('gap');
-    const tex=gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D,tex);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.MIRRORED_REPEAT);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,smoke);
-    gl.uniform1i(loc('weave'),0);
-    gl.clearColor(0,0,0,0);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
+    // Crossfade the real tail of the desktop smoke over its first fifth once.
+    // Adjacent texels at the wrap now have the same direction and velocity.
+    const plate=document.createElement('canvas'),g=plate.getContext('2d');
+    const w=smoke.naturalWidth,h=smoke.naturalHeight,overlap=Math.round(w*.22);
+    plate.width=w-overlap;plate.height=h;
+    g.drawImage(smoke,0,0);
+    const tail=document.createElement('canvas'),brush=tail.getContext('2d');
+    tail.width=overlap;tail.height=h;
+    brush.drawImage(smoke,-plate.width,0);
+    const fade=brush.createLinearGradient(0,0,overlap,0);
+    fade.addColorStop(0,'#fff');fade.addColorStop(.22,'#fffd');fade.addColorStop(.78,'#fff2');fade.addColorStop(1,'#fff0');
+    brush.globalCompositeOperation='destination-in';brush.fillStyle=fade;
+    brush.fillRect(0,0,overlap,h);g.drawImage(tail,0,0);
+    function texture(unit,map){
+      const tex=gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,unit<2?gl.REPEAT:gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,unit===1?gl.REPEAT:gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      if(unit===1)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,64,64,0,gl.RGBA,gl.UNSIGNED_BYTE,map);
+      else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,map);
+      if(unit>1){
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+      }
+    }
+    let seed=41973;
+    const noise=Uint8Array.from({length:64*64*4},()=>{
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed>>>24;
+    });
+    texture(0,plate);texture(1,noise);
+    gl.uniform1i(loc('weave'),0);gl.uniform1i(loc('field'),1);
+    gl.clearColor(0,0,0,0);gl.enable(gl.BLEND);
+    const cuts=loc('chips[0]');
+    let seen=0,mapped=false;
+    function bindCuts(){
+      if(mapped || !plates.every(im=>im.complete && im.naturalWidth))return;
+      texture(2,plates[0]);texture(3,plates[1]);
+      gl.uniform1i(loc('facets'),2);gl.uniform1i(loc('gems'),3);
+      mapped=true;art.dataset.cuts='ready';
+    }
     return (t,x,y)=>{
       gl.viewport(0,0,canvas.width,canvas.height);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform4f(scene,canvas.width,canvas.height,t,Math.min(1.6,canvas.width/650));
       gl.uniform4fv(gap,gaps);gl.uniform2f(eye,x,y);
+      gl.blendFunc(gl.ONE,gl.ONE);
       gl.uniform1i(stars,0);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,210,5);
-      gl.uniform1i(stars,1);gl.drawArrays(gl.POINTS,0,97);
+      gl.uniform1i(stars,1);gl.drawArrays(gl.POINTS,0,149);
+      bindCuts();
+      if(mapped){
+        if(seen!==revision){gl.uniform4fv(cuts,poses);seen=revision}
+        gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+        gl.uniform1i(stars,2);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,chips.length);
+      }
     };
   }
   function prepare(){
@@ -113,7 +200,7 @@
     frame=0;
     if(!active)return;
     const q=calm.matches ? .15 : 1, x=tx*q,y=ty*q;
-    if(dirty){
+    if(dirty && !art.dataset.cuts){
       const move=(el,u,v)=>{el.style.transform='translate3d('+x*u+'px,'+y*v+'px,0)'};
       move(air,-12,-7);move(far,-10,-9);move(near,18,13);
     }
@@ -146,10 +233,11 @@
       if(!handheldView.matches && art.isConnected){box?.disconnect();art.remove()}
     }else{dirty=true;request()}
   }
+  for(const image of plates)image.onload=()=>{dirty=true;request()};
   smoke.onload=prepare;
   smoke.onerror=()=>{if(smoke.src===source.href && navigator.onLine!==false)smoke.src=source.href+'?retry=1'};
   canvas.addEventListener('webglcontextlost',event=>{
-    event.preventDefault();paint=null;delete art.dataset.lit;
+    event.preventDefault();paint=null;delete art.dataset.lit;delete art.dataset.cuts;
   });
   canvas.addEventListener('webglcontextrestored',()=>{unavailable=false;prepare()});
   const box=window.ResizeObserver && new ResizeObserver(fit);
@@ -169,81 +257,121 @@
   document.addEventListener('visibilitychange',sync);
   const vertex=`#version 300 es
 precision highp float;
-uniform vec4 scene; // width, height, clock, density
-uniform vec4 gap;   // upper light, lower light, start and end of copy
+uniform vec4 scene;
+uniform vec4 gap;
 uniform vec2 eye;
 uniform int stars;
+uniform vec4 chips[${poses.length/4}];
 out vec4 beam;
 out vec4 ink;
 out vec4 flow;
+out vec4 eddy;
+out float knot;
+uniform sampler2D field;
+// Periodic value noise with C1 interpolation. Each channel is independent.
+vec4 weather(vec2 p){
+  vec2 a=fract(p);
+  return textureLod(field,(floor(p)+.5+a*a*(3.-2.*a))/64.,0.)*2.-1.;
+}
 float hash(float n){return fract(sin(n*17.7+1.3)*3528.137);}
 void main(){
   float t=scene.z;
+  knot=0.;
   vec2 p;
+  if(stars==2){
+    int i=gl_InstanceID;
+    vec4 box=chips[3*i],shape=chips[3*i+1],reach=chips[3*i+2];
+    float id=float(i),z=shape.z;
+    int cell=int(shape.y);
+    bool tall=cell<16;
+    vec2 a=vec2(gl_VertexID&1,gl_VertexID>>1)-.5;
+    vec4 gust=weather(vec2(2.13*id+.095*t,8.7*id+t*.161));
+    vec4 drift=weather(vec2(id*3.57-t*.21,id*2.1+t*.068));
+    float yaw=gust.z*.57+eye.x*.45+drift.w*.29;
+    float pitch=drift.z*.54+eye.y*.36;
+    float angle=shape.x+(tall?1.5708:0.)+gust.w*.21+eye.x*z*.23+eye.y*.09;
+    // Pitch and yaw of each face, followed by the perspective divide.
+    vec2 v=a*(tall?vec2(.5,1.):vec2(1.));
+    float depth=-v.x*sin(yaw);
+    vec2 r=vec2(v.x*cos(yaw),v.y*cos(pitch)-depth*sin(pitch));
+    depth=v.y*sin(pitch)+depth*cos(pitch);
+    float cs=cos(angle),sn=sin(angle),lens=1.-.32*depth;
+    vec2 offset=(vec2(cs*r.x-sn*r.y,sn*r.x+cs*r.y)/lens)*box.zw;
+    p=box.xy+reach.xy*eye+offset+reach.zw*(gust.xy*1.4+drift.xy*.57)*(.61+.33*z);
+    vec2 grid=tall?vec2(5,3):vec2(4);
+    vec2 origin=tall?vec2(cell%5,cell/5):vec2(cell%4,(cell-16)/4);
+    beam=vec4((origin+.5+.981*a)/grid,a);
+    flow=vec4(shape.w,yaw,pitch,drift.x*.63+gust.w*.31+dot(eye,vec2(.34,-.21)));
+    ink=vec4(0.);eddy=vec4(0.,0.,z,tall?1.:0.);
+    gl_Position=vec4((p*2.-1.)*vec2(1,-1)*lens,0.,lens);
+    return;
+  }
   if(stars==1){
     float i=float(gl_VertexID);
     float a=hash(i+3.),b=hash(i+13.),c=hash(i+81.);
     float z=.22+.78*c;
-    float v=fract(b+t*(.024+.042*c));
-    float x=fract(a+sin(v*6.28+t*.36+i)*.044+v*.29);
-    p=vec2(x,1.-v)+eye*(.54-z)*vec2(.20,.12);
-    float flare=pow(.5+.5*sin(t*(1.2+z*1.71)+i*2.936),6.);
-    float fade=smoothstep(.0,.11,min(v,1.-v))*smoothstep(.19,.42,length((p-.5)*vec2(1.,1.05)));
-    gl_PointSize=(3.+z*4.+flare*17.*c*c)*scene.w;
-    ink=vec4(mix(vec3(.31,.8,1.),vec3(1.,.72,.91),b),fade*(.29+.7*flare));
-    beam=vec4(c,flare,i,0.);flow=vec4(0.);
+    float v=fract(b+t*(.013+.038*c));
+    vec2 wind=weather(vec2(a*27.+v*2.2,i*.923+t*.117)).xy;
+    float x=a+wind.x*.071+v*.19-.08;
+    p=vec2(x,1.-v+.023*wind.y)+eye*(.52-z)*vec2(.31,.15);
+    float fade=smoothstep(.0,.12,min(v,1.-v))*smoothstep(.17,.41,length((p-.5)*vec2(1.,1.05)));
+    float spark=pow(.5+.5*wind.y,3.6);
+    gl_PointSize=(3.2+z*3.5+spark*16.*c)*scene.w;
+    ink=vec4(mix(vec3(.36,.77,1.),vec3(1.,.72,.88),b),fade*(.51+.94*spark));
+    beam=vec4(c,spark,0.,0.);flow=eddy=vec4(0.);
   }else{
     int k=gl_InstanceID;
     float u=float(gl_VertexID/2)/104.;
     float s=float(gl_VertexID%2)*2.-1.;
     float j=float(k);
-    float a=t*(.74+.073*j)+j*2.45;
-    float f=sin(a),g=cos(a*.81);
-    float x=u*1.36-.18;
-    float bend=sin(5.3*u-a*.65+.77*j);
-    float wave=sin(8.4*u+a)*.017;
-    float side=abs(x-.5)*2.;
-    float drift=.082*f+.032*sin(a*1.51)+.063*bend+wave;
-    float w=.124;
-    float intensity=1.;
-    // The crests meet the whitespace, with longer travel at the margins.
+    float x=u*1.42-.21;
+    float offset=16.347*j+1.07;
+    float speed=k==1||k==3?-.078-.003*j:.064+.006*j;
+    // Flow noise is advected along the ridge. The slower field governs the
+    // broad current and faster eddies fold and split at changing positions.
+    float path=x-t*speed;
+    vec4 base=weather(vec2(path*1.57+offset,offset-.126*t));
+    vec4 roll=weather(vec2(path*3.92+.147*base.x,t*.212+offset));
+    vec4 curl=weather(vec2(path*8.37-.42*roll.w+offset,offset+t*.413));
+    float turn=.78*base.x+.34*roll.x+.09*curl.x;
+    float side=min(1.,abs(x-.5)*2.);
+    float intensity=1.,w=.147;
     if(k<2){
-      bool lower=k==1;
-      float distance=x-.5;
-      float y=(lower?gap.y:gap.x)+(lower?-.56:.55)*distance*distance
-        +distance*(lower?-.137:-.195)+(.014*f+.008*g)+side*side*drift*.72;
-      y-=eye.y*(.013+.026*side);
-      w*=lower?1.1:.82;
+      float d=x-.5;
+      float lower=float(k);
+      float y=mix(gap.x,gap.y,lower);
+      float slope=mix(-.19,-.158,lower)+base.w*.099;
+      float spread=.029+.086*side*side;
+      y+=mix(.42,-.38,lower)*d*d+slope*d+turn*spread;
+      y-=eye.y*(.01+.023*side)+eye.x*(.012+.019*side)*d;
+      w*=mix(.85,1.04,lower);
       p=vec2(x,y+s*w);
-      intensity=(lower?1.21:1.05)*mix(.70,1.,smoothstep(.1,.65,side));
+      intensity=mix(.97,1.1,lower)*mix(.79,1.,smoothstep(.12,.67,side));
     }else if(k<4){
-      // These long shafts carry the cover's caustics through the seam.
-      float y=x;
-      float edge=.041+.075*f+.042*g+.089*bend-.18*(y-.5)+wave;
-      w=.141;
-      p=vec2(edge+s*w,y);
+      float edge=.062+.155*turn-.12*(x-.5)+.043*base.z;
+      p=vec2(edge+s*.19,x);
       if(k==3)p=1.-p;
-      p-=eye*vec2(.066,.029);
-      intensity=.89;
+      p-=eye*vec2(.078,.036);
+      intensity=.78;
     }else{
-      float y=.14-.14*x+.056*f+.058*bend+wave;
-      p=vec2(x,y+s*.11)-eye*vec2(.04,.037);
-      intensity=.73;
+      p=vec2(x,.136-.145*x+.084*turn+s*.13)-eye*vec2(.06,.052);
+      intensity=.79;
     }
-    float pulse=.5+.5*sin(u*6.74-a*2.06+.8);
-    float hue=.5+.5*cos(a*.79+u*6.4);
-    vec3 cool=mix(vec3(.14,.38,1.),vec3(.31,.92,1.),hue);
-    vec3 warm=mix(vec3(.57,.32,1.),vec3(1.,.60,.51),hue);
-    float mixage=k<2 ? smoothstep(.11,.89,x+.145*g) : (k==2?0.:1.);
-    vec3 tint=mix(cool,warm,mixage);
-    if(k==4)tint=mix(warm,cool,.27);
-    float strength=(.64+.46*pulse+.49*pow(pulse,7.))*intensity;
-    ink=vec4(tint,strength);
-    beam=vec4(s,bend,g+u*4.8-a*.84,.72+.15*bend+.12*sin(a+u*6.7));
-    float focus=fract(a*.169+.21+.13*j);
-    if(k==1||k==3)focus=1.-focus;
-    float speed=k==1||k==3?-.081:.096;
-    flow=vec4((u-focus)*7.8,sin(a*.71+u*8.),u*(.98+.18*j)-t*speed+.044*sin(.68*t+j),k<2?1.:.66);
+    float hue=clamp(.57+.53*base.z+.23*roll.z,0.,1.);
+    vec3 cool=mix(vec3(.13,.40,1.),vec3(.28,.92,1.),hue);
+    vec3 warm=mix(vec3(.61,.27,1.),vec3(1.,.62,.47),hue);
+    float balance=k<2 ? smoothstep(.19,.84,x+.22*base.w+.11*roll.w) : (k==2?.085:.90);
+    vec3 tint=mix(cool,warm,balance);
+    if(k==4)tint=mix(warm,cool,.24);
+    float breath=.68+.64*smoothstep(-.66,.76,.78*base.y+.47*roll.z+.14*curl.w);
+    ink=vec4(tint,intensity*breath);
+    beam=vec4(s,.66*roll.y+.34*base.w,.59*base.y+.41*roll.w,.73+.145*base.z+.082*roll.x);
+    // Two sheets travel in the same general direction with different shear.
+    // No focus or highlight resets to zero partway through a frame.
+    flow=vec4(offset+path*.84+.033*roll.w,offset*1.46+x*1.31-t*speed*1.58+.028*base.z,
+      roll.z*.52+base.w*.48,k<2?1.:.76);
+    eddy=vec4(path*3.6+offset,t*.173+offset,.35*curl.x+.52*roll.x+.13*base.x,roll.y);
+    knot=weather(vec2(eddy.x*1.34+.04*flow.y,eddy.y*.77)).x;
   }
   gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,0.,1.);
 }`;
@@ -254,55 +382,84 @@ uniform vec4 scene;
 uniform vec4 gap;
 uniform sampler2D weave;
 uniform int stars;
+uniform sampler2D facets,gems;
 in vec4 beam;
 in vec4 ink;
 in vec4 flow;
+in vec4 eddy;
+in float knot;
 out vec4 pixel;
+uniform sampler2D field;
+// Periodic value noise with C1 interpolation. Each channel is independent.
+vec4 weather(vec2 p){
+  vec2 a=fract(p);
+  return textureLod(field,(floor(p)+.5+a*a*(3.-2.*a))/64.,0.)*2.-1.;
+}
 float band(float x,float w){return 1.-smoothstep(0.,w,abs(x));}
 void main(){
   vec2 pos=vec2(gl_FragCoord.x/scene.x,1.-gl_FragCoord.y/scene.y);
   vec3 color;
+  if(stars==2){
+    vec4 cut=eddy.w>.5?texture(facets,beam.xy):texture(gems,beam.xy);
+    vec2 q=beam.zw;
+    float bevel=smoothstep(.24,.92,length(q*vec2(1.67,1.87)));
+    float pass=dot(q,vec2(.82+flow.z*.24,.48+flow.y*.21))-flow.w;
+    float shine=band(pass,.165)*.24+band(pass,.026)*.56;
+    vec3 tint=mix(vec3(.20,.66,1.),vec3(1.,.57,.32),q.y+.5);
+    float glass=flow.x*(.78+.19*bevel)+shine*.14;
+    vec3 rgb=mix(cut.rgb,vec3(dot(cut.rgb,vec3(.21,.66,.13))),.12);
+    rgb=rgb*(1.22+.08*eddy.z)+tint*(.14*bevel+.09*shine)+vec3(.72,.87,1.)*shine*(.32+.68*bevel);
+    float opacity=cut.a*min(1.,glass)*smoothstep(.0,.033,min(pos.y,1.-pos.y));
+    pixel=vec4(rgb*opacity,opacity);return;
+  }
   if(stars==1){
     vec2 p=abs(gl_PointCoord-.5)*2.;
     float r=dot(p,p);
-    float point=.78*band(r,.054)+.32*band(r,.76);
-    float streak=band(p.x*p.y,.012)*band(r,1.)*beam.y*.77;
-    color=(ink.rgb+.21)*(point+streak);
+    color=(ink.rgb+.23)*(.80*band(r,.069)+.36*band(r,.72)+band(p.x*p.y,.014)*band(r,1.)*beam.y);
   }else{
-    // Reuse the hero optics: spectral folds, two fine filaments, a travelling
-    // pin light. Sample the desktop vapour in this same moving coordinate space.
     float s=beam.x/beam.w;
-    float strip=s-.21*beam.y;
-    float halo=band(s,1.);
-    float fold=band(strip,.39);
-    float core=band(strip,.055);
-    float high=band(strip+.024,.017);
-    float veil=band(s+.29+.34*beam.y,.16);
-    float filament=band(s+.29+.34*beam.y,.016);
-    float fine=band(s-.29+.27*beam.y+.14*flow.y,.024);
-    float ripple=.5+.5*sin(17.*strip+beam.z*3.);
-    float silk=band(s-.18+.23*beam.y,.38)*ripple;
-    vec2 pin=vec2(flow.x,strip*beam.w);
-    float glint=band(pin.x,.58)*band(pin.y,.021)+band(pin.y,.24)*band(pin.x,.021);
-    float pearl=1./(1.+dot(pin,pin)*114.);
-    float v=beam.x*.5+.5;
-    float crossflow=sin(flow.z*7.5-scene.z*.64+flow.y)*.068;
-    vec3 smoke=texture(weave,vec2(flow.z,v+crossflow*sin(v*3.14159))).rgb;
+    float skirt=band(beam.x,1.);
+    vec4 n=weather(eddy.xy+vec2(s*.46,s*1.22));
+    vec4 m=weather(eddy.xy*vec2(2.3,1.83)+vec2(-s*.53,s*2.45)+n.zw*.59);
+    // Shear the smoke in local stream coordinates, then let the finer veil
+    // slip across the main one. Scatter the caustic at folds of greater density.
+    float axis=.16*beam.y+.107*eddy.z+.063*n.x;
+    float r=s-axis;
+    float v=r+.154*n.z+.065*m.x+.058*beam.z;
+    float q=r-.285*eddy.w+.215*n.w+.07*m.z;
+    vec3 silk=texture(weave,vec2(flow.x+r*(.047+.041*beam.y)+n.y*.019+m.y*.011,.49+v*.54)).rgb;
+    vec3 fine=texture(weave,vec2(flow.y-r*.078+n.z*.029,.53-q*.68)).rgb;
+    float layer=clamp(.53+.44*flow.z+.28*n.y+.16*m.x,.11,.93);
+    vec3 smoke=mix(fine,silk,layer);
     float density=dot(smoke,vec3(.31,.48,.21));
-    vec3 vapor=mix(smoke,density*ink.rgb*1.45,.77)*flow.w*band(beam.x,1.);
-    color=ink.rgb*(halo*.20+fold*.25+veil*.19+silk*.21)
-       +mix(ink.rgb,vec3(1.),.42)*(core*.45+high*.44+filament*.28+fine*.19)
-       +mix(ink.rgb,vec3(1.),.62)*(glint*.7+pearl*.92)*halo+vapor*.93;
+    vec3 mist=mix(smoke,ink.rgb*density*1.42,.78)*flow.w*(1.67+.32*n.w)*skirt;
+    float halo=band(r,.88);
+    float fold=band(v,.31)*(.63+.37*m.y);
+    float crest=r-.026*m.y-.03*beam.z;
+    float intensity=smoothstep(-.49,.89,beam.z+.44*n.w+.27*m.z+.76*density);
+    float thread=band(crest,.037)*(.22+.54*intensity);
+    float contour=band(r-.23*eddy.w-.051*n.w,.018)*(.12+.34*layer);
+    float fringe=band(r+.23*flow.z+.115*eddy.z+.08*n.z,.017)*(.12+.25*intensity);
+    // Thin highlights stay attached to the vapour. Their small bright heads
+    // condense within each crest instead of looping over the whole span.
+    float lit=smoothstep(-.26,.76,knot+.36*eddy.w);
+    float sparkle=lit*band(knot-.49,.109);
+    float ray=band(crest,.017)*(.43+.63*lit)+band(crest,.088)*.21;
+    float head=band(knot-.49,.028)*band(crest,.165);
+    vec3 pearl=mix(ink.rgb,vec3(1.),.51);
+    color=mist+ink.rgb*(halo*.205+fold*.264+.105*band(q,.21));
+    color+=pearl*skirt*((thread+fringe+contour)*(.32+.80*intensity)
+      +ray*(.24+.76*lit)+.56*sparkle*band(crest,.103)+head*.62*lit);
   }
   float edge=smoothstep(.24,.47,abs(pos.x-.5));
-  float body=smoothstep(gap.z-.042,gap.z,pos.y)*(1.-smoothstep(gap.w,gap.w+.045,pos.y));
-  float intro=smoothstep(.028,.115,pos.y)*(1.-smoothstep(gap.x-.078,gap.x-.021,pos.y));
-  float clear=mix(1.-max(.955*body,.89*intro),1.,edge);
-  float ends=smoothstep(.0,.047,min(pos.y,1.-pos.y));
+  float body=smoothstep(gap.z-.06,gap.z,pos.y)*(1.-smoothstep(gap.w,gap.w+.073,pos.y));
+  float intro=smoothstep(.038,.147,pos.y)*(1.-smoothstep(gap.x-.078,gap.x-.021,pos.y));
+  float clear=mix(1.-max(.932*body,.88*intro),1.,edge);
+  float ends=smoothstep(.0,.057,min(pos.y,1.-pos.y));
   float rail=band(pos.x-.066,.105)*band(pos.y-.50,.265);
   color*=ink.a*clear*ends*(1.-.76*rail);
-  color/=1.+color*.22;
-  pixel=vec4(color,max(color.r,max(color.g,color.b))*.5);
+  color/=1.+color*.30;
+  pixel=vec4(color,max(color.r,max(color.g,color.b))*.58);
 }`;
   sync();
 })();
