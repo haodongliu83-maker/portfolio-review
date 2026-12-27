@@ -8,8 +8,9 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
   const frames=[new Image(),new Image()];
   for(const frame of frames){
     frame.alt='';
-    frame.style.cssText='display:block;width:100%;height:100%;max-width:none';
+    frame.style.cssText='position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;visibility:hidden';
   }
+  output.append(...frames);
   let front=0;
   function show(blob){
     if(stopped)return;
@@ -21,7 +22,8 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
       if(stopped)return;
       // Finish decoding away from the visible image. A single src swap
       // can clear the current frame before the next paint in a WebView.
-      output.replaceChildren(image);
+      image.style.visibility='visible';
+      frames[front].style.visibility='hidden';
       front=1-front;
       displayed();
     }).catch(()=>{if(!stopped)fail()});

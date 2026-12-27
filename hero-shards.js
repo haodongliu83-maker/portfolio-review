@@ -922,6 +922,7 @@ function mountHeroShards() {
   // embedded browsers without workers, WebCodecs or transferable canvases.
   function leaveMobileSurface() {
     if(!mobileSurface)return;
+    mobileSurface.uncover?.();
     const {worker,canvas,timer,observer}=mobileSurface;
     mobileSurface=null;
     observer?.disconnect();
@@ -940,7 +941,33 @@ function mountHeroShards() {
           clearTimeout(instance.timer);
           if(on && !instance.painted)instance.timer=setTimeout(fail,9000);
           instance.worker.run?.(on);
+          alignBack();
         }};
+      // The first frame already covers the entire viewport with opaque
+      // colour. Don't ask QQ to sample a second fixed copy underneath it.
+      // Restore that copy before the first pixel of the next chapter enters.
+      const root=document.documentElement;
+      let covered=false,unlock=0;
+      function revealBack(){
+        if(covered){covered=false;root.removeAttribute('data-qq-cover')}
+      }
+      function alignBack(){
+        if(!instance.painted || scrollY>0 || !active || !qqPhone() || unlock)revealBack();
+        else if(!covered){covered=true;root.setAttribute('data-qq-cover','')}
+      }
+      function touch(){
+        revealBack();
+        clearTimeout(unlock);
+        unlock=setTimeout(()=>{unlock=0;alignBack()},680);
+      }
+      window.addEventListener('touchstart',touch,{passive:true});
+      window.addEventListener('scroll',alignBack,{passive:true});
+      instance.uncover=()=>{
+        clearTimeout(unlock);
+        window.removeEventListener('touchstart',touch);
+        window.removeEventListener('scroll',alignBack);
+        revealBack();
+      };
       function fail(){
         if(mobileSurface!==instance)return;
         leaveMobileSurface();
@@ -954,12 +981,13 @@ function mountHeroShards() {
         clearTimeout(instance.timer);
         instance.painted=true;
         stage.classList.add('prism-live');
+        alignBack();
         viewpoint?.refresh();
         window.dispatchEvent(new Event('portfolio:film'));
       }
       display.append(canvas);
       instance.run(active);
-      import('./qq-glass-v1.js?v=clock4').then(({createGlass})=>{
+      import('./qq-glass-v1.js?v=swipe5').then(({createGlass})=>{
         if(mobileSurface!==instance)return;
         instance.worker=createGlass({canvas,layout:mobileLayout,posters,optics,crops:paneCrops,fail,present});
         instance.run(active);

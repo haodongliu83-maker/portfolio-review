@@ -1551,14 +1551,19 @@ function pinchScrollableArt(surface, image, resize) {
     function watchRebound(start, dir, moved) {
       // On consecutive short flicks QQ can drop the release velocity. Wait
       // for an actual reversal, never race a fling travelling to its target.
-      const until = performance.now() + 160;
+      // With QQ's software compositor the return to the original snap
+      // point can be complete by the first frame after touchend.
+      const qq = qqPhone();
+      const until = performance.now() + (qq ? 440 : 160);
       let peak = moved;
       function sample(now) {
-        if (now > until || destination !== null || activeScene || sceneChange ||
+        if (now > until || document.hidden || destination !== null || activeScene || sceneChange ||
             innerHeight !== start.height || document.querySelector('dialog[open]')) return;
         const offset = dir * (scrollY - start.top);
-        if (offset >= start.height * .5 || offset <= 0) return;
-        if (peak - offset > tolerance && peak > start.height * .16) {
+        if (offset >= start.height * .5 || (qq ? offset < -tolerance : offset <= 0)) return;
+        const returned = qq && offset <= tolerance && start.travel >= start.height*.32 &&
+          (peak > start.height*.08 || now > until-240);
+        if (returned || (peak - offset > tolerance && peak > start.height * .16)) {
           // The next touch may land a few pixels before the previous snap ends.
           const margin = start.height * .035;
           const target = nextBoundary(dir, start.top, margin);
@@ -1622,6 +1627,12 @@ function pinchScrollableArt(surface, image, resize) {
       if (distance < 2 * Math.abs(start.x - touch.clientX) || start.travel - distance > 12) return;
       const dir = Math.sign(dy);
       const moved = dir * (scrollY - start.top);
+      if (qqPhone() && distance >= innerHeight*.32 && moved >= -tolerance &&
+          moved < innerHeight*.5 && !assistingSwipe) {
+        start.travel = distance;
+        watchRebound(start,dir,moved);
+        return;
+      }
       if (moved < innerHeight * .08 || moved > innerHeight * .54) return;
       if (!slowDrag(start, event, dy)) {
         if (distance >= innerHeight * .32 && moved < innerHeight * .5) watchRebound(start, dir, moved);
