@@ -224,7 +224,7 @@
   // There is no running animation below the fold.
   let queued=false,rewind=0;
   function warm(){
-    if((qqPhone()&&!root.hasAttribute('data-qq-scene')) || queued || awake || !field.isConnected || document.hidden ||
+    if((qqPhone()&&!root.hasAttribute('data-qq-glass')) || queued || awake || !field.isConnected || document.hidden ||
         root.hasAttribute('data-portfolio-loading') || root.classList.contains('phone-covered'))return;
     queued=true;
     const once=()=>{
@@ -310,7 +310,7 @@
   }
   const state=new MutationObserver(sync);
   state.observe(section,{attributes:true,attributeFilter:['class']});
-  state.observe(root,{attributes:true,attributeFilter:['class','data-defer-profile','data-portfolio-loading','data-qq-scene']});
+  state.observe(root,{attributes:true,attributeFilter:['class','data-defer-profile','data-portfolio-loading','data-qq-glass']});
   for(const query of [compact,reduced]) {
     if(query.addEventListener) query.addEventListener('change',sync);
     else query.addListener(sync);

@@ -7,27 +7,34 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
   let renderer,worker,running=false,stopped=false,shown=false,watch=0;
   let tilt=[0,0],pending=null,frame=0,accelerated=false;
   const view=document.createElement('canvas');
-  const screen=view.getContext('2d',{willReadFrequently:true,alpha:false});
+  const screen=view.getContext('2d',{willReadFrequently:true});
   if(!screen)throw Error('No frame destination');
   output.append(view);
   const root=document.documentElement,stage=document.getElementById('prism-stage');
   const section=document.getElementById('overview');
+  const work=document.getElementById('work'),gates=work?.querySelector('.commerce-portals');
+  let gateBusy=false,lastY=-1,movingUntil=0;
   let enabled=false,unified=false,near=false,wanted=false,busy=false,bed,geometry;
   let resize,state;
   function place(on){
     if(unified===on)return;
     unified=on;
     root.toggleAttribute('data-qq-scene',on);
-    if(!on)root.removeAttribute('data-qq-aura');
+    if(!on){root.removeAttribute('data-qq-aura');root.removeAttribute('data-qq-gates')}
     (on?stage:output).append(view);
     view.classList.toggle('qq-scene',on);
   }
-  function position(){
-    const y=Math.max(0,scrollY);
-    near=!!geometry && y<geometry.top+geometry.height && !document.hidden &&
+  function position(event){
+    const y=Math.max(0,event?.type==='portfolio:pan'?event.detail:scrollY);
+    near=!!geometry && y<geometry.top+geometry.height+geometry.gates && !document.hidden &&
       !root.classList.contains('phone-covered');
-    if(near)worker.postMessage({pageY:y});
-    else place(false);
+    if(near){
+      if(lastY<0 || Math.abs(lastY-y)>.5 || y===0&&lastY!==0){
+        movingUntil=performance.now()+115;
+        worker.postMessage({pageY:y});
+      }
+      lastY=y;
+    }else{lastY=-1;place(false)}
     drive(wanted||near);
   }
   function measure(){
@@ -43,12 +50,24 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
       worker.postMessage({pageY:0});
     }else{
       geometry={top,height:section.offsetHeight,width,length,
+        gates:gates&&!gates.hidden&&work.hasAttribute('data-render-sequence')?gates.offsetHeight:0,
         cx:scene.offsetLeft+panel.offsetLeft+width/2,
         cy:scene.offsetTop+panel.offsetTop+length/2,
         fw:field.offsetWidth,fh:field.offsetHeight,arrived:section.classList.contains('phone-arrived')};
       worker.postMessage({portrait:geometry});
     }
     position();
+  }
+  async function rings({detail:canvas}){
+    if(gateBusy||!enabled||!near||!geometry?.gates)return;
+    gateBusy=true;
+    const owner=worker;
+    try{
+      const ring=await createImageBitmap(canvas);
+      if(owner===worker&&enabled&&near)owner.postMessage({ring},[ring]);
+      else ring.close();
+    }catch{ /* Keep the live DOM surface until a complete composite is available. */ }
+    finally{gateBusy=false}
   }
   // A shared clock keeps the original rim lighting, smoke mesh and dust
   // in registration. Transfer only their current samples, never a backlog.
@@ -71,10 +90,13 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
     if(enabled||!stage||!section||!window.ResizeObserver)return;
     enabled=true;
     resize=new ResizeObserver(measure);
-    for(const el of [stage,section,section.querySelector('.overview-copy')])if(el)resize.observe(el);
+    for(const el of [stage,section,section.querySelector('.overview-copy'),gates])if(el)resize.observe(el);
     state=new MutationObserver(measure);
     state.observe(root,{attributes:true,attributeFilter:['class']});
     state.observe(section,{attributes:true,attributeFilter:['class']});
+    if(work)state.observe(work,{attributes:true,attributeFilter:['data-render-sequence']});
+    gates?.addEventListener('portfolio:rings',rings);
+    window.addEventListener('portfolio:pan',position);
     window.addEventListener('scroll',position,{passive:true});
     document.addEventListener('visibilitychange',position);
     section.addEventListener('portfolio:lights',lights);
@@ -103,7 +125,10 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
       view.height=image.height;
     }
     screen.putImageData(image,0,0);
-    place(!!packet.book && near);
+    // At the top the ordinary cover already fills the screen. Do not
+    // make QQ redraw a fixed background behind it on every sensor pose.
+    place(!!packet.book && near && (packet.y>0 || lastY>0));
+    if(unified && packet.gates!==root.hasAttribute('data-qq-gates'))root.toggleAttribute('data-qq-gates',!!packet.gates);
     if(unified && packet.aura && !root.hasAttribute('data-qq-aura'))root.setAttribute('data-qq-aura','');
     if(!shown){shown=true;present()}
     arm();
@@ -129,6 +154,8 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
       enabled=false;
       resize.disconnect();state.disconnect();
       window.removeEventListener('scroll',position);
+      window.removeEventListener('portfolio:pan',position);
+      gates?.removeEventListener('portfolio:rings',rings);
       document.removeEventListener('visibilitychange',position);
       section.removeEventListener('portfolio:lights',lights);
       near=false;geometry=null;
@@ -156,7 +183,7 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
     accelerated=gpu;
     try{
       if(!window.OffscreenCanvas)throw Error('No worker surface');
-      const target=worker=gpu?new Worker('phone-prism.js?v=turn1&qq-frame'):
+      const target=worker=gpu?new Worker('phone-prism.js?v=leaf2&qq-frame'):
         new Worker(import.meta.url,{type:'module'});
       target.onerror=()=>{if(worker===target)fallback()};
       target.onmessage=({data})=>{
@@ -169,7 +196,12 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
         // before the next paint, discard the old one without a DOM update.
         accept(pending);
         pending=data;
-        if(!frame)frame=requestAnimationFrame(paintLatest);
+        // During a pan the worker already follows the scroll frame.
+        // A second rAF here would show the previous pose for another tick.
+        if(accelerated && performance.now()<movingUntil){
+          cancelAnimationFrame(frame);
+          paintLatest();
+        }else if(!frame)frame=requestAnimationFrame(paintLatest);
       };
       if(gpu){
         const canvas=new OffscreenCanvas(1,1);

@@ -750,6 +750,9 @@
     }
     gl.disable(gl.BLEND);
     smoke?.draw(time);
+    if (qqPhone() && !departing && document.documentElement.hasAttribute('data-qq-scene')) {
+      stage.dispatchEvent(new CustomEvent('portfolio:rings',{detail:canvas}));
+    }
     if (!stage.classList.contains('portal-live')) stage.classList.add('portal-live');
   }
 

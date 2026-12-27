@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-folio-build="1eab2c72ee4d" lang="zh-CN">
+<html data-folio-build="8c75db09e551" lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -21,15 +21,17 @@
       }
       const build = document.documentElement.dataset.folioBuild;
       const key = 'folio:last-update';
-      let pending, leaving = false, checked = 0;
+      let pending, leaving = false, checked = 0, retry = 0;
       function cancel() {
+        clearTimeout(retry);
         pending?.abort();
         pending = null;
         checked = 0;
       }
-      async function check() {
+      async function check(full = false) {
         if (!build || leaving || pending || document.hidden || !phone.matches ||
-            Date.now() - checked < 3500) return;
+            (full !== true && Date.now() - checked < 3500)) return;
+        clearTimeout(retry);
         checked = Date.now();
         const request = pending = new AbortController();
         const timeout = setTimeout(() => request.abort(),7000);
@@ -37,10 +39,11 @@
           const probe = new URL('index.html',location.href);
           probe.searchParams.set('__folio_check',String(checked));
           const r = await fetch(probe,{cache:'no-store',mode:'same-origin',
-            headers:{Range:'bytes=0-511'},signal:request.signal});
-          if (!r.ok || r.redirected) return;
+            headers:full===true ? {} : {Range:'bytes=0-511'},signal:request.signal});
+          if (!r.ok || r.redirected) throw Error('Entry check unavailable');
           const latest = (await r.text()).slice(0,512).match(/<html\b[^>]* data-folio-build="([a-f0-9]{12})"/i)?.[1];
-          if (!latest || latest === build || retried === latest || document.hidden ||
+          if (!latest) throw Error('Incomplete entry');
+          if (latest === build || retried === latest || document.hidden ||
               !phone.matches || request.signal.aborted || pending !== request) return;
           // Don't bounce between two edge caches. Keep the hash for deep links.
           try {
@@ -53,7 +56,10 @@
           leaving = true;
           location.replace(target.href);
         } catch {
-          // Offline or unsupported range requests must not block the cover.
+          // A few in-app proxies strip Range or serve a partial error page.
+          // Retry once with an ordinary request, off the first-paint path.
+          if (full!==true && pending===request && !document.hidden && navigator.onLine!==false)
+            retry=setTimeout(()=>check(true),1200);
         } finally {
           clearTimeout(timeout);
           if (pending === request) pending = null;
@@ -65,12 +71,14 @@
       window.addEventListener('online',check);
       window.addEventListener('focus',check);
       document.addEventListener('WeixinJSBridgeReady',check);
+      document.addEventListener('QQJSBridgeReady',check);
+      document.addEventListener('resume',check);
       document.addEventListener('DOMContentLoaded',check,{once:true});
     })();
   </script>
   <!-- Start the phone bundles before the artwork while keeping the loader paint independent of the stylesheet. -->
-  <link rel="preload" as="style" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.css?v=9992cbc60b46">
-  <link rel="preload" as="script" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.js?v=ee28d2ece79e">
+  <link rel="preload" as="style" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.css?v=f0d230205772">
+  <link rel="preload" as="script" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.js?v=cdd593a15d8d">
   <link id="phone-profile" as="image" media="(max-width:700px)" fetchpriority="low" href="assets/overview-natural-cleavage.webp">
   <link id="overview-material" as="image" media="(min-width:701px)" href="assets/overview-natural-cleavage.webp">
   <style>
@@ -297,8 +305,8 @@
       },Math.max(0,8000-performance.now()));
     })();
   </script>
-  <link rel="stylesheet" fetchpriority="high" href="folio.min.css?v=9992cbc60b46">
-  <script defer fetchpriority="high" src="folio.min.js?v=ee28d2ece79e"></script>
+  <link rel="stylesheet" fetchpriority="high" href="folio.min.css?v=f0d230205772">
+  <script defer fetchpriority="high" src="folio.min.js?v=cdd593a15d8d"></script>
   <script async src="preload.js?v=phone11" onerror="const box=document.getElementById('folio-load');box.bindHero?.();box.hidden=true;box.release()"></script>
   <a class="skip-nav" href="#work">跳到作品</a>
   <header class="portfolio-header at-cover">

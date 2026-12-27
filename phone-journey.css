@@ -2,6 +2,21 @@
    native scrolling own the timeline, including reverse and cancelled swipes. */
 .tilt-opt-in,.tilt-note,.phone-afterglow {display:none}
 @media (max-width:700px), (max-height:500px) and (pointer:coarse) {
+  /* JS marks only fitted, one-screen chapters in QQ / WeChat. Keep
+     pinch-zoom and horizontal gestures native. */
+  #portfolio-main > [data-phone-leaf] {touch-action:pan-x pinch-zoom}
+  [data-qq-scene] #work .commerce-portals.portal-live .portal-flow {
+    mask-image:none;-webkit-mask-image:none;
+  }
+  [data-qq-scene][data-qq-gates] #work[data-render-sequence] > .commerce-portals.portal-live {
+    background:none;
+  }
+  [data-qq-scene][data-qq-gates] #work[data-render-sequence] > .commerce-portals.portal-live .portal-flow {
+    visibility:hidden;
+  }
+  [data-qq-scene][data-qq-gates] #work .commerce-portals.portal-live .commerce-portal::before {
+    content:none;
+  }
   #home .tilt-opt-in,#home .tilt-note {
     display:flex;align-items:center;justify-content:center;position:absolute;z-index:4;
     color:#e3edff;font:500 12px/1.3 var(--phone-sans);letter-spacing:.06em;

@@ -360,7 +360,12 @@
   function follow(){
     if(enabled&&!frame)frame=requestAnimationFrame(glide);
   }
-  function measure(){stops=null;follow()}
+  function measure(){
+    // An instant pan step can emit scrollend on every frame. Keep the
+    // measured chapter positions until the drag has landed.
+    if(!document.documentElement.style.scrollSnapType)stops=null;
+    follow();
+  }
   function reflow(){strip=null;measure()}
   const layout=new MutationObserver(reflow);
   const change=new MutationObserver(follow);

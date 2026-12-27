@@ -651,7 +651,7 @@ const plateF=`#version 300 es
 precision highp float;
 in vec2 uv;
 out vec4 pixel;
-uniform sampler2D paper, mist, gem, cover, bed, dust, stream;
+uniform sampler2D paper, mist, gem, cover, bed, dust, stream, rings;
 uniform vec4 drift, pose, bounds, field, fade;
 uniform vec2 size;
 uniform bool atmosphere;
@@ -697,6 +697,16 @@ void main(){
     }
     bg=mix(base,bg,fade.w*smoothstep(0.,size.y*.057,min(xy.y-bounds.z,bounds.w-xy.y)));
   }
+  // Keep the same two portal textures and their animated smoke mesh.
+  // Apply the soft edge here so Android need not rasterize a CSS mask
+  // over a full-screen transparent WebGL layer on every frame.
+  if(field.z>0. && xy.y>=bounds.w && xy.y<bounds.w+field.z){
+    float y=(xy.y-bounds.w)/field.z;
+    float feather=smoothstep(0.,.105,y)*smoothstep(0.,.04,1.-y);
+    vec4 light=texture(rings,vec2(uv.x,y))*feather;
+    vec3 room=mix(bg,vec3(.0235,.043,.125),.68);
+    bg=mix(bg,room*(1.-light.a)+light.rgb,field.w);
+  }
   pixel=vec4(bg,1.);
 }`;
 async function prepareBook(){
@@ -705,7 +715,7 @@ async function prepareBook(){
   const uniforms={};
   for(const key of ['size','drift','pose','bounds','field','fade','atmosphere'])
     uniforms[key]=gl.getUniformLocation(pass,key);
-  for(const [i,key] of ['paper','mist','gem','cover','bed','dust','stream'].entries()){
+  for(const [i,key] of ['paper','mist','gem','cover','bed','dust','stream','rings'].entries()){
     gl.uniform1i(gl.getUniformLocation(pass,key),i);
     if(i>=3){
       maps.push(texture());
@@ -773,7 +783,10 @@ function turn(dt){
   gl.uniform4f(u.pose,cx,top-pageY+cy-.13*length*(1-entry)-fh*.005*pulse,
     cos(angle)/scale,sin(angle)/scale);
   gl.uniform4f(u.bounds,width,length,top-pageY,top+height-pageY);
-  gl.uniform4f(u.field,fw,fh,0,0);
+  const gateHeight=book.hasRings?portrait.gates:0;
+  const gateProgress=gateHeight?(h+pageY-top-height)/(h+gateHeight):0;
+  const gateGain=ramp(Math.max(0,Math.min(gateProgress,1-gateProgress)),[0,.26,.22,.82,.39,1]);
+  gl.uniform4f(u.field,fw,fh,gateHeight,gateGain);
   const progress=(h+pageY-top)/(h+height);
   const gain=ramp(Math.max(0,Math.min(progress,1-progress)),[0,.26,.22,.82,.39,1]);
   gl.uniform4f(u.fade,.775+.225*wave,offset,opacity,gain);
@@ -904,7 +917,8 @@ const pool=[];
 function schedule(){
   if(frame||!ready||!active||failed)return;
   if(!packed){frame=requestAnimationFrame(tick);return}
-  if(outstanding<2)frame=setTimeout(()=>tick(performance.now()),Math.max(1,16.67-performance.now()+stamp));
+  // Avoid queueing a second full-screen transfer while the page moves.
+  if(outstanding<(pageY>0?1:2))frame=setTimeout(()=>tick(performance.now()),Math.max(1,16.67-performance.now()+stamp));
 }
 function publish(){
   const w=canvas.width,h=canvas.height,size=w*h*4;
@@ -914,7 +928,7 @@ function publish(){
   if(!first && bytes[4*((h>>1)*w+(w>>1))+3]<240)throw Error('Incomplete cover');
   outstanding++;
   const image=new ImageData(new Uint8ClampedArray(bytes.buffer),w,h);
-  postMessage(book&&portrait?{image,book:true,aura:!!book.aura}:image,[bytes.buffer]);
+  postMessage(book&&portrait?{image,book:true,y:pageY,aura:!!book.aura,gates:!!(book.hasRings&&portrait.gates)}:image,[bytes.buffer]);
 }
 function tick(now){
   frame=0;
@@ -1001,6 +1015,14 @@ onmessage=({data})=>{
     outstanding--;
     if(pool.length<2)pool.push(data.recycle);
     schedule();
+  }else if(packed && data.ring){
+    try{
+      if(book){
+        surface(book.maps[7],gl.TEXTURE7);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,data.ring);
+        book.hasRings=true;
+      }
+    }finally{data.ring.close()}
   }else if(packed && data.layers)updateLight(data.layers);
   else if(packed && data.pageY!==undefined)pageY=data.pageY;
   else if(packed && data.portrait)portrait=data.portrait;
