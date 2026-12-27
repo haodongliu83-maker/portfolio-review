@@ -26,17 +26,19 @@
   // crossing, the page margins and the open space below the last line.
   // Each tuple gives the atlas cell, position in the zone, size, roll
   // from horizontal, depth and transmission. Draw distant splinters first.
+  // The elongated cuts use the 5×3 cover atlas. Starting at 16 the
+  // softer cuts run across a 6×3 profile sheet. Each cut appears once.
   const clusters=[
-    [[20,32,63,10,-32,-.48,.65],[7,40,34,6,19,.12,.64],[28,50,65,4,27,-.22,.47],
-     [17,62,35,16,-19,.83,.91],[10,74,50,6,-27,.16,.76]],
-    [[3,16,46,14,19,.76,.85],[25,21,20,8,62,-.44,.66],[9,10,68,9,-38,.15,.66],
-     [0,83,7,19,-44,.99,.91],[30,77,38,10,-39,.30,.72],[10,90,61,10,-56,-.5,.54],
-     [22,88,83,6,34,.52,.66]],
-    [[24,24,52,10,-22,-.37,.74],[11,32,31,4,20,.52,.54],[26,76,65,7,-41,-.27,.66]],
-    [[13,93,18,8,52,-.6,.49],[16,89,61,6,-30,.32,.65],[7,15,68,7,-58,-.31,.55]],
-    [[23,24,40,7,16,-.62,.63],[1,30,65,19,-27,.99,.90],[14,44,60,11,-9,.32,.69],
-     [29,56,81,7,41,-.47,.61],[2,71,40,15,-32,.60,.8],[18,83,22,9,25,-.56,.69],
-     [9,70,77,6,42,-.19,.58],[21,15,74,6,-25,.24,.57],[27,51,27,4,-34,-.61,.59]]
+    [[25,31,64,10,-21,-.48,.55],[7,40,34,6,19,.12,.64],[33,50,65,3.7,27,-.22,.36],
+     [16,62,37,12.5,-12,.83,.82],[10,74,50,6,-27,.16,.76]],
+    [[17,16,46,11.5,14,.76,.83],[28,20,20,6.8,-42,-.44,.52],[9,10,68,9,-38,.15,.66],
+     [0,83,7,19,-44,.99,.91],[24,77,38,9,21,.30,.70],[32,90,61,9,35,-.5,.37],
+     [19,88,83,4.5,34,.52,.50]],
+    [[18,24,52,10,4,-.37,.61],[31,32,31,3.6,20,.52,.36],[22,76,65,5.4,-33,-.27,.50]],
+    [[12,93,18,8,52,-.6,.49],[27,89,61,4.2,-30,.32,.40],[8,15,68,7,-58,-.31,.55]],
+    [[26,24,40,5,-36,-.62,.47],[3,30,65,19,-27,.99,.90],[14,44,60,11,-9,.32,.69],
+     [30,56,81,5.6,43,-.47,.53],[23,71,42,13.6,27,.60,.81],[20,83,22,7,25,-.56,.52],
+     [21,70,77,5,42,-.19,.46],[4,15,74,6,-25,.24,.57],[29,51,27,3.6,-34,-.61,.43]]
   ];
   const chips=clusters.flatMap((list,zone)=>list.map(row=>[...row,zone])).sort((a,b)=>a[5]-b[5]);
   const poses=new Float32Array(chips.length*12),spares=[];
@@ -44,11 +46,11 @@
   function scatter(){
     // A non-WebGL browser keeps the same composition and tilt.
     chips.forEach(([n,x,y,size,angle,z,alpha],i)=>{
-      const chip=document.createElement('i'),long=n<16,cell=long?n:n-16,cols=long?5:4;
+      const chip=document.createElement('i'),long=n<16,cell=long?n:n-16,cols=long?5:6;
       if(long)chip.className='long-cut';
       chip.style.cssText='opacity:'+alpha+';--cut:'+(angle+(long?90:0))+'deg;--phase:-'+i*.73+'s;--period:'+(3.6+i%7*.61)+'s';
       chip.style.backgroundImage='url("'+(long?'assets/mobile/facets.webp':atlas.href)+'")';
-      chip.style.backgroundPosition=(cell%cols)*100/(cols-1)+'% '+Math.floor(cell/cols)*100/(long?2:3)+'%';
+      chip.style.backgroundPosition=(cell%cols)*100/(cols-1)+'% '+Math.floor(cell/cols)*50+'%';
       (z>.36?near:far).append(chip);spares.push(chip);
     });
     plates[0].src='assets/mobile/facets.webp';plates[1].src=atlas.href;
@@ -298,8 +300,8 @@ void main(){
     float cs=cos(angle),sn=sin(angle),lens=1.-.32*depth;
     vec2 offset=(vec2(cs*r.x-sn*r.y,sn*r.x+cs*r.y)/lens)*box.zw;
     p=box.xy+reach.xy*eye+offset+reach.zw*(gust.xy*1.4+drift.xy*.57)*(.61+.33*z);
-    vec2 grid=tall?vec2(5,3):vec2(4);
-    vec2 origin=tall?vec2(cell%5,cell/5):vec2(cell%4,(cell-16)/4);
+    vec2 grid=tall?vec2(5,3):vec2(6,3);
+    vec2 origin=tall?vec2(cell%5,cell/5):vec2((cell-16)%6,(cell-16)/6);
     beam=vec4((origin+.5+.981*a)/grid,a);
     flow=vec4(shape.w,yaw,pitch,drift.x*.63+gust.w*.31+dot(eye,vec2(.34,-.21)));
     ink=vec4(0.);eddy=vec4(0.,0.,z,tall?1.:0.);
