@@ -114,17 +114,19 @@
       ctx.globalCompositeOperation='destination-in';
       ctx.fillStyle=edge;ctx.fillRect(0,0,width,height);
     }
-    // Project three continuous curves around one quiet axis. The far
-    // side stays coloured through a crossing, the near side catches light.
+    // The paths wind around a steady centre. Only short portions catch
+    // the light, with the same taper in the reflection and its soft halo.
     const strands=[
       ['#32cbff','#a9f7ff'],['#916aff','#dbcaff'],['#f575cf','#ffcae9']
-    ].map(([edge,core],i)=>({
-      angle:i*2*Math.PI/3,edge,
-      shades:Array.from({length:32},(_,j)=>core+Math.round(74+181*j/31).toString(16))
-    }));
+    ].map(([edge,core],i)=>{
+      const shades=color=>Array.from({length:48},(_,j)=>
+        color+Math.round(255*j/47).toString(16).padStart(2,'0'));
+      return {angle:i*2*Math.PI/3,rim:shades(edge),silk:shades(core),
+        spacing:[.041,.034,.045][i],drift:[1.69,1.24,1.48][i]};
+    });
     const orbit=new Float32Array(n+1),radius=new Float32Array(n+1);
     const pitch=2*Math.PI/Math.min(239,Math.max(166,height*.29));
-    const stride=Math.max(1,Math.round(9/dy));
+    const stride=Math.max(1,Math.round(6/dy));
     function beam(t,roll,hue,lift){
       const turn=phase+1.92*t+.92*roll+.23*sin(.87*t);
       ctx.globalCompositeOperation='lighter';
@@ -142,23 +144,30 @@
       }
       stroke(12,.038,hue);stroke(5,.11,hue);stroke(2.25,.32,hue);
       stroke(.91,.9,'#e0faff');
-      for(const {angle,edge,shades} of strands){
+      for(const {angle,rim,silk,spacing,drift} of strands){
         const colour=ctx.createLinearGradient(0,0,0,height);
+        const halo=ctx.createLinearGradient(0,0,0,height);
         const phaseShift=angle+.16*sin(t*1.19+angle);
+        const stream=drift*t+angle+phase+.84*roll;
         ctx.beginPath();
         for(let j=0;j<=n;j++){
           const y=j*dy,a=orbit[j]+phaseShift;
           const x=radius[j]*sin(a);
-          ctx.lineTo(line[j]+x*(x>0?.85:1.06),y);
+          ctx.lineTo(line[j]+x*(x>0 ? .85 : 1.06),y);
           if(j%stride===0||j===n){
             const front=.5+.5*Math.cos(a);
-            const sheen=.5+.5*sin((y-mid)*.049+t*3.4+angle+roll);
-            colour.addColorStop(j/n,shades[Math.round(31*(.7*front+.3*sheen*sheen))]);
+            const d=y-mid;
+            const wave=spacing*d+stream+.52*sin(d*.018-.75*t+angle);
+            const veil=.5+.5*Math.cos(wave);
+            const strength=veil*veil*(.54+.39*front+.06*lift);
+            const k=Math.round(47*strength);
+            colour.addColorStop(j/n,silk[k]);
+            halo.addColorStop(j/n,rim[k]);
           }
         }
-        stroke(5,.095,edge);stroke(2.15,.38+.06*lift,edge);
+        stroke(5.2,.12,halo);stroke(1.8,.29,halo);
         ctx.globalCompositeOperation='source-over';
-        stroke(1.03,.97,colour);
+        stroke(.79,.82,colour);
         ctx.globalCompositeOperation='lighter';
       }
     }
@@ -207,7 +216,7 @@
         last=now;
         const speed=reduced.matches?0:Math.min(1,Math.abs(velocity)*.37);
         lift+=(speed-lift)*(1-Math.exp(-dt*(speed>lift?10:3.8)));
-        time+=dt*(reduced.matches?.18:1+.56*lift);
+        time+=dt*(reduced.matches ? .18 : 1+.56*lift);
         draw(time,displayed,lift);
       }
       frame=requestAnimationFrame(run);
