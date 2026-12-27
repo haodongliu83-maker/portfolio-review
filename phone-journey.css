@@ -104,6 +104,48 @@
   }
   [data-qq-phone] #home .crystal-stone::before {content:none}
   [data-qq-phone] #home .crystal-stone svg,[data-qq-phone] #home .crystal-bevel {display:none}
+  [data-qq-phone] #home .prism-live .crystal-title-shade {display:none}
+  [data-qq-phone] #home .prism-live .phone-prism {transition:none}
+  [data-qq-phone] body:not(.beyond-hero):has(#home .prism-live) #prism-stage::after {content:none}
+  /* The profile artwork includes both static tints and its alpha edge.
+     Leave its animated contour, dust, light and smoke as separate passes. */
+  @supports (width:1cqw) {
+    [data-qq-phone] #overview .profile-mineral {container-type:size}
+    [data-qq-phone] #overview .profile-mineral::before {
+      inset:50% auto auto 50%;width:100cqh;height:100cqw;
+      transform:translate(-50%,-50%) rotate(-90deg);mask:none;-webkit-mask:none;
+      background:url(qq-bio-v1.webp) center/100% 100% no-repeat;
+    }
+    [data-qq-phone] #overview .profile-mineral::after {content:none}
+  }
+  [data-qq-phone] #overview .profile-mineral .overview-stardust,
+  [data-qq-phone] #overview .profile-field .overview-inflow {
+    mix-blend-mode:normal;mask:none;-webkit-mask:none;
+  }
+  /* When QQ only presents the CSS fallback, use actual renders of the two
+     portal flows in place of the per-pixel luminosity and conic masks. */
+  [data-qq-phone] #work > .commerce-portals:not([hidden]) {background:#060b20ad}
+  [data-qq-phone] #work .commerce-portals:not(.portal-live) .portal-art {mix-blend-mode:normal}
+  [data-qq-phone] #work .commerce-portals:not(.portal-live) .commerce-portal::before {content:none}
+  [data-qq-phone] #work .commerce-portals.portal-near:not(.portal-live) .portal-art::before {
+    inset:-6%;mask:none;-webkit-mask:none;border-radius:0;background-blend-mode:normal;
+    background:url(qq-gate0-v1.webp) center/contain no-repeat;opacity:1;
+  }
+  [data-qq-phone] #work .commerce-portals.portal-near:not(.portal-live) [data-market=crossborder] .portal-art::before {
+    background-image:url(qq-gate1-v1.webp)
+  }
+  [data-qq-phone] #work .commerce-portals.portal-awake:not(.portal-live) .portal-art::before {
+    animation:phone-orbit 34s linear var(--spin-direction) infinite!important;
+  }
+  [data-qq-phone] #work .commerce-portals .portal-art::after,
+  [data-qq-phone] #work .commerce-portals .portal-orbit::after {content:none}
+  [data-qq-phone] #work .commerce-portals .portal-orbit {background:none}
+  [data-qq-phone] #work .commerce-portals .portal-orbit::before {
+    content:"";width:18%;height:8%;top:0;left:41%;mask:none;-webkit-mask:none;opacity:.9;
+    background:radial-gradient(ellipse 50% 9%,#fff,var(--gate-current),transparent),
+      radial-gradient(ellipse 22% 46%,#fff,#98c8ff62,transparent);
+    background-blend-mode:normal;mix-blend-mode:normal;
+  }
   /* QQ night mode can darken a gradient clipped to text and the bright
      centre of the dot. Use foreground ink and retain the coloured halo. */
   [data-qq-phone] #home .signature-word {

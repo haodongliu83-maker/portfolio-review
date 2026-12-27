@@ -931,6 +931,42 @@ function mountHeroShards() {
     stage.classList.remove('prism-live');
   }
   function startMobileSurface() {
+    if(qqPhone() && /Android/i.test(navigator.userAgent) && !nativeOnly && mobileLayout &&
+       window.ImageDecoder && window.Path2D){
+      const canvas=document.createElement('canvas');
+      canvas.className='phone-prism';
+      const instance=mobileSurface={canvas,timer:0,worker:{postMessage(){},terminate(){}},
+        run(on){
+          clearTimeout(instance.timer);
+          if(on && !instance.painted)instance.timer=setTimeout(fail,9000);
+          instance.worker.run?.(on);
+        }};
+      function fail(){
+        if(mobileSurface!==instance)return;
+        leaveMobileSurface();
+        nativeOnly=true;
+        stage.classList.toggle('is-held',!active);
+        viewpoint?.refresh();
+        mountFilms();
+      }
+      function present(){
+        if(mobileSurface!==instance)return;
+        clearTimeout(instance.timer);
+        instance.painted=true;
+        stage.classList.add('prism-live');
+        viewpoint?.refresh();
+        window.dispatchEvent(new Event('portfolio:film'));
+      }
+      display.append(canvas);
+      instance.run(active);
+      import('./qq-glass-v1.js').then(({createGlass})=>{
+        if(mobileSurface!==instance)return;
+        instance.worker=createGlass({canvas,layout:mobileLayout,posters,optics,crops:paneCrops,fail,present});
+        instance.run(active);
+        viewpoint?.refresh();
+      }).catch(fail);
+      return;
+    }
     if(qqPhone() || nativeOnly || !mobileLayout || !window.Worker || !window.VideoDecoder ||
        !window.OffscreenCanvas || !HTMLCanvasElement.prototype.transferControlToOffscreen) {
       mountFilms();
