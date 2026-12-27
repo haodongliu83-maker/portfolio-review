@@ -183,7 +183,7 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
     accelerated=gpu;
     try{
       if(!window.OffscreenCanvas)throw Error('No worker surface');
-      const target=worker=gpu?new Worker('phone-prism.js?v=leaf2&qq-frame'):
+      const target=worker=gpu?new Worker('phone-prism.js?v=ee3fd12ec941&qq-frame'):
         new Worker(import.meta.url,{type:'module'});
       target.onerror=()=>{if(worker===target)fallback()};
       target.onmessage=({data})=>{

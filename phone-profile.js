@@ -181,7 +181,7 @@
     };
     try{
       const output=canvas.transferControlToOffscreen();
-      worker=new Worker('overview-inflow.js?v=balance5');
+      worker=new Worker('overview-inflow.js?v=60bd57f62dd4');
       worker.onerror=fallback;
       worker.onmessage=({data})=>{
         if(disposed)return;
