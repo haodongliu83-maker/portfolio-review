@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-folio-build="08dd957619ce" lang="zh-CN">
+<html data-folio-build="6df8a80dda54" lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -16,8 +16,8 @@
     })();
   </script>
   <link rel="preload" as="image" href="pc-sivan-familiar-v1.webp">
-  <link rel="preload" as="style" fetchpriority="high" href="pc-folio.min.css?v=49fe9af81336">
-  <link rel="preload" as="script" fetchpriority="high" href="pc-folio.min.js?v=89b0af18795b">
+  <link rel="preload" as="style" fetchpriority="high" href="pc-folio.min.css?v=8c6aeb373fbe">
+  <link rel="preload" as="script" fetchpriority="high" href="pc-folio.min.js?v=45c3a2ad00c5">
   <link id="phone-profile" as="image" media="(max-width:700px)" fetchpriority="low" href="assets/overview-natural-cleavage.webp">
   <link id="overview-material" as="image" media="(min-width:701px)" href="assets/overview-natural-cleavage.webp">
   <style>
@@ -244,8 +244,8 @@
       },Math.max(0,8000-performance.now()));
     })();
   </script>
-  <link rel="stylesheet" fetchpriority="high" href="pc-folio.min.css?v=49fe9af81336">
-  <script defer fetchpriority="high" src="pc-folio.min.js?v=89b0af18795b"></script>
+  <link rel="stylesheet" fetchpriority="high" href="pc-folio.min.css?v=8c6aeb373fbe">
+  <script defer fetchpriority="high" src="pc-folio.min.js?v=45c3a2ad00c5"></script>
   <script async src="pc-preload.js?v=2442e3e30ea3" onerror="const box=document.getElementById('folio-load');box.bindHero?.();box.hidden=true;box.release()"></script>
   <a class="skip-nav" href="#work">跳到作品</a>
   <header class="portfolio-header at-cover">
@@ -274,13 +274,38 @@
         <span class="wizard-notes"><i>♪</i><i>♫</i><i>♪</i><i>✦</i></span>
       </span>
       <span class="wizard-label" aria-hidden="true">音乐</span>
-      <span class="chime" aria-hidden="true">
+      <span class="chime-route" aria-hidden="true">
+       <span class="chime">
         <span class="chime-spirit">
           <span class="chime-body"></span>
           <span class="chime-face"><i></i><i></i><b></b></span>
           <span class="chime-hand chime-wave"></span><span class="chime-hand chime-rest"></span>
+          <span class="chime-point">
+            <svg viewBox="0 0 108 78" focusable="false">
+              <defs>
+                <radialGradient id="chime-pearl" cx=".58" cy=".16" r=".87">
+                  <stop stop-color="white"/><stop offset=".47" stop-color="#fff6ee"/>
+                  <stop offset=".76" stop-color="#e0d1e2"/><stop offset=".94" stop-color="#a29bc8"/>
+                  <stop offset="1" stop-color="#63548f"/>
+                </radialGradient>
+                <linearGradient id="chime-cuff" x2="0.2" y2="1">
+                  <stop stop-color="#fff2d9"/><stop offset=".15" stop-color="#9ffaff"/>
+                  <stop offset=".43" stop-color="#6769e4"/><stop offset=".68" stop-color="#612288"/>
+                  <stop offset=".9" stop-color="#cea6ff"/><stop offset="1" stop-color="#937ee7"/>
+                </linearGradient>
+              </defs>
+              <path fill="url(#chime-pearl)" stroke="#ede6ff" stroke-width="1.6"
+                d="M17 31 Q21 11 39 11 C50 12 57 22 66 22 L94 21 C110 21 110 39 94 40 L77 41 Q82 49 75 53 Q78 61 69 64 Q66 73 52 72 L38 71 Q26 69 18 59 Z"/>
+              <path fill="#715a96" opacity=".38" d="M40 40 Q40 33 60 32 Q43 40 49 54 Q44 48 40 40 M75 42 Q58 39 57 48 Q55 38 75 42 M74 53 Q62 57 57 51 Q60 55 74 53 M68 63 Q57 66 54 60 Q60 64 68 63"/>
+              <path fill="url(#chime-pearl)" d="M22 28 Q21 14 32 8 Q42 3 54 17 Q61 24 56 29 Q50 36 40 28 L31 35Z"/>
+              <path fill="url(#chime-cuff)" stroke="#c6bdff" stroke-width="1.4"
+                d="M7 28 Q14 20 24 25 Q15 40 24 64 Q10 70 6 61 Q-1 43 7 28"/>
+              <path fill="#fff" d="M13 35 L16 41 21 43 16 45 13 52 10 46 5 43 10 41 Z"/>
+            </svg>
+          </span>
         </span>
         <span class="chime-meter"><i></i><i></i><i></i><i></i><i></i></span>
+       </span>
       </span>
     </button>
     <div class="chime-speech" id="header-sound-tip" hidden>
@@ -314,7 +339,7 @@
           <output for="wizard-volume" id="wizard-volume-value">42%</output>
         </div>
         <input type="range" id="wizard-volume" min="0" max="100" value="42" aria-label="音乐音量">
-        <label class="chime-guide">逛作品时给我提示<input type="checkbox" checked></label>
+        <label class="chime-guide">飞行导览和提示<input type="checkbox" checked></label>
       </div>
     </div>
   </aside>
