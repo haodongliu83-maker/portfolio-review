@@ -637,9 +637,9 @@ function shoulderSpace(i,p,x,y,zoom,c,s,rx,ry,w,unit){
   for(let j=0;j<axes.length;j++)shift=Math.min(shift,edges[0][j]+side[j]+unit*8);
   return .5*(shift+Math.sqrt(shift*shift+16));
 }
-// QQ shares one opaque backdrop across the first three chapters. Between
-// the moving cover and the portals only the sky and drifting mist are here.
-// The second chapter's sculpture, text and interactions stay in the DOM.
+// QQ shares one opaque backdrop across the first three chapters. Keep the
+// portals and the profile on their scrolling surfaces beside their labels.
+// Otherwise the backdrop worker can display a pose one scroll event late.
 let book, pageY=0, pages, resting=false;
 const plateV=`#version 300 es
 out vec2 uv;
@@ -651,9 +651,9 @@ const plateF=`#version 300 es
 precision highp float;
 in vec2 uv;
 out vec4 pixel;
-uniform sampler2D paper, mist, cover, rings;
+uniform sampler2D paper, mist, cover;
 uniform vec4 drift;
-uniform vec3 fade, gate;
+uniform vec3 fade;
 uniform vec2 size;
 vec2 inverseTurn(vec2 v,vec2 cs){
   return vec2(dot(v,cs),dot(v,vec2(-cs.y,cs.x)));
@@ -670,25 +670,15 @@ void main(){
     float edge=smoothstep(0.,feather,1.-uv.y-fade.y);
     bg=mix(bg,texture(cover,uv+vec2(0.,fade.y)).rgb,fade.z*edge);
   }
-  // Keep the same two portal textures and their animated smoke mesh.
-  // Apply the soft edge here so Android need not rasterize a CSS mask
-  // over a full-screen transparent WebGL layer on every frame.
-  if(gate.y>0. && xy.y>=gate.x && xy.y<gate.x+gate.y){
-    float y=(xy.y-gate.x)/gate.y;
-    float feather=smoothstep(0.,.105,y)*smoothstep(0.,.04,1.-y);
-    vec4 light=texture(rings,vec2(uv.x,y))*feather;
-    vec3 room=mix(bg,vec3(.0235,.043,.125),.68);
-    bg=mix(bg,room*(1.-light.a)+light.rgb,gate.z);
-  }
   pixel=vec4(bg,1.);
 }`;
 async function prepareBook(){
   const maps=await Promise.all(['qq-sky0-v1.webp','qq-sky1-v1.webp'].map(still));
   const pass=programFor(plateV,plateF);
   const uniforms={};
-  for(const key of ['size','drift','gate','fade'])
+  for(const key of ['size','drift','fade'])
     uniforms[key]=gl.getUniformLocation(pass,key);
-  for(const [i,key] of ['paper','mist','cover','rings'].entries()){
+  for(const [i,key] of ['paper','mist','cover'].entries()){
     gl.uniform1i(gl.getUniformLocation(pass,key),i);
     if(i>=2){
       maps.push(texture());
@@ -708,7 +698,6 @@ function ramp(p,keys){
 function turn(){
   const {pass,maps,uniforms:u}=book;
   const {w,h}=layout;
-  const {gateTop,gates}=pages;
   const t=Math.min(1,pageY/h),offset=Math.min(1,t+Math.min(1,t/.96)*.04);
   const opacity=ramp(t,[0,1,.22,1,.4,.93,.64,.55,.83,.14,.96,0]);
   if(opacity>0){
@@ -728,10 +717,6 @@ function turn(){
   const wave=-cos((clock+1800)*PI/7000),rot=wave*PI/60;
   gl.uniform2f(u.size,w,h);
   gl.uniform4f(u.drift,.0456*wave,.0342*wave,cos(rot),sin(rot));
-  const gateHeight=book.hasRings?gates:0;
-  const gateProgress=gateHeight?(h+pageY-gateTop)/(h+gateHeight):0;
-  const gateGain=ramp(Math.max(0,Math.min(gateProgress,1-gateProgress)),[0,.26,.22,.82,.39,1]);
-  gl.uniform3f(u.gate,gateTop-pageY,gateHeight,gateGain);
   gl.uniform3f(u.fade,.775+.225*wave,offset,opacity);
   gl.drawArrays(gl.TRIANGLES,0,3);
   gl.enable(gl.BLEND);
@@ -862,9 +847,8 @@ function schedule(){
   // Avoid queueing a second full-screen transfer while the page moves.
   if(outstanding>=(pageY>0?1:2))return;
   const now=performance.now();
-  // Only the seven-second mist drift remains behind the DOM sculpture.
-  // Halve readbacks at rest, without slowing the cover, a turn or the gates.
-  mistTick=!!pages && pageY>=layout.h*.96 && pageY+layout.h<=pages.gateTop && now-lastPan>125;
+  // Only the slow mist remains behind both chapters once a turn settles.
+  mistTick=!!pages && pageY>=layout.h*.96 && now-lastPan>125;
   frame=setTimeout(()=>tick(performance.now()),Math.max(1,(mistTick?33.33:16.67)-now+stamp));
 }
 function publish(){
@@ -875,8 +859,7 @@ function publish(){
   if(!first && bytes[4*((h>>1)*w+(w>>1))+3]<240)throw Error('Incomplete cover');
   outstanding++;
   const image=new ImageData(new Uint8ClampedArray(bytes.buffer),w,h);
-  const gates=!!(book?.hasRings && pages?.gates && pageY+layout.h>pages.gateTop && pageY<pages.gateTop+pages.gates);
-  postMessage(book&&pages?{image,book:true,y:pageY,generation:pages.generation,gates}:image,[bytes.buffer]);
+  postMessage(book&&pages?{image,book:true,y:pageY,generation:pages.generation}:image,[bytes.buffer]);
 }
 function tick(now){
   frame=0;
@@ -963,18 +946,9 @@ onmessage=({data})=>{
     outstanding--;
     if(pool.length<2)pool.push(data.recycle);
     schedule();
-  }else if(packed && data.ring){
-    try{
-      if(book && pages?.gates){
-        surface(book.maps[3],gl.TEXTURE3);
-        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,data.ring);
-        book.hasRings=true;
-      }
-    }finally{data.ring.close()}
   }else if(packed && data.pages!==undefined){
     pages=data.pages;
     if(!pages)pageY=0;
-    if(book)book.hasRings=false;
   }else if(packed && data.pageY!==undefined){
     pageY=data.pageY;
     lastPan=performance.now();

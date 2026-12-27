@@ -25,8 +25,7 @@
   handheldView.addEventListener('change',fitPhoneRims);
   const motion = matchMedia('(prefers-reduced-motion:no-preference)');
   const modestGPU = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
-  // Let the previous chapter warm the two rings, without racing the first frame.
-  whenChapterNear(stage, () => stage.classList.add('portal-near'), .55);
+  if (!handheldView.matches) stage.classList.add('portal-near');
   const canvas = document.createElement('canvas');
   canvas.className = 'portal-flow';
   canvas.setAttribute('aria-hidden', 'true');
@@ -44,14 +43,14 @@
     revealTime = motion.matches ? performance.now() : -Infinity;
     entrance.disconnect();
     stage.classList.remove('portal-waiting');
-    if (motion.matches) {
+    if (motion.matches && !handheldView.matches) {
       stage.classList.add('portal-arriving');
       setTimeout(()=>stage.classList.remove('portal-arriving'),1350);
     }
     sync();
   }
   const entrance = new IntersectionObserver(()=>reveal(),{threshold:[0,.22,.4]});
-  stage.classList.add('portal-waiting');
+  if (!handheldView.matches) stage.classList.add('portal-waiting');
   entrance.observe(stage);
   window.addEventListener('portfolio:enter',()=>reveal(),{once:true});
   // Keep the active WebGL surface alive through the lateral page hand-off.
@@ -69,8 +68,28 @@
     stage.append(canvas);
     sync();
   });
-  let prepared = !handheldView.matches;
-  if (!prepared) whenSectionSettles(stage,()=>{prepared=true;sync()});
+  // Decode on approach, then build a complete frame during a quiet moment
+  // on the preceding page. Crossing the fold only resumes the existing clock.
+  let nearby=false, primed=false, decoded, build, idle=0, settleTimer=0;
+  function materials() {
+    if (!decoded) {
+      const images=gates.map(async gate=>{
+        if (gate.image) return;
+        const image=new Image();
+        image.decoding='async';
+        image.src='assets/2d/portal-ring-'+gate.link.dataset.market+'.webp';
+        await image.decode();
+        gate.image=image;
+      });
+      if (handheldView.matches && !navigator.connection?.saveData) {
+        const weave=new Image();
+        weave.src='assets/overview-inflow-weave.webp';
+        images.push(weave.decode().then(()=>weave,()=>null));
+      }
+      decoded=Promise.all(images);
+    }
+    return decoded;
+  }
   for (const gate of gates) {
     function follow(event) {
       if (event.pointerType === 'touch') return;
@@ -504,12 +523,17 @@
 
   function makeSmoke(material) {
     const layer=document.createElement('canvas');
-    const output=layer.getContext('2d',{alpha:true});
-    if (!output) return null;
-    layer.className='portal-smoke';
-    layer.setAttribute('aria-hidden','true');
-    stage.prepend(layer);
-    layout.observe(layer);
+    // Phones draw the ribbons in the same pass as the rings. No second
+    // full-screen backing store or DOM insertion is needed there.
+    const phone=handheldView.matches;
+    const output=phone ? null : layer.getContext('2d',{alpha:true});
+    if (!phone) {
+      if (!output) return null;
+      layer.className='portal-smoke';
+      layer.setAttribute('aria-hidden','true');
+      stage.prepend(layer);
+      layout.observe(layer);
+    }
     const ribbons=smokeRibbons();
     let positions=[],lastPaint=-1,paintInterval=1/60,ink,mesh,strokes,brush,washes;
     function resize(area,rects) {
@@ -526,7 +550,7 @@
     function draw(t) {
       if (!positions.length) return;
       if (program && !failed && mesh===undefined) mesh=smokeMesh(ribbons,material);
-      if (handheldView.matches && !mesh) return;
+      if (!output && !mesh) return;
       if (program && !failed && mesh) {
         layer.hidden=true;
         mesh(positions,layer.width,layer.height,t);
@@ -655,7 +679,7 @@
     return shader;
   }
   function resize() {
-    if ((!program && !smoke) || !visible || departing) return;
+    if ((!program && !smoke) || (!visible && !(handheldView.matches && nearby)) || departing) return;
     // Both surfaces can extend into the adjoining sections. The gate links stay
     // in the grid, so use the rendered canvas as the origin for both pipelines.
     let area = canvas.isConnected && canvas.getBoundingClientRect();
@@ -681,18 +705,17 @@
       ];
     });
   }
-  function draw(now) {
-    frame = requestAnimationFrame(draw);
+  function draw(now, prime=false) {
+    if (!prime) frame = requestAnimationFrame(draw);
     const moving = movingOnPhone(now);
-    if (moving && qqPhone() && !departing && !gates.some(g=>g.ignition !== null)) {
-      previous = 0;
-      return;
-    }
-    if (handheldView.matches && previous && now - previous < (moving ? 64 : 32) && !gates.some(g=>g.ignition !== null)) return;
+    // During a swipe both chapters may be drawing. Keep the flow advancing
+    // even on QQ, using the same simulation time as the settled animation.
+    const interval = moving || modestGPU || qqPhone() ? 30 : 13.5;
+    if (handheldView.matches && previous && now-previous < interval && !gates.some(g=>g.ignition !== null)) return;
     for (const gate of gates) {
-      // Match the already visible CSS ring when the GPU takes over.
-      gate.arrival = revealTime === null ? 0 : handheldView.matches ?
-        Math.min(1,.71+(now-revealTime)/1170) : Math.max(0,Math.min(1,(now-revealTime-(gate.variant?115:0))/1010));
+      // A phone reveals the artwork by scrolling, without a second expansion.
+      gate.arrival = handheldView.matches ? 1 : revealTime === null ? 0 :
+        Math.max(0,Math.min(1,(now-revealTime-(gate.variant?115:0))/1010));
       gate.surge = gate.ignition === null ? 0 : Math.max(0,Math.min(1,(now-gate.ignition)/690));
       if (gate.surge >= 1) { gate.ignition = null; gate.surge = 0; }
     }
@@ -750,13 +773,18 @@
     }
     gl.disable(gl.BLEND);
     smoke?.draw(time);
-    if (qqPhone() && !departing && document.documentElement.hasAttribute('data-qq-scene')) {
-      stage.dispatchEvent(new CustomEvent('portfolio:rings',{detail:canvas}));
-    }
     if (!stage.classList.contains('portal-live')) stage.classList.add('portal-live');
+    if (handheldView.matches) primed=true;
+    if (prime) previous=0;
   }
 
-  function setup() {
+  // Each yield is a safe point between complete GPU operations. Never expose
+  // a half-uploaded pair of rings, or compile the smoke on the gesture frame.
+  function* setup(weave) {
+    if (!gl) gl=canvas.getContext('webgl',{alpha:true,antialias:false,depth:false,stencil:false});
+    if (!gl) throw Error('WebGL unavailable');
+    if (!canvas.isConnected) stage.append(canvas);
+    yield;
     const vs = compile(gl.VERTEX_SHADER,vertex), fs = compile(gl.FRAGMENT_SHADER,fragment);
     program = gl.createProgram();
     gl.attachShader(program,vs); gl.attachShader(program,fs); gl.linkProgram(program);
@@ -775,6 +803,7 @@
     makeCurrentTexture();
     gl.activeTexture(gl.TEXTURE0);
     for (const gate of gates) {
+      yield;
       gate.texture = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,gate.texture);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
@@ -783,59 +812,92 @@
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,gate.image);
     }
     gl.clearColor(0,0,0,0);
+    yield;
+    if (handheldView.matches && !smokeRequested) {
+      smokeRequested=true;
+      if (weave) smoke=makeSmoke(weave);
+    }
+    resize();
+    yield;
+    if (handheldView.matches && gates.every(g=>g.viewport)) draw(performance.now(),true);
+  }
+  function eligible() {
+    return motion.matches && !document.hidden && !phoneDialogOpen() &&
+      (visible || departing || (handheldView.matches && nearby));
+  }
+  function busy() {
+    return !departing && handheldView.matches &&
+      (movingOnPhone(performance.now()) || document.documentElement.hasAttribute('data-portfolio-loading'));
+  }
+  function deferBoot() {
+    if (idle || loading || failed || !eligible()) return;
+    if (busy()) {
+      const pause = document.documentElement.hasAttribute('data-portfolio-loading') ? 145 :
+        Math.max(24, pageMovingUntil-performance.now()+2);
+      settleTimer=setTimeout(sync,pause);
+      return;
+    }
+    const boot=()=>{
+      idle=0;
+      if (!eligible() || busy()) { sync(); return; }
+      initialize();
+    };
+    if (!handheldView.matches) { boot(); return; }
+    // One step per refresh, even when the idle queue is empty.
+    idle=requestAnimationFrame(()=>{
+      if (window.requestIdleCallback) idle=requestIdleCallback(boot,{timeout:70});
+      else idle=setTimeout(boot,0);
+    });
   }
   async function initialize() {
-    loading = true;
+    loading=true;
     try {
-      await Promise.all(gates.map(async gate => {
-        if (gate.image) return;
-        const image = new Image();
-        image.src = 'assets/2d/portal-ring-'+gate.link.dataset.market+'.webp';
-        await image.decode();
-        gate.image = image;
-      }));
-      if (!motion.matches || !visible || document.hidden || phoneDialogOpen()) return;
-      if (qqPhone() && !departing && movingOnPhone(performance.now())) return;
-      if (!gl) gl = canvas.getContext('webgl',{ alpha:true,antialias:false,depth:false,stencil:false });
-      if (!gl) throw Error('WebGL unavailable');
-      stage.append(canvas); setup(); resize();
+      if (!build) {
+        const [, , weave]=await materials();
+        if (!eligible() || busy()) return;
+        build=setup(weave);
+      }
+      do {
+        if (build.next().done) { build=null; break; }
+      } while (!handheldView.matches);
     } catch {
-      failed = true; program = null;
+      failed=true; program=null; build=null;
       canvas.remove();
     } finally {
-      loading = false; sync();
+      loading=false; sync();
     }
   }
-  let settleTimer = 0;
   function sync() {
     clearTimeout(settleTimer);
-    const active = (motion.matches || handheldView.matches) && (visible || departing) && !document.hidden && !phoneDialogOpen();
+    const phone=handheldView.matches;
+    const active=(motion.matches || phone) && (visible || departing) && !document.hidden && !phoneDialogOpen();
     stage.classList.toggle('portal-awake',active);
+    if (eligible() && (!program || build) && !failed) deferBoot();
     if (!active || !motion.matches) {
-      for (const gate of gates) gate.ignition = null;
-      cancelAnimationFrame(frame); frame = 0; previous = 0; sampleTime = 0; sampleFrames = 0;
-      stage.classList.remove('portal-live');
+      for (const gate of gates) gate.ignition=null;
+      cancelAnimationFrame(frame); frame=0; previous=0; sampleTime=0; sampleFrames=0;
+      if (!phone || !primed || !motion.matches || !program) stage.classList.remove('portal-live');
       return;
     }
-    if (!prepared) return;
-    // Leave the lit CSS rings on screen until the user's finger settles.
-    // Avoid compiling shaders or rebuilding the smoke midway through a swipe.
-    if (qqPhone() && !departing && movingOnPhone(performance.now())) {
-      settleTimer = setTimeout(sync,155);
-      return;
-    }
-    if (!smokeRequested && (!handheldView.matches || program) && !navigator.connection?.saveData) loadSmoke();
-    if (!program && !failed && !loading) initialize();
+    if (!smokeRequested && !phone && !navigator.connection?.saveData) loadSmoke();
+    if (build || loading) return;
     if (!program) stage.classList.remove('portal-live');
-    if (!program && handheldView.matches) {
-      cancelAnimationFrame(frame); frame=0; previous=0;
-      return;
-    }
-    if ((!program && !smoke) || revealTime === null) return;
-    if (!frame) { resize(); frame = requestAnimationFrame(draw); }
+    if ((!program && (phone || !smoke)) || (!phone && revealTime===null)) return;
+    if (!frame) { resize(); frame=requestAnimationFrame(draw); }
   }
+  // The warm zone stops short of the home screen. It also catches reverse
+  // swipes from the rendering chapter without waking a second animation loop.
+  const warm=new IntersectionObserver(entries=>{
+    const entry=entries[entries.length-1];
+    nearby=entry.isIntersecting && entry.boundingClientRect.width>0;
+    if (!handheldView.matches) return;
+    if (nearby) stage.classList.add('portal-near');
+    if (nearby && motion.matches && !decoded) materials().catch(()=>{decoded=null});
+    sync();
+  },{rootMargin:Math.round(innerHeight*.55)+'px 0px'});
+  warm.observe(stage);
   canvas.addEventListener('webglcontextlost',event => {
-    event.preventDefault(); failed = true; program = null; smoke?.resetMesh(); sync();
+    event.preventDefault(); failed = true; primed=false; build=null; program = null; smoke?.resetMesh(); sync();
   });
   canvas.addEventListener('webglcontextrestored',() => { failed = false; sync(); });
   // The scroll-linked tail is fully transparent when the 3D section settles.

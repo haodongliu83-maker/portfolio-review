@@ -5,18 +5,6 @@
   /* JS marks only fitted, one-screen chapters in QQ / WeChat. Keep
      pinch-zoom and horizontal gestures native. */
   #portfolio-main > [data-phone-leaf] {touch-action:pan-x pinch-zoom}
-  [data-qq-scene] #work .commerce-portals.portal-live .portal-flow {
-    mask-image:none;-webkit-mask-image:none;
-  }
-  [data-qq-scene][data-qq-gates] #work[data-render-sequence] > .commerce-portals.portal-live {
-    background:none;
-  }
-  [data-qq-scene][data-qq-gates] #work[data-render-sequence] > .commerce-portals.portal-live .portal-flow {
-    visibility:hidden;
-  }
-  [data-qq-scene][data-qq-gates] #work .commerce-portals.portal-live .commerce-portal::before {
-    content:none;
-  }
   :is(#home,#overview) .tilt-opt-in,:is(#home,#overview) .tilt-note {
     display:flex;align-items:center;justify-content:center;position:absolute;z-index:4;
     color:#e3edff;font:500 12px/1.3 var(--phone-sans);letter-spacing:.06em;
@@ -157,23 +145,9 @@
   [data-qq-phone] #home .prism-live .phone-afterglow {display:none}
   [data-qq-phone] #home .prism-live .crystal-plate,
   [data-qq-phone] #home .prism-live .small-crystals {visibility:hidden;transition:none}
-  /* When QQ only presents the CSS fallback, use actual renders of the two
-     portal flows in place of the per-pixel luminosity and conic masks. */
-  [data-qq-phone] #work > .commerce-portals:not([hidden]) {background:#060b20ad}
-  [data-qq-phone] #work .commerce-portals:not(.portal-live) .portal-art {mix-blend-mode:normal}
-  [data-qq-phone] #work .commerce-portals:not(.portal-live) .commerce-portal::before {content:none}
-  [data-qq-phone] #work .commerce-portals.portal-near:not(.portal-live) .portal-art::before {
-    inset:-6%;mask:none;-webkit-mask:none;border-radius:0;background-blend-mode:normal;
-    background:url(qq-gate0-v1.webp) center/contain no-repeat;opacity:1;
-  }
-  [data-qq-phone] #work .commerce-portals.portal-near:not(.portal-live) [data-market=crossborder] .portal-art::before {
-    background-image:url(qq-gate1-v1.webp)
-  }
-  [data-qq-phone] #work .commerce-portals.portal-awake:not(.portal-live) .portal-art::before {
-    animation:phone-orbit 34s linear var(--spin-direction) infinite!important;
-  }
-  [data-qq-phone] #work .commerce-portals .portal-art::after,
-  [data-qq-phone] #work .commerce-portals .portal-orbit::after {content:none}
+  /* Both rings now move with their labels. Only the sky is fixed in QQ. */
+  [data-qq-phone] #work > .commerce-portals:not([hidden]) {background:linear-gradient(transparent,#060b20ad 9%,#060b20ad 94%,transparent)}
+  [data-qq-phone] #work .commerce-portals .portal-art::after {content:none}
   [data-qq-phone] #work .commerce-portals .portal-orbit {background:none}
   [data-qq-phone] #work .commerce-portals .portal-orbit::before {
     content:"";width:18%;height:8%;top:0;left:41%;mask:none;-webkit-mask:none;opacity:.9;

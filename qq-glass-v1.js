@@ -13,14 +13,13 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
   const root=document.documentElement,stage=document.getElementById('prism-stage');
   const section=document.getElementById('overview');
   const work=document.getElementById('work'),gates=work?.querySelector('.commerce-portals');
-  let gateBusy=false,lastY=-1,movingUntil=0;
+  let lastY=-1,movingUntil=0;
   let enabled=false,unified=false,near=false,wanted=false,geometry,generation=0;
   let resize,state;
   function place(on){
     if(unified===on)return;
     unified=on;
     root.toggleAttribute('data-qq-scene',on);
-    if(!on)root.removeAttribute('data-qq-gates');
     (on?stage:output).append(view);
     view.classList.toggle('qq-scene',on);
   }
@@ -52,20 +51,8 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
              Math.abs(geometry.gateTop-gateTop)>.5 || geometry.gates!==gateHeight){
       geometry={gateTop,gates:gateHeight,width:layout.w,height:layout.h,generation:++generation};
       worker.postMessage({pages:geometry});
-      root.removeAttribute('data-qq-gates');
     }
     position();
-  }
-  async function rings({detail:canvas}){
-    if(gateBusy||!enabled||!near||!geometry?.gates)return;
-    gateBusy=true;
-    const owner=worker,pages=geometry;
-    try{
-      const ring=await createImageBitmap(canvas);
-      if(owner===worker&&enabled&&near&&geometry===pages)owner.postMessage({ring},[ring]);
-      else ring.close();
-    }catch{ /* Keep the live DOM surface until a complete composite is available. */ }
-    finally{gateBusy=false}
   }
   function enable(){
     if(enabled||!stage||!section||!window.ResizeObserver)return;
@@ -75,7 +62,6 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
     state=new MutationObserver(measure);
     state.observe(root,{attributes:true,attributeFilter:['class']});
     if(work)state.observe(work,{attributes:true,attributeFilter:['data-render-sequence']});
-    gates?.addEventListener('portfolio:rings',rings);
     window.addEventListener('portfolio:pan',position);
     window.addEventListener('scroll',position,{passive:true});
     document.addEventListener('visibilitychange',position);
@@ -99,7 +85,7 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
   }
   function show(packet){
     // A frame can still be in transit after a resize or a route change.
-    // Never show an old portal composite in the cover's canvas.
+    // Never show a background from the previous chapter layout.
     if(packet.book && (packet.generation!==geometry?.generation || (packet.y>0&&!near)))return;
     const image=packet.image||packet;
     if(view.width!==image.width||view.height!==image.height){
@@ -110,7 +96,6 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
     // At the top the ordinary cover already fills the screen. Do not
     // make QQ redraw a fixed background behind it on every sensor pose.
     place(!!packet.book && near && packet.y>0);
-    if(unified && packet.gates!==root.hasAttribute('data-qq-gates'))root.toggleAttribute('data-qq-gates',!!packet.gates);
     if(!shown){shown=true;present()}
     arm();
   }
@@ -136,7 +121,6 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
       resize.disconnect();state.disconnect();
       window.removeEventListener('scroll',position);
       window.removeEventListener('portfolio:pan',position);
-      gates?.removeEventListener('portfolio:rings',rings);
       document.removeEventListener('visibilitychange',position);
       near=false;geometry=null;
       place(false);
@@ -163,7 +147,7 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
     accelerated=gpu;
     try{
       if(!window.OffscreenCanvas)throw Error('No worker surface');
-      const target=worker=gpu?new Worker('phone-prism.js?v=ce4c1e2d74fc&qq-frame'):
+      const target=worker=gpu?new Worker('phone-prism.js?v=daf73b477b2d&qq-frame'):
         new Worker(import.meta.url,{type:'module'});
       target.onerror=()=>{if(worker===target)fallback()};
       target.onmessage=({data})=>{

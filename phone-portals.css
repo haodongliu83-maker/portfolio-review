@@ -13,21 +13,20 @@
     background:
       radial-gradient(ellipse 70% 32% at 33% 27%,#485cb751,#471c8619 68%,transparent),
       radial-gradient(ellipse 67% 34% at 65% 75%,#186f894a,#cf70461c 73%,transparent),
-      linear-gradient(#05081d70,#060820cf 30%,#070b1fd6 77%,#05092588);
+      linear-gradient(transparent,#05081d70 8%,#060820cf 30%,#070b1fd6 77%,transparent);
   }
   #work[data-render-sequence] > .commerce-portals::before,
   #work[data-render-sequence] > .commerce-portals::after {content:none}
   #work > .commerce-portals :is(.portal-flow,.portal-smoke),
   #work[data-render-sequence] > .commerce-portals :is(.portal-flow,.portal-smoke) {
     top:0;height:100%;animation:none;
-    mask-image:linear-gradient(transparent,#000 var(--portfolio-nav-clearance),#000 97%,transparent);
+    mask-image:linear-gradient(transparent,#000 max(9%,var(--portfolio-nav-clearance)),#000 96%,transparent);
   }
   .commerce-portals .commerce-portal {
     --gate-size:min(95vw,calc((100svh - var(--portfolio-nav-clearance) - var(--phone-safe,15px)) * .51));
     --gate-current:#99ecff;
     --gate-secondary:#b482ff;
     --facet-glint:#ffb2df;
-    --wheel:conic-gradient(from -10deg,#7059fa,#a794ff 11%,#ffc9ec 20%,#af57ff 32%,#6869ff 49%,#2bb9ff 70%,#74eafa 82%,#7059fa);
     --spin:9.4s;
     --spin-direction:normal;
     --gate-accent:#c1e6ff;
@@ -36,7 +35,6 @@
     --gate-current:#ffcb87;
     --gate-secondary:#55ecde;
     --facet-glint:#ffd5b9;
-    --wheel:conic-gradient(from 20deg,#f18c70,#ffd281 13%,#ffd1ae 18%,#45ded5 40%,#6ebaee 51%,#ffbf7c 72%,#ff9e7a 87%,#f18c70);
     --spin:10.6s;
     --spin-direction:reverse;
     --gate-accent:#ffe2c4;
@@ -55,18 +53,19 @@
     opacity:1;
     filter:none;
   }
-  /* Black pixels in the art vanish through screen blending. This path also
-     works in embedded browsers without luminance masks or color-mix(). */
+  /* The first frame is rendered from the same material at t=0. The two
+     480px squares each contain a gate at 1/1.44 of the tile width. */
   .commerce-portals .portal-art::before {
-    background-image:var(--gate-art);
-    background-image:var(--gate-art),var(--wheel);
-    background-blend-mode:luminosity;
-    mask-image:radial-gradient(closest-side,transparent 18%,#000b 46%,#000 64%,#000 87.5%,#000d 90%,#0004 93%,transparent 97%);
+    inset:-22%;
+    background:none center top/100% 200% no-repeat;
+    background-blend-mode:normal;
+    mask-image:radial-gradient(closest-side,#000 69%,#000b 80%,transparent 99%);
     mask-mode:alpha;
     border-radius:50%;
-    opacity:.87;
-    transition:opacity .28s ease-out;
+    transition:opacity .30s cubic-bezier(.44,.16,.77,.54);
   }
+  .commerce-portals.portal-near .portal-art::before {background-image:url("phone-portal-start-v1.webp")}
+  .commerce-portals [data-market=crossborder] .portal-art::before {background-position:center bottom}
   .commerce-portals:not(.portal-near) .portal-art::before {content:none}
   .commerce-portals:not(.portal-live) .commerce-portal:is(:hover,:focus-visible) .portal-art {filter:none}
   .commerce-portals.portal-live .portal-art::before {opacity:0}
@@ -91,33 +90,21 @@
       radial-gradient(circle at 42.3% 1.2%,var(--gate-current) .23%,transparent .6%),
       radial-gradient(circle at 47.3% 97.9%,var(--facet-glint) .31%,transparent 1.65%);
   }
-  /* Give the fallback the same smoke material as the GPU. These strips
-     travel on the existing highlight layer and need no per-frame drawing. */
-  .commerce-portals.portal-near:not(.portal-live) .portal-orbit::before,
-  .commerce-portals.portal-near:not(.portal-live) .portal-orbit::after {
-    content:"";position:absolute;
-    width:106%;height:29%;left:-3%;top:-10%;
-    background:url("assets/overview-inflow-weave.webp") center / 100% 100% no-repeat,
-      linear-gradient(90deg,var(--gate-current),var(--gate-secondary),var(--facet-glint));
-    background-blend-mode:luminosity;
-    mask-image:radial-gradient(ellipse 50% 48%,#000 14%,#000c 42%,transparent);
-    mix-blend-mode:screen;
-    opacity:.64;
-  }
-  .commerce-portals.portal-near:not(.portal-live) .portal-orbit::after {
-    top:auto;bottom:-9%;transform:rotate(175deg);
-  }
   @supports not ((mask-image:linear-gradient(white,black)) or (-webkit-mask-image:linear-gradient(white,black))) {
-    .commerce-portals .portal-art::after,
-    .commerce-portals .portal-orbit::before,.commerce-portals .portal-orbit::after {display:none}
+    .commerce-portals .portal-art::after {display:none}
   }
   @keyframes phone-orbit {to{transform:rotate(1turn)}}
   .commerce-portals.portal-awake .portal-orbit {
     animation:phone-orbit var(--spin) -2.2s linear var(--spin-direction) infinite;
   }
-  .commerce-portals.portal-awake.portal-live .portal-art::after {
+  #work .commerce-portals.portal-awake .portal-art::after {
     animation:phone-orbit 14s -3s linear var(--spin-direction) infinite;
+    transition:opacity .30s ease;
   }
+  /* Only a cold entry needs a dissolve. A prepared frame holds its place
+     on the page even when its animation is sleeping. */
+  #work .commerce-portals .portal-flow {opacity:0;transition:opacity .30s cubic-bezier(.23,.46,.56,.84)}
+  #work .commerce-portals.portal-live .portal-flow {opacity:1}
   .commerce-portals.portal-live .portal-art::after {opacity:.32}
   .commerce-portals.portal-live .portal-orbit {opacity:.78}
   .commerce-portals .portal-label {
@@ -152,16 +139,16 @@
     .commerce-portals.portal-waiting :is(.portal-label,.portal-arrow) {opacity:1}
     .commerce-portals.portal-arriving :is(.portal-label,.portal-arrow) {animation:none}
     .commerce-portals.portal-arriving .portal-art {animation:none}
-    .commerce-portals.portal-awake:not(.portal-live) .portal-art::before {
-      animation:phone-orbit 25s linear var(--spin-direction) infinite;
+    /* Keep the fallback in registration for the first half second. If
+       there is no GPU, continue to circulate the original artwork. */
+    #work .commerce-portals.portal-awake .portal-art::before {
+      animation:phone-orbit 36s .55s linear var(--spin-direction) infinite;
     }
-    .commerce-portals.portal-awake:not(.portal-live) .portal-art::after {
-      animation:phone-orbit 11s linear var(--spin-direction) infinite;
-    }
+    #work .commerce-portals.portal-live .portal-art::before {animation-play-state:paused}
   }
   @media(prefers-reduced-motion:reduce) {
     .commerce-portals.portal-awake .portal-orbit {animation:none!important}
-    .commerce-portals.portal-awake:not(.portal-live) .portal-art::after {
+    #work .commerce-portals.portal-awake:not(.portal-live) .portal-art::after {
       animation:gate-glisten 6s ease-in-out alternate infinite!important;
     }
     @keyframes gate-glisten {from{opacity:.38}to{opacity:.92}}
