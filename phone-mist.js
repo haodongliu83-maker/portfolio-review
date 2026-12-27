@@ -182,11 +182,10 @@
     const bloom=createBloom(ctx);
     const dust=createDust(ctx,width,height,bloom);
     const n=Math.ceil(height/2.7),dy=height/n,line=new Float32Array(n+1);
-    const sample=(xs,y)=>{
+    const at=y=>{
       const i=Math.min(n-.001,Math.max(0,y/dy)),j=i|0;
-      return xs[j]+(i-j)*(xs[j+1]-xs[j]);
+      return line[j]+(i-j)*(line[j+1]-line[j]);
     };
-    const at=y=>sample(line,y);
     function stroke(w,a,color){
       ctx.strokeStyle=color;ctx.globalAlpha=a;ctx.lineWidth=w;ctx.stroke();
     }
@@ -225,120 +224,67 @@
       ctx.globalCompositeOperation='destination-in';
       ctx.fillStyle=edge;ctx.fillRect(0,0,width,height);
     }
-    // Stagger the crossings. Three points a third of a turn apart spend
-    // most of each turn at distinct projected distances from the core.
-    const orbit=[-4.6,4.6,9.2,9.2,9.2,9.2,4.6,-4.6,-9.2,-9.2,-9.2,-9.2];
-    const arcs=[
-      {edge:'#16ddff',core:'#a7ffff',dir:1},
-      {edge:'#9862ff',core:'#dcc2ff',dir:-1},
-      {edge:'#fc6ad1',core:'#ffc1eb',dir:1}
-    ];
-    const traces=arcs.map(()=>new Float32Array(n+1));
-    const ease=v=>v*v*(3-2*v);
-    // Give the moving discharge a round hot tip, a white tapered wake and
-    // brief irregular forks. All lengths are relative to its own path.
-    function discharge(xs,arc,y,clock,energy){
-      const {edge,dir}=arc;
-      const tail=y-dir*114;
-      if(Math.max(y,tail)<-8||Math.min(y,tail)>height+8)return;
-      const tip=sample(xs,y);
-      const wake=ctx.createLinearGradient(0,tail,0,y);
-      wake.addColorStop(0,edge+'00');wake.addColorStop(.62,edge+'99');
-      wake.addColorStop(.9,edge);wake.addColorStop(1,'#fff');
-      ctx.beginPath();ctx.moveTo(tip,y);
-      for(let i=1;i<=48;i++){
-        const py=y-dir*114*i/48;
-        ctx.lineTo(sample(xs,py),py);
-      }
-      stroke(10,.14*energy,wake);stroke(4,.29*energy,wake);
-      ctx.beginPath();
-      for(const side of [-1,1]){
-        for(let i=0;i<=38;i++){
-          const q=side<0?i/38:1-i/38;
-          const py=y-dir*93*q,thickness=.04+1.36*(1-q)**2;
-          ctx.lineTo(sample(xs,py)+side*thickness,py);
-        }
-      }
-      ctx.fillStyle='#f3fbff';ctx.globalAlpha=energy;ctx.fill();
-      ctx.beginPath();ctx.arc(tip,y,1.35,0,Math.PI*2);ctx.fill();
-      bloom(tip,y,7,.72*energy);
-      // The forks grow behind the head, never beyond the lettering gutter.
-      for(let branch=0;branch<3;branch++){
-        const beat=clock*(.64+.075*branch)+branch*3.82;
-        const life=.5+.5*sin(beat);
-        const a=y-dir*(15+branch*17+5*sin(beat*.74));
-        const x=sample(xs,a);
-        const inward=Math.tanh((12-x)*.62+2.75*sin(beat*.38+branch));
-        const reach=inward*(2.1+3.35*life);
-        const span=dir*(15-branch*3+4*sin(beat*1.21))*(.62+.38*life);
-        const flash=energy*(.16+.84*life)*Math.abs(inward);
-        if(flash<.14)continue;
-        // A torn edge near the tip, then a longer return stroke and a
-        // fine loose end. Curvature and lifetime drift out of phase.
-        ctx.beginPath();ctx.moveTo(x,a);
-        const elbow=x+reach*(.58+.23*sin(beat*1.35));
-        if(branch===0){
-          ctx.lineTo(x+reach*.3,a-.22*span);
-          ctx.lineTo(x+reach,a-.28*span);
-          ctx.lineTo(elbow,a-.46*span);
-          ctx.quadraticCurveTo(elbow+.9*inward,a-.8*span,sample(xs,a-span),a-span);
-        }else if(branch===1){
-          ctx.quadraticCurveTo(elbow,a+.7*dir,elbow,a-.45*span);
-          ctx.lineTo(x+reach,a-.71*span);
-          ctx.lineTo(x+.54*reach,a-.64*span);
-          ctx.lineTo(x+.44*reach,a-span);
-        }else{
-          ctx.lineTo(elbow,a-.18*span);
-          ctx.lineTo(x+reach*.41,a-.52*span);
-          ctx.lineTo(x+reach,a-span);
-        }
-        stroke(3.5,flash*.4,edge);stroke(1.26-branch*.19,flash,'#f4ffff');
-      }
-    }
+    // The core stays collimated. Three phase-separated strands share its
+    // centreline. A shorter travelling wave runs down each strand so the
+    // current is visible even when the wheel is stationary.
+    const strands=['#53eaff','#b398ff','#ff9cde'].map((tint,i)=>({
+      x:new Float32Array(n+1),phase:i*2*Math.PI/3,tint,
+      shades:['5b','7b','99','bc','dc','ff'].map(alpha=>tint+alpha)
+    }));
     function beam(t,force,roll,quiet,hue){
-      const turn=phase+t*4.75+roll*2.12+.4*sin(t*2.23);
-      const power=quiet ? .18:1;
-      for(let j=0;j<=n;j++){
-        const d=j*dy-mid;
-        const angle=turn+d/38+.28*sin(d*.024-t*2.22)+.095*sin(d*.055+3.12*t);
-        const k=Math.floor(angle),slot=(k%12+12)%12;
-        const u=ease(Math.min(1,Math.max(0,(angle-k-.16)/.68)));
-        line[j]=12+power*.48*sin(d*.037)*sin(t*2.1+phase);
-        for(let i=0;i<3;i++){
-          const a=(slot+4*i)%12;
-          const x=orbit[a]+(orbit[(a+1)%12]-orbit[a])*u;
-          const p=d*.143+arcs[i].dir*t*11+i*4;
-          const jitter=.51*sin(p*.42+t*1.1)+.27*sin(p*1.4)+.17*sin(p*2.57+i);
-          traces[i][j]=Math.min(21.65,Math.max(2.05,line[j]+x+power*jitter));
-        }
-      }
-      ctx.lineCap='round';ctx.lineJoin='round';
+      const lean=sin(t*1.69+phase)*.006;
+      const power=quiet ? .27:1;
+      const turn=4.35*t+roll*2.12+phase+.46*sin(t*1.67);
       ctx.globalCompositeOperation='lighter';
       ctx.beginPath();
-      for(let j=0;j<=n;j++)ctx.lineTo(line[j],j*dy);
-      stroke(11,.04,hue);stroke(4,.12,hue);stroke(2.4,.33,hue);
-      stroke(1.2,1,'#ecffff');
-      for(let i=0;i<3;i++){
-        const xs=traces[i],arc=arcs[i];
-        ctx.beginPath();
-        for(let j=0;j<=n;j++)ctx.lineTo(xs[j],j*dy);
-        stroke(6,.095,arc.edge);stroke(3.1,.26,arc.edge);stroke(1.83,.7,arc.edge);
-        ctx.globalCompositeOperation='source-over';
-        stroke(1.06,.93,arc.core);
-        ctx.globalCompositeOperation='lighter';
+      for(let j=0;j<=n;j++){
+        const y=j*dy,d=y-mid;
+        line[j]=12+power*1.55*Math.tanh((d*lean+sin(d*.011)*sin(t*1.46)*1.16)/1.55);
+        ctx.lineTo(line[j],y);
       }
-      if(quiet)return;
-      // A train of moving impulses keeps all three filaments active around
-      // the selected chapter, including on short landscape viewports.
-      const gap=Math.max(192,Math.min(268,height*.305));
-      for(let i=0;i<3;i++){
-        const arc=arcs[i];
-        const clock=t*(i===1?1.21:1.04)+i*.25+.06*sin(t*2.3+i)+phase*.16+roll*.27;
-        const base=mid+arc.dir*(clock-Math.floor(clock))*gap;
-        const first=base-gap*Math.floor((base+124)/gap);
-        for(let y=first;y<height+124;y+=gap){
-          discharge(traces[i],arc,y,t*12.4+i*3.8+y*.025,.89+.1*force);
+      stroke(13,.034,hue);stroke(6,.099,hue);stroke(2.8,.23,hue);
+      stroke(1.46,.53,hue);stroke(.82,.93,'#ecffff');
+      for(let i=0;i<strands.length;i++){
+        const {x,phase:p,tint,shades}=strands[i];
+        const colour=ctx.createLinearGradient(0,0,0,height);
+        const direction=i===1?-1:1;
+        const packet=t*(8.5+i*.8)*direction+roll*2.6;
+        const orbit=turn+p+.31*sin(2*t+p);
+        const surge=t*5.38+roll*3.65+.46*sin(t*2.4);
+        ctx.beginPath();
+        for(let j=0;j<=n;j++){
+          const y=j*dy,d=y-mid;
+          // A travelling pinch brings the filaments together, then lets
+          // them fan apart. Only the leading edge picks up a fine ripple.
+          const crest=.5+.5*sin(.046*d+surge);
+          const charge=crest*crest*crest;
+          const bend=d*.042+orbit+.51*sin(d*.028-1.94*t+phase)+.19*sin(d*.063+packet*.7);
+          const front=Math.cos(bend);
+          const r=7.1+1.37*sin(.019*d+t*2.7+p)+.96*force-3.45*charge;
+          const pulse=d*.098+packet+p;
+          const flick=sin(pulse)*(.72+.42*sin(d*.031-2.5*t+p))
+            +(.2+charge)*sin(2.26*pulse+phase)+charge*.56*sin(.38*d+1.45*packet);
+          // Softly contain the motion in a 20px lane next to the labels.
+          const dx=line[j]-12+power*(r*sin(bend)+flick);
+          x[j]=Math.abs(dx)<8?12+dx:12+Math.sign(dx)*(8+2*Math.tanh((Math.abs(dx)-8)*.5));
+          ctx.lineTo(x[j],y);
+          if(j%4===0||j===n)colour.addColorStop(j/n,shades[Math.round(2.5*(1+front))]);
         }
+        stroke(3.4,.1*power,tint);stroke(1.44,.24*power,colour);
+        stroke(.72,.98*power,colour);
+        if(quiet)continue;
+        const cycle=t*(.54+.038*i)+roll*.16+phase*.15+i/3;
+        const y=mid+direction*(.5-(cycle-Math.floor(cycle)))*(height+116);
+        const head=Math.round(y/dy);
+        if(head<-18||head>n+18)continue;
+        // Each pulse stays on its own filament, including at crossings.
+        const energy=ctx.createLinearGradient(0,y-48*direction,0,y+48*direction);
+        energy.addColorStop(0,tint+'00');energy.addColorStop(.41,tint+'a0');
+        energy.addColorStop(.5,'#ecffff');energy.addColorStop(1,tint+'00');
+        ctx.beginPath();
+        for(let j=Math.max(0,head-18);j<=Math.min(n,head+18);j++)ctx.lineTo(x[j],j*dy);
+        stroke(3.5,.2,energy);stroke(1.02,.89,energy);
+        if(head>=0&&head<=n)bloom(x[head],y,5.4,.7);
       }
     }
     function wave(y,len,alpha){
@@ -384,7 +330,7 @@
       beam(t,force,roll,quiet,hue);
       if(!quiet){
         const travel=height+160;
-        wave(height+80-((t*.43+.14)%1)*travel,63,.38);
+        wave(height+80-((t*.43+.14)%1)*travel,70,.67);
         const hit=Math.max(0,1-settle/.56);
         if(hit>0){
           const reach=9+(1-hit*hit)*Math.min(154,height*.23);
