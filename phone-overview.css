@@ -1,10 +1,9 @@
-/* A separate reading plane keeps the live type centered and still while the
-   bevel, floating fragments and distant light move at different depths. */
+/* Keep the live type on a stationary plane above the moving light. */
 @media (max-width:700px), (max-height:500px) and (pointer:coarse) {
   #portfolio-main #overview {
     --name:clamp(38px,min(13.5vw,7.55svh),72px);
     --copy-size:clamp(12.5px,min(4vw,2.23svh),19px);
-    --slab:min(87.5vw,max(52svh,calc(20.8 * var(--copy-size))),465px);
+    --measure:min(87.5vw,max(52svh,calc(20.8 * var(--copy-size))),465px);
     display:grid;position:relative;place-items:center;
     isolation:isolate;overflow:hidden;width:100%;min-height:100svh;
     padding:max(5svh,env(safe-area-inset-top)) 0 max(4svh,env(safe-area-inset-bottom));
@@ -63,38 +62,11 @@
     display:block;width:1px;height:2.1em;overflow:hidden;text-indent:2em;
     background:linear-gradient(transparent,#b6d5ffad,transparent);
   }
-  #overview .profile-tablet {
+  #overview .profile-passage {
     display:flex;align-items:center;justify-content:center;flex-direction:column;
-    width:var(--slab);min-height:min(99vw,55svh,505px);
+    width:var(--measure);min-height:min(99vw,55svh,505px);
     margin:0 auto;padding:calc(var(--copy-size) * 2.94) 0;isolation:isolate;position:relative;
   }
-  #overview .profile-stone {
-    position:absolute;inset:0;z-index:-1;pointer-events:none;
-    -webkit-mask-image:radial-gradient(ellipse 17% 59% at 0% 25%,#0001,#0003 38%,#000 91%);
-    mask-image:radial-gradient(ellipse 17% 59% at 0% 25%,#0001,#0003 38%,#000 91%);
-  }
-  #overview .profile-glass {position:absolute;inset:0}
-  #overview .profile-glass img {display:block;width:100%;height:100%;opacity:0;transition:opacity .48s}
-  #overview .profile-glass[data-lit] img {opacity:.83}
-  #overview .profile-glass::before {
-    content:"";position:absolute;inset:0;z-index:-1;
-    background:radial-gradient(ellipse closest-side at 50% 50%,#030924 51%,#1c5bb75c 78%,transparent 100%);
-  }
-  #overview .profile-glass::after {
-    content:"";position:absolute;inset:6%;
-    background:radial-gradient(ellipse closest-side,#030c27a8 57%,transparent);
-  }
-  #overview .profile-flare {position:absolute;inset:0;opacity:0}
-  #overview .profile-glass[data-lit] .profile-flare {opacity:1}
-  .profile-flare::before,.profile-flare::after {
-    content:"";position:absolute;top:13%;left:12%;width:28%;aspect-ratio:1;
-    transform:translate(-50%,-50%);
-    background:radial-gradient(closest-side,white,transparent 9%),
-      radial-gradient(ellipse 47% 1.25%,#faffff,#9ce3ff54 45%,transparent),
-      radial-gradient(ellipse 1.35% 22%,#e7f8ff,transparent),
-      radial-gradient(closest-side,#deffffbc,#50acff47 24%,#4365ef21 51%,transparent);
-  }
-  .profile-flare::after {top:90%;left:83%;width:22%;opacity:.9;transform:translate(-50%,-50%) rotate(-19deg)}
   #overview .overview-transcript h3 {
     font-size:clamp(21px,min(6.54vw,3.78svh),34px);line-height:1.32;
     font-weight:730;letter-spacing:.032em;margin:0 0 .72em .032em;
@@ -116,65 +88,90 @@
   #overview .profile-story :is(em,strong) {font-style:normal;font-weight:560;margin-inline:.14em;color:#f5f8ff}
   #overview .profile-story strong {white-space:nowrap}
   #portfolio-main #overview :is(.tilt-opt-in,.tilt-note) {top:max(6px,env(safe-area-inset-top));bottom:auto}
-  #overview .profile-sculpture,.profile-sculpture>div {position:absolute;inset:0;pointer-events:none}
-  #overview .profile-sculpture {z-index:-1;overflow:hidden}
-  .profile-sculpture .profile-aura {inset:-5% -9%}
-  .profile-aura canvas,.profile-sculpture i {position:absolute;display:block;max-width:none}
-  .profile-aura canvas {width:100%;height:46%;top:7%}
-  .profile-aura canvas+canvas {top:61%;height:39%}
-  .profile-sculpture i {
-    aspect-ratio:1;background-size:300% 300%;background-repeat:no-repeat;
-    transform:translate(-50%,-50%) rotate(var(--facet-angle));
+  /* Light crosses the page independently of the reading plane. */
+  #overview .profile-sculpture,.profile-sculpture :is(.profile-air,.profile-sky,.profile-far,.profile-near) {
+    position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
+  }
+  #overview .profile-sculpture {z-index:-1;overflow:hidden;contain:strict}
+  #overview .profile-sky {display:block;opacity:0;transition:opacity .48s}
+  #overview .profile-sculpture[data-lit] .profile-sky {opacity:1}
+  #overview .profile-air {
+    opacity:.94;transition:opacity .5s;mix-blend-mode:screen;
+    background:radial-gradient(ellipse 16% 61% at 1% 18%,#50e6ff3b,transparent 63%),
+      radial-gradient(ellipse 14% 70% at 99% 60%,#d68bfd40,transparent 73%),
+      radial-gradient(ellipse 89% 23% at 0% var(--cross,39%),#006cff31,transparent),
+      radial-gradient(ellipse 68% 42% at 105% 72%,#ab45ff32,transparent);
+  }
+  #overview .profile-sculpture[data-lit] .profile-air {opacity:0;visibility:hidden;transition:opacity .48s,visibility 0s .48s}
+  .profile-air::before,.profile-air::after {
+    content:"";position:absolute;left:-18%;width:136%;height:17%;top:var(--cross,39%);
+    background:
+      radial-gradient(ellipse 58% 45% at 52% 7%,transparent 60%,#68a1ff24 83%,#7abdff87 95%,#cbf2ffdb 97%,#6693ff73 99%,transparent 101%),
+      radial-gradient(ellipse 76% 57% at 41% 0%,transparent 66%,#3d81fd52 86%,#6195ff9e 94%,#6299fc24 97%,transparent 100%),
+      url("assets/overview-inflow-weave.webp") center/145% 100% no-repeat;
+    background-blend-mode:screen;mix-blend-mode:screen;
+    -webkit-mask-image:linear-gradient(transparent 3%,#000 42% 58%,transparent 97%);
+    mask-image:linear-gradient(transparent 3%,#000 42% 58%,transparent 97%);
+    transform:translateY(-50%) rotate(-11deg);
+  }
+  .profile-air::after {top:var(--tide,88%);filter:hue-rotate(37deg);transform:translateY(-50%) rotate(8deg)}
+  #overview .profile-sculpture i {
+    position:absolute;display:block;aspect-ratio:1;background-size:400% 400%;background-repeat:no-repeat;
+    transform:translate(-50%,-50%) rotate(var(--cut));filter:brightness(1.21) saturate(.88);
+  }
+  #overview .profile-sculpture i.long-cut {aspect-ratio:1/2;background-size:500% 300%}
+  #overview .profile-passage h3,#overview .profile-story {text-shadow:0 1px 9px #050921bf}
+  #overview .profile-passage h3 span {text-shadow:none}
+  #overview .profile-passage::before {
+    content:"";position:absolute;pointer-events:none;z-index:-1;inset:6% -16% 4%;
+    background:radial-gradient(ellipse closest-side,#060b27a1 24%,#090d2980 58%,transparent);
   }
   @media (prefers-reduced-motion:no-preference) {
     #overview:has(.profile-sculpture):not(.profile-live) .overview-transcript {opacity:0}
-    #overview.profile-live .profile-intro :is(p,h2),#overview.profile-live .profile-years,
-    #overview.profile-live .profile-stone {
+    #overview.profile-live .profile-intro :is(p,h2),#overview.profile-live .profile-years {
       animation:profile-line-in .78s cubic-bezier(.2,.78,.21,1) var(--cue,70ms) backwards;
     }
-    #overview.profile-live:not(.profile-reading) .profile-tablet :is(h3,.profile-story) {opacity:0}
+    #overview.profile-live:not(.profile-reading) .profile-passage :is(h3,.profile-story) {opacity:0}
     #overview.profile-live.profile-reading h3,#overview.profile-live.profile-reading .profile-story>span {
       animation:profile-line-in .94s cubic-bezier(.2,.48,.23,1) var(--cue) backwards;
     }
     #overview-title {--cue:140ms}
     #overview .profile-intro p[lang] {--cue:210ms}
     #overview .overview-transcript .profile-years {--cue:280ms}
-    #overview .profile-stone {--cue:195ms}
     #overview .overview-transcript h3 {--cue:190ms}
     #overview .profile-story>span {--cue:335ms}
     #overview .profile-story>span+span {--cue:470ms}
     @keyframes profile-line-in {from {opacity:0;transform:translate3d(0,17px,0)}}
-    #overview.profile-live .profile-flare::before,#overview.profile-live .profile-flare::after {
-      animation:profile-scintillate 4.8s ease-in-out infinite alternate;
-    }
-    #overview.profile-live .profile-flare::after {animation-delay:-3.7s}
-    @keyframes profile-scintillate {0%,65% {opacity:.16} 43% {opacity:.98} 100% {opacity:.68}}
     #overview.profile-live .profile-sculpture i {
-      animation:profile-drift var(--wave) ease-in-out var(--phase) infinite alternate;
+      animation:profile-glide var(--period) ease-in-out var(--phase) infinite alternate;
     }
-    @keyframes profile-drift {
-      to {transform:translate(-42%,-66%) rotate(calc(var(--facet-angle) + 13deg))}
+    @keyframes profile-glide {
+      0% {transform:translate(-58%,-53%) rotate(calc(var(--cut) - 8deg)) scaleX(.91)}
+      52% {transform:translate(-42%,-42%) rotate(calc(var(--cut) + 2deg))}
+      100% {transform:translate(-47%,-63%) rotate(calc(var(--cut) + 9deg)) scaleY(.89)}
     }
-    #overview.profile-live .profile-aura canvas {animation:profile-tide 6s ease-in-out infinite alternate}
-    #overview.profile-live .profile-aura canvas+canvas {animation-delay:-3s;animation-duration:7.3s}
+    #overview.profile-live .profile-sculpture:not([data-lit]) .profile-air::before,
+    #overview.profile-live .profile-sculpture:not([data-lit]) .profile-air::after {
+      animation:profile-tide 4.2s ease-in-out infinite alternate;
+    }
+    #overview.profile-live .profile-sculpture:not([data-lit]) .profile-air::after {animation-delay:-3s}
     @keyframes profile-tide {
-      0% {opacity:.7;transform:translate3d(-2%,2%,0) rotate(-4deg)}
-      100% {opacity:1;transform:translate3d(2%,-3%,0) rotate(5deg) scaleY(1.14)}
+      from {opacity:.63;transform:translate3d(-4%,-56%,0) rotate(-9deg)}
+      to {opacity:1;transform:translate3d(6%,-43%,0) rotate(5deg)}
     }
   }
   @media (orientation:landscape) {
     #portfolio-main #overview {
-      --slab:min(75vw,650px);--name:min(5.3vw,9svh);--copy-size:clamp(12px,min(2.12vw,3.6svh),16px);
+      --measure:min(75vw,650px);--name:min(5.3vw,9svh);--copy-size:clamp(12px,min(2.12vw,3.6svh),16px);
       padding-block:max(11px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-bottom));
     }
-    #overview .profile-stone {-webkit-mask-image:none;mask-image:none}
     #overview #overview-title {margin:.1em 0}
     #overview #overview-label {font-size:12px}
     #overview .profile-intro p[lang] {font-size:13px}
     #overview .overview-transcript .profile-years {margin:2svh 0;font-size:12px}
     #overview .profile-years b {font-size:6svh}
     #overview .profile-separator {height:1.6em}
-    #overview .profile-tablet {min-height:52svh;padding:6.25svh 0}
+    #overview .profile-passage {min-height:52svh;padding:6.25svh 0}
     #overview .overview-transcript h3 {font-size:clamp(17px,5svh,26px);margin:0 0 .44em}
     #overview .overview-transcript h3 br {display:none}
     #overview .overview-transcript h3 span {display:inline-block;margin-left:.4em}
