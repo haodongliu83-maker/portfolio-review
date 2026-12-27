@@ -114,50 +114,52 @@
       ctx.globalCompositeOperation='destination-in';
       ctx.fillStyle=edge;ctx.fillRect(0,0,width,height);
     }
-    // Match the compact light band in the phone recording. Keep the
-    // coloured reflections close to the central line on every phone.
-    const strands=['#53eaff','#b398ff','#ff9cde'].map((tint,i)=>({
-      phase:i*2*Math.PI/3,tint,
-      shades:['5b','7b','99','bc','dc','ff'].map(alpha=>tint+alpha)
+    // Project three continuous curves around one quiet axis. The far
+    // side stays coloured through a crossing, the near side catches light.
+    const strands=[
+      ['#32cbff','#a9f7ff'],['#916aff','#dbcaff'],['#f575cf','#ffcae9']
+    ].map(([edge,core],i)=>({
+      angle:i*2*Math.PI/3,edge,
+      shades:Array.from({length:32},(_,j)=>core+Math.round(74+181*j/31).toString(16))
     }));
-    function beam(t,roll,hue){
-      const lean=sin(t*1.69+phase)*.006;
-      const power=.27;
-      const turn=4.35*t+roll*2.12+phase+.46*sin(t*1.67);
+    const orbit=new Float32Array(n+1),radius=new Float32Array(n+1);
+    const pitch=2*Math.PI/Math.min(239,Math.max(166,height*.29));
+    const stride=Math.max(1,Math.round(9/dy));
+    function beam(t,roll,hue,lift){
+      const turn=phase+1.92*t+.92*roll+.23*sin(.87*t);
       ctx.globalCompositeOperation='lighter';
+      ctx.lineJoin='round';
       ctx.beginPath();
       for(let j=0;j<=n;j++){
         const y=j*dy,d=y-mid;
-        line[j]=12+power*1.55*Math.tanh((d*lean+sin(d*.011)*sin(t*1.46)*1.16)/1.55);
+        line[j]=12+.48*sin(d*.019)*sin(.92*t+phase+d*.011);
+        orbit[j]=turn+d*pitch+.37*sin(d*.016-1.02*t)+.15*sin(d*.037+.83*t);
+        // Ease the three paths closer to the rolling dot. The outside
+        // curve never runs underneath the vertical chapter lettering.
+        const waist=1/(1+d*d/420);
+        radius[j]=7.68+.73*sin(d*.025-1.48*t+phase)+.42*lift-2.18*waist;
         ctx.lineTo(line[j],y);
       }
-      stroke(13,.034,hue);stroke(6,.099,hue);stroke(2.8,.23,hue);
-      stroke(1.46,.53,hue);stroke(.82,.93,'#ecffff');
-      for(let i=0;i<strands.length;i++){
-        const {phase:p,tint,shades}=strands[i];
+      stroke(12,.038,hue);stroke(5,.11,hue);stroke(2.25,.32,hue);
+      stroke(.91,.9,'#e0faff');
+      for(const {angle,edge,shades} of strands){
         const colour=ctx.createLinearGradient(0,0,0,height);
-        const direction=i===1?-1:1;
-        const packet=t*(8.5+i*.8)*direction+roll*2.6;
-        const orbit=turn+p+.31*sin(2*t+p);
-        const surge=t*5.38+roll*3.65+.46*sin(t*2.4);
+        const phaseShift=angle+.16*sin(t*1.19+angle);
         ctx.beginPath();
         for(let j=0;j<=n;j++){
-          const y=j*dy,d=y-mid;
-          // A travelling pinch brings the filaments together, then lets
-          // them fan apart. Only the leading edge picks up a fine ripple.
-          const crest=.5+.5*sin(.046*d+surge);
-          const charge=crest*crest*crest;
-          const bend=d*.042+orbit+.51*sin(d*.028-1.94*t+phase)+.19*sin(d*.063+packet*.7);
-          const front=Math.cos(bend);
-          const r=7.1+1.37*sin(.019*d+t*2.7+p)-3.45*charge;
-          const pulse=d*.098+packet+p;
-          const flick=sin(pulse)*(.72+.42*sin(d*.031-2.5*t+p))
-            +(.2+charge)*sin(2.26*pulse+phase)+charge*.56*sin(.38*d+1.45*packet);
-          ctx.lineTo(line[j]+power*(r*sin(bend)+flick),y);
-          if(j%4===0||j===n)colour.addColorStop(j/n,shades[Math.round(2.5*(1+front))]);
+          const y=j*dy,a=orbit[j]+phaseShift;
+          const x=radius[j]*sin(a);
+          ctx.lineTo(line[j]+x*(x>0?.85:1.06),y);
+          if(j%stride===0||j===n){
+            const front=.5+.5*Math.cos(a);
+            const sheen=.5+.5*sin((y-mid)*.049+t*3.4+angle+roll);
+            colour.addColorStop(j/n,shades[Math.round(31*(.7*front+.3*sheen*sheen))]);
+          }
         }
-        stroke(3.4,.1*power,tint);stroke(1.44,.24*power,colour);
-        stroke(.72,.98*power,colour);
+        stroke(5,.095,edge);stroke(2.15,.38+.06*lift,edge);
+        ctx.globalCompositeOperation='source-over';
+        stroke(1.03,.97,colour);
+        ctx.globalCompositeOperation='lighter';
       }
     }
     // Dim ruler marks move with the labels. Reserve the centre for the
@@ -177,11 +179,11 @@
         }
       }
     }
-    return function paint(t,roll){
+    return function paint(t,roll,lift){
       ctx.clearRect(0,0,width,height);
       const hue=spectrum(t*.164+.03*roll);
-      portal(t,roll,hue);
-      beam(t,roll,hue);
+      portal(t*.45,roll,hue);
+      beam(t,roll,hue,lift);
       ticks(roll);
       ctx.globalAlpha=1;
       ctx.globalCompositeOperation='source-over';
@@ -195,7 +197,7 @@
     const root=document.documentElement;
     const materials=materialCache??=portalMaterials();
     const width=42;
-    let frame=0,last=0,time=Math.random()*9,draw,h=0;
+    let frame=0,last=0,time=Math.random()*9,draw,h=0,lift=0;
     function run(now){
       // Use the display cadence while rolling. Idle drift is capped.
       const rolling=press||Math.abs(velocity)>.01;
@@ -203,8 +205,10 @@
       if(!last||now-last>=interval){
         const dt=last?Math.min(.08,(now-last)*.001):0;
         last=now;
-        time+=dt*.18;
-        draw(time,displayed);
+        const speed=reduced.matches?0:Math.min(1,Math.abs(velocity)*.37);
+        lift+=(speed-lift)*(1-Math.exp(-dt*(speed>lift?10:3.8)));
+        time+=dt*(reduced.matches?.18:1+.56*lift);
+        draw(time,displayed,lift);
       }
       frame=requestAnimationFrame(run);
     }
