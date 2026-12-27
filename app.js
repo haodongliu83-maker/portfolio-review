@@ -1554,7 +1554,10 @@ function pinchScrollableArt(surface, image, resize) {
       // With QQ's software compositor the return to the original snap
       // point can be complete by the first frame after touchend.
       const qq = qqPhone();
-      const until = performance.now() + (qq ? 440 : 160);
+      // Leave time for QQ's return animation to finish on a busy frame.
+      // Keep the zero-distance check at 200ms, even on a slow return.
+      const released = performance.now();
+      const until = released + (qq ? 760 : 160);
       let peak = moved;
       function sample(now) {
         if (now > until || document.hidden || destination !== null || activeScene || sceneChange ||
@@ -1562,7 +1565,7 @@ function pinchScrollableArt(surface, image, resize) {
         const offset = dir * (scrollY - start.top);
         if (offset >= start.height * .5 || (qq ? offset < -tolerance : offset <= 0)) return;
         const returned = qq && offset <= tolerance && start.travel >= start.height*.32 &&
-          (peak > start.height*.08 || now > until-240);
+          (peak > start.height*.08 || now > released+200);
         if (returned || (peak - offset > tolerance && peak > start.height * .16)) {
           // The next touch may land a few pixels before the previous snap ends.
           const margin = start.height * .035;

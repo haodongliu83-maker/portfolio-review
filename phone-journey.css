@@ -108,6 +108,28 @@
   [data-qq-phone] #home .prism-live .phone-prism {transition:none;max-width:none;contain:strict}
   [data-qq-phone][data-qq-cover] #prism-stage {visibility:hidden}
   [data-qq-phone][data-qq-cover] #home .hero-shards.prism-live {animation:none!important;opacity:1}
+  /* Android QQ composites this layer in software. The opaque optical pass
+     already shades the title. Avoid recomputing wide blur kernels over it.
+     The fallback plates keep their geometry for future viewport changes. */
+  [data-qq-phone][data-qq-glass] #home .prism-live .phone-prism canvas {
+    width:100%;height:100%;display:block;
+  }
+  @media (min-resolution:2.5dppx) {
+    [data-qq-phone][data-qq-glass] #home .prism-live .phone-prism canvas {image-rendering:pixelated}
+    [data-qq-phone][data-qq-glass] #overview .profile-mineral::before,
+    [data-qq-phone][data-qq-glass] #prism-stage,[data-qq-phone][data-qq-glass] #prism-stage::after {image-rendering:pixelated}
+  }
+  [data-qq-phone][data-qq-glass] #home .hero-shards.prism-live .crystal-plates {
+    will-change:auto;transition:none;
+  }
+  [data-qq-phone][data-qq-glass] #home .hero-shards.prism-live .phone-prism {
+    contain:paint;overflow:clip;will-change:auto;
+  }
+  [data-qq-phone][data-qq-glass] #home .prism-live :is(.crystal-plate,.small-crystals) {content-visibility:hidden}
+  [data-qq-phone][data-qq-glass] #home :is(.signature--desktop,.signature-gem) {filter:none}
+  [data-qq-phone][data-qq-glass] #home .hero .greeting :is(.greet-word,.manifesto,.overline) {text-shadow:none}
+  [data-qq-phone][data-qq-glass] #home .masthead .signature-word {text-shadow:none}
+  [data-qq-phone][data-qq-glass] #overview .overview-transcript p:last-child {text-shadow:0 1px #080e31}
   [data-qq-phone] #home .prism-live .phone-afterglow {display:none}
   [data-qq-phone] #home .prism-live .crystal-plate,
   [data-qq-phone] #home .prism-live .small-crystals {visibility:hidden;transition:none}

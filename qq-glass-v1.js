@@ -1,84 +1,113 @@
-// The worker never owns a visible surface. It sends a completed frame to
-// the native image element, which also works in QQ's software compositor.
+// QQ on Android can return a working GL context but display a blank
+// GPU-backed canvas. Keep the optics and videos in the prism worker.
+// Only the finished pixels cross into the WebView's software compositor.
 const threaded=typeof document==='undefined';
 export function createGlass({canvas:output,posters,layout,optics,crops,present,fail}){
   const inputs=posters.map(p=>({src:p.src,film:p.dataset.film}));
   let renderer,worker,running=false,stopped=false,shown=false,watch=0;
-  let url='',next='',tilt=[0,0],queued;
-  const frames=[new Image(),new Image()];
-  for(const frame of frames){
-    frame.alt='';
-    frame.style.cssText='position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;visibility:hidden';
-  }
-  output.append(...frames);
-  let front=0;
-  function show(blob){
-    if(stopped)return;
-    if(next){queued=blob;return}
-    next=URL.createObjectURL(blob);
-    const image=frames[1-front];
-    image.src=next;
-    image.decode().then(()=>{
-      if(stopped)return;
-      // Finish decoding away from the visible image. A single src swap
-      // can clear the current frame before the next paint in a WebView.
-      image.style.visibility='visible';
-      frames[front].style.visibility='hidden';
-      front=1-front;
-      displayed();
-    }).catch(()=>{if(!stopped)fail()});
-  }
-  function displayed(){
-    if(stopped)return;
+  let tilt=[0,0],pending=null,frame=0,accelerated=false;
+  const view=document.createElement('canvas');
+  const screen=view.getContext('2d',{willReadFrequently:true});
+  if(!screen)throw Error('No frame destination');
+  output.append(view);
+
+  function arm(){
     clearTimeout(watch);
-    if(url)URL.revokeObjectURL(url);
-    url=next;next='';
+    if(worker&&running)watch=setTimeout(fallback,shown?3500:5400);
+  }
+  function show(image){
+    if(view.width!==image.width||view.height!==image.height){
+      view.width=image.width;
+      view.height=image.height;
+    }
+    screen.putImageData(image,0,0);
     if(!shown){shown=true;present()}
-    if(queued){const blob=queued;queued=null;show(blob)}
-    if(worker && running)watch=setTimeout(local,3500);
+    arm();
   }
-  function local(){
-    if(stopped||renderer)return;
+  function accept(image){
+    if(!worker||!image)return;
+    if(!accelerated){worker.postMessage({accepted:true});return}
+    const recycle=image.data.buffer;
+    worker.postMessage({recycle},[recycle]);
+  }
+  function paintLatest(){
+    frame=0;
+    const image=pending;
+    pending=null;
+    if(!image||stopped)return;
+    try{
+      if(running)show(image);
+      accept(image);
+    }catch{fallback()}
+  }
+  function cleanup(){
     clearTimeout(watch);
+    cancelAnimationFrame(frame);
+    pending=null;frame=0;
     worker?.terminate();
     worker=null;
-    try {
+  }
+  function fallback(){
+    if(stopped)return;
+    cleanup();
+    if(accelerated && window.ImageDecoder){start(false);return}
+    if(renderer||!window.ImageDecoder){fail();return}
+    try{
       renderer=paint({inputs,layout,optics,crops},show,fail);
       renderer.postMessage({tilt});
       renderer.run(running);
-    } catch {fail()}
+    }catch{fail()}
   }
-  try{
-    if(!window.OffscreenCanvas)throw Error();
-    worker=new Worker(import.meta.url,{type:'module'});
-    worker.onerror=local;
-    worker.onmessage=({data})=>{
-      if(!worker||stopped)return;
-      if(data.failed){local();return}
-      show(data);
-      worker.postMessage({accepted:true});
-    };
-    worker.postMessage({start:{inputs,layout,optics,crops}});
-  }catch{local()}
+  function start(gpu){
+    accelerated=gpu;
+    try{
+      if(!window.OffscreenCanvas)throw Error('No worker surface');
+      const target=worker=gpu?new Worker('phone-prism.js?v=qq60a&qq-frame'):
+        new Worker(import.meta.url,{type:'module'});
+      target.onerror=()=>{if(worker===target)fallback()};
+      target.onmessage=({data})=>{
+        if(worker!==target||stopped)return;
+        if(data.failed||data.type==='fallback'){fallback();return}
+        if(data.type)return;
+        if(!running){accept(data);return}
+        // Match the phone's presentation clock. If a later pose arrives
+        // before the next paint, discard the old one without a DOM update.
+        accept(pending);
+        pending=data;
+        if(!frame)frame=requestAnimationFrame(paintLatest);
+      };
+      if(gpu){
+        const canvas=new OffscreenCanvas(1,1);
+        target.postMessage({canvas,layout},[canvas]);
+      }else target.postMessage({start:{inputs,layout,optics,crops}});
+      target.postMessage(gpu?{run:running}:{on:running});
+      target.postMessage({tilt});
+      arm();
+    }catch{fallback()}
+  }
+  start(!!window.VideoDecoder);
   return {
     postMessage(data){
       if(stopped)return;
       if(data.tilt)tilt=data.tilt;
       if(data.layout)layout=data.layout;
-      (renderer||worker).postMessage(data);
+      (renderer||worker)?.postMessage(data);
     },
     run(on){
       if(stopped||running===on)return;
       running=on;
-      clearTimeout(watch);
-      if(worker&&on)watch=setTimeout(local,shown?3500:6300);
-      if(worker)worker.postMessage({on});else renderer.run(on);
+      if(!on){
+        cancelAnimationFrame(frame);frame=0;
+        accept(pending);pending=null;
+      }
+      if(worker)worker.postMessage(accelerated?{run:on}:{on});
+      else renderer?.run(on);
+      arm();
     },
     terminate(){
-      stopped=true;clearTimeout(watch);
-      worker?.terminate();renderer?.terminate();
-      if(url)URL.revokeObjectURL(url);
-      if(next)URL.revokeObjectURL(next);
+      stopped=true;
+      cleanup();renderer?.terminate();
+      view.remove();
     }
   };
 }
@@ -87,7 +116,7 @@ if(threaded){
   const fail=()=>postMessage({failed:true});
   self.onmessage=({data})=>{
     try{
-      if(data.start)renderer=paint(data.start,blob=>postMessage(blob),fail);
+      if(data.start)renderer=paint(data.start,image=>postMessage(image,[image.data.buffer]),fail);
       else if('on' in data)renderer.run(data.on);
       else renderer.postMessage(data);
     }catch{fail()}
@@ -240,34 +269,26 @@ function paint({inputs,layout,optics,crops},deliver,fail){
     ctx.drawImage(star,-size/2,-size/6,size,size/3);
     ctx.restore();
   }
+  let inFlight=0;
   function request(){
-    if(done||!running||!ready||frame||encoding||inFlight>=2)return;
-    if(threaded)frame=setTimeout(()=>draw(performance.now()),Math.max(1,34-performance.now()+last));
+    if(done||!running||!ready||frame||inFlight)return;
+    if(threaded)frame=setTimeout(()=>draw(performance.now()),Math.max(0,16-performance.now()+last));
     else frame=requestAnimationFrame(draw);
   }
-  // Some QQ builds acknowledge a canvas update yet only show a white
-  // rectangle. Keep the drawing buffer detached. Present through the same
-  // native image path as the posters, with one encode and one URL in flight.
-  let encoding=false,inFlight=0;
   function publish(){
+    const frame=ctx.getImageData(0,0,canvas.width,canvas.height);
     if(!shown){
-      const pixel=ctx.getImageData(canvas.width>>1,canvas.height>>1,1,1).data;
-      if(pixel[3]<200||Math.min(pixel[0],pixel[1],pixel[2])>220){error();return}
+      const i=((canvas.height>>1)*canvas.width+(canvas.width>>1))*4;
+      const pixel=frame.data;
+      if(pixel[i+3]<200||Math.min(pixel[i],pixel[i+1],pixel[i+2])>220){error();return}
+      shown=true;
     }
-    encoding=true;
-    const send=blob=>{
-      if(done)return;
-      if(!blob || blob.size<4000){error();return}
-      if(threaded)inFlight++;
-      encoding=false;shown=true;deliver(blob);request();
-    };
-    if(threaded)canvas.convertToBlob({type:'image/jpeg',quality:.94}).then(send).catch(error);
-    else canvas.toBlob(send,'image/jpeg',.94);
+    if(threaded)inFlight++;
+    deliver(frame);
   }
   function draw(now){
     frame=0;
     if(done||!running)return;
-    if(encoding || (last&&now-last<29)){request();return}
     const dt=last?Math.min(300,now-last):0;
     last=now;clock+=dt;
     const t=clock*.001,amp=layout.calm?.26:1;

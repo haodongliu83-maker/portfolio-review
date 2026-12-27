@@ -933,7 +933,7 @@ function mountHeroShards() {
   }
   function startMobileSurface() {
     if(qqPhone() && /Android/i.test(navigator.userAgent) && !nativeOnly && mobileLayout &&
-       window.ImageDecoder && window.Path2D){
+       (window.VideoDecoder || window.ImageDecoder) && window.Path2D){
       const canvas=document.createElement('span');
       canvas.className='phone-prism';
       const instance=mobileSurface={canvas,timer:0,worker:{postMessage(){},terminate(){}},
@@ -963,6 +963,7 @@ function mountHeroShards() {
       window.addEventListener('touchstart',touch,{passive:true});
       window.addEventListener('scroll',alignBack,{passive:true});
       instance.uncover=()=>{
+        root.removeAttribute('data-qq-glass');
         clearTimeout(unlock);
         window.removeEventListener('touchstart',touch);
         window.removeEventListener('scroll',alignBack);
@@ -981,13 +982,14 @@ function mountHeroShards() {
         clearTimeout(instance.timer);
         instance.painted=true;
         stage.classList.add('prism-live');
+        root.setAttribute('data-qq-glass','');
         alignBack();
         viewpoint?.refresh();
         window.dispatchEvent(new Event('portfolio:film'));
       }
       display.append(canvas);
       instance.run(active);
-      import('./qq-glass-v1.js?v=swipe5').then(({createGlass})=>{
+      import('./qq-glass-v1.js?v=prism60a').then(({createGlass})=>{
         if(mobileSurface!==instance)return;
         instance.worker=createGlass({canvas,layout:mobileLayout,posters,optics,crops:paneCrops,fail,present});
         instance.run(active);

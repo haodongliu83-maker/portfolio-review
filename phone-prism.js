@@ -1,6 +1,9 @@
 // Mobile only. One transparent surface for four full films and the free
 // shards. The DOM continues to own type, input, layout and page scrolling.
 'use strict';
+// Some Android QQ WebViews cannot present a GL texture. Only their worker
+// sends opaque, top-down RGBA buffers to a software-backed display canvas.
+const packed=new URL(self.location.href).searchParams.has('qq-frame');
 let canvas,gl,layout,program,loc,frame=0,active=false,ready=false,failed=false,visible=1;
 let optics,polished,crystal,horizon,tracks=[],stamp=0,clock=0,first=false,release=0;
 const {PI,cos,sin}=Math;
@@ -97,6 +100,21 @@ async function film(name,slot) {
   const phase=slot*10-15;
   let submitted=0,displayed=-1,age=0,uploaded=false;
   let decoder,deferred;
+  // Avoid synchronising the GL and video drivers four times per frame.
+  // Start copying as the decoder produces a sample. Never delay the film
+  // clock to wait for the copy. Old WebCodecs can only upload directly.
+  let copy=packed;
+  const pending=new WeakMap(),spares=[];
+  function prepare(video){
+    const w=video.displayWidth,h=video.displayHeight;
+    const pixels=spares.pop()||new Uint8Array(w*h*4);
+    try {
+      video.copyTo(pixels,{format:'RGBA',colorSpace:'srgb'}).then(planes=>{
+        if(planes.length!==1||planes[0].stride!==w*4){copy=false;return}
+        if(video.format)pending.set(video,pixels);
+      },()=>{copy=false});
+    }catch{copy=false}
+  }
   function resume(){
     // Rejoin at the preceding sync sample, preserving the last texture.
     // Never seek or re-fetch a film on a short scroll reversal.
@@ -104,9 +122,9 @@ async function film(name,slot) {
     while(submitted>0 && !key.has(submitted%count))submitted--;
     const current=decoder=new VideoDecoder({output:f=>{
       if(failed || decoder!==current || f.timestamp<=displayed*40000)f.close();
-      else queue.push(f);
+      else {if(copy)prepare(f);queue.push(f)}
     },error:e=>{if(decoder===current)faults(e)}});
-    decoder.configure(config);
+    decoder.configure(packed?{...config,hardwareAcceleration:'prefer-software'}:config);
     feed();
   }
   function feed(){
@@ -140,7 +158,14 @@ async function film(name,slot) {
         deferred=null;
         gl.bindTexture(gl.TEXTURE_2D,map);
         try{
-          if(uploaded)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,video);
+          const pixels=packed&&pending.get(video);
+          if(pixels){
+            const w=video.displayWidth,h=video.displayHeight;
+            if(uploaded)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+            else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+            pending.delete(video);
+            if(spares.length<5)spares.push(pixels);
+          }else if(uploaded)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,video);
           else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,video);
         }
         finally{video.close()}
@@ -195,7 +220,7 @@ void main() {
   vec2 rotated=mat2(rotation.x,rotation.y,-rotation.y,rotation.x)*v;
   float depth=1.-z/(viewport.x*1.55);
   vec2 pos=(placement.xy*depth+rotated)*2./viewport-depth;
-  gl_Position=vec4(pos.x,-pos.y,0.,depth);
+  gl_Position=vec4(pos.x,${packed?'':'-'}pos.y,0.,depth);
 }`;
 const fragment=`#version 300 es
 precision highp float;
@@ -225,11 +250,11 @@ void main(){
     p+=gaze*vec2(.153,.098)*fade;
     vec3 base=texture(body,p).rgb*.68+vec3(.014,.021,.042);
     // Return to the fixed page artwork before reaching the moving edge.
-    float alpha=tone.x*smoothstep(.006,.245,1.-uv.y);
+    float alpha=${packed?'1.':'tone.x*smoothstep(.006,.245,1.-uv.y)'};
     pixel=vec4(base*alpha,alpha);
     return;
   }
-  float edgeFade=smoothstep(.002,.057,gl_FragCoord.y*invHeight);
+  float edgeFade=smoothstep(.002,.057,${packed?'1.-':''}gl_FragCoord.y*invHeight);
   if(kind==1){
     vec2 st=tile.xy+uv*tile.zw;
     vec4 src=facets.x<16. ? texture(body,st) : texture(scene,st);
@@ -379,6 +404,7 @@ function buildCuts(plate,data){
 }
 function fit(next) {
   layout=next;
+  if(packed)layout.dpr=Math.min(layout.dpr,2.1,Math.sqrt(885000/(layout.w*layout.h)));
   if(!gl)return;
   const {w,h,dpr,plates}=layout;
   if(canvas.width!==Math.round(w*dpr))canvas.width=Math.round(w*dpr);
@@ -497,7 +523,7 @@ void main(){
     float focus=fract(a*.225+.21+.13*j);
     pulsePosition=vec2((u-focus)*((k<2?size.x/size.y:size.y/size.x)*10.),sin(a*.71+u*8.));
   }
-  gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,0.,1.);
+  gl_Position=vec4(p.x*2.-1.,${packed?'p.y*2.-1.':'1.-p.y*2.'},0.,1.);
 }`;
 const beamF=`#version 300 es
 precision highp float;
@@ -536,7 +562,7 @@ void main(){
        +mix(light.rgb,vec3(1.),.42)*(core*.39+high*.47+filament*.21+fine*.17)
        +mix(light.rgb,vec3(1.),.62)*(glint*.61+pearl*.81)*halo;
   }
-  color*=light.a*smoothstep(.007,.155,gl_FragCoord.y/scene.y);
+  color*=light.a*smoothstep(.007,.155,${packed?'1.-':''}gl_FragCoord.y/scene.y);
   pixel=vec4(color,max(color.r,max(color.g,color.b))*.51);
 }`;
 let beams,view,eye,stars;
@@ -631,7 +657,7 @@ function draw(dt){
   }
   gl.uniform2f(loc.gaze,tx,ty);
   const movement=Math.max(Math.abs(tx),Math.abs(ty));
-  if(horizon && movement>.002){
+  if(horizon && (packed || movement>.002)){
     // The first pass replaces transparent black. No destination read.
     gl.disable(gl.BLEND);
     gl.uniform1i(loc.kind,3);
@@ -724,12 +750,31 @@ function draw(dt){
   }
   if(visible<.73)gl.disable(gl.SCISSOR_TEST);
 }
+// While QQ is compositing a swipe, wait for a returned buffer instead of
+// queueing old poses. The display can have at most one waiting frame and
+// the worker at most one in progress. Use a timer on the detached surface.
+let outstanding=0;
+const pool=[];
+function schedule(){
+  if(frame||!ready||!active||failed)return;
+  if(!packed){frame=requestAnimationFrame(tick);return}
+  if(outstanding<2)frame=setTimeout(()=>tick(performance.now()),Math.max(1,16.67-performance.now()+stamp));
+}
+function publish(){
+  const w=canvas.width,h=canvas.height,size=w*h*4;
+  const reuse=pool.pop();
+  const bytes=reuse?.byteLength===size ? new Uint8Array(reuse) : new Uint8Array(size);
+  gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
+  if(!first && bytes[4*((h>>1)*w+(w>>1))+3]<240)throw Error('Incomplete cover');
+  outstanding++;
+  postMessage(new ImageData(new Uint8ClampedArray(bytes.buffer),w,h),[bytes.buffer]);
+}
 function tick(now){
   frame=0;
   if(!active||failed)return;
   // Match whole refresh intervals on 60/90/120/144 Hz displays. A 15 ms
   // gate discarded every other 90 Hz tick and two of three at 144 Hz.
-  if(stamp && now-stamp<9.75) { frame=requestAnimationFrame(tick);return; }
+  if(!packed && stamp && now-stamp<9.75){schedule();return}
   const dt=stamp?Math.max(0,Math.min(80,now-stamp)):0;
   stamp=now;clock+=dt;
   try {
@@ -743,30 +788,34 @@ function tick(now){
     }
     if(available){
       draw(dt);
+      if(packed)publish();
       if(!first){
         if(gl.getError()!==gl.NO_ERROR)throw Error('Film upload');
         first=true;postMessage({type:'painted'});
       }
     }
   } catch(error){faults(error);return}
-  frame=requestAnimationFrame(tick);
+  schedule();
 }
 function sync(run){
   active=run;
   if(!active)rateX=rateY=lightKick=0;
   clearTimeout(release);
-  if(!active && frame){cancelAnimationFrame(frame);frame=0;stamp=0}
+  if(!active){
+    if(frame)packed?clearTimeout(frame):cancelAnimationFrame(frame);
+    frame=0;stamp=0;
+  }
   if(!active && ready)release=setTimeout(()=>{
     lookX=lookY=depthX=depthY=0;
     for(const track of tracks)track.close();
   },1600);
-  if(active && ready && !frame&&!failed)frame=requestAnimationFrame(tick);
+  schedule();
 }
 async function start(options) {
   canvas=options.canvas;
   gl=canvas.getContext('webgl2',{alpha:true,depth:false,stencil:false,antialias:false,
-    premultipliedAlpha:true,powerPreference:'low-power'});
-  if(!gl||!self.VideoDecoder||!self.requestAnimationFrame||!self.createImageBitmap)throw Error('No accelerated surface');
+    premultipliedAlpha:true,powerPreference:packed?'high-performance':'low-power'});
+  if(!gl||!self.VideoDecoder||(!packed&&!self.requestAnimationFrame)||!self.createImageBitmap)throw Error('No accelerated surface');
   canvas.addEventListener('webglcontextlost',()=>faults('Context lost'));
   const info=await VideoDecoder.isConfigSupported({codec:'avc1.64001f',codedWidth:640,codedHeight:360,optimizeForLatency:true});
   if(!info.supported)throw Error('No AVC decoder');
@@ -781,15 +830,20 @@ async function start(options) {
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   gl.clearColor(0,0,0,0);
   const maps=Promise.all(['assets/crystal-optics.webp','assets/mobile/facets.webp','phone-gems-v1.webp'].map(still));
-  still('assets/prism-nocturne.webp').then(map=>{horizon=map}).catch(()=>{});
+  const backdrop=still('assets/prism-nocturne.webp').then(map=>{horizon=map});
+  if(!packed)backdrop.catch(()=>{});
   const clips=Promise.all(['renxia-full','assemble','s1113','airfryer'].map(film));
-  [[optics,crystal,polished],tracks]=await Promise.all([maps,clips]);
+  [[optics,crystal,polished],tracks]=await Promise.all([maps,clips,packed?backdrop:null]);
   fit(layout||options.layout);
   ready=true;
   sync(active);
 }
 onmessage=({data})=>{
-  if(data.canvas){active=true;start(data).catch(faults)}
+  if(packed && data.recycle){
+    outstanding--;
+    if(pool.length<2)pool.push(data.recycle);
+    schedule();
+  }else if(data.canvas){active=true;start(data).catch(faults)}
   else if(data.layout){layout=data.layout;if(ready)fit(layout)}
   else if(data.visible!==undefined)visible=data.visible;
   else if(data.tilt){if(active)look(data.tilt[0],data.tilt[1])}
