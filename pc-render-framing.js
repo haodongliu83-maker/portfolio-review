@@ -153,10 +153,13 @@ export function upgradeRenderPreview(preview, src, frame, isStand, replace) {
   const {signal} = controller;
   const detail = frame.querySelector('template').content.firstElementChild.cloneNode(true);
   detail.inert = true;
+  // The preview already occupies the frame. Swap directly on the settled orbit.
+  detail.style.transition = 'none';
   detail.style.opacity = '0';
   detail.style.pointerEvents = 'none';
   detail.setAttribute('alt', preview.alt);
   detail.setAttribute('camera-orbit', preview.getAttribute('camera-orbit'));
+  detail.setAttribute('exposure',preview.getAttribute('exposure'));
   let pressed = false;
   let ready = false;
   let timer;
