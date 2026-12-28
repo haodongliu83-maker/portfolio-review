@@ -21,17 +21,33 @@
   let pendingReaction;
   let reactionTimer;
   let beatTimer;
+  const phoneBeat = matchMedia('(max-width:700px) and (prefers-reduced-motion:no-preference), (max-height:500px) and (pointer:coarse) and (prefers-reduced-motion:no-preference)');
+  const meter = figureButton.querySelector('.wizard-label');
+  const needles = [];
 
   function sampleBeat() {
-    const {attack} = portfolioSoundtrack.read();
+    const {attack, bass, mid, high} = portfolioSoundtrack.read();
+    if (phoneBeat.matches) {
+      const levels = [bass, Math.max(mid,attack), high];
+      needles.forEach((bar,i) => {
+        bar.style.transform = 'scaleY(' + Math.min(1,.23+levels[i]*1.15).toFixed(2) + ')';
+      });
+      return;
+    }
     character.style.setProperty('--wizard-beat', Math.min(1, attack * 1.35).toFixed(2));
   }
 
-  function syncBeat() {
+  function syncBeat(event) {
     clearInterval(beatTimer);
-    if (motion.matches && !document.hidden && document.body.classList.contains('sound-on')) {
+    const phone = phoneBeat.matches;
+    if ((motion.matches || phone) && !document.hidden && event?.type !== 'waiting' &&
+        !audio.paused && document.body.classList.contains('sound-on')) {
+      if (phone && !needles.length) {
+        for (let i=0;i<3;i++) needles.push(meter.appendChild(document.createElement('i')));
+        meter.classList.add('has-meter');
+      }
       sampleBeat();
-      beatTimer = setInterval(sampleBeat, 40);
+      beatTimer = setInterval(sampleBeat, phone ? 80 : 40);
     } else {
       character.style.removeProperty('--wizard-beat');
     }
@@ -332,9 +348,10 @@
   audio.addEventListener('playing', () => reactToPlayback('play'));
   audio.addEventListener('pause', () => reactToPlayback('pause'));
   audio.addEventListener('error', () => { pendingReaction = undefined; });
-  for (const event of ['playing', 'pause', 'waiting', 'ended', 'error', 'emptied']) {
+  for (const event of ['playing', 'pause', 'waiting', 'ended', 'error', 'emptied','volumechange']) {
     audio.addEventListener(event, syncBeat);
   }
+  phoneBeat.addEventListener('change',syncBeat);
   document.addEventListener('visibilitychange', syncBeat);
   window.addEventListener('blur', resetAim);
   document.documentElement.addEventListener('pointerleave', resetAim);

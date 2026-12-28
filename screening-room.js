@@ -22,6 +22,11 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
   const reel = player.querySelector('.screening-reel');
   const smallScreen = handheldView;
   if (smallScreen.matches) {
+    // Screen and seek stay siblings in a single box even when the phone turns.
+    const picture = document.createElement('div');
+    picture.className = 'screening-picture';
+    screen.before(picture);
+    picture.append(screen, progress);
     video.playsInline = true;
     for (const flag of ['webkit-playsinline','x5-playsinline']) video.setAttribute(flag,'');
     video.setAttribute('x5-video-player-type','h5-page');
@@ -64,6 +69,20 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
     duration.className = 'screening-duration';
     duration.textContent = entry.dataset.duration || '--:--';
     duration.setAttribute('aria-hidden', 'true');
+    if (smallScreen.matches) {
+      const title = document.createElement('span');
+      title.className = 'film-caption';
+      title.textContent = entry.dataset.title;
+      const project = document.createElement('small');
+      project.textContent = (entry.dataset.kind || '').split(' · ')[0];
+      title.append(project);
+      // The bars signal playback, not the volume of a muted preview.
+      const indicator = document.createElement('span');
+      indicator.className = 'film-signal';
+      indicator.setAttribute('aria-hidden','true');
+      for (let i=0; i<5; i++) indicator.append(document.createElement('i'));
+      entry.replaceChildren(title, indicator);
+    }
     entry.prepend(frame);
     entry.append(duration);
   });
@@ -73,6 +92,15 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
       !document.documentElement.hasAttribute('data-portfolio-loading') &&
       !player.open && !phoneDialogOpen() && !drag && selected?.dataset.src;
   }
+  function showSignal(running) {
+    if (smallScreen.matches) room.toggleAttribute('data-projecting', running);
+  }
+  for (const type of ['pause','waiting','ended','seeking','emptied','error']) {
+    video.addEventListener(type, () => showSignal(false));
+  }
+  video.addEventListener('seeked', () => {
+    showSignal(canPreview() && !video.paused && video.readyState >= 3);
+  });
   // Use the film's clock, including buffering, native seeking and loop wrap.
   // Only run a frame loop while the in-page preview is actually playing.
   function paintProgress(now) {
@@ -83,7 +111,8 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
       progress.hidden = true;
       return;
     }
-    const playing = !video.paused && !video.ended && !player.open && screenVisible && !document.hidden;
+    const playing = !video.paused && !video.ended && !player.open && screenVisible && !document.hidden &&
+      !video.seeking && video.readyState >= 3;
     // The seek bar has far fewer pixels than a 120 Hz display has frames.
     // Keep the media clock authoritative, including during a seek or loop.
     if (playing && smallScreen.matches && !progress.hidden && !video.seeking &&
@@ -149,6 +178,7 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
     ++playId;
   }
   function clearPreview() {
+    showSignal(false);
     cancelPreview();
     attempts = 0;
     progress.hidden = true;
@@ -199,6 +229,7 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
   function syncPreview() {
     if (player.open) return;
     if (!canPreview()) {
+      showSignal(false);
       cancelPreview();
       video.pause();
       if (screen.dataset.playback) hint();
@@ -213,7 +244,10 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
     clearTimeout(retryTimer);
     video.muted = true;
     requestProgress();
-    if (!video.paused && !video.error) return;
+    if (!video.paused && !video.error) {
+      showSignal(video.readyState >= 3 && !video.seeking);
+      return;
+    }
     // Defer only rapid list changes, never the initial scroll into view.
     if (animation && !video.hasAttribute('src')) previewTimer = setTimeout(startFilm, 120);
     else startFilm();
@@ -237,8 +271,10 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
     attempts = 0;
     hint();
     if (player.open) return;
-    if (canPreview()) screen.classList.add('is-showing');
-    else video.pause();
+    if (canPreview()) {
+      screen.classList.add('is-showing');
+      showSignal(true);
+    } else video.pause();
   });
   video.addEventListener('error', () => {
     if (!video.error || !video.hasAttribute('src')) return;
@@ -472,6 +508,7 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
   window.addEventListener('resize',updateReel);
   function play(entry, control) {
     if (!entry || room.hidden || player.open || opener) return;
+    showSignal(false);
     opener = control;
     const {title, src} = entry.dataset;
     cancelPreview();

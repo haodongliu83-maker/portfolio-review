@@ -2,6 +2,13 @@
    button available outside the middle of the wheel. */
 @media (max-width:700px), (max-height:500px) and (pointer:coarse) {
   :root {
+    --show-gap:8px;
+    --show-inset:12px;
+    --show-hit:44px;
+    --show-ice:#a4dbff;
+    --show-rule:linear-gradient(90deg,transparent,#8fcbff 17%,#f3fdff 48%,#bcb0ff 82%,transparent);
+    --show-dots:radial-gradient(#ace0ff .65px,transparent .95px) center/4px 4px;
+    --show-ease:cubic-bezier(.19,.74,.22,1);
     --rail-safe:env(safe-area-inset-left,0px);
     --rail-gutter:calc(var(--rail-safe) + clamp(44px,11.8vw,54px));
     --portfolio-nav-top:calc(env(safe-area-inset-top) + 10px);
@@ -45,6 +52,21 @@
     width:8px;height:8px;border-radius:50%;opacity:0;pointer-events:none;
     background:radial-gradient(circle at 40% 36%,#fff 22%,#ecffff 47%,#90f2ff 69%,#8eb9ff);
     box-shadow:0 0 0 1px #79dcff,0 0 0 2px #467ae263,0 0 7px 2px #82deffc9;
+  }
+  /* Dot and light ride the same composited wheel. The ends remain clear. */
+  .portfolio-header .rail-dot::before {
+    content:"";position:absolute;inset:-26px -9px;pointer-events:none;
+    background:var(--show-dots);
+    -webkit-mask-image:radial-gradient(ellipse,#0009 20%,transparent 72%);
+    mask-image:radial-gradient(ellipse,#0009 20%,transparent 72%);
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    .portfolio-nav [data-lit] .rail-dot::before {animation:rail-bloom .62s var(--show-ease)}
+    @keyframes rail-bloom {
+      from {opacity:.1;transform:scaleY(.5)}
+      50% {opacity:1;transform:scaleY(1.18)}
+      to {opacity:1;transform:none}
+    }
   }
   .rail-window {
     height:calc(var(--step)*2 + 6px);overflow:hidden;overflow:clip;
@@ -93,6 +115,16 @@
     padding:2px 4px;gap:0;min-height:15px;
   }
   .portfolio-header + .music-wizard .wizard-dock {left:0;top:calc(100% + 8px)}
+  .music-wizard .wizard-label i {display:none}
+  .sound-on .music-wizard .wizard-label.has-meter::before {content:none;animation:none}
+  @media (prefers-reduced-motion:reduce) {
+    .sound-on .music-wizard .wizard-label::before {animation:none}
+  }
+  .sound-on .music-wizard .wizard-label i {
+    display:block;width:2px;height:9px;border-radius:1px;transform:scaleY(.5);
+    background:linear-gradient(#c8fdff,#c0acff);transition:transform .115s ease-out;
+  }
+  .sound-on .music-wizard .wizard-label i+i {margin-left:2px}
   #home .hero .masthead {
     position:absolute;display:block;inset:calc(var(--portfolio-nav-top) + 3px) 0 auto;
     min-height:0;margin:0 max(5vw,env(safe-area-inset-right));pointer-events:none;
@@ -113,21 +145,13 @@
   #portfolio-main :is(#render-stage.render-studio,#packaging,#manuals,#ai-screening) {
     padding-left:var(--rail-gutter);
   }
-  #portfolio-main #render-stage.render-studio .render-prev {left:var(--rail-gutter)}
   #portfolio-end .ep-credits {padding-left:max(0px,calc(var(--rail-gutter) - var(--inset,7vw)))}
   @media (orientation:portrait), (min-height:501px) {
     #portfolio-main #manuals .manual-spread {width:100%}
     #portfolio-main #packaging .scene .prev {margin-left:7px}
-    #portfolio-main #portfolio-end .ep-contacts {
-      grid-template-columns:minmax(0,1fr) calc(46.5% - 49px) 44px;
-    }
-    #portfolio-main #portfolio-end .ep-contacts button::after {
-      flex:none;margin-right:2px;
-    }
-    #portfolio-main #portfolio-end .ep-contacts button:nth-child(2) span {min-width:1.65em}
-    #portfolio-main #portfolio-end .ep-contacts button {gap:.28em}
   }
   @media (orientation:landscape) and (max-height:500px) {
+    #portfolio-main #render-stage.render-studio .render-prev {left:var(--rail-gutter)}
     .portfolio-header + .music-wizard {left:calc(var(--rail-safe) + 3px)}
     .portfolio-header + .music-wizard #header-sound {width:44px;height:44px}
     .portfolio-header + .music-wizard .wizard-portrait {width:38px;left:1px}

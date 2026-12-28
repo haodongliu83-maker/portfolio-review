@@ -192,7 +192,8 @@ whenChapterNear(document.getElementById('manuals'), () => {
     Array.from(list.children).forEach((b,i) => b.setAttribute('aria-pressed',i===current));
     if (list.scrollWidth > list.clientWidth) {
       const tab = list.children[current];
-      list.scrollTo({left:tab.offsetLeft - list.offsetLeft - (list.clientWidth - tab.offsetWidth)/2, behavior:reduce.matches ? 'instant' : 'smooth'});
+      const left = tab.offsetLeft - (tab.offsetParent === list ? 0 : list.offsetLeft);
+      list.scrollTo({left:left - (list.clientWidth - tab.offsetWidth)/2, behavior:reduce.matches ? 'instant' : 'smooth'});
     }
     // The right edge of each part is the pivot for the next. All four parts
     // share one transform hierarchy, including the front cover.

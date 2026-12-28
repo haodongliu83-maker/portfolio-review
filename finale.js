@@ -88,15 +88,23 @@
       sync();
     }
   }
-  for (const button of credits.querySelectorAll('button[data-copy]')) {
+  let copyAttempt = 0;
+  const contacts = credits.querySelectorAll('button[data-copy]');
+  for (const button of contacts) {
     button.addEventListener('click',async()=>{
+      const attempt = ++copyAttempt;
       const notice = credits.querySelector('.ep-notice');
       const row = button.firstElementChild ? button : button.previousElementSibling;
       clearTimeout(toast);
+      for (const contact of contacts) contact.removeAttribute('data-copied');
+      notice.textContent='';
       try {
         await navigator.clipboard.writeText(button.dataset.copy);
+        if (attempt !== copyAttempt) return;
+        if (handheldView.matches) button.setAttribute('data-copied','');
         notice.textContent = row.firstElementChild.textContent+'已复制';
       } catch {
+        if (attempt !== copyAttempt) return;
         const range=document.createRange();
         range.selectNodeContents(row.lastElementChild);
         const selection=window.getSelection();
@@ -104,7 +112,10 @@
         selection.addRange(range);
         notice.textContent=handheldView.matches?'已选中，长按复制':'已选中，按 Ctrl + C 复制';
       }
-      toast=setTimeout(()=>{notice.textContent=''},1800);
+      toast=setTimeout(()=>{
+        notice.textContent='';
+        button.removeAttribute('data-copied');
+      },1800);
     });
   }
   // Only the last screen needs pixel-accurate cover and wizard transitions.
