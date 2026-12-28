@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-folio-build="412b07dd2a69" lang="zh-CN">
+<html data-folio-build="18684b4bfbae" lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -16,8 +16,8 @@
     })();
   </script>
   <link rel="preload" as="image" href="pc-sivan-familiar-v1.webp">
-  <link rel="preload" as="style" fetchpriority="high" href="pc-folio.min.css?v=9e0aa77b6295">
-  <link rel="preload" as="script" fetchpriority="high" href="pc-folio.min.js?v=582bdca3f029">
+  <link rel="preload" as="style" fetchpriority="high" href="pc-folio.min.css?v=c094d5ce7796">
+  <link rel="preload" as="script" fetchpriority="high" href="pc-folio.min.js?v=a29985d9e876">
   <link id="phone-profile" as="image" media="(max-width:700px)" fetchpriority="low" href="assets/overview-natural-cleavage.webp">
   <link id="overview-material" as="image" media="(min-width:701px)" href="assets/overview-natural-cleavage.webp">
   <style>
@@ -244,8 +244,8 @@
       },Math.max(0,8000-performance.now()));
     })();
   </script>
-  <link rel="stylesheet" fetchpriority="high" href="pc-folio.min.css?v=9e0aa77b6295">
-  <script defer fetchpriority="high" src="pc-folio.min.js?v=582bdca3f029"></script>
+  <link rel="stylesheet" fetchpriority="high" href="pc-folio.min.css?v=c094d5ce7796">
+  <script defer fetchpriority="high" src="pc-folio.min.js?v=a29985d9e876"></script>
   <script async src="pc-preload.js?v=2442e3e30ea3" onerror="const box=document.getElementById('folio-load');box.bindHero?.();box.hidden=true;box.release()"></script>
   <a class="skip-nav" href="#work">跳到作品</a>
   <header class="portfolio-header at-cover">
@@ -260,8 +260,8 @@
       <a href="#portfolio-end">尾页</a>
     </nav>
   </header>
-  <aside class="music-wizard" aria-label="音乐与导览">
-    <button type="button" id="header-sound" aria-label="展开音乐控制" aria-expanded="false" aria-controls="wizard-panel" title="点击调节音乐">
+  <aside class="music-wizard" aria-label="vv 音乐与导览">
+    <button type="button" id="header-sound" aria-label="vv，展开音乐控制" aria-expanded="false" aria-controls="wizard-panel" title="点击调节音乐">
       <span class="wizard-portrait" aria-hidden="true">
         <span class="wizard-gesture">
           <span class="wizard-smoke"></span>
@@ -324,10 +324,10 @@
     </div>
     <div class="wizard-dock" id="wizard-panel" hidden>
       <div class="wizard-card" role="group" aria-labelledby="wizard-panel-title">
-        <span class="chime-vinyl" aria-hidden="true"><i></i></span>
+        <span class="vv-sleeve" aria-hidden="true"><span class="chime-vinyl"><i></i></span></span>
         <button type="button" class="chime-close" aria-label="收起唱片机"></button>
         <div class="wizard-panel-heading">
-          <strong id="wizard-panel-title">音乐控制</strong>
+          <strong id="wizard-panel-title">vv 的唱片机</strong>
           <span id="wizard-playback-status" role="status">已关闭</span>
         </div>
         <div class="wizard-control-row">
@@ -336,7 +336,10 @@
         </div>
         <div class="chime-track">
           <time>0:00</time>
-          <input type="range" min="0" max="100" value="0" step="0.1" disabled aria-label="音乐进度">
+          <span class="vv-wave">
+            <canvas aria-hidden="true"></canvas>
+            <input type="range" min="0" max="100" value="0" step="0.1" disabled aria-label="音乐进度">
+          </span>
           <time>–:––</time>
         </div>
         <div class="wizard-volume-row">
