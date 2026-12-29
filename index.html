@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-folio-build="e8f174d44dc2" lang="zh-CN">
+<html data-folio-build="d3d13925e608" lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -88,8 +88,8 @@
     })();
   </script>
   <!-- Start the phone bundles before the artwork while keeping the loader paint independent of the stylesheet. -->
-  <link rel="preload" as="style" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.css?v=6a93525eaaca">
-  <link rel="preload" as="script" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.js?v=fc56a8cbc47b">
+  <link rel="preload" as="style" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.css?v=8439d8a67f20">
+  <link rel="preload" as="script" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.js?v=84e43a74fc40">
   <link id="phone-profile" as="image" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="low" href="assets/overview-inflow-weave.webp">
   <link id="phone-pieces" as="image" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="low" href="phone-profile-cuts-v1.webp">
   <link id="overview-material" as="image" media="(min-width:701px) and (min-height:501px), (min-width:701px) and (pointer:fine)" href="assets/overview-natural-cleavage.webp">
@@ -199,6 +199,9 @@
     @media(max-width:700px),(max-height:500px) and (pointer:coarse){
       #folio-load:not(.fl-small)::before{animation:none;inset:0}
       #folio-load:not(.fl-small)::after{content:none}
+      /* Never put a stale 0% over playing crystals. Allow the retry button
+         through even if the manifest itself was unavailable. */
+      #folio-load.fl-small.fl-cover:has(.fl-track[aria-valuenow="0"]):has(.fl-retry[hidden]){visibility:hidden}
     }
     @media(max-width:700px){
       #folio-load.fl-small{inset:calc(env(safe-area-inset-top) + 62px) 6vw auto auto;padding:6px 12px 7px;
@@ -256,6 +259,18 @@
         const {signal} = warmup;
         let deadline;
         root.dataset.deferProfile = '';
+        panel.classList.add('fl-cover');
+        // Prioritise the actual glass as soon as the critical stylesheet
+        // has arrived, before the rest of the decorative stills.
+        const skin = document.querySelector('link[as="style"]');
+        const optics = document.createElement('link');
+        optics.rel='preload';
+        optics.as='image';
+        optics.href='assets/crystal-optics.webp';
+        optics.fetchPriority='high';
+        const warm=()=>document.head.append(optics);
+        if (!skin || performance.getEntriesByName?.(skin.href)?.length) warm();
+        else skin.addEventListener('load',warm,{once:true});
         function showProfile() {
           warmup.abort();
           clearTimeout(deadline);
@@ -311,8 +326,8 @@
       },Math.max(0,8000-performance.now()));
     })();
   </script>
-  <link rel="stylesheet" fetchpriority="high" href="folio.min.css?v=6a93525eaaca">
-  <script defer fetchpriority="high" src="folio.min.js?v=fc56a8cbc47b"></script>
+  <link rel="stylesheet" fetchpriority="high" href="folio.min.css?v=8439d8a67f20">
+  <script defer fetchpriority="high" src="folio.min.js?v=84e43a74fc40"></script>
   <script async src="preload.js?v=a89bf84c1c4f" onerror="const box=document.getElementById('folio-load');box.bindHero?.();box.hidden=true;box.release()"></script>
   <a class="skip-nav" href="#work">跳到作品</a>
   <header class="portfolio-header at-cover">

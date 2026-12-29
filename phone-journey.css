@@ -101,12 +101,12 @@
   [data-qq-phone] #home .crystal-plate--assemble {--glass-cut:url(qq-cut1-v1.webp)}
   [data-qq-phone] #home .crystal-plate--s1113 {--glass-cut:url(qq-cut2-v1.webp)}
   [data-qq-phone] #home .crystal-plate--airfryer {--glass-cut:url(qq-cut3-v1.webp)}
-  [data-qq-phone] #home .crystal-plate .crystal-stone {
+  [data-qq-phone]:not([data-qq-optics]) #home .crystal-plate .crystal-stone {
     -webkit-clip-path:none;clip-path:none;-webkit-mask:none;mask:none;
     background:var(--glass-cut) center/100% 100% no-repeat;
   }
-  [data-qq-phone] #home .crystal-stone::before {content:none}
-  [data-qq-phone] #home .crystal-stone svg,[data-qq-phone] #home .crystal-bevel {display:none}
+  [data-qq-phone]:not([data-qq-optics]) #home .crystal-stone::before {content:none}
+  [data-qq-phone]:not([data-qq-optics]) #home .crystal-stone svg,[data-qq-phone]:not([data-qq-optics]) #home .crystal-bevel {display:none}
   [data-qq-phone] #home .prism-live .crystal-title-shade {display:none}
   [data-qq-phone] #home .prism-live .phone-prism {transition:none;max-width:none;contain:strict}
   [data-qq-phone][data-qq-cover] #prism-stage {visibility:hidden}

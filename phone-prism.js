@@ -25,10 +25,28 @@ function texture(source) {
   if(source) gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
   return result;
 }
+let share=false;
+const waiting=new Map();
+function fromPage(path){
+  return new Promise(resolve=>{
+    const timeout=setTimeout(()=>finish(null),3200);
+    function finish(bitmap){
+      clearTimeout(timeout);
+      waiting.delete(path);
+      resolve(bitmap);
+    }
+    waiting.set(path,finish);
+    postMessage({type:'map',path});
+  });
+}
 async function still(path) {
-  const response=await fetch(path);
-  if(!response.ok)throw Error('Missing optical map');
-  const bitmap=await createImageBitmap(await response.blob(),{premultiplyAlpha:'none'});
+  let bitmap=share && await fromPage(path);
+  if(!bitmap){
+    // Some WebViews expose ImageBitmap but cannot transfer it.
+    const response=await fetch(path);
+    if(!response.ok)throw Error('Missing optical map');
+    bitmap=await createImageBitmap(await response.blob(),{premultiplyAlpha:'none'});
+  }
   const map=texture(bitmap);
   gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
@@ -73,14 +91,42 @@ function table(data,total) {
     description:data.slice(...avc)
   }};
 }
+// A proxy may omit Content-Length. These exports end with a single
+// sized mdat after the fast-start moov. Its end is the exact file size.
+function filmExtent(header){
+  const view=new DataView(header.buffer,header.byteOffset,header.byteLength);
+  for(let i=0;i+8<=header.length;){
+    const size=view.getUint32(i);
+    if(size<8 || i+size>8e6)break;
+    if(view.getUint32(i+4)===0x6d646174)return i+size;
+    i+=size;
+  }
+  throw Error('Missing film extent');
+}
 async function film(name,slot) {
   const response=await fetch('prism-'+name+'-hd2.mp4');
   if(!response.ok) throw Error('Film unavailable');
   let received=0,data,reader;
-  const size=Number(response.headers.get('content-length'));
-  if(size>0 && size<=8e6 && response.body) {
+  if(response.body?.getReader) {
     reader=response.body.getReader();
-    data=new Uint8Array(size);
+    let size=Number(response.headers.get('content-length'));
+    if(!(size>0 && size<=8e6)){
+      const prefix=new Uint8Array(8192),chunks=[];
+      while(received<prefix.length){
+        const {value,done}=await reader.read();
+        if(done)throw Error('Interrupted film header');
+        prefix.set(value.subarray(0,prefix.length-received),received);
+        chunks.push(value);
+        received+=value.length;
+      }
+      size=filmExtent(prefix);
+      data=new Uint8Array(size);
+      received=0;
+      for(const chunk of chunks){
+        data.set(chunk,received);
+        received+=chunk.length;
+      }
+    }else data=new Uint8Array(size);
     const read=async()=>{
       const {value,done}=await reader.read();
       if(done){if(received!==size)throw Error('Interrupted film');return false}
@@ -88,7 +134,7 @@ async function film(name,slot) {
       received+=value.length;
       return true;
     };
-    while(received<16384 && await read()){}
+    while(received<8192 && await read()){}
     (async()=>{while(!failed && await read()){}})().catch(faults);
   }else{
     data=new Uint8Array(await response.arrayBuffer());received=data.length;
@@ -927,6 +973,12 @@ async function start(options) {
   canvas.addEventListener('webglcontextlost',()=>faults('Context lost'));
   const info=await VideoDecoder.isConfigSupported({codec:'avc1.64001f',codedWidth:640,codedHeight:360,optimizeForLatency:true});
   if(!info.supported)throw Error('No AVC decoder');
+  share=options.share;
+  // Overlap the optical maps and all four fast-start streams with GL setup.
+  const maps=Promise.all(['assets/crystal-optics.webp','assets/mobile/facets.webp','phone-gems-v1.webp'].map(still));
+  const backdrop=still('assets/prism-nocturne.webp').then(map=>{horizon=map});
+  if(!packed)backdrop.catch(()=>{});
+  const clips=Promise.all(['renxia-full','assemble','s1113','airfryer'].map(film));
   prepareLight();
   program=programFor(vertex,fragment);
   loc={};
@@ -937,17 +989,17 @@ async function start(options) {
   gl.uniform1i(loc.body,0);gl.uniform1i(loc.scene,1);
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   gl.clearColor(0,0,0,0);
-  const maps=Promise.all(['assets/crystal-optics.webp','assets/mobile/facets.webp','phone-gems-v1.webp'].map(still));
-  const backdrop=still('assets/prism-nocturne.webp').then(map=>{horizon=map});
-  if(!packed)backdrop.catch(()=>{});
-  const clips=Promise.all(['renxia-full','assemble','s1113','airfryer'].map(film));
   [[optics,crystal,polished],tracks]=await Promise.all([maps,clips,packed?backdrop:null]);
   fit(layout||options.layout);
   ready=true;
   sync(active);
 }
 onmessage=({data})=>{
-  if(packed && data.recycle){
+  if(data.path){
+    const finish=waiting.get(data.path);
+    if(finish)finish(data.bitmap);
+    else data.bitmap?.close();
+  }else if(packed && data.recycle){
     period=data.period||1000/60;
     outstanding--;
     if(pool.length<2)pool.push(data.recycle);

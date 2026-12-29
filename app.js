@@ -8,6 +8,12 @@ const qqClient = !/MicroMessenger|WeChat/i.test(navigator.userAgent) &&
     (/MQQBrowser/i.test(navigator.userAgent) && !!window.mqq));
 const qqPhone = () => qqClient && handheldView.matches;
 if (qqClient) {
+  // On the AVC path the full, layered glass is needed only for the
+  // entrance. Use the same atlas as the shader until its opaque frame.
+  // Software-only players retain the four precomposited cuts.
+  if (handheldView.matches && /Android/i.test(navigator.userAgent) && window.Worker && window.VideoDecoder &&
+      window.OffscreenCanvas && window.Path2D && CSS.supports('mask-image','linear-gradient(black,transparent)'))
+    document.documentElement.setAttribute('data-qq-optics','');
   const markView = () => document.documentElement.toggleAttribute('data-qq-phone',handheldView.matches);
   handheldView.addEventListener('change',markView);
   markView();

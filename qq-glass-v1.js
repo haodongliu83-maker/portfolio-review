@@ -2,7 +2,7 @@
 // GPU-backed canvas. Keep the optics and videos in the prism worker.
 // Only the finished pixels cross into the WebView's software compositor.
 const threaded=typeof document==='undefined';
-export function createGlass({cadence,canvas:output,posters,layout,optics,crops,present,fail}){
+export function createGlass({shareMap,cadence,canvas:output,posters,layout,optics,crops,present,fail}){
   const inputs=posters.map(p=>({src:p.src,film:p.dataset.film}));
   let renderer,worker,running=false,stopped=false,awaitingHome=false,shown=false,watch=0;
   let tilt=[0,0],pending=null,frame=0,accelerated=false;
@@ -148,6 +148,7 @@ export function createGlass({cadence,canvas:output,posters,layout,optics,crops,p
   function fallback(){
     if(stopped)return;
     cleanup();
+    root.removeAttribute('data-qq-optics');
     if(accelerated && window.ImageDecoder){start(false);return}
     if(renderer||!window.ImageDecoder){fail();return}
     try{
@@ -160,11 +161,12 @@ export function createGlass({cadence,canvas:output,posters,layout,optics,crops,p
     accelerated=gpu;
     try{
       if(!window.OffscreenCanvas)throw Error('No worker surface');
-      const target=worker=gpu?new Worker('phone-prism.js?v=44933204e5c9&qq-frame'):
+      const target=worker=gpu?new Worker('phone-prism.js?v=45e7423bfbc2&qq-frame'):
         new Worker(import.meta.url,{type:'module'});
       target.onerror=()=>{if(worker===target)fallback()};
       target.onmessage=({data})=>{
         if(worker!==target||stopped)return;
+        if(data.type==='map'){shareMap(target,data.path);return}
         if(data.failed||data.type==='fallback'){fallback();return}
         if(data.type==='book'){enable();return}
         if(data.type)return;
@@ -182,7 +184,7 @@ export function createGlass({cadence,canvas:output,posters,layout,optics,crops,p
       };
       if(gpu){
         const canvas=new OffscreenCanvas(1,1);
-        target.postMessage({canvas,layout},[canvas]);
+        target.postMessage({canvas,layout,share:!!(shareMap && window.createImageBitmap && Image.prototype.decode)},[canvas]);
       }else target.postMessage({start:{inputs,layout,optics,crops}});
       target.postMessage(gpu?{run:running}:{on:running});
       target.postMessage({tilt});

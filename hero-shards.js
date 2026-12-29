@@ -956,6 +956,7 @@ function mountHeroShards() {
   }
   function mountFilms() {
     if (!active || !narrow.matches || filmTimer) return;
+    document.documentElement.removeAttribute('data-qq-optics');
     const qq = qqPhone();
     if (qq && films.length < posters.length && movingOnPhone(performance.now())) {
       queueFilm(155);
@@ -1041,6 +1042,24 @@ function mountHeroShards() {
     canvas.remove();
     stage.classList.remove('prism-live');
   }
+  // CSS paints these exact images while the shaders initialise. An Image
+  // joins the document's pending request even with a cold HTTP cache.
+  // Transfer each decoded bitmap once, without a canvas copy or rescale.
+  async function shareMap(worker,path){
+    let bitmap;
+    try{
+      const image=new Image();
+      image.decoding='async';
+      image.fetchPriority='high';
+      image.src=path;
+      await image.decode();
+      bitmap=await createImageBitmap(image,{premultiplyAlpha:'none'});
+      worker.postMessage({path,bitmap},[bitmap]);
+    }catch{
+      bitmap?.close();
+      worker.postMessage({path,bitmap:null});
+    }
+  }
   function startMobileSurface() {
     if(qqPhone() && /Android/i.test(navigator.userAgent) && !nativeOnly && mobileLayout &&
        (window.VideoDecoder || window.ImageDecoder) && window.Path2D){
@@ -1102,9 +1121,9 @@ function mountHeroShards() {
       }
       display.append(canvas);
       instance.run(active);
-      import('./qq-glass-v1.js?v=2126b2e8e638').then(({createGlass})=>{
+      import('./qq-glass-v1.js?v=25c5e26125ce').then(({createGlass})=>{
         if(mobileSurface!==instance)return;
-        instance.worker=createGlass({cadence:phoneRefresh.period,canvas,layout:mobileLayout,posters,optics,crops:paneCrops,fail,present});
+        instance.worker=createGlass({shareMap,cadence:phoneRefresh.period,canvas,layout:mobileLayout,posters,optics,crops:paneCrops,fail,present});
         instance.run(active);
         viewpoint?.refresh();
       }).catch(fail);
@@ -1127,7 +1146,7 @@ function mountHeroShards() {
     try {
       canvas.className='phone-prism';
       const output=canvas.transferControlToOffscreen();
-      const worker=new Worker('phone-prism.js?v=44933204e5c9');
+      const worker=new Worker('phone-prism.js?v=45e7423bfbc2');
       const instance=mobileSurface={worker,canvas,timer:0,run(on){
         clearTimeout(instance.timer);
         if(on && !instance.painted)instance.timer=setTimeout(fallback,11000);
@@ -1136,6 +1155,7 @@ function mountHeroShards() {
       worker.onerror=fallback;
       worker.onmessage=({data})=>{
         if(mobileSurface!==instance)return;
+        if(data.type==='map'){shareMap(worker,data.path);return}
         if(data.type==='fallback'){fallback();return;}
         if(data.type!=='painted' && data.type!=='resumed')return;
         homeFrame();
@@ -1147,7 +1167,7 @@ function mountHeroShards() {
         window.dispatchEvent(new Event('portfolio:film'));
       };
       display.append(canvas);
-      worker.postMessage({canvas:output,layout:mobileLayout},[output]);
+      worker.postMessage({canvas:output,layout:mobileLayout,share:!!(window.createImageBitmap && Image.prototype.decode)},[output]);
       // Cull only fully offscreen pixels. A margin protects rapid reversals.
       if(window.IntersectionObserver){
         instance.observer=new IntersectionObserver(list=>{
