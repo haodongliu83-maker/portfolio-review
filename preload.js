@@ -155,6 +155,7 @@
   // the original films, music, galleries and models when they are needed.
   const homeEntry = !location.hash || location.hash === '#home';
   function baseAsset(path) {
+    if (path === 'phone-sivan-familiar-v1.webp') return !desktop;
     if (/^assets\/(Barlow|music-wizard|cursor-arrow|prism-nocturne)/.test(path)) return true;
     if (path === 'phone-gems-v1.webp' || path === 'assets/mobile/facets.webp') return !desktop && homeEntry;
     if (path.startsWith('assets/splinter-')) return desktop && homeEntry;

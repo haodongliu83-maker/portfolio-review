@@ -252,13 +252,10 @@
     url(assets/cursor-crystal-grip.png) 24 27,
     grabbing;
 }
-:is(#packaging, #packaging-reader) .piece,
-:is(#packaging, #packaging-reader) .box-face,
-:is(#packaging, #packaging-reader) .mini {
-  position: absolute;
-  transform-style: preserve-3d;
-  left: 50%;
-  top: 50%;
+#packaging .thumb canvas, #packaging-reader .proof-strip canvas {
+  width:100%;
+  height:100%;
+  object-fit:contain;
   pointer-events: none;
 }
 #pkg-intro,
@@ -279,38 +276,6 @@
   background: #172339;
   border-radius: 8px;
   color: var(--ink);
-}
-:is(#packaging, #packaging-reader) .box-face {
-  backface-visibility: hidden;
-  overflow: hidden;
-  background: #262536;
-  border-radius: 0.7px;
-}
-:is(#packaging, #packaging-reader) .box-face::after {
-  position: absolute;
-  content: "";
-  inset: 0;
-  box-shadow:
-    inset 0 0 0 0.7px #ffffff26,
-    inset 0 0 2px #0001;
-  background: linear-gradient(114deg, #ffffff12, #fff0 45%, #0001);
-  pointer-events: none;
-}
-:is(#packaging, #packaging-reader) .box-face.right::after,
-:is(#packaging, #packaging-reader) .box-face.left::after {
-  background: linear-gradient(106deg, #15122324, #06071360);
-}
-:is(#packaging, #packaging-reader) .box-face.front::after {
-  background: linear-gradient(174deg, #120b2128, #18121e0d 69%, #0002);
-}
-:is(#packaging, #packaging-reader) .box-face.top::after {
-  background: linear-gradient(130deg, #fff3, transparent 38%, #ebccff09 63%, #0502130e);
-}
-:is(#packaging, #packaging-reader) .tex {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  background-repeat: no-repeat;
 }
 :is(#packaging, #packaging-reader) .hint {
   position: absolute;
@@ -521,7 +486,7 @@
 :is(#packaging, #packaging-reader) .caption {
   display: flex;
   gap: 1.12vw;
-  align-items: baseline;
+  align-items: center;
 }
 :is(#packaging, #packaging-reader) .drawing {
   position: relative;
@@ -622,12 +587,18 @@
   border-top: 1.5px dashed #90c9ff;
   margin-left: 1.3em;
 }
-:is(#packaging, #packaging-reader) .flat .shadow,
-:is(#packaging, #packaging-reader) .flat .hint {
+:is(#packaging, #packaging-reader) .flat .shadow {
   opacity: 0;
 }
+:is(#packaging, #packaging-reader) .flat .hint {font-size:0}
+#packaging .flat .hint > * {display:none}
+#packaging .flat .hint::after {
+  content:"点击展开图，放大查看刀版";
+  font-size:clamp(13px,1vw,2.15vh);
+  letter-spacing:.06em;
+}
 :is(#packaging, #packaging-reader) .flat #pkg-stage {
-  cursor: default;
+  cursor: zoom-in;
 }
 @media (max-width: 1040px) {
   :is(#packaging, #packaging-reader) {
@@ -674,6 +645,31 @@
 }
 :is(#packaging, #packaging-reader) .drawing {
   isolation: isolate;
+}
+#packaging .finish-line {display:none}
+@media (min-width: 850px) {
+  #packaging .headline {grid-template-columns:26% 27% 1fr auto}
+  #packaging .meta {gap:.52em}
+  #packaging .meta strong, #packaging #pkg-brand {font-size:clamp(13px,1.25vw,2.68vh);font-weight:600;letter-spacing:.01em}
+  #packaging .drawing {
+    height:94%;max-height:40vw;
+    grid-template-rows:auto minmax(0,1fr) auto auto auto;
+    gap:1.05vh;
+  }
+  #packaging .draw-head b {font-size:1.28em}
+  #packaging .draw-head small {font-size:.69em;color:#b8c3dc}
+  #packaging .drawing .blueprint {
+    background: radial-gradient(circle,#bed8ff26 .7px,transparent 1px) 50% 50% / 15px 15px;
+  }
+  #packaging .drawing .cut {fill:#b8d7ff0e;stroke:#ff8291}
+  #packaging .drawing .dim {stroke:#bacfeeab}
+  #packaging .drawing .legend {grid-row:3;font-size:clamp(11px,.86vw,1.96vh);justify-content:center}
+  #packaging .drawing .measure {grid-row:4;margin-top:.4vh}
+  #packaging .drawing .finish-line {display:flex;justify-content:space-between}
+  #packaging .drawing :is(.measure,.finish-line) {font-size:clamp(11px,min(1vw,2.15vh),21px);color:#b4c5e3;letter-spacing:0}
+  #packaging .drawing :is(.measure,.finish-line) b {color:#f0f5ff;font-weight:550}
+  #packaging .scene .hint {font-size:clamp(13px,1vw,2.15vh)}
+  #packaging .thumb {opacity:.98}
 }
 :is(#packaging, #packaging-reader) .drawing:before {
   position: absolute;
@@ -737,7 +733,7 @@ body:has(.portfolio-nav [data-collection="packaging"][aria-current="location"])
   pointer-events: none;
 }
 @media (any-hover:hover) and (any-pointer:fine) and (forced-colors:none) {
-  #pkg-product:is(.flat, .working) #pkg-stage {
+  #pkg-product.working #pkg-stage {
     cursor: url(assets/cursor-arrow-entry.png) 1 1, auto;
   }
 }

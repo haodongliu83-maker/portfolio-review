@@ -1,360 +1,482 @@
 (() => {
   const wizard = document.querySelector('.music-wizard');
-  const navigation = document.querySelector('.portfolio-nav');
-  const figureButton = document.querySelector('#header-sound');
-  const playButton = document.querySelector('#header-sound-play');
-  const stopButton = document.querySelector('#header-sound-stop');
-  const audio = document.querySelector('#soundtrack');
-  const character = wizard?.querySelector('.wizard-character');
-  const desktop = matchMedia('(min-width: 701px)');
-  const motion = matchMedia('(min-width: 701px) and (prefers-reduced-motion: no-preference)');
-  if (!character || !navigation || !figureButton || !playButton || !stopButton || !audio) return;
-
-  const trackingRadius = 190;
-  let center;
-  let frame = 0;
-  let lastFrameTime = 0;
-  let x = 0;
-  let y = 0;
-  let targetX = 0;
-  let targetY = 0;
-  let pendingReaction;
-  let reactionTimer;
-  let beatTimer;
-  const phoneBeat = matchMedia('(max-width:700px) and (prefers-reduced-motion:no-preference), (max-height:500px) and (pointer:coarse) and (prefers-reduced-motion:no-preference)');
-  const meter = figureButton.querySelector('.wizard-label');
-  const needles = [];
-
-  function sampleBeat() {
-    const {attack, bass, mid, high} = portfolioSoundtrack.read();
-    if (phoneBeat.matches) {
-      const levels = [bass, Math.max(mid,attack), high];
-      needles.forEach((bar,i) => {
-        bar.style.transform = 'scaleY(' + Math.min(1,.23+levels[i]*1.15).toFixed(2) + ')';
-      });
-      return;
-    }
-    character.style.setProperty('--wizard-beat', Math.min(1, attack * 1.35).toFixed(2));
-  }
-
-  function syncBeat(event) {
-    clearInterval(beatTimer);
-    const phone = phoneBeat.matches;
-    if ((motion.matches || phone) && !document.hidden && event?.type !== 'waiting' &&
-        !audio.paused && document.body.classList.contains('sound-on')) {
-      if (phone && !needles.length) {
-        for (let i=0;i<3;i++) needles.push(meter.appendChild(document.createElement('i')));
-        meter.classList.add('has-meter');
-      }
-      sampleBeat();
-      beatTimer = setInterval(sampleBeat, phone ? 80 : 40);
-    } else {
-      character.style.removeProperty('--wizard-beat');
-    }
-  }
-
-  function setGaze() {
-    wizard.style.setProperty('--wizard-gaze-x', x.toFixed(3));
-    wizard.style.setProperty('--wizard-gaze-y', y.toFixed(3));
-  }
-
-  function animateGaze(time) {
-    const elapsed = lastFrameTime ? Math.min(time - lastFrameTime, 48) : 16;
-    lastFrameTime = time;
-    const blend = 1 - Math.exp(-elapsed / 75);
-    x += (targetX - x) * blend;
-    y += (targetY - y) * blend;
-    if (Math.hypot(targetX - x, targetY - y) < .008) {
-      x = targetX;
-      y = targetY;
-      frame = 0;
-      lastFrameTime = 0;
-    } else {
-      frame = requestAnimationFrame(animateGaze);
-    }
-    setGaze();
-  }
-
-  function aimAt(nextX, nextY) {
-    targetX = nextX;
-    targetY = nextY;
-    if (!frame && Math.hypot(targetX - x, targetY - y) >= .008) {
-      frame = requestAnimationFrame(animateGaze);
-    }
-  }
-
-  function trackPointer(event) {
-    if (!motion.matches || event.pointerType === 'touch') return;
-    if (!center) {
-      const box = figureButton.getBoundingClientRect();
-      center = [box.left + box.width / 2, box.top + box.height / 2];
-    }
-    const dx = event.clientX - center[0];
-    const dy = event.clientY - center[1];
-    const distance = Math.hypot(dx, dy);
-    if (distance >= trackingRadius) {
-      aimAt(0, 0);
-      return;
-    }
-    const strength = Math.min(1, (trackingRadius - distance) / 65);
-    const clamp = value => Math.max(-1, Math.min(1, value));
-    aimAt(clamp(dx / 61) * strength, clamp(dy / 61) * strength);
-  }
-
-  function resetAim() {
-    center = undefined;
-    aimAt(0, 0);
-  }
-
-  function stopMotion() {
-    resetAim();
-    cancelAnimationFrame(frame);
-    frame = 0;
-    lastFrameTime = 0;
-    x = y = 0;
-    setGaze();
-    pendingReaction = undefined;
-    clearTimeout(reactionTimer);
-    delete wizard.dataset.reaction;
-  }
-
-  function animateReaction(state) {
-    if (!motion.matches) return;
-    clearTimeout(reactionTimer);
-    wizard.dataset.reaction = state;
-    // Rewind an in-progress spring when the visitor taps again.
-    wizard.querySelector('.wizard-gesture').getAnimations().forEach(animation => {
-      animation.currentTime = 0;
-    });
-    reactionTimer = setTimeout(() => { delete wizard.dataset.reaction; }, 720);
-  }
-
-  function reactToPlayback(state) {
-    if (pendingReaction !== state) return;
-    pendingReaction = undefined;
-    animateReaction(state);
-  }
-
-  function updateMotionPreference() {
-    syncBeat();
-    if (motion.matches) {
-      window.addEventListener('pointermove', trackPointer, {passive:true});
-    } else {
-      window.removeEventListener('pointermove', trackPointer);
-      stopMotion();
-    }
-  }
-
-  const bubble = wizard.querySelector('#header-sound-tip');
-  const prompt = wizard.querySelector('#header-sound-prompt');
-  const guide = wizard.querySelector('#wizard-portal-hint');
-  const panel = wizard.querySelector('#wizard-panel');
-  const visited = new Set();
-  let chapter = '', kind = '', timeout, settling;
-
-  const guidance = {
-    commerce: ['点击传送门可以查看作品'],
-    gallery: ['左右拖动这叠图', '点开还能放大看细节'],
-    render: ['拖动模型，换个角度看', '点右侧渲染图可以放大'],
-    'ai-video': ['点片单切换影片', '点画面放大，听原声'],
-    manuals: ['左右拖动，翻到下一本', '点纸面就能放大阅读'],
-    packaging: ['点「展开包装」看折法', '拖动盒子，还能转个面'],
-    flat: ['点左侧刀模图', '放大查看尺寸和折线'],
-  };
-  const notices = {
-    home: '有音乐听哦，要不要开启呢？',
-    blocked: '播放被拦截了，点我继续',
-    failed: '加载失败，点我重试',
-    interrupted: '音乐暂停了，点我继续',
-  };
-  function current() {
+  const nav = document.querySelector('.portfolio-nav');
+  const audio = document.getElementById('soundtrack');
+  if (!wizard || !nav || !audio) return;
+  const $ = selector => wizard.querySelector(selector);
+  const button = $('#header-sound'), bubble = $('#header-sound-tip'), panel = $('#wizard-panel');
+  const acting = createChimeActing(button);
+  const flight = createChimeFlight(button,acting,wake);
+  const start = $('#header-sound-play'), stop = $('#header-sound-stop'), volume = $('#wizard-volume');
+  const title = $('#wizard-panel-title');
+  const seek = $('.chime-track input'), clocks = wizard.querySelectorAll('.chime-track time');
+  const hint = $('#wizard-portal-hint'), listen = $('#header-sound-prompt');
+  const first = $('.chime-first'), second = $('.chime-second');
+  const compact = matchMedia('(max-width:700px), (max-height:500px) and (pointer:coarse)');
+  const motion = matchMedia('(prefers-reduced-motion:no-preference)');
+  const deck = createVvDeck(button,panel,audio,motion);
+  // One automatic guide per scene in this document. Count at launch so even
+  // interrupted flights stay dismissed on back/forward navigation.
+  const sceneKey = key => key === 'flat' ? 'packaging' : key;
+  const seen = new Set();
+  const fold = document.getElementById('pkg-toggle');
+  const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+  let chapter = '', message = '', settling, timeout, hover, origin;
+  const current = () => {
     if (document.documentElement.hasAttribute('data-domestic-page')) return 'gallery';
-    const link = navigation.querySelector('[aria-current]');
-    return link?.dataset.collection || link?.hash.slice(1) || 'home';
-  }
+    const link = nav.querySelector('[aria-current]');
+    const key = link?.dataset.collection || link?.hash.slice(1) || 'home';
+    return key === 'packaging' && fold?.getAttribute('aria-pressed') === 'true' ? 'flat' : key;
+  };
+  const available = () => compact.matches && !wizard.inert && !document.hidden &&
+    !document.documentElement.hasAttribute('data-portfolio-loading') && !document.querySelector('dialog[open]');
+  const playing = () => ['playing','loading'].includes(portfolioSoundtrack.state);
+  const focus = node => node.focus({preventScroll:true});
 
-  // Only layout changes can move the anchor. Neither scrolling nor changing
-  // the text or size of a popup can change the wizard's position.
-  function placePopup() {
-    const popup = panel.hidden ? bubble : panel;
-    if (popup.hidden || !desktop.matches) return;
-    const {left, top, right, bottom, width, height} = figureButton.getBoundingClientRect();
-    const available = document.documentElement.clientWidth - 8;
-    const room = chapter === 'home'
-      ? Math.min(available, document.querySelector('.signature--desktop').getBoundingClientRect().left - 8)
-      : available;
-    const below = right + 10 + popup.offsetWidth > room;
-    const x = below ? Math.max(8, Math.min(available - popup.offsetWidth, right - popup.offsetWidth)) : right + 10;
-    const y = Math.max(8, Math.min(innerHeight - 8 - popup.offsetHeight,
-      below ? bottom + 9 : top + (height - popup.offsetHeight) / 2));
+  // Let each chapter's own controls handle navigation, history and dialogs.
+  const lines = {
+    home: ['嗨，分你一只耳机？', '听听看', '先不听'],
+    hello: ['嗨，我是 vv。', '点我调音乐，也可以拉拉帽子。'],
+    overview: ['想先看浩东的哪类作品？', '平面设计', '#commerce-nav', '3D 渲染', 'a[data-collection="render"]'],
+    commerce: ['先走哪扇门？', '国内电商', '.commerce-portal[data-market="domestic"]',
+      '跨境电商', '.commerce-portal[data-market="crossborder"]'],
+    gallery: ['一张后面，还有一叠。', '左右拖着翻，点开看大图。'],
+    render: ['按住拖一拖，看看背面。', '换个模型', '.render-next'],
+    'ai-video': ['这段值得看大画面。', '放大看', '.screening-screen', '换一条', '.screening-next'],
+    manuals: ['这里能看清每一页。', '放大说明书', '.manual-read'],
+    packaging: ['猜猜它是怎么折的？', '拆开看看', '#pkg-toggle'],
+    flat: ['折线和尺寸都在这儿。', '看看刀模', '#pkg-view', '折回去', '#pkg-toggle'],
+    blocked: ['轻点一下，咱们接着听。', '继续播放', '先不听'],
+    interrupted: ['刚才听到这里。', '接着听', '先不听'],
+    failed: ['唱片没转起来。', '再试一次', '先不听']
+  };
+  const problems = new Set(['failed', 'blocked', 'interrupted']);
+
+  // The character has a fixed anchor. Only the speech tail moves when a
+  // narrower display or the wordmark takes away room on the right.
+  function place() {
+    if (!compact.matches || !origin) return;
+    const popup = !panel.hidden ? panel : bubble;
+    if (popup.hidden) return;
+    const {left,top,width,height,right,bottom} = origin;
+    const limit = document.documentElement.clientWidth - 14;
+    const logo = chapter==='home' && document.querySelector('.signature--desktop');
+    const edge = logo && logo.offsetWidth ? Math.min(limit, logo.getBoundingClientRect().left - 6) : limit;
+    const w = popup.offsetWidth, h = popup.offsetHeight;
+    const below = popup === panel || right + 12 + w > edge;
+    const x = below ? clamp(left + width * .5 - w * .42, 12, limit-w) : right + 12;
+    const y = clamp(below ? bottom + 11 : top + (height-h)/2, 10, Math.max(10,innerHeight-h-10));
     wizard.dataset.popSide = below ? 'below' : 'right';
-    wizard.style.setProperty('--wizard-popup-x', (x - left) + 'px');
-    wizard.style.setProperty('--wizard-popup-y', (y - top) + 'px');
-    wizard.style.setProperty('--wizard-tail-x', (left + width / 2 - x) + 'px');
-    wizard.style.setProperty('--wizard-tail-y', (top + height / 2 - y) + 'px');
+    popup.style.setProperty('--tail', (below ? clamp(left + width/2-x,26,w-25) : top+height*.53-y) + 'px');
+    popup.style.left = Math.round(x-left)+'px';
+    popup.style.top = Math.round(y-top)+'px';
   }
   function dock() {
-    if (!desktop.matches) return;
-    const bar = navigation.getBoundingClientRect();
-    const gap = Math.max(10, Math.min(innerWidth * .012, 24));
-    const x = Math.min(bar.right + gap, document.documentElement.clientWidth - figureButton.offsetWidth - 8);
-    const y = Math.max(6, bar.top + (bar.height - figureButton.offsetHeight) / 2);
-    wizard.style.setProperty('--wizard-x', x + 'px');
-    wizard.style.setProperty('--wizard-y', y + 'px');
-    center = undefined;
-    placePopup();
+    if (!compact.matches) return;
+    origin = button.getBoundingClientRect();
+    place();
   }
-  function closeTip() {
+  const pop = (node, show) => {
+    if (node.hidden === !show && !node.getAnimations().length) return;
+    node.getAnimations().forEach(anim=>anim.cancel());
+    if (show) {
+      node.hidden = false;
+      place();
+    }
+    node.inert = !show;
+    if (!motion.matches || document.hidden || (!show && node.hidden)) { node.hidden = !show; return; }
+    const out = {opacity:0,transform:'translateY(-4px) scale(.9)'};
+    const rest = {opacity:1,transform:'none'};
+    const animation = node.animate(show ? [out,{opacity:1, transform:'scale(1.016)',offset:.66},rest] : [rest,out],
+      {duration:show?345:135, easing:show?'cubic-bezier(.21,.8,.28,1)':'ease-in'});
+    if (!show) animation.onfinish = ()=>{ node.hidden = true; };
+  };
+  function dismiss(immediate = false) {
     clearTimeout(timeout);
-    if (bubble.contains(document.activeElement)) figureButton.focus({preventScroll:true});
-    bubble.hidden = true;
-    figureButton.removeAttribute('aria-describedby');
-    kind = '';
+    if (bubble.contains(document.activeElement)) focus(button);
+    message = '';
+    button.removeAttribute('aria-describedby');
+    if (immediate) {
+      dismissAnimation(bubble);
+    } else pop(bubble,false);
   }
   function timeOut() {
     clearTimeout(timeout);
-    if (guidance[kind] && motion.matches) {
-      timeout = setTimeout(() => {
-        if (!bubble.matches(':hover,:focus-within')) closeTip();
-      }, 6600);
-    }
+    if (!message || problems.has(message)) return;
+    timeout = setTimeout(()=>{
+      if (!bubble.matches(':focus-within') && !button.matches(':focus-visible')) dismiss();
+    }, message==='home' ? 5200 : 4400);
   }
-  function speak(key = chapter) {
-    if (!desktop.matches || !panel.hidden || document.hidden || document.querySelector('dialog[open]')) return;
-    const state = portfolioSoundtrack.state;
-    if (notices[state] && !visited.has(state)) key = state;
-    if (kind === key || visited.has(key) || (key === 'home' && state !== 'off')) return;
-    const lines = guidance[key];
-    if (!notices[key] && !lines) return;
-    kind = key;
-    prompt.hidden = !!lines;
-    guide.hidden = !lines;
-    if (lines) {
-      visited.add(key);
-      guide.replaceChildren(...lines.map(line => {
-        const item = document.createElement('span');
-        item.textContent = line;
-        return item;
-      }));
-    } else prompt.textContent = notices[key];
-    figureButton.setAttribute('aria-describedby', lines ? guide.id : prompt.id);
-    bubble.hidden = false;
-    placePopup();
+  function reply(label, selector, node) {
+    node.hidden = !label;
+    node.textContent = label || '';
+    node.disabled = !!label && !selector && !['home','blocked','failed','interrupted'].includes(message);
+    node.onclick = () => {
+      const action = selector && document.querySelector(selector);
+      dismiss();
+      if (action) { smile(); action.click(); }
+      else blink();
+    };
+  }
+  function speak(key, requested=false) {
+    if (flight.active || (!requested && ['overview','gallery'].includes(key))) return;
+    if (!available() || !panel.hidden || !lines[key] || seen.has(sceneKey(key))) return;
+    const invite = key==='home' || problems.has(key);
+    if (!requested && !invite && !motion.matches) return;
+    if (key==='home' && portfolioSoundtrack.state!=='off') return;
+    if (message === key) return;
+    const [line, a, target, b, other] = lines[key];
+    message = key;
+    hint.textContent = key==='home' && innerWidth<1000 ? '一起听歌吗？' : line;
+    listen.hidden = !invite;
+    listen.textContent = invite ? a : '';
+    reply(invite ? null : a, target, first);
+    reply(invite ? target : b, invite ? null : other, second);
+    button.setAttribute('aria-describedby',hint.id);
+    if (!bubble.hidden) dismissAnimation(bubble);
+    pop(bubble,true);
+    // No unsolicited overlays on the artwork when the side margin is too narrow.
+    seen.add(sceneKey(key));
+    if (!requested && !invite && (wizard.dataset.popSide==='below' || key==='gallery')) { dismiss(true); return; }
+    if (key === 'home') greet();
     timeOut();
   }
-  function toggle(open, focus = false) {
+  function dismissAnimation(node) {
+    node.getAnimations().forEach(animation=>animation.cancel());
+    node.hidden = true;
+  }
+  function toggle(open, keyboard=false) {
     if (open) {
-      if (kind) visited.add(kind);
-      closeTip();
+      flight.cancel(true);
+      dismiss(true);
+      if (compact.matches) syncTrack();
     }
-    panel.hidden = !open;
-    wizard.toggleAttribute('data-open', open);
-    figureButton.setAttribute('aria-expanded', String(open));
-    figureButton.setAttribute('aria-label', open ? '收起音乐控制' : '展开音乐控制');
-    if (open) placePopup();
-    if (focus) (open ? (audio.paused ? playButton : stopButton) : figureButton).focus({preventScroll:true});
+    if (compact.matches) deck.present(open, place);
+    else { panel.hidden = !open; panel.inert = !open; }
+    wizard.toggleAttribute('data-open',open);
+    button.setAttribute('aria-expanded',String(open));
+    button.setAttribute('aria-label',open ? 'vv，收起音乐控制' : 'vv，展开音乐控制');
+    if (keyboard || (!open && panel.contains(document.activeElement))) focus(open ? (playing() ? stop : start) : button);
   }
-  function dismiss() {
-    if (kind) visited.add(kind);
-    closeTip();
-  }
-  function updateChapter() {
-    if (!desktop.matches || document.hidden || document.documentElement.hasAttribute('data-portfolio-loading')) return;
+  let launchY = 0;
+  function update() {
+    if (!available()) return;
     const next = current();
-    if (next !== chapter) {
-      closeTip();
-      toggle(false);
+    const changed = sceneKey(chapter) !== sceneKey(next);
+    if (chapter !== next) {
+      dismiss(true);
+      if (wizard.hasAttribute('data-open')) toggle(false);
       chapter = next;
     }
-    speak();
+    const state = portfolioSoundtrack.state;
+    if (changed && !seen.has(sceneKey(next)) && motion.matches && !drag && !isOpen() && !problems.has(state)) {
+      clearTimeout(hover);
+      launchY=scrollY;
+      const launched = flight.fly(sceneKey(next),()=>{ if (current()===next) blink(); });
+      if (launched) {
+        clearTimeout(grinTimer);
+        wizard.removeAttribute('data-smile');
+        seen.add(sceneKey(next));
+        tx=ty=0;
+        wake();
+        return;
+      }
+    }
+    speak(problems.has(state) ? state : chapter);
   }
   function schedule() {
     clearTimeout(settling);
-    settling = setTimeout(updateChapter, 130);
+    settling = setTimeout(update,chapter ? 315 : 760);
   }
-  wizard.addEventListener('stage-enter', () => { toggle(false); closeTip(); });
-  figureButton.addEventListener('click', event => {
-    if (!wizard.inert) toggle(panel.hidden, !event.detail);
-  });
-  wizard.querySelector('#header-sound-dismiss').addEventListener('click', dismiss);
-  bubble.addEventListener('pointerleave', timeOut);
-  bubble.addEventListener('pointerenter', () => clearTimeout(timeout));
-  document.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
-    if (!panel.hidden) toggle(false, true);
-    else if (!bubble.hidden) dismiss();
-    else return;
-    event.stopPropagation();
-  }, true);
-  function outside(event) {
-    if (wizard.contains(event.target)) return;
-    if (!panel.hidden) toggle(false);
-    if (guidance[kind]) dismiss();
-  }
-  document.addEventListener('pointerdown', outside);
-  document.addEventListener('focusin', outside);
-  wizard.addEventListener('scorechange', ({detail: {state}}) => {
-    closeTip();
-    visited.add('home');
-    if (notices[state]) {
-      visited.delete(state);
-      speak();
+  const isOpen = () => wizard.hasAttribute('data-open');
+  function outside(e) {
+    if (wizard.contains(e.target)) return;
+    if (e.type==='pointerdown') {
+      flight.cancel();
+      clearTimeout(settling);
+      if (chapter!==current()) seen.add(sceneKey(current()));
     }
-  });
-  new MutationObserver(schedule).observe(navigation, {
-    subtree:true, attributes:true, attributeFilter:['aria-current']
-  });
-  new MutationObserver(schedule).observe(document.documentElement, {
-    attributes:true, attributeFilter:['data-domestic-page']
-  });
-  const fold = document.getElementById('pkg-toggle');
-  new MutationObserver(() => {
-    if (chapter !== 'packaging') return;
-    if (fold.getAttribute('aria-pressed') === 'true') speak('flat');
-    else if (kind === 'flat') closeTip();
-  }).observe(fold, {attributes:true, attributeFilter:['aria-pressed']});
-  window.addEventListener('scroll', () => {
-    if (!panel.hidden) toggle(false);
-    if (!desktop.matches) return;
-    if (current() !== chapter) closeTip();
-    schedule();
-  }, {passive:true});
-  document.addEventListener('close', schedule, true);
-  document.addEventListener('visibilitychange', schedule);
-  window.addEventListener('resize', dock, {passive:true});
-  desktop.addEventListener('change', () => {
-    closeTip();
-    toggle(false);
-    dock();
-    schedule();
-  });
-  const layout = new ResizeObserver(dock);
-  layout.observe(navigation);
-  layout.observe(figureButton);
-  const popups = new ResizeObserver(placePopup);
-  popups.observe(bubble);
-  popups.observe(panel);
-  dock();
-  window.addEventListener('DOMContentLoaded', updateChapter, {once:true});
-  window.addEventListener('portfolio:enter', updateChapter, {once:true});
-
-  figureButton.addEventListener('click', () => animateReaction('tap'));
-  playButton.addEventListener('click', () => {
-    pendingReaction = motion.matches && audio.paused ? 'play' : undefined;
-  }, {capture:true});
-  stopButton.addEventListener('click', () => {
-    pendingReaction = motion.matches && !audio.paused ? 'pause' : undefined;
-  }, {capture:true});
-  audio.addEventListener('playing', () => reactToPlayback('play'));
-  audio.addEventListener('pause', () => reactToPlayback('pause'));
-  audio.addEventListener('error', () => { pendingReaction = undefined; });
-  for (const event of ['playing', 'pause', 'waiting', 'ended', 'error', 'emptied','volumechange']) {
-    audio.addEventListener(event, syncBeat);
+    if (isOpen()) toggle(false);
+    if (message) dismiss();
   }
-  phoneBeat.addEventListener('change',syncBeat);
-  document.addEventListener('visibilitychange', syncBeat);
-  window.addEventListener('blur', resetAim);
-  document.documentElement.addEventListener('pointerleave', resetAim);
-  motion.addEventListener('change', updateMotionPreference);
-  updateMotionPreference();
+  document.addEventListener('pointerdown',outside);
+  document.addEventListener('focusin',outside);
+  document.addEventListener('keydown', e=>{
+    if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+    if (flight.active) flight.cancel();
+    else if (isOpen()) toggle(false,true);
+    else if (message) dismiss();
+    else return;
+    e.stopPropagation();
+  },true);
+  $('#header-sound-dismiss').onclick = () => dismiss();
+  $('.wizard-card .chime-close').onclick = () => toggle(false,true);
+  bubble.onpointerenter = () => clearTimeout(timeout);
+  bubble.onpointerleave = bubble.onfocusout = timeOut;
+  wizard.addEventListener('stage-enter',()=>{chapter='portfolio-end';toggle(false);dismiss(true);motionChanged()});
+  function chapterChanged() {
+    if (sceneKey(current())!==sceneKey(chapter)) flight.cancel();
+    schedule();
+  }
+  new MutationObserver(chapterChanged).observe(nav,{attributes:true,subtree:true,attributeFilter:['aria-current']});
+  new MutationObserver(chapterChanged).observe(document.documentElement,{attributes:true,attributeFilter:['data-domestic-page']});
+  if (fold) new MutationObserver(schedule).observe(fold,{attributes:true,attributeFilter:['aria-pressed']});
+  window.addEventListener('scroll',()=>{
+    if (flight.active && Math.abs(scrollY-launchY)>20) flight.cancel();
+    if (isOpen()) toggle(false);
+    if (message && current() !== chapter) dismiss();
+    if (compact.matches) schedule();
+  },{passive:true});
+  document.addEventListener('close',schedule,true);
+  window.addEventListener('portfolio:enter',schedule);
+  window.addEventListener('resize',()=>{flight.cancel(true);dock();},{passive:true});
+  const layout = new ResizeObserver(dock);
+  layout.observe(nav); layout.observe(button);
+  // ResizeObserver also reports the transition into and out of display:none.
+  const deckSurface = panel.querySelector('.wizard-card');
+  let stopTide;
+  function refreshTide() {
+    stopTide?.();
+    stopTide = null;
+    if (!canMove()) return;
+    if (!panel.hidden && !panel.inert) stopTide = playChimeTide(deckSurface,{ambient:true});
+    else if (!bubble.hidden) stopTide = playChimeTide(bubble);
+  }
+  const fit = new ResizeObserver(()=>{
+    place();
+    refreshTide();
+  });
+  fit.observe(bubble); fit.observe(panel);
+  // The player uses the same audio element, volume preference and light track
+  // as the rest of the site. Seeking and playback never start on hover.
+  const stamp = s => Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+  function syncTrack() {
+    const duration = deck.duration();
+    seek.disabled = false;
+    const time = audio.currentTime || 0;
+    seek.max = duration;
+    seek.value = time;
+    seek.setAttribute('aria-valuetext', stamp(time));
+    clocks[0].textContent = stamp(time);
+    clocks[1].textContent = stamp(duration);
+  }
+  seek.addEventListener('input',()=>{
+    if (!seek.disabled) audio.currentTime = Number(seek.value);
+    syncTrack();
+    // Before metadata arrives there is no seeked/timeupdate event.
+    deck.request();
+  });
+  for (const event of ['timeupdate','loadedmetadata','durationchange'])
+    audio.addEventListener(event,()=>{ if (isOpen() && compact.matches) syncTrack(); });
+  function updateVolume() { volume.style.setProperty('--fill',volume.value+'%'); }
+  volume.addEventListener('input',updateVolume);
+  updateVolume();
+  function syncPanel() {
+    const on = playing();
+    const hidden = on ? start : stop;
+    const keyboard = hidden.matches(':focus-visible');
+    start.hidden = compact.matches && on;
+    stop.hidden = compact.matches && !on;
+    if (compact.matches) {
+      button.removeAttribute('title');
+      title.textContent = '唱片机';
+      start.setAttribute('aria-label',audio.currentTime>0?'继续播放':'播放音乐');
+      stop.setAttribute('aria-label',portfolioSoundtrack.state==='loading'?'取消播放':'暂停音乐');
+      if (keyboard) focus(on ? stop : start);
+    } else {
+      button.title = '点击调节音乐';
+      title.textContent = '音乐控制';
+      start.removeAttribute('aria-label');stop.removeAttribute('aria-label');
+    }
+  }
+  wizard.addEventListener('scorechange',({detail:{state,previous}})=>{
+    syncPanel();
+    seen.add('home');
+    if (problems.has(state)) {
+      flight.cancel(true);
+      seen.delete(state);
+      if (!isOpen()) speak(state);
+    } else if (message === 'home' || problems.has(message)) dismiss();
+    if (state==='playing' && previous!=='playing') act('conduct',1380);
+    if (state==='off') act('sweet',1180);
+    wake();
+  });
+
+  // Independent eyes, hands, face and collar. A short critically damped
+  // follow for the gaze and a softer, slower spring for a tug on the hat.
+  const spirit = $('.chime-spirit'), face = $('.chime-face');
+  const eyes = face.querySelectorAll('i'), meter = [...wizard.querySelectorAll('.chime-meter i')];
+  let frame=0, last=0, beat=0, blinkTimer, grinTimer, drag, suppressClick=false;
+  let idleTimer, lastGreeting=-Infinity;
+  let gx=0, gy=0, tx=0, ty=0, dx=0, dy=0, vx=0, vy=0, pullX=0, pullY=0;
+  const canMove = () => motion.matches && !document.hidden && !wizard.inert;
+  function wake() {
+    if (!frame && canMove()) frame = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    frame=0;
+    if (!canMove()) return;
+    const dt=last ? Math.min(.034,(now-last)/1000) : .016;
+    last=now;
+    const ease=1-Math.exp(-dt*16);
+    gx+=(tx-gx)*ease; gy+=(ty-gy)*ease;
+    const spring=drag ? 315 : 182, damping=drag ? 27 : 15;
+    vx+=((pullX-dx)*spring-damping*vx)*dt; vy+=((pullY-dy)*spring-damping*vy)*dt;
+    dx+=vx*dt;dy+=vy*dt;
+    const listening=document.body.classList.contains('sound-on');
+    const song = listening && !flight.active ? portfolioSoundtrack.read() : null;
+    const strength = song ? Math.min(1,song.attack*1.5+song.bass*.26) : 0;
+    beat += (strength-beat)*(1-Math.exp(-dt*(strength>beat?26:7)));
+    const n = v => Math.abs(v)<.01 ? 0 : +v.toFixed(2);
+    const stretch=drag ? Math.min(.16,Math.hypot(dx,dy)*.006)-.065 : Math.min(.08,Math.hypot(vx,vy)*.00028);
+    spirit.style.transform='translate3d('+n(dx+gx*2)+'px,'+n(dy+gy*1.5+beat*2.8)+'px,0) rotate('+n(gx*5+dx*.36+vx*.027-beat*3.7)+'deg) scale('+
+      (1-stretch*.55+beat*.035)+','+(1+stretch-beat*.047)+')';
+    face.style.translate=n(gx*9)+'% '+n(gy*13)+'%';
+    if (song) {
+      const levels=[song.left,song.mid,song.bass,song.high,song.right];
+      meter.forEach((bar,i)=>bar.style.transform='scaleY('+n(.18+Math.min(1,levels[i]*1.05+beat*.42))+')');
+    }
+    if ((listening&&!flight.active) || beat>.005 || Math.abs(tx-gx)+Math.abs(ty-gy)>.004 ||
+        Math.abs(dx-pullX)+Math.abs(dy-pullY)+Math.abs(vx)+Math.abs(vy)>.03) wake();
+    else last=0;
+  }
+  function blink() {
+    if (!canMove() || flight.active || acting.active || wizard.hasAttribute('data-smile')) return;
+    eyes.forEach((eye,i)=>eye.animate([{scale:'1 1'},{scale:'1.06 .08',offset:.42},{scale:'1 1'}],
+      {duration:158,delay:i*11,easing:'ease-in-out'}));
+  }
+  function nextBlink() {
+    clearTimeout(blinkTimer);
+    if (!canMove()) return;
+    blinkTimer=setTimeout(()=>{ blink(); nextBlink(); },2300+Math.random()*4200);
+  }
+  function smile() {
+    if (!canMove()) return;
+    clearTimeout(grinTimer);
+    wizard.toggleAttribute('data-smile',true);
+    grinTimer=setTimeout(()=>wizard.removeAttribute('data-smile'),860);
+    vy-=72;
+    wake();
+  }
+  function act(name,duration) {
+    if (!canMove() || flight.active || drag) return;
+    clearTimeout(grinTimer);
+    wizard.removeAttribute('data-smile');
+    acting.perform(name,duration);
+  }
+  function greet() {
+    if (performance.now()-lastGreeting<980) return;
+    lastGreeting=performance.now();
+    act('welcome',1120);
+  }
+  function nextAct() {
+    clearTimeout(idleTimer);
+    if (!canMove()) return;
+    const music=document.body.classList.contains('sound-on');
+    const duration=music?1320+Math.random()*390:1510+Math.random()*680;
+    const rest=music?650+Math.random()*1450:1300+Math.random()*2450;
+    idleTimer=setTimeout(()=>{
+      if (available() && !acting.active && !flight.active && !isOpen() && !drag &&
+          !wizard.matches(':hover') && !wizard.hasAttribute('data-smile')) {
+        act(document.body.classList.contains('sound-on')?'music':'lounge',duration);
+      }
+      nextAct();
+    },duration+rest);
+  }
+  function track(e) {
+    if (!origin || drag || flight.active || !canMove() || (e.pointerType==='touch' && !wizard.contains(e.target))) return;
+    const x=e.clientX-origin.left-origin.width*.5, y=e.clientY-origin.top-origin.height*.58;
+    const weight=clamp((300-Math.hypot(x,y))/130,0,1);
+    const nextX=clamp(x/72,-1,1)*weight, nextY=clamp(y/65,-1,1)*weight;
+    if (nextX===tx && nextY===ty) return;
+    tx=nextX;ty=nextY;wake();
+  }
+  function release() {
+    if (!drag) return;
+    const {id,moved}=drag;
+    drag=null;
+    suppressClick=moved;
+    pullX=pullY=0;
+    button.removeAttribute('data-held');
+    if (button.hasPointerCapture(id)) button.releasePointerCapture(id);
+    if (moved) act('rebound',1090);
+    wake();
+  }
+  function resetMotion() {
+    flight.cancel(true);
+    release();
+    acting.stop();
+    clearTimeout(idleTimer);
+    cancelAnimationFrame(frame);
+    clearTimeout(hover);clearTimeout(blinkTimer);clearTimeout(grinTimer);
+    wizard.removeAttribute('data-smile');
+    frame=last=beat=gx=gy=tx=ty=dx=dy=vx=vy=0;
+    face.style.translate=spirit.style.transform='';
+  }
+  button.addEventListener('pointerdown',e=>{
+    flight.cancel(true);
+    suppressClick=false;
+    if (!e.isPrimary || e.button!==0 || !canMove()) return;
+    acting.stop();
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
+    button.setPointerCapture(e.pointerId);
+    clearTimeout(hover);
+    button.toggleAttribute('data-held',true);
+    pullY=4;
+    wake();
+  });
+  button.addEventListener('pointermove', e=>{
+    if (!drag || e.pointerId!==drag.id) return;
+    const x=e.clientX-drag.x,y=e.clientY-drag.y;
+    if (!drag.moved && Math.hypot(x,y)<6) return;
+    if (!drag.moved) dismiss(true);
+    drag.moved=true;
+    pullX=Math.tanh(x/43)*24;
+    pullY=clamp(Math.tanh(y/46)*23,-origin.top+2,23);
+    wake();
+  });
+  for (const event of ['pointerup','pointercancel','lostpointercapture']) button.addEventListener(event,release);
+  button.addEventListener('click', e=>{
+    if (suppressClick && e.detail) { suppressClick=false;return; }
+    if (wizard.inert) return;
+    toggle(!isOpen(),!e.detail);
+    act(isOpen()?'magic':'sweet',1060);
+  });
+  button.addEventListener('pointerenter',e=>{
+    if (flight.active || !compact.matches || e.pointerType==='touch') return;
+    greet();
+    clearTimeout(hover);
+    hover=setTimeout(()=>{ if (!message && !drag) speak(chapter==='home'?'hello':chapter,true); },420);
+  });
+  button.addEventListener('pointerleave',()=>{clearTimeout(hover);timeOut()});
+  document.documentElement.addEventListener('pointerleave',()=>{tx=ty=0;wake()});
+  window.addEventListener('pointerup',e=>{if(e.pointerType==='touch'){tx=ty=0;wake()}});
+  window.addEventListener('blur',()=>{release();tx=ty=0;wake()});
+  function motionChanged() {
+    window.removeEventListener('pointermove',track);
+    resetMotion();
+    refreshTide();
+    if (canMove()) {
+      window.addEventListener('pointermove',track,{passive:true});
+      nextBlink();nextAct();wake();
+    }
+  }
+  function layoutChanged() {
+    dismiss(true);
+    deck.reset();
+    dismissAnimation(panel);
+    wizard.removeAttribute('data-open');
+    button.setAttribute('aria-expanded','false');
+    button.setAttribute('aria-label','vv，展开音乐控制');
+    panel.inert=true;
+    panel.removeAttribute('style');
+    syncPanel();dock();schedule();
+  }
+  new MutationObserver(motionChanged).observe(wizard,{attributes:true,attributeFilter:['inert']});
+  new MutationObserver(wake).observe(document.body,{attributes:true,attributeFilter:['class']});
+  motion.addEventListener('change',motionChanged);
+  compact.addEventListener('change',layoutChanged);
+  document.addEventListener('visibilitychange',()=>{motionChanged();schedule()});
+  layoutChanged();
+  motionChanged();
 })();

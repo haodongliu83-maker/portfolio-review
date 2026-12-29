@@ -376,6 +376,7 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
   }
   if (smallScreen.matches && location.hash === '#/work/ai-video') checkView();
   layout();
+  mountScreeningLights(room,screen,entries,reducedMotion);
   lineup.querySelector('.screening-prev').addEventListener('click', () => step(-1));
   lineup.querySelector('.screening-next').addEventListener('click', () => step(1));
   lineup.addEventListener('keydown', event => {

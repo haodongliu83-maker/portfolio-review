@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-folio-build="09c25946f0c0" lang="zh-CN">
+<html data-folio-build="c086bbf84d53" lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -88,8 +88,8 @@
     })();
   </script>
   <!-- Start the phone bundles before the artwork while keeping the loader paint independent of the stylesheet. -->
-  <link rel="preload" as="style" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.css?v=bf9267ae349d">
-  <link rel="preload" as="script" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.js?v=e0f6e3e6eb8f">
+  <link rel="preload" as="style" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.css?v=c406e611600e">
+  <link rel="preload" as="script" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.js?v=2cbbaf19e5b7">
   <link id="phone-profile" as="image" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="low" href="assets/overview-inflow-weave.webp">
   <link id="phone-pieces" as="image" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="low" href="phone-profile-cuts-v1.webp">
   <link id="overview-material" as="image" media="(min-width:701px) and (min-height:501px), (min-width:701px) and (pointer:fine)" href="assets/overview-natural-cleavage.webp">
@@ -147,7 +147,7 @@
   <link rel="preload" as="image" media="(min-width:701px) and (any-hover:hover) and (any-pointer:fine) and (forced-colors:none)" href="assets/cursor-crystal-open.png">
   <link rel="preload" as="image" media="(min-width:701px) and (any-hover:hover) and (any-pointer:fine) and (forced-colors:none)" href="assets/cursor-crystal-grip.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%230b101b'/%3E%3Cpath d='M47 14H22l-8 17 25 5-5 10H14l-4 7h28l10-22-25-5 3-5h18z' fill='%23dce8fe'/%3E%3C/svg%3E">
-  <link rel="preload" href="preload-map.json?v=2574c92e6d" as="fetch" fetchpriority="low" crossorigin>
+  <link rel="preload" href="preload-map.json?v=40c825cd03" as="fetch" fetchpriority="low" crossorigin>
   <link rel="preload" href="assets/BarlowCondensed-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/sivan-inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <style>
@@ -311,9 +311,9 @@
       },Math.max(0,8000-performance.now()));
     })();
   </script>
-  <link rel="stylesheet" fetchpriority="high" href="folio.min.css?v=bf9267ae349d">
-  <script defer fetchpriority="high" src="folio.min.js?v=e0f6e3e6eb8f"></script>
-  <script async src="preload.js?v=dac4093ccb70" onerror="const box=document.getElementById('folio-load');box.bindHero?.();box.hidden=true;box.release()"></script>
+  <link rel="stylesheet" fetchpriority="high" href="folio.min.css?v=c406e611600e">
+  <script defer fetchpriority="high" src="folio.min.js?v=2cbbaf19e5b7"></script>
+  <script async src="preload.js?v=a89bf84c1c4f" onerror="const box=document.getElementById('folio-load');box.bindHero?.();box.hidden=true;box.release()"></script>
   <a class="skip-nav" href="#work">跳到作品</a>
   <header class="portfolio-header at-cover">
     <nav class="portfolio-nav" aria-label="作品集导航">
@@ -327,31 +327,71 @@
       <a href="#portfolio-end">尾页</a>
     </nav>
   </header>
-  <aside class="music-wizard" aria-label="音乐与导览">
-    <button type="button" id="header-sound" aria-label="展开音乐控制" aria-expanded="false" aria-controls="wizard-panel" title="点击调节音乐">
-      <span class="wizard-portrait" aria-hidden="true">
-        <span class="wizard-gesture">
-          <span class="wizard-smoke"></span>
-          <span class="wizard-character">
-            <span class="wizard-doll-body"></span>
-            <span class="wizard-doll-hand wizard-doll-hand--rest"></span>
-            <span class="wizard-doll-hand wizard-doll-hand--wave"></span>
+  <aside class="music-wizard" aria-label="vv 音乐与导览">
+    <button type="button" id="header-sound" aria-label="vv，展开音乐控制" aria-expanded="false" aria-controls="wizard-panel" title="点击调节音乐">
+      <span class="chime-route" aria-hidden="true">
+       <span class="chime">
+        <span class="chime-spirit">
+         <span class="chime-actor">
+          <span class="chime-tail"></span>
+          <span class="chime-cap"><span class="chime-bell"></span></span>
+          <span class="chime-body"></span>
+          <span class="chime-face"><i></i><i></i><b></b><em></em><em></em></span>
+          <span class="chime-blush"></span>
+          <span class="chime-hand chime-wave"></span><span class="chime-hand chime-rest"></span>
+          <span class="chime-point">
+            <svg viewBox="0 0 108 78" focusable="false">
+              <defs>
+                <radialGradient id="chime-pearl" cx=".58" cy=".16" r=".87">
+                  <stop stop-color="white"/><stop offset=".47" stop-color="#fff6ee"/>
+                  <stop offset=".76" stop-color="#e0d1e2"/><stop offset=".94" stop-color="#a29bc8"/>
+                  <stop offset="1" stop-color="#63548f"/>
+                </radialGradient>
+                <linearGradient id="chime-cuff" x2="0.2" y2="1">
+                  <stop stop-color="#fff2d9"/><stop offset=".15" stop-color="#9ffaff"/>
+                  <stop offset=".43" stop-color="#6769e4"/><stop offset=".68" stop-color="#612288"/>
+                  <stop offset=".9" stop-color="#cea6ff"/><stop offset="1" stop-color="#937ee7"/>
+                </linearGradient>
+              </defs>
+              <path fill="url(#chime-pearl)" stroke="#ede6ff" stroke-width="1.6"
+                d="M17 31 Q21 11 39 11 C50 12 57 22 66 22 L94 21 C110 21 110 39 94 40 L77 41 Q82 49 75 53 Q78 61 69 64 Q66 73 52 72 L38 71 Q26 69 18 59 Z"/>
+              <path fill="#715a96" opacity=".38" d="M40 40 Q40 33 60 32 Q43 40 49 54 Q44 48 40 40 M75 42 Q58 39 57 48 Q55 38 75 42 M74 53 Q62 57 57 51 Q60 55 74 53 M68 63 Q57 66 54 60 Q60 64 68 63"/>
+              <path fill="url(#chime-pearl)" d="M22 28 Q21 14 32 8 Q42 3 54 17 Q61 24 56 29 Q50 36 40 28 L31 35Z"/>
+              <path fill="url(#chime-cuff)" stroke="#c6bdff" stroke-width="1.4"
+                d="M7 28 Q14 20 24 25 Q15 40 24 64 Q10 70 6 61 Q-1 43 7 28"/>
+              <path fill="#fff" d="M13 35 L16 41 21 43 16 45 13 52 10 46 5 43 10 41 Z"/>
+            </svg>
           </span>
+         </span>
         </span>
-        <span class="wizard-notes"><i>♪</i><i>♫</i><i>♪</i><i>✦</i></span>
+        <span class="chime-meter"><i></i><i></i><i></i><i></i><i></i></span>
+       </span>
       </span>
-      <span class="wizard-label" aria-hidden="true">音乐</span>
     </button>
-    <div class="wizard-invitation" id="header-sound-tip" hidden>
-      <button type="button" id="header-sound-prompt" aria-controls="wizard-panel">有音乐听哦，要不要开启呢？</button>
-      <span id="wizard-portal-hint" role="status" hidden></span>
-      <button type="button" id="header-sound-dismiss" aria-label="关闭音乐提示">×</button>
+    <div class="chime-speech" id="header-sound-tip" hidden>
+      <strong id="wizard-portal-hint" role="status"></strong>
+      <div class="chime-answers">
+        <button type="button" id="header-sound-prompt" aria-controls="soundtrack">听听看</button>
+        <button type="button" class="chime-first"></button>
+        <button type="button" class="chime-second"></button>
+      </div>
+      <button type="button" id="header-sound-dismiss" class="chime-close" aria-label="关闭气泡"></button>
     </div>
-    <div class="wizard-dock" id="wizard-panel" hidden>
+    <div class="wizard-dock" id="wizard-panel" data-free-scroll hidden>
       <div class="wizard-card" role="group" aria-labelledby="wizard-panel-title">
+        <span class="vv-sleeve" aria-hidden="true"><span class="chime-vinyl"><i></i></span></span>
+        <button type="button" class="chime-close" aria-label="收起唱片机"></button>
         <div class="wizard-panel-heading">
-          <strong id="wizard-panel-title">音乐控制</strong>
+          <strong id="wizard-panel-title">唱片机</strong>
           <span id="wizard-playback-status" role="status">已关闭</span>
+        </div>
+        <div class="chime-track">
+          <time>0:00</time>
+          <span class="vv-wave">
+            <canvas aria-hidden="true"></canvas>
+            <input type="range" min="0" max="100" value="0" step="0.1" disabled aria-label="音乐进度">
+          </span>
+          <time>–:––</time>
         </div>
         <div class="wizard-control-row">
           <button type="button" id="header-sound-play" aria-controls="soundtrack" aria-pressed="false">开启音乐</button>
@@ -416,15 +456,17 @@
                   <stop offset="1" stop-color="#edcaff"/>
                 </linearGradient>
               </defs>
-              <path fill="url(#sivan-facet)" stroke="#d4e6ff" stroke-width="1.2" d="M3 11 15 2 26 5 31 17 21 29 8 30 1 21Z"/>
-              <path fill="#edfaff" d="M3 11 15 2 11 12 1 21Z"/>
-              <path fill="#fff" d="M15 2 26 5 11 12Z"/>
-              <path fill="#719fff" d="M11 12 26 5 23 13Z"/>
-              <path fill="#e6dfff" d="M26 5 31 17 23 13Z"/>
-              <path fill="#6d5ada" d="M23 13 31 17 21 29 18 22Z"/>
-              <path fill="#f3d7ff" d="M18 22 21 29 8 30Z"/>
-              <path fill="#6384e6" d="M1 21 11 12 8 30Z"/>
-              <path fill="#c2f6ff" d="M11 12 18 22 8 30Z"/>
+              <g id="sivan-cut">
+                <path fill="url(#sivan-facet)" stroke="#d4e6ff" stroke-width="1.2" d="M3 11 15 2 26 5 31 17 21 29 8 30 1 21Z"/>
+                <path fill="#edfaff" d="M3 11 15 2 11 12 1 21Z"/>
+                <path fill="#fff" d="M15 2 26 5 11 12Z"/>
+                <path fill="#719fff" d="M11 12 26 5 23 13Z"/>
+                <path fill="#e6dfff" d="M26 5 31 17 23 13Z"/>
+                <path fill="#6d5ada" d="M23 13 31 17 21 29 18 22Z"/>
+                <path fill="#f3d7ff" d="M18 22 21 29 8 30Z"/>
+                <path fill="#6384e6" d="M1 21 11 12 8 30Z"/>
+                <path fill="#c2f6ff" d="M11 12 18 22 8 30Z"/>
+              </g>
             </svg>
           </span>
         </a>
@@ -592,7 +634,7 @@
           <div class="render-turntable">
             <template id="render-model-template">
               <model-viewer loading="eager" camera-controls disable-zoom disable-pan
-                interaction-prompt="none" touch-action="pan-y" environment-image="neutral" shadow-intensity=".55"
+                interaction-prompt="none" touch-action="pan-y" environment-image="neutral" shadow-intensity="0"
                 shadow-softness=".95" exposure="1.12" camera-orbit="-50deg 80deg 104%" field-of-view="26deg">
                 <span slot="progress-bar" hidden></span>
               </model-viewer>
@@ -687,7 +729,11 @@
             <i aria-hidden="true"></i>说明书设计
           </h2>
           <div class="manual-copy" aria-live="polite" aria-atomic="true">
-            <div class="manual-edition"><b></b><span>/</span><span></span><i></i><span></span></div>
+            <div class="manual-edition">
+              <b class="manual-number"></b><span>/</span><span class="manual-total"></span>
+              <i aria-hidden="true"></i>
+              <span class="manual-version"><strong class="manual-language"></strong><span class="manual-model"></span></span>
+            </div>
             <h3 id="manual-name"></h3>
             <p id="manual-summary"></p>
           </div>
@@ -735,11 +781,12 @@
         <span class="draw-head"><b>结构刀模 <small>mm</small></b><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M10 4H4V10 M16 4H22V10 M4 16V22H10 M16 22H22V16" stroke="currentColor" fill="none" stroke-width="1.5"/></svg></span>
         <span class="blueprint" aria-hidden="true"></span>
         <span class="measure">成盒尺寸 <b id="pkg-dims"></b></span>
-        <span class="legend"><i></i>裁切线<i></i>折叠线</span></button>
+        <span class="legend"><i></i>裁切线<i></i>压痕线</span>
+        <span class="finish-line">表面工艺 <b id="pkg-finish"></b></span></button>
         <div id="pkg-product">
         <div class="pool"></div><div class="shadow"></div>
         <div id="pkg-stage" tabindex="0" role="group" aria-label="立体包装。拖动旋转，双击回正，左右方向键切换包装"><div id="pkg-intro"><div id="pkg-rotor" aria-hidden="true"></div></div></div>
-        <div class="hint"><svg viewBox="0 0 55 28"><path d="M48 14c0 5-9 9-21 9S6 19 6 14s9-9 21-9c7 0 13 1 17 4M40 10l6 .6-1-6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="9" cy="18" r="2.35" fill="#edf4ff"/></svg>拖动旋转<span>双击回正</span></div>
+        <div class="hint"><svg viewBox="0 0 55 28"><path d="M48 14c0 5-9 9-21 9S6 19 6 14s9-9 21-9c7 0 13 1 17 4M40 10l6 .6-1-6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="9" cy="18" r="2.35" fill="#edf4ff"/></svg><b>自由旋转</b><span>双击回正</span></div>
         </div>
         <button type="button" class="next round" aria-label="下一件作品"><svg><use href="#pkg-arrow"/></svg></button>
         </div>
@@ -747,30 +794,204 @@
       </div>
     </section>
     <footer id="portfolio-end">
-      <span class="footer-signature--mobile">Sivan<span class="accent">.</span> <span class="footer-name">刘浩东</span></span>
       <div class="ep-world" aria-hidden="true" hidden>
         <video muted playsinline preload="none" loop></video>
       </div>
-      <div class="ep-credits" hidden>
-        <div class="ep-author">
-          <span class="panel-sign">Sivan.</span>
-          <h2>刘浩东</h2>
+      <svg class="ep-defs" width="0" height="0" aria-hidden="true">
+        <defs>
+          <g id="ep-sheets">
+            <rect x="8" y="8" width="12.5" height="13" rx="2.5"/>
+            <path d="M15.5 5.5A2.5 2.5 0 0 0 13 3H6a2.5 2.5 0 0 0-2.5 2.5v8A2.5 2.5 0 0 0 6 16"/>
+          </g>
+        </defs>
+      </svg>
+      <div class="ep-details">
+        <div class="ep-identity">
+          <div class="panel-sign" lang="en" aria-label="Sivan" role="img">
+            <span class="ep-ink">Sivan</span>
+            <svg class="ep-gem" viewBox="0 0 32 32" aria-hidden="true"><use href="#sivan-cut"/></svg>
+          </div>
+          <div class="ep-byline">
+            <h2>刘浩东</h2>
+            <p>商业视觉与数字创意设计师</p>
+          </div>
         </div>
-        <p class="ep-role">商业视觉与数字创意设计师</p>
-        <div class="ep-contacts">
-          <button type="button" data-copy="W986358201" title="复制微信号"><span>微信</span><b>W986358201</b></button>
-          <button type="button" data-copy="986358201" title="复制 QQ 号"><span>QQ</span><b>986358201</b></button>
-          <a href="mailto:986358201@qq.com"><span>邮箱</span><b>986358201@qq.com</b></a>
-          <button class="ep-copy-mail" type="button" data-copy="986358201@qq.com" aria-label="复制邮箱地址"></button>
+        <address class="ep-lines" aria-label="联系方式">
+          <button class="ep-line" type="button" data-copy="W986358201" title="复制微信号">
+            <span class="ep-label">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9.1 15.1a10 10 0 0 1-1.85-.36L3.7 16.5l.97-3.28C3 12 2 10.4 2 8.7 2 5.25 5.4 2.5 9.65 2.5c3.85 0 7.04 2.24 7.57 5.21"/>
+                <path d="M9 14.7c0-3.08 2.93-5.56 6.55-5.56S22 11.62 22 14.7c0 1.52-.78 2.91-2.03 3.91l.73 2.89-3.05-1.53c-.66.19-1.36.29-2.1.29C11.93 20.26 9 17.78 9 14.7Z"/>
+                <path stroke-width="2.1" d="M7 7.1h.01m5.2 0h.01M13.4 13.5h.01m4.25 0h.01"/>
+              </svg>微信
+            </span>
+            <b>W986358201</b>
+            <svg class="ep-copy" viewBox="0 0 24 24" aria-hidden="true"><use href="#ep-sheets"/><path d="m4 12 5 5 11-11"/></svg>
+            <span class="ep-scan ep-scan--wechat" aria-hidden="true">
+              <span class="ep-scan-face">
+                <svg class="ep-qr" viewBox="0 0 37 37" focusable="false">
+                  <defs>
+                    <linearGradient id="ep-tint-wechat" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="37" y2="37">
+                      <stop stop-color="#067eca"/><stop offset=".55" stop-color="#0086b7"/><stop offset="1" stop-color="#1a64b4"/>
+                    </linearGradient>
+                    <g id="ep-eye-wechat" fill="currentColor"><rect x=".5" y=".5" width="6" height="6" rx=".5" fill="none" stroke="currentColor" stroke-width="1"/><rect x="2" y="2" width="3" height="3" rx=".23"/></g>
+                  </defs>
+                  <g fill="url(#ep-tint-wechat)">
+                    <use href="#ep-eye-wechat" color="#087ecc" x="0" y="0"/> <use href="#ep-eye-wechat" color="#2172c7" x="0" y="30"/> <use href="#ep-eye-wechat" color="#0084b8" x="30" y="0"/>
+                    <rect x="14" y="14" width="9" height="9" rx="1.08"/>
+                    <g fill="#fff">
+                      <path d="M17.91 15.92c-1.39 0-2.51.92-2.51 2.07 0 .64.35 1.22.91 1.61l-.21.77.87-.44q.3.1.65.11a2.17 1.91 0 0 1 2.72-2.34c-.17-.99-1.2-1.78-2.43-1.78Z"/>
+                      <path d="M19.85 17.92c-1.12 0-2 .75-2 1.67s.88 1.67 2 1.67q.4 0 .76-.12l.68.36-.16-.62c.44-.3.72-.77.72-1.29 0-.92-.88-1.67-2-1.67Z"/>
+                    </g>
+                    <g fill="#078aca"><circle cx="17.09" cy="17.31" r=".26"/><circle cx="18.69" cy="17.31" r=".26"/><circle cx="19.15" cy="19.03" r=".22"/><circle cx="20.55" cy="19.03" r=".22"/></g>
+                  </g>
+                  <path transform="translate(.5 .5)" stroke="url(#ep-tint-wechat)" stroke-width=".86" stroke-linecap="square" d="
+                    M8 0h0M9 0h0M11 0h0M12 0h0M13 0h0M14 0h0M15 0h0M19 0h0M20 0h0M21 0h0M22 0h0M23 0h0M25 0h0M27 0h0M28 0h0
+                    M8 1h0M9 1h0M10 1h0M11 1h0M19 1h0M22 1h0M23 1h0M24 1h0M25 1h0M28 1h0
+                    M8 2h0M10 2h0M12 2h0M15 2h0M16 2h0M19 2h0M21 2h0M22 2h0M23 2h0M25 2h0M27 2h0M28 2h0
+                    M9 3h0M11 3h0M12 3h0M13 3h0M14 3h0M15 3h0M17 3h0M20 3h0M21 3h0M23 3h0M25 3h0M26 3h0
+                    M8 4h0M9 4h0M10 4h0M13 4h0M15 4h0M16 4h0M18 4h0M19 4h0M21 4h0M23 4h0M25 4h0M26 4h0M28 4h0
+                    M9 5h0M11 5h0M16 5h0M20 5h0M22 5h0M23 5h0M25 5h0M26 5h0
+                    M8 6h0M10 6h0M12 6h0M14 6h0M16 6h0M18 6h0M20 6h0M22 6h0M24 6h0M26 6h0M28 6h0
+                    M13 7h0M14 7h0M16 7h0M17 7h0M18 7h0M20 7h0M22 7h0M26 7h0
+                    M0 8h0M3 8h0M4 8h0M5 8h0M6 8h0M7 8h0M8 8h0M9 8h0M11 8h0M12 8h0M13 8h0M14 8h0M19 8h0M21 8h0M22 8h0M25 8h0M26 8h0M27 8h0M28 8h0M29 8h0M32 8h0M34 8h0M35 8h0M36 8h0
+                    M1 9h0M7 9h0M9 9h0M10 9h0M14 9h0M16 9h0M18 9h0M24 9h0M25 9h0M26 9h0M30 9h0M31 9h0M33 9h0M35 9h0
+                    M1 10h0M2 10h0M6 10h0M7 10h0M9 10h0M11 10h0M14 10h0M15 10h0M16 10h0M17 10h0M19 10h0M20 10h0M23 10h0M25 10h0M30 10h0M33 10h0M34 10h0M36 10h0
+                    M4 11h0M9 11h0M10 11h0M12 11h0M16 11h0M17 11h0M18 11h0M19 11h0M20 11h0M22 11h0M23 11h0M24 11h0M27 11h0M30 11h0M31 11h0M32 11h0M33 11h0M35 11h0M36 11h0
+                    M0 12h0M1 12h0M6 12h0M7 12h0M8 12h0M9 12h0M11 12h0M15 12h0M20 12h0M23 12h0M28 12h0M29 12h0M30 12h0M33 12h0M34 12h0M36 12h0
+                    M3 13h0M5 13h0M10 13h0M12 13h0M25 13h0M26 13h0M27 13h0M28 13h0M32 13h0M33 13h0M36 13h0
+                    M0 14h0M1 14h0M2 14h0M3 14h0M4 14h0M5 14h0M6 14h0M7 14h0M8 14h0M9 14h0M12 14h0M24 14h0M25 14h0M27 14h0M28 14h0M30 14h0M32 14h0M33 14h0M34 14h0M36 14h0
+                    M0 15h0M2 15h0M4 15h0M5 15h0M9 15h0M10 15h0M12 15h0M24 15h0M28 15h0M29 15h0M30 15h0M31 15h0M33 15h0M34 15h0M36 15h0
+                    M0 16h0M1 16h0M2 16h0M3 16h0M6 16h0M8 16h0M9 16h0M10 16h0M24 16h0M26 16h0M28 16h0M29 16h0M30 16h0M31 16h0M32 16h0M34 16h0M36 16h0
+                    M0 17h0M2 17h0M4 17h0M5 17h0M9 17h0M26 17h0M28 17h0M30 17h0M34 17h0
+                    M1 18h0M5 18h0M6 18h0M9 18h0M10 18h0M11 18h0M12 18h0M24 18h0M26 18h0M27 18h0M32 18h0M34 18h0M36 18h0
+                    M0 19h0M1 19h0M3 19h0M5 19h0M8 19h0M10 19h0M12 19h0M25 19h0M31 19h0M32 19h0M36 19h0
+                    M1 20h0M3 20h0M4 20h0M5 20h0M6 20h0M8 20h0M11 20h0M12 20h0M24 20h0M26 20h0M27 20h0M28 20h0M29 20h0M30 20h0M31 20h0M32 20h0M34 20h0
+                    M0 21h0M1 21h0M3 21h0M5 21h0M7 21h0M8 21h0M10 21h0M12 21h0M25 21h0M26 21h0M27 21h0M29 21h0M32 21h0M34 21h0M35 21h0
+                    M0 22h0M1 22h0M2 22h0M3 22h0M4 22h0M5 22h0M6 22h0M8 22h0M9 22h0M10 22h0M11 22h0M25 22h0M27 22h0M28 22h0M31 22h0M33 22h0M35 22h0M36 22h0
+                    M1 23h0M2 23h0M5 23h0M8 23h0M9 23h0M25 23h0M27 23h0M28 23h0M29 23h0M31 23h0M32 23h0M33 23h0M34 23h0M35 23h0M36 23h0
+                    M4 24h0M6 24h0M10 24h0M11 24h0M12 24h0M17 24h0M19 24h0M20 24h0M21 24h0M22 24h0M25 24h0M27 24h0M28 24h0M31 24h0M32 24h0M36 24h0
+                    M0 25h0M3 25h0M5 25h0M11 25h0M13 25h0M17 25h0M18 25h0M19 25h0M22 25h0M24 25h0M26 25h0M28 25h0M30 25h0M33 25h0M34 25h0
+                    M0 26h0M1 26h0M3 26h0M5 26h0M6 26h0M7 26h0M8 26h0M9 26h0M12 26h0M13 26h0M14 26h0M15 26h0M18 26h0M26 26h0M28 26h0M29 26h0M30 26h0M31 26h0M32 26h0M33 26h0M35 26h0M36 26h0
+                    M0 27h0M2 27h0M4 27h0M5 27h0M7 27h0M8 27h0M10 27h0M11 27h0M16 27h0M19 27h0M22 27h0M24 27h0M27 27h0M29 27h0M31 27h0M33 27h0M36 27h0
+                    M0 28h0M2 28h0M4 28h0M5 28h0M6 28h0M9 28h0M13 28h0M14 28h0M15 28h0M19 28h0M22 28h0M23 28h0M24 28h0M25 28h0M28 28h0M29 28h0M30 28h0M31 28h0M32 28h0M33 28h0
+                    M8 29h0M12 29h0M15 29h0M17 29h0M18 29h0M19 29h0M20 29h0M21 29h0M22 29h0M23 29h0M28 29h0M32 29h0M34 29h0M35 29h0
+                    M8 30h0M9 30h0M10 30h0M11 30h0M12 30h0M14 30h0M15 30h0M17 30h0M18 30h0M19 30h0M23 30h0M25 30h0M26 30h0M28 30h0M30 30h0M32 30h0M36 30h0
+                    M8 31h0M11 31h0M13 31h0M15 31h0M16 31h0M19 31h0M20 31h0M21 31h0M23 31h0M25 31h0M27 31h0M28 31h0M32 31h0M35 31h0
+                    M8 32h0M9 32h0M12 32h0M14 32h0M15 32h0M16 32h0M18 32h0M20 32h0M21 32h0M23 32h0M24 32h0M25 32h0M27 32h0M28 32h0M29 32h0M30 32h0M31 32h0M32 32h0M36 32h0
+                    M8 33h0M9 33h0M12 33h0M13 33h0M14 33h0M17 33h0M20 33h0M22 33h0M25 33h0M27 33h0M28 33h0M29 33h0M30 33h0M34 33h0
+                    M9 34h0M10 34h0M12 34h0M22 34h0M24 34h0M29 34h0M32 34h0M35 34h0M36 34h0
+                    M9 35h0M13 35h0M15 35h0M17 35h0M18 35h0M22 35h0M26 35h0M27 35h0M28 35h0M29 35h0M30 35h0M32 35h0M34 35h0M35 35h0M36 35h0
+                    M8 36h0M10 36h0M16 36h0M19 36h0M22 36h0M24 36h0M26 36h0M27 36h0M28 36h0M30 36h0M31 36h0M34 36h0M36 36h0"/>
+                </svg>
+                <span>用微信扫码加好友</span>
+              </span>
+            </span>
+          </button>
+          <button class="ep-line" type="button" data-copy="986358201" title="复制 QQ 号">
+            <span class="ep-label">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 1.9C7.95 1.9 6 5.72 6 9.15c-.57.52-.8 1.19-.71 2.13-1.08 1.76-2.16 4.52-1.69 5.78.24.64 1.39-.1 2.46-1.37.3 1.19 1.05 2.18 2.09 3.03-1.37.46-2.22 1.02-2.22 1.69 0 1.4 3.24 1.97 6.07.94 2.83 1.03 6.07.46 6.07-.94 0-.67-.85-1.23-2.22-1.69 1.04-.85 1.79-1.84 2.09-3.03 1.07 1.27 2.22 2.01 2.46 1.37.47-1.26-.61-4.02-1.69-5.78.09-.94-.14-1.61-.71-2.13C18 5.72 16.05 1.9 12 1.9Z"/>
+                <path d="M5.7 10.3q6.3 3 12.6 0m-8-3.7v1m3.4-1v1"/>
+              </svg>QQ
+            </span>
+            <b>986358201</b>
+            <svg class="ep-copy" viewBox="0 0 24 24" aria-hidden="true"><use href="#ep-sheets"/><path d="m4 12 5 5 11-11"/></svg>
+            <span class="ep-scan ep-scan--qq" aria-hidden="true">
+              <span class="ep-scan-face">
+                <svg class="ep-qr" viewBox="0 0 29 29" focusable="false">
+                  <defs>
+                    <linearGradient id="ep-tint-qq" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="29" y2="29">
+                      <stop stop-color="#61e9ee"/><stop offset=".55" stop-color="#8cc3ff"/><stop offset="1" stop-color="#e1baff"/>
+                    </linearGradient>
+                    <g id="ep-eye-qq" fill="currentColor"><circle cx="3.5" cy="3.5" r="3" fill="none" stroke="currentColor" stroke-width="1"/><circle cx="3.5" cy="3.5" r="1.5"/></g>
+                  </defs>
+                  <g fill="url(#ep-tint-qq)">
+                    <use href="#ep-eye-qq" color="#63e8f2" x="0" y="0"/> <use href="#ep-eye-qq" color="#8ebdff" x="0" y="22"/> <use href="#ep-eye-qq" color="#8cbeff" x="22" y="0"/>
+                    <rect x="11.5" y="11.5" width="6" height="6" rx="1.08"/>
+                    <path fill="#101624" d="M14.5 12.83c-.73 0-1.07.69-1.07 1.28l-.1.36c-.17.27-.4.88-.31 1.14.05.12.25-.04.38-.2.06.2.16.36.33.49-.53.28-.04.39.77.25.81.14 1.3.03.77-.25.17-.13.27-.29.33-.49.13.16.33.32.38.2.09-.26-.14-.87-.31-1.14l-.1-.36c0-.59-.34-1.28-1.07-1.28Z"/>
+                  </g>
+                  <path transform="translate(.5 .5)" stroke="url(#ep-tint-qq)" stroke-width=".92" stroke-linecap="round" d="
+                    M10 0h0M11 0h0M12 0h0M14 0h0M16 0h0M18 0h0M20 0h0
+                    M9 1h0M13 1h0M14 1h0M15 1h0M17 1h0M19 1h0M20 1h0
+                    M8 2h0M9 2h0M11 2h0M13 2h0M15 2h0M16 2h0M20 2h0
+                    M9 3h0M10 3h0M12 3h0M15 3h0M16 3h0M17 3h0M18 3h0M20 3h0
+                    M8 4h0M10 4h0M19 4h0M20 4h0
+                    M8 5h0M9 5h0M13 5h0M15 5h0M16 5h0M17 5h0M18 5h0M19 5h0
+                    M8 6h0M10 6h0M12 6h0M14 6h0M16 6h0M18 6h0M20 6h0
+                    M13 7h0M14 7h0M16 7h0M17 7h0M18 7h0M19 7h0M20 7h0M28 7h0
+                    M1 8h0M4 8h0M6 8h0M8 8h0M9 8h0M12 8h0M13 8h0M14 8h0M15 8h0M16 8h0M17 8h0M19 8h0M21 8h0M23 8h0M24 8h0M26 8h0
+                    M0 9h0M3 9h0M4 9h0M5 9h0M7 9h0M9 9h0M10 9h0M12 9h0M13 9h0M14 9h0M15 9h0M18 9h0M19 9h0M20 9h0M22 9h0M24 9h0M26 9h0M28 9h0
+                    M0 10h0M2 10h0M3 10h0M5 10h0M6 10h0M7 10h0M8 10h0M9 10h0M11 10h0M13 10h0M14 10h0M15 10h0M16 10h0M22 10h0M24 10h0M26 10h0
+                    M0 11h0M1 11h0M2 11h0M3 11h0M8 11h0M9 11h0M10 11h0M20 11h0M23 11h0M25 11h0M26 11h0M28 11h0
+                    M5 12h0M6 12h0M7 12h0M10 12h0M19 12h0M24 12h0M26 12h0
+                    M1 13h0M3 13h0M5 13h0M8 13h0M18 13h0M21 13h0M22 13h0M24 13h0M26 13h0M27 13h0M28 13h0
+                    M5 14h0M6 14h0M8 14h0M10 14h0M18 14h0M19 14h0M22 14h0M24 14h0M26 14h0
+                    M0 15h0M2 15h0M3 15h0M5 15h0M7 15h0M8 15h0M9 15h0M19 15h0M22 15h0M26 15h0M27 15h0
+                    M0 16h0M1 16h0M2 16h0M3 16h0M6 16h0M7 16h0M10 16h0M19 16h0M20 16h0M21 16h0M23 16h0M25 16h0M26 16h0M27 16h0
+                    M0 17h0M2 17h0M4 17h0M9 17h0M10 17h0M19 17h0M23 17h0M25 17h0M26 17h0
+                    M6 18h0M7 18h0M8 18h0M11 18h0M12 18h0M14 18h0M15 18h0M16 18h0M18 18h0M20 18h0M21 18h0M22 18h0M23 18h0M24 18h0M26 18h0M28 18h0
+                    M2 19h0M8 19h0M11 19h0M12 19h0M13 19h0M14 19h0M15 19h0M16 19h0M17 19h0M18 19h0M19 19h0M23 19h0M25 19h0M26 19h0M27 19h0
+                    M0 20h0M1 20h0M3 20h0M4 20h0M6 20h0M7 20h0M11 20h0M13 20h0M18 20h0M19 20h0M20 20h0M21 20h0M22 20h0M23 20h0M24 20h0M28 20h0
+                    M8 21h0M9 21h0M10 21h0M15 21h0M16 21h0M20 21h0M24 21h0M26 21h0M27 21h0M28 21h0
+                    M10 22h0M11 22h0M13 22h0M14 22h0M16 22h0M18 22h0M19 22h0M20 22h0M22 22h0M24 22h0M25 22h0M26 22h0M27 22h0M28 22h0
+                    M9 23h0M10 23h0M11 23h0M12 23h0M14 23h0M16 23h0M18 23h0M19 23h0M20 23h0M24 23h0M25 23h0M27 23h0
+                    M8 24h0M12 24h0M13 24h0M14 24h0M16 24h0M18 24h0M20 24h0M21 24h0M22 24h0M23 24h0M24 24h0M25 24h0M26 24h0M27 24h0
+                    M13 25h0M15 25h0M19 25h0M22 25h0M24 25h0M26 25h0M27 25h0
+                    M9 26h0M10 26h0M12 26h0M13 26h0M16 26h0M18 26h0M21 26h0M25 26h0M26 26h0M27 26h0M28 26h0
+                    M8 27h0M9 27h0M11 27h0M12 27h0M17 27h0M18 27h0M22 27h0M24 27h0
+                    M10 28h0M12 28h0M16 28h0M18 28h0M19 28h0M22 28h0M23 28h0M24 28h0M26 28h0M27 28h0"/>
+                </svg>
+                <span>用QQ扫码加好友</span>
+              </span>
+            </span>
+          </button>
+          <div class="ep-line">
+            <a href="mailto:986358201@qq.com" title="发送邮件">
+              <span class="ep-label">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="2" y="4.5" width="20" height="15" rx="3"/>
+                  <path d="m3 6.5 7.4 6a2.5 2.5 0 0 0 3.2 0l7.4-6"/>
+                </svg>邮箱
+              </span>
+              <b>986358201@qq.com</b>
+            </a>
+            <button type="button" data-copy="986358201@qq.com" aria-label="复制邮箱地址" title="复制邮箱地址"><svg class="ep-copy" viewBox="0 0 24 24" aria-hidden="true"><use href="#ep-sheets"/><path d="m4 12 5 5 11-11"/></svg></button>
+          </div>
+          <span class="ep-confirm" role="status"></span>
+        </address>
+      </div>
+      <div class="ep-colophon">
+        <div class="ep-legal">
+          <span lang="en">© 2026 Sivan.<span class="ep-rights"> All Rights Reserved.</span></span>
+          <span class="ep-domain">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9.5"/>
+              <ellipse cx="12" cy="12" rx="4.4" ry="9.5"/>
+              <path d="M2.5 12h19M4.3 6.4q7.7 3 15.4 0M4.3 17.6q7.7-3 15.4 0"/>
+            </svg>www.sivanwork.top
+          </span>
+          <div class="ep-record">
+            <a href="https://beian.miit.gov.cn/#/Integrated/recordQuery" target="_blank" rel="noopener noreferrer" aria-describedby="ep-filing">
+              <span class="ep-code">粤ICP备2026216141号-1</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
+            </a>
+            <button type="button" data-copy aria-label="复制备案号"><svg class="ep-copy" viewBox="0 0 24 24" aria-hidden="true"><use href="#ep-sheets"/><path d="m4 12 5 5 11-11"/></svg></button>
+            <div class="ep-filing" id="ep-filing" role="tooltip">
+              <dl>
+                <dt>网站域名</dt><dd>sivanwork.top</dd>
+                <dt>备案主体</dt><dd>刘浩东（个人）</dd>
+                <dt>审核日期</dt><dd><time datetime="2026-12-25">2026-12-25</time></dd>
+              </dl>
+              <span class="ep-feedback" role="status"></span>
+              <span class="ep-query-hint">点击备案号前往工信部查询</span>
+              <span class="ep-copy-hint">复制备案号</span>
+            </div>
+          </div>
         </div>
-        <span class="ep-notice" role="status"></span>
+        <button class="ep-about" type="button" data-open="about">关于我 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></button>
+        <a class="ep-home" href="#home" aria-label="返回顶部">返回顶部 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V3m-8 8 8-8 8 8"/></svg></a>
       </div>
-      <button class="ep-about" type="button" data-open="about">关于我 ↗</button>
-      <div class="ep-legal">
-        <span>© 2026 Sivan</span>
-        <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">粤ICP备2026216141号-1</a>
-      </div>
-      <a class="ep-home" href="#home">返回顶部 ↑</a>
     </footer>
   </main>
   <main id="domestic-page" class="domestic-page" aria-labelledby="domestic-title" hidden>
@@ -1122,6 +1343,7 @@
   <dialog id="manual-reader" aria-labelledby="manual-reader-title">
     <div class="manual-reader-head">
       <div><small></small><h2 id="manual-reader-title"></h2></div>
+      <p class="manual-reader-brief"></p>
       <button type="button" class="manual-close" aria-label="关闭说明书" title="关闭（Esc）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5L19 19M5 19 19 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
     </div>
     <div class="manual-viewport" data-free-scroll><div class="manual-sheet"></div></div>
@@ -1162,5 +1384,6 @@
     </div>
   </dialog>
   <noscript><p class="no-script">请启用 JavaScript 以使用音乐控件和查看作品详情。</p></noscript>
+  <dialog id="contact-card"><button class="close-card" type="button" aria-label="关闭二维码">×</button></dialog>
 </body>
 </html>

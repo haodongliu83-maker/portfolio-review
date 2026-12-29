@@ -1,0 +1,54 @@
+/* The music button stays at the dock. Its non-interactive passenger
+   travels independently, so even a magnified glove can't take a click. */
+.chime-route {display:none}
+@media screen {
+  .chime-route {
+    position:absolute;inset:0;display:block;pointer-events:none;
+    transform-origin:50% 50%;z-index:2;
+  }
+  #header-sound[data-flying] {overflow:visible}
+  #header-sound[data-flying] .chime-route {will-change:transform}
+  #header-sound[data-flying] .chime {animation-play-state:paused}
+  #header-sound[data-flying] .chime-spirit {filter:drop-shadow(0 3px 5px #0a052899)}
+  #header-sound[data-flying] .chime-meter {opacity:0}
+  #header-sound[data-flying]::before {
+    content:"";position:absolute;inset:28%;border-radius:50%;z-index:0;
+    background:linear-gradient(145deg,#c8dfff33,#726bc52b);
+    border:1px solid #b8caef5c;box-shadow:inset 0 0 12px #9888ff3d;
+  }
+  #header-sound[data-flying]::after {
+    content:"";position:absolute;inset:28%;border-radius:50%;
+    background:linear-gradient(#afdeff,#ced1ff) 28% 50% / 5% 20% no-repeat,
+      linear-gradient(#e1faff,#afbcff) 43% 50% / 5% 41% no-repeat,
+      linear-gradient(#e3eaff,#bdabff) 58% 50% / 5% 28% no-repeat,
+      linear-gradient(#eadfff,#daabff) 73% 50% / 5% 16% no-repeat;
+  }
+  .chime-point {
+    position:absolute;left:50%;top:64%;width:38%;aspect-ratio:108/78;opacity:0;
+    transform-origin:0 50%;pointer-events:none;
+  }
+  .chime-point svg {width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 1px 1px #30155670)}
+  .chime-point::after {
+    content:"";position:absolute;width:46%;aspect-ratio:1;left:86%;top:16%;opacity:var(--spark,0);
+    background:radial-gradient(white 6%,#b4faff98 22%,#7f80ff36 45%,transparent 70%);
+  }
+  .chime-point::before {
+    content:"";position:absolute;width:26%;aspect-ratio:1;top:31%;left:96%;opacity:var(--spark,0);
+    background:#f6ffff;clip-path:polygon(50% 0,60% 39%,100% 50%,60% 59%,50% 100%,40% 59%,0 50%,40% 39%);
+  }
+  .chime-comets {position:absolute;pointer-events:none;inset:0}
+}
+@media screen {
+  .chime-aside {
+    position:absolute;display:block;width:max-content;white-space:nowrap;
+    pointer-events:none;opacity:0;border-radius:1em;
+    padding:.61em 1.03em .66em;
+    font-size:clamp(16px,1.45vw,26px);font-weight:700;line-height:1.32;letter-spacing:.01em;
+    transform-origin:var(--tip) bottom;
+  }
+  .chime-aside::after {left:calc(var(--tip) - 7px);bottom:-8px;transform:rotate(45deg)}
+  .chime-aside[data-side=left] {transform-origin:right center}
+  .chime-aside[data-side=right] {transform-origin:left center}
+  .chime-aside[data-side=left]::after {left:auto;right:-8px;bottom:calc(45% - 7px);transform:rotate(-45deg)}
+  .chime-aside[data-side=right]::after {left:-8px;bottom:calc(45% - 7px);transform:rotate(135deg)}
+}

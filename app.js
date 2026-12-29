@@ -779,12 +779,12 @@ function pinchScrollableArt(surface, image, resize) {
     const products = [
       {name:title.textContent, folder:'', preview:true, revision:'stand-arm3', poster:'turntable-poster.webp', posterRevision:'stand-arm3', orbit:'-50deg 80deg 104%',
         viewsRevision:'arm-studio1', views:tiles.map(tile => tile.getAttribute('aria-label'))},
-      {name:'航拍无人机', folder:'drone/', revision:'optics1', posterRevision:'optics1', environment:'studio.hdr', viewsRevision:'drone-field1',
+      {name:'航拍无人机', folder:'drone/', modelFile:'phone-drone-coat1.glb', exposure:1.19, posterRevision:'optics1', environment:'studio.hdr', viewsRevision:'drone-field1',
         orbit:'27deg 70deg 100%', animation:'PropellerLoop',
         views:['晨光山谷航拍', '湖畔起飞准备', '云台与镜片镀膜特写', '暮色桥畔悬停']},
-      {name:'旅行自行车', folder:'bicycle/', preview:true, revision:'touring-uv1', posterRevision:'touring-uv1', viewsRevision:'touring-field1', orbit:'22deg 76deg 104%',
+      {name:'旅行自行车', folder:'bicycle/', preview:true, revision:'touring-uv1', exposure:.98, posterRevision:'touring-uv1', viewsRevision:'touring-field1', orbit:'22deg 76deg 104%',
         views:['山口晨光下的旅行自行车', '湖畔公路骑行', '弯把、前叉与车架漆面', '三角车包的织纹与固定扣']},
-      {name:'耐克运动鞋', folder:'sneaker/', revision:'shoe-uv3', posterRevision:'shoe-uv3', viewsRevision:'shoe-court1', orbit:'-68deg 73deg 105%',
+      {name:'耐克运动鞋', folder:'sneaker/', modelFile:'phone-sneaker-knit1.glb', exposure:.82, posterRevision:'shoe-uv3', viewsRevision:'shoe-court1', orbit:'-68deg 73deg 105%',
         views:['蓝白网球鞋侧前视', '红土球场上脚实景', '鞋头蜂窝网面与编织鞋带', '后跟牛头标与气垫窗口']}
     ];
     // Each viewer reads this configuration when it is constructed, including
@@ -822,7 +822,7 @@ function pinchScrollableArt(surface, image, resize) {
       if (handheldView.matches && !canDrawModel()) return [];
       return Promise.all([
         import('./vendor/model-viewer-4.1.0/model-viewer.min.js'),
-        import('./render-framing.js?v=orbit2')
+        import('./render-framing.js?v=touch3')
       ]);
     });
     let current = 0;
@@ -833,14 +833,75 @@ function pinchScrollableArt(surface, image, resize) {
     let slides;
     let transitions = [];
 
-    let onScreen = true;
+    const detailSource = p => p.modelFile || 'assets/render/'+p.folder+'model.glb?v='+p.revision;
+    const stillSource = p => 'assets/render/'+p.folder+(p.poster || 'poster.webp')+'?v='+p.posterRevision;
+    const seenViews = new Set();
+    let mountTimer, lastStep = -Infinity;
+    let onScreen = false, inView = false;
     new IntersectionObserver(entries=>{
-      onScreen = entries[entries.length-1].intersectionRatio > .02;
+      const ratio = entries[entries.length-1].intersectionRatio;
+      onScreen = ratio > .02;
+      inView = ratio >= .32;
+      grid.toggleAttribute('data-visible',onScreen);
+      revealReady();
       syncPlayback();
-    },{threshold:[0,.02,.05]}).observe(renderStage);
+      planNext();
+    },{threshold:[0,.02,.05,.32]}).observe(renderStage);
+    function revealReady() {
+      if (!inView || document.hidden) return;
+      tiles.forEach((tile,i)=>{
+        const card = tile.firstElementChild;
+        if (!card?.hasAttribute('data-decoded') || card.hasAttribute('data-shown')) return;
+        const key = card.dataset.decoded;
+        card.setAttribute('data-shown','');
+        if (!reducedMotion.matches && !seenViews.has(key)) {
+          const side = i%2 ? 1 : -1;
+          card.animate([
+            {transform:'rotateY('+side*180+'deg)'},
+            {transform:'rotateY('+side*91+'deg) scale(.965)',offset:.44},
+            {transform:'rotateY(0deg)'}
+          ], {delay:i*38,duration:445,easing:'cubic-bezier(.42,.04,.17,1)',fill:'backwards'});
+        }
+        seenViews.add(key);
+      });
+    }
+    function presentTile(tile,slide,i) {
+      const card = document.createElement('span');
+      card.className = 'render-card';
+      card.setAttribute('aria-hidden','true');
+      const back = document.createElement('span');
+      back.className = 'render-reverse';
+      back.textContent = '0'+(i+1);
+      const img = new Image();
+      img.alt = '';
+      img.draggable = false;
+      img.decoding = 'async';
+      card.append(back,img);
+      tile.replaceChildren(card);
+      tile.setAttribute('aria-label','查看大图：'+slide.alt);
+      const key = slide.thumbnail || slide.src;
+      const ready = () => {
+        if (tile.firstElementChild!==card) return;
+        card.dataset.decoded = key;
+        revealReady();
+      };
+      img.onload = () => img.decode ? img.decode().then(ready,failed) : ready();
+      function failed() {
+        if (tile.firstElementChild!==card) return;
+        if (img.getAttribute('src')!==slide.src) {
+          img.src=slide.src;
+          return;
+        }
+        back.textContent='点击重试';
+        tile.setAttribute('aria-label','重新加载：'+slide.alt);
+        back.classList.add('is-missing');
+      }
+      img.onerror=failed;
+      img.src=key;
+    }
     function syncPlayback() {
       if (!activeModel?.loaded) return;
-      const running = onScreen && !document.hidden && !phoneDialogOpen();
+      const running = onScreen && !document.hidden && !document.querySelector('dialog[open]');
       activeModel.toggleAttribute('auto-rotate', running && handheldView.matches && !reducedMotion.matches);
       if (!products[current].animation) return;
       if (!running || (reducedMotion.matches && !handheldView.matches)) activeModel.pause();
@@ -848,14 +909,89 @@ function pinchScrollableArt(surface, image, resize) {
     }
     reducedMotion.addEventListener('change', syncPlayback);
     handheldView.addEventListener('change', syncPlayback);
-    document.addEventListener('visibilitychange', syncPlayback);
-    watchPhoneDialogs(syncPlayback);
+    function syncStudio() {
+      syncPlayback();
+      revealReady();
+      planNext();
+    }
+    document.addEventListener('visibilitychange', syncStudio);
+    const modalWatch = new MutationObserver(syncStudio);
+    for (const dialog of document.querySelectorAll('dialog')) {
+      modalWatch.observe(dialog,{attributes:true,attributeFilter:['open']});
+    }
+
+    // The viewer caches decoded scenes by URL. Prepare one neighbour at a
+    // time, once the current model has settled, without a second visible GPU
+    // surface or autoplaying the rotor animation in the background.
+    let warming, warmTimer, warmIdle, directionOfTravel=1;
+    const warmable = () => inView && activeModel?.loaded && loadedDetails.has(detailSource(products[current])) && !document.hidden &&
+      (!handheldView.matches || (window.phoneStudio?.fullModel() && navigator.connection?.type==='wifi')) && !document.querySelector('dialog[open]') &&
+      !navigator.connection?.saveData && !/2g/.test(navigator.connection?.effectiveType) &&
+      (navigator.deviceMemory || 8)>4 && (navigator.hardwareConcurrency || 8)>4;
+    function stopWarm() {
+      clearTimeout(warmTimer);
+      if (warmIdle) window.cancelIdleCallback?.(warmIdle);
+      warming?.remove();
+      warming=null;
+    }
+    function planNext() {
+      if (!warmable()) return stopWarm();
+      if (warming) return;
+      clearTimeout(warmTimer);
+      if (warmIdle) window.cancelIdleCallback?.(warmIdle);
+      warmTimer=setTimeout(()=>{
+        if (window.requestIdleCallback) warmIdle=requestIdleCallback(prepareNext,{timeout:1200});
+        else prepareNext();
+      },720);
+    }
+    function prepareNext() {
+      if (!warmable() || warming) return;
+      if (frame.matches(':active')) return planNext();
+      const next=[directionOfTravel,-directionOfTravel].map(d=>products[wrapSlide(current+d,products.length)])
+        .find(p=>!loadedDetails.has(detailSource(p)));
+      if (!next) return;
+      const url=detailSource(next);
+      // Cache only bytes on unmetered phones. Never spin up a second GL context.
+      if (handheldView.matches) {
+        const link=warming=document.createElement('link');
+        link.rel='prefetch';link.href=url;link.fetchPriority='low';
+        document.head.append(link);
+        return;
+      }
+      const spare=warming=document.createElement('model-viewer');
+      spare.className='render-spare';
+      spare.inert=true;
+      spare.setAttribute('aria-hidden','true');
+      spare.setAttribute('loading','eager');
+      spare.setAttribute('reveal','manual');
+      if (next.environment) spare.setAttribute('environment-image','assets/render/'+next.folder+next.environment);
+      function done(event) {
+        if (spare!==warming) return;
+        stopWarm();
+        if (event.type==='load') {
+          loadedDetails.add(url);
+          planNext();
+        }
+      }
+      spare.addEventListener('load',done,{once:true});
+      spare.addEventListener('error',done,{once:true});
+      spare.setAttribute('src',url);
+      renderStage.append(spare);
+      warmTimer=setTimeout(stopWarm,15000);
+      const still=new Image();
+      still.fetchPriority='low';
+      still.src=stillSource(next);
+    }
 
     function displayProduct(index, direction = 0) {
+      stopWarm();
+      clearTimeout(mountTimer);
+      const repeated = performance.now()-lastStep < 400;
+      if (direction) lastStep = performance.now();
+      directionOfTravel=direction || 1;
       current = wrapSlide(index, products.length);
       const product = products[current];
       const base = 'assets/render/' + product.folder;
-      const posterRevision = '?v=' + (product.posterRevision || 'surface2');
       title.textContent = product.name;
       slides = product.views.map((alt, i) => {
         const path = base + 'view-0' + (i + 1);
@@ -863,14 +999,7 @@ function pinchScrollableArt(surface, image, resize) {
         const version = '?v=' + product.viewsRevision;
         return {alt, src:path + '.webp' + version, thumbnail:path + '-thumb.webp' + version};
       });
-      tiles.forEach((tile, i) => {
-        const img = new Image();
-        img.alt = '';
-        img.draggable = false;
-        img.src = slides[i].thumbnail || slides[i].src;
-        tile.replaceChildren(img);
-        tile.setAttribute('aria-label', '查看大图：' + slides[i].alt);
-      });
+      tiles.forEach((tile,i)=>presentTile(tile,slides[i],i));
 
       cancelUpgrade?.();
       cancelUpgrade = null;
@@ -883,13 +1012,14 @@ function pinchScrollableArt(surface, image, resize) {
       frame.classList.remove('is-interactive');
       frame.removeAttribute('role');
       frame.removeAttribute('aria-label');
-      frame.style.setProperty('--render-poster', 'url("' + base + (product.poster || 'poster.webp') + posterRevision + '")');
+      frame.style.setProperty('--render-poster', 'url("' + stillSource(product) + '")');
       hint.textContent = '正在加载模型…';
-      const detailURL = base + 'model.glb?v=' + (product.revision || 'compact1');
+      const detailURL = detailSource(product);
       const usePreview = product.preview && !loadedDetails.has(detailURL) && (!handheldView.matches || !window.phoneStudio?.fullModel());
-      model.setAttribute('src', usePreview ? base + 'preview.glb?v=' + (product.revision || 'compact1') : detailURL);
+      const source = usePreview ? base + 'preview.glb?v=' + product.revision : detailURL;
       model.setAttribute('alt', product.name + '三维模型，可按住拖动旋转');
       model.setAttribute('camera-orbit', product.orbit);
+      if (product.exposure) model.setAttribute('exposure',product.exposure);
       if (handheldView.matches) {
         model.setAttribute('shadow-intensity','0');
         model.setAttribute('rotation-per-second','12deg');
@@ -916,6 +1046,7 @@ function pinchScrollableArt(surface, image, resize) {
         syncPlayback();
         if (model.getAttribute('src') === detailURL) {
           loadedDetails.add(detailURL);
+          planNext();
         } else if (!handheldView.matches) {
           modules.then(([, framing]) => {
             if (activeModel !== model) return;
@@ -925,6 +1056,7 @@ function pinchScrollableArt(surface, image, resize) {
               releaseFit = stopFit;
               loadedDetails.add(detailURL);
               model.remove();
+              planNext();
             });
           });
         }
@@ -937,14 +1069,21 @@ function pinchScrollableArt(surface, image, resize) {
       modules.then(([, framing]) => {
         if (activeModel !== model) return;
         if (!framing) return showPoster();
-        frame.prepend(model);
-        model.shadowRoot?.querySelector('.userInput')?.part.add('orbit-surface');
-        releaseFit = framing.fitRenderModel(model, frame, isStand);
+        function mount() {
+          if (activeModel!==model) return;
+          model.setAttribute('src',source);
+          frame.prepend(model);
+          model.shadowRoot?.querySelector('.userInput')?.part.add('orbit-surface');
+          releaseFit = framing.fitRenderModel(model, frame, isStand);
+        }
+        // Don't decode models skipped while the visitor holds an arrow key.
+        if (repeated && !loadedDetails.has(detailURL)) mountTimer=setTimeout(mount,125);
+        else mount();
       }).catch(showPoster);
 
       transitions.forEach(effect => effect.cancel());
       if (direction && !reducedMotion.matches) {
-        transitions = [title, frame, grid].map(element => element.animate([
+        transitions = [title, frame].map(element => element.animate([
           {transform:'translateX(' + direction * 35 + 'px)', opacity:.45},
           {transform:'translateX(0)', opacity:1}
         ], {duration:280, easing:'cubic-bezier(.2,.72,.28,1)'}));
@@ -961,6 +1100,7 @@ function pinchScrollableArt(surface, image, resize) {
       step(event.key === 'ArrowRight' ? 1 : -1);
     });
     tiles.forEach((tile, index) => tile.addEventListener('click', () => {
+      if (tile.querySelector('.is-missing')) return presentTile(tile,slides[index],index);
       deckVisit = {hash:location.hash, scroll:window.scrollY};
       showGallery(title.textContent, 'render', slides, index, at => { returnFocus = tiles[at]; });
     }));
@@ -981,7 +1121,7 @@ function pinchScrollableArt(surface, image, resize) {
     if (renderStage.hidden || !entries.some(entry => entry.intersectionRatio >= .12)) return;
     studioObserver.disconnect();
     mountRenderStudio();
-  }, {rootMargin:handheldView.matches ? '0px 0px 24px' : '0px 0px 96px 0px',threshold:.12});
+  }, {rootMargin:handheldView.matches ? '0px 0px 24px' : '0px 0px '+Math.round(innerHeight*1.15)+'px 0px',threshold:.12});
   studioObserver.observe(renderStage);
 
   function setMarket(portal, isCommerce) {
@@ -1702,7 +1842,7 @@ function pinchScrollableArt(surface, image, resize) {
       finger = null;
       if (!handheldView.matches || activeScene || sceneChange || event.touches.length !== 1 ||
           // On touch screens the film list only uses the horizontal axis.
-          event.target.closest?.('dialog, [data-free-scroll]:not(.screening-lineup), input, video, model-viewer, [role="slider"]') ||
+          event.target.closest?.('dialog, .music-wizard, [data-free-scroll]:not(.screening-lineup), input, video, model-viewer, [role="slider"]') ||
           window.visualViewport?.scale > 1.01) {
         if(caught){restoreSnap();destination=null}
         return;

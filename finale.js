@@ -4,10 +4,9 @@
   const main = document.querySelector('#portfolio-main');
   const stage = end.querySelector('.ep-world');
   const march = stage.querySelector('video');
-  const credits = end.querySelector('.ep-credits');
+  const contacts = end.querySelector('.ep-lines');
+  const record = end.querySelector('.ep-record');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  // Contacts are independent of media readiness, including on a direct footer link.
-  credits.hidden = false;
 
   let inView = false, warm = false, here = false, toast, retry, film, attempts = 0;
   function present(image) {
@@ -88,34 +87,60 @@
       sync();
     }
   }
-  let copyAttempt = 0;
-  const contacts = credits.querySelectorAll('button[data-copy]');
-  for (const button of contacts) {
-    button.addEventListener('click',async()=>{
-      const attempt = ++copyAttempt;
-      const notice = credits.querySelector('.ep-notice');
-      const row = button.firstElementChild ? button : button.previousElementSibling;
+  // Keep links separate from their copy actions. If clipboard access
+  // is blocked, select only the value so the browser's Copy still works.
+  let copyRequest = 0;
+  // Let Escape clear a preview without moving focus away from Copy.
+  const scanRows = contacts.querySelectorAll('button.ep-line');
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !here || document.querySelector('dialog[open]')) return;
+    if (record) record.dataset.scanOff = '';
+    for (const row of scanRows) {
+      if (row.matches(':hover,:focus-visible')) row.dataset.scanOff = '';
+    }
+  });
+  const showRecord = () => delete record.dataset.scanOff;
+  // A cached entry page may still have the old plain filing link.
+  record?.addEventListener('pointerenter', showRecord);
+  record?.addEventListener('focusin', showRecord);
+  for (const row of scanRows) {
+    // A native title tooltip would land on top of the QR preview.
+    row.setAttribute('aria-label', row.title + ' ' + row.dataset.copy);
+    row.removeAttribute('title');
+    const reset = () => delete row.dataset.scanOff;
+    row.addEventListener('pointerenter', reset);
+    row.addEventListener('focus', reset);
+  }
+  for (const button of end.querySelectorAll('[data-copy]')) {
+    const row = button.closest('.ep-line');
+    const value = row ? row.querySelector('b') : record.querySelector('.ep-code');
+    const label = row ? row.querySelector('.ep-label').textContent.trim() : '备案号';
+    const notice = row ? contacts.querySelector('.ep-confirm') : record.querySelector('.ep-feedback');
+    button.addEventListener('click', async () => {
+      const request = ++copyRequest;
       clearTimeout(toast);
-      for (const contact of contacts) contact.removeAttribute('data-copied');
-      notice.textContent='';
+      if (!row) showRecord();
+      end.querySelector('[data-copied]')?.removeAttribute('data-copied');
+      for (const status of end.querySelectorAll('.ep-confirm,.ep-feedback')) status.textContent = '';
       try {
-        await navigator.clipboard.writeText(button.dataset.copy);
-        if (attempt !== copyAttempt) return;
-        if (handheldView.matches) button.setAttribute('data-copied','');
-        notice.textContent = row.firstElementChild.textContent+'已复制';
+        await navigator.clipboard.writeText(value.textContent);
+        if (request !== copyRequest) return;
+        button.dataset.copied = '';
+        notice.textContent = label + '已复制';
       } catch {
-        if (attempt !== copyAttempt) return;
-        const range=document.createRange();
-        range.selectNodeContents(row.lastElementChild);
-        const selection=window.getSelection();
+        if (request !== copyRequest) return;
+        const range = document.createRange();
+        range.selectNodeContents(value);
+        const selection = window.getSelection();
         selection.removeAllRanges();
         selection.addRange(range);
-        notice.textContent=handheldView.matches?'已选中，长按复制':'已选中，按 Ctrl + C 复制';
+        const keys = /Mac/.test(navigator.platform) ? '⌘ + C' : 'Ctrl + C';
+        notice.textContent = handheldView.matches ? '已选中，长按复制' : '已选中，按 ' + keys + ' 复制';
       }
-      toast=setTimeout(()=>{
-        notice.textContent='';
-        button.removeAttribute('data-copied');
-      },1800);
+      toast = setTimeout(() => {
+        notice.textContent = '';
+        delete button.dataset.copied;
+      }, 2100);
     });
   }
   // Only the last screen needs pixel-accurate cover and wizard transitions.

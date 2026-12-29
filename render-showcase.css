@@ -113,12 +113,23 @@
   --progress-bar-height: 0px;
   --progress-bar-color: #c0d5e3;
 }
-/* Render extra source pixels for crisp mount plates and lettering in the close framing. */
+/* Reserve a little supersampling for 1x displays without multiplying the
+   whole surface by 1.45 on high-DPI displays. */
 .render-turntable model-viewer {
   opacity: 0;
-  inset: -22.5% auto auto -22.5%;
-  width: 145%;
-  height: 145%;
+  inset: -10% auto auto -10%;
+  width: 120%;
+  height: 120%;
+}
+@media (min-resolution:1.4dppx) {
+  .render-turntable model-viewer {inset:0;width:100%;height:100%}
+}
+.render-studio .render-spare {
+  position:absolute;left:-10px;top:0;width:1px;height:1px;
+  opacity:0;pointer-events:none;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .render-turntable::before,.render-turntable model-viewer {transition:opacity .18s ease-out}
 }
 .render-turntable.is-interactive model-viewer { opacity: 1; }
 .render-model-caption {
@@ -210,6 +221,45 @@
   touch-action: pan-y;
 }
 .render-tile img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.render-tile {perspective:1000px}
+.render-card {
+  position:absolute;inset:0;display:block;transform-style:preserve-3d;
+  border-radius:inherit;pointer-events:none;
+}
+.render-card:not([data-shown]) {transform:rotateY(180deg)}
+.render-card img,.render-reverse {
+  position:absolute;inset:0;border-radius:inherit;
+  -webkit-backface-visibility:hidden;backface-visibility:hidden;
+}
+.render-reverse {
+  transform:rotateY(180deg);display:grid;place-items:center;overflow:hidden;
+  color:#d7e7ffcf;letter-spacing:.06em;
+  font-size:clamp(18px,1.9vw,44px);font-weight:600;
+  font-variant-numeric:tabular-nums;
+  box-shadow:inset 0 1px 1px #e5f6ff55,inset 0 -1px 1px #b0acff45;
+  background:
+    radial-gradient(ellipse 75% 100% at 8% 0%,#7fcdff47,transparent),
+    radial-gradient(ellipse 85% 80% at 97% 96%,#9d72fe4d,transparent),
+    linear-gradient(129deg,#17273c,#0c1123 53%,#211933);
+}
+.render-reverse::before,.render-reverse::after {
+  content:"";position:absolute;inset:0;
+}
+.render-reverse::before {
+  background:radial-gradient(circle,#c0dcff80 .75px,transparent 1px) center/4px 4px;
+  mask-image:linear-gradient(145deg,#000,transparent 40%,transparent 70%,#000);
+}
+.render-reverse::after {
+  background:linear-gradient(112deg,transparent 29%,#93dbff14 43%,#e4eeff30 50%,#c493ff17 58%,transparent 70%);
+}
+.render-reverse.is-missing {font-size:clamp(12px,1vw,18px);padding:1em}
+.render-card[data-shown] .render-reverse::after,.render-reverse.is-missing::after {display:none}
+@media (prefers-reduced-motion:no-preference) {
+  .render-grid[data-visible] .render-card:not([data-shown]) .render-reverse:not(.is-missing)::after {
+    animation:render-sheen 1.8s ease-in-out infinite;
+  }
+}
+@keyframes render-sheen {from {transform:translateX(-85%)}to {transform:translateX(85%)}}
 .render-tile::after {
   content: "";
   position: absolute;

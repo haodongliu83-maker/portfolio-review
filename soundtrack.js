@@ -58,11 +58,13 @@ const portfolioSoundtrack = (() => {
     play.setAttribute('aria-pressed', String(on));
     stop.setAttribute('aria-pressed', String(state === 'off'));
     play.textContent = action;
-    status.textContent = state === 'playing' && (audio.muted || !audio.volume) ? '已静音' : messages[state];
+    let description = messages[state];
+    if (state === 'off') description = audio.currentTime > 0 ? '已暂停' : '等你点播';
+    status.textContent = state === 'playing' && (audio.muted || !audio.volume) ? '已静音' : description;
     const mobileAction = on ? '关闭音乐' : action;
     mobile.setAttribute('aria-label', mobileAction);
     mobile.title = byId('sound-text').textContent = mobileAction;
-    mobileTip.hidden = desktop.matches || dismissed || on;
+    mobileTip.hidden = true;
     mobileTip.querySelector('p').textContent = retry ? messages[state] : '要听着音乐逛作品集吗？';
     mobilePlay.textContent = action;
   }
