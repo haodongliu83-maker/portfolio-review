@@ -1,5 +1,5 @@
 // Mobile packaging gallery. The PDF coordinates below are millimetres.
-whenChapterNear(document.getElementById('packaging'), () => {
+preparePrintChapter(document.getElementById('packaging'), warm => {
   const root = document.getElementById('packaging');
   const reader = document.getElementById('packaging-reader');
   const reducedMotion = matchMedia('(prefers-reduced-motion:reduce)');
@@ -244,7 +244,9 @@ whenChapterNear(document.getElementById('packaging'), () => {
     all('.choice').forEach((b, j) => b.setAttribute('aria-current', String(i === j)));
     const rail = $('#pkg-works');
     rail.style.setProperty('--selection',i);
-    if (rail.scrollWidth > rail.clientWidth) {
+    // The initial selection is already flush left. Don't force a layout
+    // of the six choices before their first paint.
+    if ((mounted || i) && rail.scrollWidth > rail.clientWidth) {
       const tab = rail.children[i];
       rail.scrollTo({left:tab.offsetLeft - (rail.clientWidth - tab.offsetWidth)/2, behavior:reducedMotion.matches ? 'instant' : 'smooth'});
     }
@@ -254,7 +256,16 @@ whenChapterNear(document.getElementById('packaging'), () => {
     $('#pkg-name').textContent =
       (work.brand === 'PHILIPS' ? '飞利浦' : work.brand === 'usmile' ? '笑容加' : '') + work.name;
   }
+  // Park the first carton in its opening pose while the adjacent chapter
+  // is at rest. Its entrance follows the actual crossing, in either direction.
+  let preparedEntrance=false;
+  function enterCarton() {
+    if (!preparedEntrance || !visible) return;
+    preparedEntrance=false;
+    if (!gesture && !progress && !endpoint && !pending) reset();
+  }
   async function choose(i, force = false) {
+    preparedEntrance=false;
     i = wrap(i);
     if (!force && wanted === i && (pending || (i === index && rig))) return;
     endTurn();
@@ -292,13 +303,18 @@ whenChapterNear(document.getElementById('packaging'), () => {
     if (token !== cycle) return;
     // Commit the picture, label, dimensions and plan together. The previous
     // frame stays visible for the entire download, including slow connections.
-    const reveal = !rig && handheldView.matches && visible && !dialog.open && !reducedMotion.matches;
+    const reveal = !rig && handheldView.matches && !dialog.open && !reducedMotion.matches;
     paintWork(i, atlas);
     pending = false;
     if (reveal && !progress && !gesture) {
-      rotor.animate([{opacity:0},{opacity:1}],{duration:220,easing:'ease-out'});
       yaw -= 16;
-      reset();
+      if (visible) {
+        rotor.animate([{opacity:0},{opacity:1}],{duration:220,easing:'ease-out'});
+        reset();
+      } else {
+        preparedEntrance=true;
+        turn();
+      }
     }
     ready();
   }
@@ -608,7 +624,7 @@ whenChapterNear(document.getElementById('packaging'), () => {
     if (!moved && Math.hypot(x,y)<(e.pointerType==='touch'?7:3)) return;
     // A vertical first move belongs to the book. After a horizontal start
     // the user can orbit through both axes without wobbling on page turns.
-    if (!moved && e.pointerType==='touch' && Math.abs(y)>1.35*Math.abs(x)) {
+    if (!moved && e.pointerType==='touch' && Math.abs(y)>=1.16*Math.abs(x)) {
       endTurn(e);
       return;
     }
@@ -699,10 +715,40 @@ whenChapterNear(document.getElementById('packaging'), () => {
       height: Math.max(...coords.map(p => p[3])) - top + 1 };
   });
   const prints = new Map();
+  // Rasterise the two large print plates away from the swipe and the first
+  // orbit. A one-shot worker drops its canvases after transferring the bitmaps.
+  let threadedPrint=handheldView.matches && window.Worker && window.OffscreenCanvas &&
+    OffscreenCanvas.prototype.transferToImageBitmap && window.createImageBitmap;
+  async function printAtlas(work,parts,region,limit) {
+    if (threadedPrint && handheldView.matches) {
+      let worker, timer;
+      try {
+        worker=new Worker('packaging-press.js?v=dc3354bbf089');
+        const planes=await new Promise((resolve,reject)=>{
+          worker.onmessage=e=>resolve(e.data);
+          worker.onerror=e=>{e.preventDefault();reject()};
+          worker.onmessageerror=reject;
+          timer=setTimeout(reject,3500);
+          worker.postMessage([work,parts,region,limit]);
+        });
+        if (planes) {
+          const [ink,finish]=planes;
+          ink.finish=finish;
+          return ink;
+        }
+      } catch {
+        threadedPrint=false;
+      } finally {
+        clearTimeout(timer);
+        worker?.terminate();
+      }
+    }
+    return packagePress(work,parts,region,limit);
+  }
   function preparePrint(i) {
     const w=data[i], id=w.id-1;
     if (prints.has(i)) return prints.get(i);
-    const ready=packagePress(w,diagrams[id],regions[id],handheldView.matches?1440:3328).catch(error => {
+    const ready=printAtlas(w,diagrams[id],regions[id],handheldView.matches?1440:3328).catch(error => {
       if (prints.get(i) === ready) prints.delete(i);
       throw error;
     });
@@ -892,7 +938,7 @@ whenChapterNear(document.getElementById('packaging'), () => {
         },
       };
     }
-    makeCanvas();
+    if (!slot) makeCanvas();
     try {
       const gl = !slot && canvas.getContext('webgl2', { antialias: true, depth: true, alpha: true });
       if (gl && gl.getParameter(gl.MAX_TEXTURE_SIZE) >= (handheldView.matches ? 1440 : 3328)) gpu = await setup(gl);
@@ -1349,20 +1395,20 @@ whenChapterNear(document.getElementById('packaging'), () => {
   });
 
   // Defer print decoding and graphics allocation until the chapter is near.
-  let prepare, mounted = false, onScreen = true,
+  let prepare, mounted = false, onScreen = !handheldView.matches,
     visible = false;
   const requestedBox = new URLSearchParams(location.search).get('box');
   const firstBox = Math.max(0, data.findIndex(work => work.code === requestedBox));
   function mount(first = firstBox) {
     if (mounted) return;
+    stageWidth=stage.clientWidth;
+    stageHeight=stage.clientHeight;
     mounted = true;
     prepare?.disconnect();
     makeChoices();
     thumbs();
     surfaceReady = makeSurface().then(renderer => { surface = renderer; });
     choose(first, true);
-    stageWidth=stage.clientWidth;
-    stageHeight=stage.clientHeight;
     new ResizeObserver(() => {
       if (!stage.clientWidth || !stage.clientHeight) return;
       if (stageWidth === stage.clientWidth && stageHeight === stage.clientHeight) return;
@@ -1376,10 +1422,10 @@ whenChapterNear(document.getElementById('packaging'), () => {
   if (handheldView.matches) {
     // Stills from the same folded meshes keep fast swipes free of blank frames.
     makeChoices();
-    thumbs();
     showCartonLabels(firstBox);
 
-    whenSectionSettles(root,mount,100);
+    if (warm) mount();
+    else whenSectionSettles(root,mount,165);
   } else {
     prepare = new IntersectionObserver((entries) => {
       if (entries[entries.length-1].isIntersecting && !root.hidden) mount();
@@ -1392,7 +1438,10 @@ whenChapterNear(document.getElementById('packaging'), () => {
       const height = Math.min(entry.boundingClientRect.height, innerHeight);
       onScreen = entry.intersectionRect.height > 0;
       visible = height > 0 && entry.intersectionRect.height >= height * 0.48;
-      if (visible && handheldView.matches) thumbs();
+      if (visible && handheldView.matches) {
+        enterCarton();
+        thumbs();
+      }
       if (!visible) endTurn();
       else if (rig && !pending) warmNeighbours(index);
     },

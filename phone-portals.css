@@ -11,8 +11,8 @@
     overflow:hidden;
     clip-path:none;
     background:
-      radial-gradient(ellipse 70% 32% at 33% 27%,#485cb751,#471c8619 68%,transparent),
-      radial-gradient(ellipse 67% 34% at 65% 75%,#186f894a,#cf70461c 73%,transparent),
+      radial-gradient(ellipse 70% 27% at 33% 27%,#485cb751,#471c8619 68%,transparent),
+      radial-gradient(ellipse 67% 26% at 65% 74%,#186f894a,#cf70461c 73%,transparent),
       linear-gradient(transparent,#05081d70 8%,#060820cf 30%,#070b1fd6 77%,transparent);
   }
   #work[data-render-sequence] > .commerce-portals::before,

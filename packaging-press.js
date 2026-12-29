@@ -3,18 +3,27 @@
 async function packagePress(work, parts, region, limit, miniature = false) {
   const {id, code} = work;
   const photo = {2:'scope', 4:'S716-front', 1:'air-hero', 3:'power-hero'}[id];
-  const image = new Image();
+  const offscreen=typeof document==='undefined';
+  let image;
   if (photo) {
-    image.src = 'assets/manuals/' + (miniature ? 'small-' : '') + photo + (id===2 && !miniature ? '.jpg' : '.webp');
-    try { await image.decode(); } catch { /* Use the mark in place of unavailable photography. */ }
+    const path='assets/manuals/' + (miniature ? 'small-' : '') + photo + (id===2 && !miniature ? '.jpg' : '.webp');
+    if (offscreen) {
+      const response=await fetch(path);
+      if (!response.ok) throw Error('Missing carton artwork');
+      image=await createImageBitmap(await response.blob());
+    } else {
+      image=new Image();
+      image.src=path;
+      try { await image.decode(); } catch { /* Use the mark in place of unavailable photography. */ }
+    }
   }
   const W = region.width, H = region.height;
   const density = Math.min(limit / Math.max(W,H), Math.sqrt(5100000 / (W*H)));
   function plate() {
-    const canvas = document.createElement('canvas');
+    const canvas = offscreen ? new OffscreenCanvas(1,1) : document.createElement('canvas');
     canvas.width = Math.ceil(W*density);
     canvas.height = Math.ceil(H*density);
-    const c = canvas.getContext('2d');
+    const c = canvas.getContext('2d',offscreen ? {willReadFrequently:true} : undefined);
     c.scale(canvas.width/W,canvas.height/H);
     c.translate(-region.left,-region.top);
     return c;
@@ -68,11 +77,11 @@ async function packagePress(work, parts, region, limit, miniature = false) {
   const micro = (t,x,y,col,max=400,size=18,m)=>label(t,x,y,size,col,max,600,sans,size*.16,m);
   const model = (x,y,max,size,color,m)=>label(code,x,y,size,color,max,900,heavy,-size*.045,m);
   const picture = (x,y,w,angle=0)=>local(x,y,angle,1,()=>{
-    if (!image.naturalWidth) {
+    if (!image?.width) {
       label(code,0,60,130,id===4?pearl:'#223043',w*.5,900,heavy,0,foil,'center');
       return;
     }
-    const h=w*image.naturalHeight/image.naturalWidth;
+    const h=w*image.height/image.width;
     ink.globalCompositeOperation=id===4?'source-over':'multiply';
     ink.drawImage(image,-w/2,-h/2,w,h);
     if (finish) {
@@ -707,6 +716,21 @@ async function packagePress(work, parts, region, limit, miniature = false) {
     rect(...box,stock);
     paint(k);
   }));
+  if (offscreen) {
+    image?.close();
+    return [ink.canvas.transferToImageBitmap(),finish.canvas.transferToImageBitmap()];
+  }
   ink.canvas.finish=finish?.canvas;
   return ink.canvas;
 }
+
+// The worker uses the same dielines, typography, foil and varnish as the
+// main-thread fallback. Send both plates together, without a pixel copy.
+if (typeof document==='undefined') self.onmessage=async ({data})=>{
+  try {
+    const planes=await packagePress(...data);
+    self.postMessage(planes,planes);
+  } catch {
+    self.postMessage(null);
+  }
+};

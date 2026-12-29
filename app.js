@@ -138,6 +138,40 @@ function whenChapterNear(element, run, screens = -.015) {
   }, {rootMargin:margin + 'px 0px'});
   observer.observe(element);
 }
+// Prepare the neighbouring print layout on a quiet frame. The real edge
+// observer stays armed for direct links, fast swipes and quick reversals.
+function preparePrintChapter(element, run) {
+  if (!element || !handheldView.matches || !window.IntersectionObserver)
+    return whenChapterNear(element,run);
+  let timer, done=false;
+  function open(warm=false) {
+    if (done) return;
+    done=true;
+    clearTimeout(timer);
+    neighbours.disconnect();
+    run(warm);
+  }
+  function prepare() {
+    if (document.hidden || phoneDialogOpen()) return;
+    if (movingOnPhone(performance.now())) {
+      timer=setTimeout(prepare,160);
+      return;
+    }
+    open(true);
+  }
+  const adjacent=new Set();
+  const neighbours=new IntersectionObserver(entries=>{
+    for (const entry of entries) {
+      if (entry.intersectionRatio>=.65) adjacent.add(entry.target);
+      else adjacent.delete(entry.target);
+    }
+    clearTimeout(timer);
+    if (!done && adjacent.size) timer=setTimeout(prepare,300);
+  },{threshold:.65});
+  for (const page of [element.previousElementSibling,element.nextElementSibling])
+    if (page) neighbours.observe(page);
+  whenChapterNear(element,open);
+}
 function whenSectionSettles(element, run, delay = 160) {
   if (!handheldView.matches) { run(); return; }
   let timer;
@@ -1711,10 +1745,16 @@ function pinchScrollableArt(surface, image, resize) {
     const eligible = () => inApp && handheldView.matches && !activeScene && !sceneChange &&
       !document.hidden && !(window.visualViewport?.scale > 1.01) &&
       !document.querySelector('dialog[open]') && work.hasAttribute('data-render-sequence');
+    // All eight stops share one measurement until the page boxes change.
+    let cachedStops;
     function stopsForTouch(start) {
       if (!eligible()) return;
-      const h = start.height, last = document.documentElement.scrollHeight - h;
-      const marks = sequencePages.map(page => Math.max(0,Math.min(last,pageTop(page))));
+      const h = start.height;
+      if (!cachedStops || cachedStops.height!==h || !window.ResizeObserver) {
+        const last = document.documentElement.scrollHeight - h;
+        cachedStops={height:h,marks:sequencePages.map(page=>Math.max(0,Math.min(last,pageTop(page))))};
+      }
+      const {marks}=cachedStops;
       let i = 0;
       for (let j=1;j<marks.length;j++) {
         if (Math.abs(marks[j]-start.top) < Math.abs(marks[i]-start.top)) i=j;
@@ -1727,6 +1767,7 @@ function pinchScrollableArt(surface, image, resize) {
       return {before,origin,after};
     }
     function shiftPage(y) {
+      pageMovingUntil=performance.now()+130;
       window.scrollTo({top:y,behavior:'instant'});
       // Give the optical worker the same pose now, without waiting for the
       // next asynchronous scroll event in the embedded browser.
@@ -1737,8 +1778,10 @@ function pinchScrollableArt(surface, image, resize) {
       if (finger?.owns) shiftPage(finger.next);
     }
     function claim(start,dy,dx) {
-      if (!start.bounds || (!start.owns && (Math.abs(dy)<6 || Math.abs(dy)<1.16*Math.abs(dx)))) return false;
+      if (!start.bounds || start.horizontal) return false;
       if (!start.owns) {
+        if (Math.abs(dx)>=7 && Math.abs(dx)>Math.abs(dy)) start.horizontal=true;
+        if (start.horizontal || Math.abs(dy)<6 || Math.abs(dy)<1.16*Math.abs(dx)) return false;
         start.owns=true;
         turning=assistingSwipe=true;
         document.documentElement.style.scrollSnapType='none';
@@ -1752,6 +1795,14 @@ function pinchScrollableArt(surface, image, resize) {
       const touch=event.touches[0], dy=finger.y-touch.clientY;
       if (!claim(finger,dy,finger.x-touch.clientX)) return;
       if (event.cancelable) event.preventDefault();
+      const dt=event.timeStamp-finger.time;
+      if (dt>0) {
+        const speed=(dy-finger.dy)/dt;
+        const weight=1-Math.exp(-dt/38);
+        finger.speed+=(speed-finger.speed)*weight;
+        finger.dy=dy;
+        finger.time=event.timeStamp;
+      }
       finger.travel=Math.max(finger.travel,Math.abs(dy));
       if (!dragFrame) dragFrame=requestAnimationFrame(followDrag);
     }
@@ -1760,6 +1811,7 @@ function pinchScrollableArt(surface, image, resize) {
       // dialogs, section links and desktop scrolling remain independent.
       book.addEventListener('touchmove',trackPage,{passive:false,capture:true});
       const mark = () => {
+        cachedStops=null;
         const enabled = handheldView.matches && work.hasAttribute('data-render-sequence') &&
           !(window.visualViewport?.scale>1.01);
         for (const page of [home,overview,work]) page.toggleAttribute('data-phone-leaf',
@@ -1767,7 +1819,7 @@ function pinchScrollableArt(surface, image, resize) {
       };
       if (window.ResizeObserver) {
         const sizes=new ResizeObserver(mark);
-        [home,overview,work].forEach(page=>sizes.observe(page));
+        sequencePages.forEach(page=>sizes.observe(page));
       }
       new MutationObserver(mark).observe(work,{attributes:true,attributeFilter:['data-render-sequence']});
       window.addEventListener('resize',mark,{passive:true});
@@ -1786,10 +1838,14 @@ function pinchScrollableArt(surface, image, resize) {
       const delta=clear ? travel : start.top+travel-origin;
       const target=clear || Math.abs(delta)>h*.51 ? (delta>0 ? after : before) : origin;
       destination=target;
-      const initial=Math.min(after,Math.max(before,scrollY));
+      // A release between two frames must include the last finger position.
+      const initial=Math.min(after,Math.max(before,start.top+travel));
       const distance=Math.abs(initial-target);
       const began=performance.now();
       const duration=reducedMotion.matches || distance<1 ? 0 : 130+240*Math.sqrt(distance/h);
+      const pause=Math.max(0,elapsed-(start.time-start.timeStamp)-32);
+      const speed=cancelled ? 0 : start.speed*Math.sign(target-initial)*Math.exp(-pause/60);
+      const slope=distance ? Math.max(0,Math.min(2.7,speed*duration/distance)) : 0;
       function settle(now) {
         if (!turning || destination!==target || !eligible()) {
           restoreSnap();
@@ -1798,7 +1854,7 @@ function pinchScrollableArt(surface, image, resize) {
         }
         const t=duration ? Math.min(1,Math.max(0,(now-began)/duration)) : 1;
         // Continuous release with a soft landing and no spring overshoot.
-        const y=target+(initial-target)*(1-t)**3*(1+1.25*t);
+        const y=target+(initial-target)*(1-t)**3*(1+(3-slope)*t);
         if (Math.abs(y-target)>1 && t<1) {
           shiftPage(y);
           settleFrame=requestAnimationFrame(settle);
@@ -1849,6 +1905,9 @@ function pinchScrollableArt(surface, image, resize) {
     window.addEventListener('touchstart', event => {
       cancelAnimationFrame(reboundFrame);
       cancelAnimationFrame(settleFrame);
+      cancelAnimationFrame(dragFrame);
+      dragFrame=0;
+      if (turning) destination=null;
       // A new finger may catch the previous release mid-flight. Re-enabling
       // mandatory snap here teleports to a boundary before the new drag.
       const caught=turning && event.touches.length===1 && eligible();
@@ -1856,7 +1915,8 @@ function pinchScrollableArt(surface, image, resize) {
       finger = null;
       if (!handheldView.matches || activeScene || sceneChange || event.touches.length !== 1 ||
           // On touch screens the film list only uses the horizontal axis.
-          event.target.closest?.('dialog, .music-wizard, [data-free-scroll]:not(.screening-lineup), input, video, model-viewer, [role="slider"]') ||
+          event.target.closest?.('dialog, .music-wizard, [data-free-scroll]:not(.screening-lineup), input, video:not(.screening-preview), [role="slider"]') ||
+          (!inApp && event.target.closest?.('model-viewer')) ||
           window.visualViewport?.scale > 1.01) {
         if(caught){restoreSnap();destination=null}
         return;
@@ -1866,12 +1926,9 @@ function pinchScrollableArt(surface, image, resize) {
       // block the section label that the snap observer is about to report.
       clearTimeout(turnTimeout);
       destination = null;
-      finger = {x:touch.clientX, y:touch.clientY, top:scrollY, height:innerHeight, timeStamp:event.timeStamp, travel:0};
+      finger = {x:touch.clientX, y:touch.clientY, top:scrollY, height:innerHeight, timeStamp:event.timeStamp, travel:0, time:event.timeStamp, dy:0, speed:0};
       if (book?.contains(event.target)) finger.bounds=stopsForTouch(finger);
-      if(caught){
-        if(finger.bounds)finger.owns=true;
-        else restoreSnap();
-      }
+      if(caught && !finger.bounds)restoreSnap();
     }, {passive:true});
     // A slow release just short of halfway otherwise starts two animations:
     // the browser snaps back before the assisted turn can continue forward.
@@ -1914,7 +1971,7 @@ function pinchScrollableArt(surface, image, resize) {
       const touch = event.changedTouches[0];
       const dy = start.y - touch.clientY;
       if (settlePage(start,dy,start.x-touch.clientX,event.timeStamp-start.timeStamp,false)) return;
-      if (start.height !== innerHeight) return;
+      if (start.bounds || start.height !== innerHeight) return;
       const distance = Math.abs(dy);
       if (distance < 2 * Math.abs(start.x - touch.clientX) || start.travel - distance > 12) return;
       const dir = Math.sign(dy);
@@ -2008,6 +2065,7 @@ function pinchScrollableArt(surface, image, resize) {
       if(turning && event?.type==='pointerdown' && event.pointerType==='touch')return;
       cancelAnimationFrame(reboundFrame);
       cancelAnimationFrame(settleFrame);
+      finger=null;
       restoreSnap();
       clearTimeout(turnTimeout);
       destination = null;

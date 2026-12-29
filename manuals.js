@@ -1,4 +1,4 @@
-whenChapterNear(document.getElementById('manuals'), () => {
+preparePrintChapter(document.getElementById('manuals'), warm => {
   'use strict';
   const stage = document.querySelector('#manuals');
   const reader = document.querySelector('#manual-reader');
@@ -36,11 +36,12 @@ whenChapterNear(document.getElementById('manuals'), () => {
   function measure() {
     const w=Math.min(desk.clientWidth*.64,desk.clientHeight*.532);
     if (!w) return;
+    const thumb=list.querySelector('.print-thumb');
+    const thumbWidth=thumb && parseFloat(getComputedStyle(thumb).width);
     shelf.style.width=w+'px';
     shelf.style.height=w*1.6+'px';
     shelf.style.setProperty('--mp-scale',w/600);
-    const thumb=list.querySelector('.print-thumb');
-    if(thumb)list.style.setProperty('--mp-scale',parseFloat(getComputedStyle(thumb).width)/600);
+    if(thumbWidth)list.style.setProperty('--mp-scale',thumbWidth/600);
   }
   // After a swipe a WebView may deliver pointerup but suppress click.
   // Consume that tap once and leave keyboard / switch clicks native.
@@ -60,6 +61,18 @@ whenChapterNear(document.getElementById('manuals'), () => {
     };
     button.onclick=e=>{if((!e.detail && e.pointerType!=='touch') || performance.now()-handled>650)act()};
   }
+  // Reserve every tap target immediately. Spread the eight miniature
+  // print layouts across quiet frames while the facing chapter is on screen.
+  let covers=0,coverFrame=0;
+  function fillCovers(){
+    cancelAnimationFrame(coverFrame);
+    const end=warm && !visible ? Math.min(catalog.length,covers+2) : catalog.length;
+    while(covers<end){
+      list.children[covers].firstElementChild.innerHTML=panel(catalog[covers],0);
+      covers++;
+    }
+    if (covers<catalog.length) coverFrame=requestAnimationFrame(fillCovers);
+  }
   function mount(){
     if(mounted)return;
     mounted=true;
@@ -67,18 +80,22 @@ whenChapterNear(document.getElementById('manuals'), () => {
       const b=document.createElement('button');
       b.type='button';
       b.setAttribute('aria-label',item.name+' · '+item.language);
-      b.innerHTML='<span class="print-thumb" aria-hidden="true">'+panel(item,0)+'</span>';
+      b.innerHTML='<span class="print-thumb" aria-hidden="true"></span>';
       design(b.firstElementChild,item);
       onTap(b,()=>show(i));
       list.append(b);
     }
+    displayBook();
+    if (warm) coverFrame=requestAnimationFrame(fillCovers);
+    else fillCovers();
     if ('ResizeObserver' in window){
       const ro=new ResizeObserver(measure);
       ro.observe(desk);
       ro.observe(list.querySelector('.print-thumb'));
-    } else window.addEventListener('resize',measure);
-    measure();
-    displayBook();
+    } else {
+      measure();
+      window.addEventListener('resize',measure);
+    }
   }
   function selectPage(k) {
     selected=k;
@@ -153,17 +170,17 @@ whenChapterNear(document.getElementById('manuals'), () => {
   }
   const viewing=new IntersectionObserver(entries=>{
     const e=entries[entries.length-1];
-    if(!visible&&e.intersectionRatio>=.5) {
+    if(!visible&&e.intersectionRatio>=.14) {
       visible=true;
       mount();
-      measure();
+      if(covers<catalog.length)fillCovers();
       if(!seen.has(current))present();
     }else if(visible && e.intersectionRatio<.1){
       visible=false;
       stopTurns();
       release();
     }
-  },{threshold:[0,.1,.5]});
+  },{threshold:[0,.1,.14]});
   viewing.observe(stage);
   mount();
   document.querySelectorAll('#manuals [data-step], #manual-reader [data-step]').forEach(button=>{
