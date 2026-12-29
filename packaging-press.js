@@ -1,12 +1,14 @@
 // Draw the colour plate and the finishing plate from one set of print coordinates.
 // Red = hot foil, green = clear varnish, blue = raised impression. No extra GL context.
-async function packagePress(work, parts, region, limit, miniature = false) {
-  const {id, code} = work;
+function cartonPhoto(id,miniature=false) {
   const photo = {2:'scope', 4:'S716-front', 1:'air-hero', 3:'power-hero'}[id];
+  return photo && 'assets/manuals/' + (miniature ? 'small-' : '') + photo + (id===2 && !miniature ? '.jpg' : '.webp');
+}
+async function packagePress(work, parts, region, limit, miniature = false, image) {
+  const {id, code} = work;
+  const path=cartonPhoto(id,miniature);
   const offscreen=typeof document==='undefined';
-  let image;
-  if (photo) {
-    const path='assets/manuals/' + (miniature ? 'small-' : '') + photo + (id===2 && !miniature ? '.jpg' : '.webp');
+  if (path && !image) {
     if (offscreen) {
       const response=await fetch(path);
       if (!response.ok) throw Error('Missing carton artwork');
@@ -56,6 +58,22 @@ async function packagePress(work, parts, region, limit, miniature = false) {
     }
   }
   const rect = (x,y,w,h,col,m)=>draw(col,m,c=>c.fillRect(x,y,w,h));
+  function rounded(x,y,w,h,r) {
+    const p=new Path2D();
+    if (typeof p.roundRect==='function') p.roundRect(x,y,w,h,r);
+    else {
+      // Older embedded engines have Path2D but no roundRect. Use the
+      // same four circular corners in the worker and on the main canvas.
+      r=Math.min(r,w/2,h/2);
+      p.moveTo(x+r,y);
+      p.arcTo(x+w,y,x+w,y+h,r);
+      p.arcTo(x+w,y+h,x,y+h,r);
+      p.arcTo(x,y+h,x,y,r);
+      p.arcTo(x,y,x+w,y,r);
+      p.closePath();
+    }
+    return p;
+  }
   function shape(d,col,lw=0,m) {
     const p=typeof d==='string'?new Path2D(d):d;
     draw(col,m,c=>{if (lw) { c.lineWidth=lw;c.stroke(p); } else c.fill(p);});
@@ -125,7 +143,7 @@ async function packagePress(work, parts, region, limit, miniature = false) {
     local(853,h*.456,0,s,()=>{
       const stroke=p=>shape(p,fg,3);
       function outline(x,y,w,h,r) {
-        const path=new Path2D();path.roundRect(x,y,w,h,r);shape(path,fg,3);
+        shape(rounded(x,y,w,h,r),fg,3);
       }
       if (id===4) {
         outline(-52,-75,104,150,24);stroke('M-52 -31H52 M-52 42H52');
@@ -618,7 +636,7 @@ async function packagePress(work, parts, region, limit, miniature = false) {
       label('Dual Basket',55,307,98,pearl,834,700,sans,-5,clear);
       label('双仓料理',63,398,52,pearl,604,500,sans,6);
       for(const [x,w] of [[670,167],[842,94]]) {
-        const basket=new Path2D();basket.roundRect(x,344,w,102,18);
+        const basket=rounded(x,344,w,102,18);
         shape(basket,'#ffffff',4,clear);
         rect(x+w/2-10,418,20,46,'#ffb45c',stamp);
       }

@@ -12,6 +12,14 @@ prepareGalleryChapter(document.getElementById('manuals'), warm => {
 
   const desk = pick('.manual-desk');
   const stack = pick('.print-set');
+  if (handheldView.matches) {
+    // The first book and the carton need the identical original. Leave the
+    // small print underneath until the large, transparent shaver is painted.
+    const clearProof=e=>{
+      if (e.target.matches('[data-model="S716"] .mp-photo img')) e.target.classList.add('printed');
+    };
+    stack.addEventListener('load',clearProof,true);
+  }
   const languageEditions = {'zh-CN':'中文版',en:'英语版',ru:'俄语版',ko:'韩语版',fr:'法语版',de:'德语版'};
   const list = pick('.manual-list');
   const viewport = get('.manual-viewport');
@@ -90,7 +98,13 @@ prepareGalleryChapter(document.getElementById('manuals'), warm => {
       face.surface.parentElement.style.visibility='';
       if (!unprinted.length && visible && !seen.has(current)) present();
     } else if (covers<catalog.length) {
-      list.children[covers].firstElementChild.innerHTML=panel(catalog[covers],0);
+      const cover=panel(catalog[covers],0);
+      // These are the same press photos sized for a small filmstrip. Only
+      // the selected book and its reader need the full, zoomable original.
+      list.children[covers].firstElementChild.innerHTML=handheldView.matches
+        ? cover.replace(/src="assets\/manuals\/([\w-]+)\.(?:jpg|webp)"/,
+            'fetchpriority="low" src="assets/manuals/small-$1.webp"')
+        : cover;
       covers++;
     }
     if (unprinted.length || covers<catalog.length) queuePrint();

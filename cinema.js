@@ -121,12 +121,15 @@
       !document.documentElement.hasAttribute('data-portfolio-loading');
     if (!animating) setDepth();
     if (visible) shards ??= mountHeroShards();
-    shards?.setActive(animating);
+    const opening=handheldView.matches && visible && !paused && !document.hidden && !covered() &&
+      document.documentElement.hasAttribute('data-portfolio-loading') && document.getElementById('folio-load')?.preparing;
+    shards?.setActive(animating || !!opening);
     if (!animating) shards?.light.clear();
     if (!obscured) refreshStill();
   }
 
   window.addEventListener('portfolio:enter',syncMotion,{once:true});
+  window.addEventListener('portfolio:prepare',syncMotion,{once:true});
 
   function syncPreferences() {
     paused = defaultPause();

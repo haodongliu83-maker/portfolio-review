@@ -71,25 +71,54 @@
   // Decode on approach, then build a complete frame during a quiet moment
   // on the preceding page. Crossing the fold only resumes the existing clock.
   let nearby=false, primed=false, decoded, build, idle=0, settleTimer=0;
-  function materials() {
-    if (!decoded) {
-      const images=gates.map(async gate=>{
-        if (gate.image) return;
-        const image=new Image();
-        image.decoding='async';
-        image.src='assets/2d/portal-ring-'+gate.link.dataset.market+'.webp';
-        await image.decode();
-        gate.image=image;
-      });
-      if (handheldView.matches && !navigator.connection?.saveData) {
-        const weave=new Image();
-        weave.src='assets/overview-inflow-weave.webp';
-        images.push(weave.decode().then(()=>weave,()=>null));
-      }
-      decoded=Promise.all(images);
+  let silk, decodedSilk, reliefTime=null, retryTimer=0, retries=0;
+  function weaveMap() {
+    if (!silk) {
+      // The profile owns retries on this same image. A stalled download
+      // must never block either portal or restart the shared clock.
+      const link=document.getElementById('phone-profile');
+      silk=link ? (link.art ||= new Image()) : new Image();
+      const ready=()=>{decodedSilk=silk};
+      const decode=()=>silk.decode().then(ready,()=>{if (silk.naturalWidth) ready()});
+      if (!silk.src) silk.src='assets/overview-inflow-weave.webp';
+      if (silk.complete && silk.naturalWidth) decode();
+      else silk.addEventListener('load',decode,{once:true});
     }
-    return decoded;
+    return silk;
   }
+  function plate(gate) {
+    // The other gate may fail while this one is still downloading. Retry
+    // just the missing relief, even in a WebView caching the failed URL.
+    if (gate.image || gate.pending) return gate.pending;
+    const url='assets/2d/portal-ring-'+gate.link.dataset.market+'.webp';
+    const saved=!gate.errors && document.getElementById('folio-load')?.stills?.get(url);
+    const image=saved && (!saved.complete || saved.naturalWidth) ? saved : new Image();
+    image.decoding='async';
+    if (handheldView.matches) image.fetchPriority='high';
+    if (!image.src) image.src=gate.errors ? url+'?retry='+gate.errors : url;
+    gate.pending=image.decode().then(()=>{ gate.image=image; },error=>{
+      gate.pending=null;
+      gate.errors=(gate.errors||0)+1;
+      throw error;
+    });
+    return gate.pending;
+  }
+  function materials() {
+    return decoded ||= Promise.all(gates.map(plate));
+  }
+  function prepareRelief() {
+    if (decoded || retryTimer || !handheldView.matches || !motion.matches || failed) return;
+    materials().then(()=>{
+      window.dispatchEvent(new Event('portfolio:portals-ready'));
+    },()=>{
+      decoded=null;
+      if (++retries<=2) retryTimer=setTimeout(()=>{
+        retryTimer=0;
+        if (eligible()) prepareRelief();
+      },700*retries);
+    });
+  }
+  window.addEventListener('online',()=>{if (eligible()) prepareRelief()});
   for (const gate of gates) {
     function follow(event) {
       if (event.pointerType === 'touch') return;
@@ -147,8 +176,8 @@
     precision mediump float;
     #endif
     varying vec2 uv;
-    uniform sampler2D plate, currents;
-    uniform float phase, variant, emphasis, arrival, surge, handheld;
+    uniform sampler2D plate, currents, silk;
+    uniform float phase, variant, emphasis, arrival, surge, handheld, relief, woven;
     uniform vec2 lightDirection;
     uniform vec4 refrain;
     const float tau = 6.2831853;
@@ -184,6 +213,23 @@
       vec2 lift = vec2(-p.x*p.y*.056,-.020-.044*abs(p.x)) + tangent*(wake.y*.075);
       vec3 skin = mix(texture2D(plate,q-lift*(fract(travel+.5)-.5)).rgb,
                       texture2D(plate,q-lift*(travel-.5)).rgb,blend);
+      // On a cold scroll, the profile's live ribbons and the two original
+      // current fields already exist. Grow the lip in that same field
+      // until both reliefs can dissolve in, without restarting the clock.
+      if (relief<1.) {
+        float lip=radius-.976-.052*(front.y-.5)-.024*(back.x-.5);
+        float u=atan(radial.y,radial.x)/tau;
+        float v=.5+lip*1.75+(front.x-.5)*.37+.15*wake.y;
+        // Bound the mip bias at the angular wrap so atan's discontinuity
+        // cannot draw a dark radial line through the illuminated rim.
+        vec3 lace=texture2D(silk,vec2(4.*u-turn*2.+.12*back.x,v),-9.).rgb;
+        vec3 wisp=texture2D(silk,vec2(2.*u+.46+turn*2.+lip*.36,.95-v+.3*wake.x),-9.).rgb;
+        float thread=exp(-lip*lip*1550.);
+        float fold=lip+.065+.086*(wake.x+front.y-.5);
+        float veil=exp(-fold*fold*26.)*(.3+.57*front.x);
+        skin=mix(vec3(.32*thread+.12*exp(-lip*lip*190.))+
+          ((lace*1.26+wisp*.94)*woven+vec3(.17))*veil,skin,relief);
+      }
       float peak = max(skin.r,max(skin.g,skin.b));
       vec3 facet = mineralReflection(radial,variant);
       float detail=.80*peak+.20*dot(skin,vec3(.3333));
@@ -347,7 +393,14 @@
     return wash;
   }
 
-  function smokeMesh(ribbons,material) {
+  // Probe completion on a later idle frame on browsers that can link
+  // asynchronously. LINK_STATUS alone blocks on the graphics driver.
+  function* linked(shader) {
+    if (!handheldView.matches) return;
+    const parallel=gl.getExtension('KHR_parallel_shader_compile');
+    do { yield; } while (parallel && !gl.isContextLost() && !gl.getProgramParameter(shader,parallel.COMPLETION_STATUS_KHR));
+  }
+  function* smokeMesh(ribbons,material) {
     const vs=compile(gl.VERTEX_SHADER,`
       attribute vec4 station, edge;
       attribute vec3 dye;
@@ -400,7 +453,7 @@
       #endif
       uniform sampler2D weave;
       uniform vec3 other;
-      uniform float yarnTime;
+      uniform float yarnTime, woven;
       uniform vec3 pulse; // entrance, plume brightness (negative for sparks), rim expansion
       uniform lowp float variant;
       varying vec4 ribbon;
@@ -426,7 +479,7 @@
         float join = smoothstep(.45,1.,pulse.x)*(1.-pulse.z);
         float aperture=smoothstep(mix(.72,.984,join),mix(.97,1.001,join),length(world));
         float otherLip=smoothstep(.985,1.21,length(world-other.xy)/other.z);
-        float alpha=density*ribbon.w*breathe*aperture*otherLip*(.84+.16*crest);
+        float alpha=density*ribbon.w*breathe*aperture*otherLip*(.84+.16*crest)*woven;
         if(pulse.y>0.) {
           float plume = smoothstep(.0,.32,u)*smoothstep(.0,.18,1.-u);
           alpha *= (.78+1.13*crest)*pulse.y*plume;
@@ -441,6 +494,7 @@
     ['station','edge','dye'].forEach((name,i)=>gl.bindAttribLocation(mesh,i,name));
     gl.linkProgram(mesh);
     gl.deleteShader(vs);gl.deleteShader(fs);
+    yield* linked(mesh);
     if (!gl.getProgramParameter(mesh,gl.LINK_STATUS)) {
       gl.deleteProgram(mesh);
       return null;
@@ -471,17 +525,43 @@
     gl.activeTexture(gl.TEXTURE2);
     const texture=gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D,texture);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,material);
+    let wovenAt=material!==silk || material===decodedSilk ? -1 : null;
+    function uploadSilk() {
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,material);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
+    if (wovenAt!==null) uploadSilk();
+    else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,1,1,0,gl.RGB,gl.UNSIGNED_BYTE,null);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.MIRRORED_REPEAT);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-    gl.generateMipmap(gl.TEXTURE_2D);
     gl.activeTexture(gl.TEXTURE0);
-    const params=Object.fromEntries(['gate','clock','yarnTime','variant','other','weave','burst','pulse'].map(name=>[name,gl.getUniformLocation(mesh,name)]));
+    gl.useProgram(program);
+    gl.uniform1i(gl.getUniformLocation(program,'silk'),2);
+    const rimLight=gl.getUniformLocation(program,'woven');
+    gl.uniform1f(rimLight,Number(wovenAt!==null));
+    const params=Object.fromEntries(['gate','clock','yarnTime','variant','other','weave','burst','pulse','woven'].map(name=>[name,gl.getUniformLocation(mesh,name)]));
     gl.useProgram(mesh);gl.uniform1i(params.weave,2);
+    gl.uniform1f(params.woven,1);
     const shellPoint=gl.getAttribLocation(program,'point');
-    return (positions,w,h,t)=>{
+    gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.enableVertexAttribArray(shellPoint);gl.vertexAttribPointer(shellPoint,2,gl.FLOAT,false,0,0);
+    return (positions,w,h,t,canUpload)=>{
+      if (wovenAt===null) {
+        if (!canUpload || material!==decodedSilk) return;
+        gl.activeTexture(gl.TEXTURE2);
+        uploadSilk();
+        gl.activeTexture(gl.TEXTURE0);
+        wovenAt=t;
+      }
+      if (wovenAt>=0) {
+        const u=Math.min(1,(t-wovenAt)/.38), light=u*u*(3-2*u);
+        gl.uniform1f(rimLight,light);
+        gl.useProgram(mesh);
+        gl.uniform1f(params.woven,light);
+        if (u===1) wovenAt=-1;
+      }
       gl.useProgram(mesh);
       gl.viewport(0,0,canvas.width,canvas.height);
       gl.bindBuffer(gl.ARRAY_BUFFER,vertices);
@@ -547,13 +627,17 @@
       washes=null;
       lastPaint=-1;
     }
-    function draw(t) {
+    function* prime(){
+      if (program && !failed && mesh===undefined) mesh=yield* smokeMesh(ribbons,material);
+    }
+    function draw(t,canUpload) {
       if (!positions.length) return;
-      if (program && !failed && mesh===undefined) mesh=smokeMesh(ribbons,material);
+      // Desktop does not yield, phones have already primed before draw.
+      if (!handheldView.matches && mesh===undefined && program && !failed) prime().next();
       if (!output && !mesh) return;
       if (program && !failed && mesh) {
         layer.hidden=true;
-        mesh(positions,layer.width,layer.height,t);
+        mesh(positions,layer.width,layer.height,t,canUpload);
         return;
       }
       layer.hidden=false;
@@ -618,7 +702,7 @@
       const cost=(performance.now()-started)/1000;
       paintInterval+=.12*(Math.max(1/60,Math.min(1/25,cost*2.7))-paintInterval);
     }
-    return {layer,resize,draw,resetMesh:()=>{mesh=undefined;}};
+    return {layer,resize,draw,prime,resetMesh:()=>{mesh=undefined;}};
   }
 
   async function loadSmoke() {
@@ -651,15 +735,16 @@
       const index = (y*size+x)*4;
       for (let channel=0;channel<3;channel++) {
         let value = 0;
-        for (const [octave,{count,grid}] of grids.entries()) {
+        for (let octave=0;octave<grids.length;octave++) {
+          const {count,grid}=grids[octave];
           const u = x*count/size, v = y*count/size;
           const ix = Math.floor(u), iy = Math.floor(v);
           const dx = u-ix, dy = v-iy;
           const sx = dx*dx*(3-2*dx), sy = dy*dy*(3-2*dy);
-          const at = (a,b) => grid[((b%count)*count+a%count)*3+channel];
-          const upper = at(ix,iy)*(1-sx)+at(ix+1,iy)*sx;
-          const lower = at(ix,iy+1)*(1-sx)+at(ix+1,iy+1)*sx;
-          value += ((1-sy)*upper+sy*lower)/(2**octave);
+          const row=iy*count, next=((iy+1)%count)*count, right=(ix+1)%count;
+          const upper=grid[(row+ix)*3+channel]*(1-sx)+grid[(row+right)*3+channel]*sx;
+          const lower=grid[(next+ix)*3+channel]*(1-sx)+grid[(next+right)*3+channel]*sx;
+          value += ((1-sy)*upper+sy*lower)/(1<<octave);
         }
         pixels[index+channel] = Math.round(value*255/1.875);
       }
@@ -731,6 +816,21 @@
       }
       sampleTime = 0; sampleFrames = 0;
     }
+    // Upload at most one late texture per refresh. Neither gate changes
+    // material until the other side is ready, including after a reversal.
+    let canUpload=!moving;
+    if (reliefTime===null && canUpload && gates.every(g=>g.image)) {
+      const next=gates.find(g=>!g.mapped);
+      if (next) {
+        gl.bindTexture(gl.TEXTURE_2D,next.texture);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,next.image);
+        next.mapped=true;
+        canUpload=false;
+      }
+      if (gates.every(g=>g.mapped)) reliefTime=primed ? time : -1;
+    }
+    const blend=reliefTime===null?0:Math.min(1,(time-reliefTime)/.38);
+    gl.uniform1f(uniforms.relief,blend*blend*(3-2*blend));
     gl.clear(gl.COLOR_BUFFER_BIT);
     const song=portfolioSoundtrack.read();
     gl.uniform1f(uniforms.handheld,Number(handheldView.matches));
@@ -773,8 +873,12 @@
       gl.drawArrays(gl.TRIANGLES,0,3);
     }
     gl.disable(gl.BLEND);
-    smoke?.draw(time);
-    if (!stage.classList.contains('portal-live')) stage.classList.add('portal-live');
+    smoke?.draw(time,canUpload);
+    if (!stage.classList.contains('portal-live')) {
+      stage.classList.add('portal-live');
+      stage.classList.remove('portal-poster');
+    }
+    if (blend===1 && !stage.classList.contains('portal-detailed')) stage.classList.add('portal-detailed');
     if (handheldView.matches) primed=true;
     if (prime) previous=0;
   }
@@ -790,6 +894,7 @@
     program = gl.createProgram();
     gl.attachShader(program,vs); gl.attachShader(program,fs); gl.linkProgram(program);
     gl.deleteShader(vs); gl.deleteShader(fs);
+    yield* linked(program);
     if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error('Portal flow unavailable');
     gl.useProgram(program);
     buffer = gl.createBuffer();
@@ -797,12 +902,13 @@
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
     const position = gl.getAttribLocation(program,'point');
     gl.enableVertexAttribArray(position); gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
-    uniforms = Object.fromEntries(['phase','variant','emphasis','lightDirection','refrain','arrival','surge','handheld'].map(name => [name,gl.getUniformLocation(program,name)]));
+    uniforms = Object.fromEntries(['phase','variant','emphasis','lightDirection','refrain','arrival','surge','handheld','relief'].map(name => [name,gl.getUniformLocation(program,name)]));
     gl.uniform1i(gl.getUniformLocation(program,'plate'),0);
     gl.uniform1i(gl.getUniformLocation(program,'currents'),1);
     gl.activeTexture(gl.TEXTURE1);
     makeCurrentTexture();
     gl.activeTexture(gl.TEXTURE0);
+    reliefTime=null;
     for (const gate of gates) {
       yield;
       gate.texture = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,gate.texture);
@@ -810,14 +916,18 @@
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,gate.image);
+      gate.mapped=!!gate.image;
+      if (gate.mapped) gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,gate.image);
+      else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,1,1,0,gl.RGB,gl.UNSIGNED_BYTE,null);
     }
+    if (gates.every(g=>g.mapped)) reliefTime=-1;
     gl.clearColor(0,0,0,0);
     yield;
     if (handheldView.matches && !smokeRequested) {
       smokeRequested=true;
       if (weave) smoke=makeSmoke(weave);
     }
+    if (handheldView.matches && smoke) yield* smoke.prime();
     resize();
     yield;
     if (handheldView.matches && gates.every(g=>g.viewport)) draw(performance.now(),true);
@@ -854,8 +964,12 @@
     loading=true;
     try {
       if (!build) {
-        const [, , weave]=await materials();
-        if (!eligible() || busy()) return;
+        let weave;
+        if (handheldView.matches) {
+          prepareRelief();
+          if (!navigator.connection?.saveData) weave=weaveMap();
+        } else await materials();
+        if (failed || !eligible() || busy()) return;
         build=setup(weave);
       }
       do {
@@ -863,6 +977,7 @@
       } while (!handheldView.matches);
     } catch {
       failed=true; program=null; build=null;
+      if (handheldView.matches) stage.classList.add('portal-poster');
       canvas.remove();
     } finally {
       loading=false; sync();
@@ -892,13 +1007,17 @@
     const entry=entries[entries.length-1];
     nearby=entry.isIntersecting && entry.boundingClientRect.width>0;
     if (!handheldView.matches) return;
-    if (nearby) stage.classList.add('portal-near');
-    if (nearby && motion.matches && !decoded) materials().catch(()=>{decoded=null});
+    if (nearby) {
+      stage.classList.add('portal-near');
+      prepareRelief();
+    }
     sync();
-  },{rootMargin:Math.round(innerHeight*.55)+'px 0px'});
+  },{rootMargin:Math.round(innerHeight*.55)+'px 0px '+Math.round(innerHeight*.83)+'px'});
   warm.observe(stage);
   canvas.addEventListener('webglcontextlost',event => {
     event.preventDefault(); failed = true; primed=false; build=null; program = null; smoke?.resetMesh(); sync();
+    stage.classList.remove('portal-detailed');
+    if (handheldView.matches) stage.classList.add('portal-poster');
   });
   canvas.addEventListener('webglcontextrestored',() => { failed = false; sync(); });
   // The scroll-linked tail is fully transparent when the 3D section settles.

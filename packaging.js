@@ -148,12 +148,8 @@ whenChapterNear(document.getElementById('packaging'), () => {
   // fallback and retain the canvases used in the dimension viewer.
   let buildingThumbs=false, proofSheet;
   async function loadProofs() {
-    const img=new Image();
-    img.decoding='async';
-    img.fetchPriority='low';
-    img.src='phone-cartons-v1.webp';
     try {
-      await img.decode();
+      const img=await pressPhoto('phone-cartons-v1.webp');
       if (img.naturalWidth===876 && img.naturalHeight===432) return img;
     } catch { /* Use the same meshes and inks locally. */ }
   }
@@ -178,6 +174,7 @@ whenChapterNear(document.getElementById('packaging'), () => {
         stamp.height=216;
         stamp.getContext('2d').drawImage(sheet,(i%3)*292,Math.floor(i/3)*216,292,216,0,0,292,216);
         el.append(stamp);
+        if (i===wanted) showProof(i);
         const target=proofStrip?.children[i]?.querySelector('canvas');
         if (target) copyThumb(stamp,target);
         continue;
@@ -192,6 +189,7 @@ whenChapterNear(document.getElementById('packaging'), () => {
       const atlas=await packagePress(w,diagrams[id],regions[id],472,true);
       mini.upload(atlas);
       makeRig(w,mini,true)(0);
+      if (i===wanted) showProof(i);
       const target=proofStrip?.children[i]?.querySelector('canvas');
       if (target) copyThumb(el.querySelector('canvas'),target);
       await new Promise(requestAnimationFrame);
@@ -202,6 +200,31 @@ whenChapterNear(document.getElementById('packaging'), () => {
   let deferredSelection = false;
   const product = $('#pkg-product');
   const retry = add(product, 'retry', 'button');
+  // Paint the chosen proof while the ink, foil and folding rig are built.
+  // Once a live carton exists keep it on stage during later changes.
+  let openingProof, firstPose;
+  function showProof(i) {
+    if (rig || !handheldView.matches) return;
+    // Export of the real phone rig in its entrance pose, before the first
+    // 16-degree turn. A late S716 must never cover a new selection.
+    if (!i && !firstPose) {
+      const path='phone-s716-pose-v1.webp';
+      firstPose=document.getElementById('folio-load')?.stills?.get(path) || new Image();
+      firstPose.addEventListener('load',()=>{if (!wanted) showProof(0)},{once:true});
+      if (!firstPose.src) firstPose.src=path;
+    }
+    const src=!i && firstPose.complete && firstPose.naturalWidth
+      ? firstPose : $('#pkg-works').children[i]?.querySelector('canvas');
+    if (openingProof) openingProof.hidden=!src;
+    if (!src) return;
+    if (!openingProof) {
+      openingProof=add(stage,'carton-proof','canvas');
+      openingProof.setAttribute('aria-hidden','true');
+    }
+    openingProof.width=src.naturalWidth||src.width;
+    openingProof.height=src.naturalHeight||src.height;
+    openingProof.getContext('2d').drawImage(src,0,0);
+  }
   retry.type = 'button';
   retry.textContent = '包装加载失败，点击重试';
   retry.hidden = true;
@@ -256,6 +279,11 @@ whenChapterNear(document.getElementById('packaging'), () => {
     rig = prepared || makeRig(work);
     turn();
     root.dataset.current = work.code;
+    if (openingProof) {
+      const proof=openingProof;
+      openingProof=null;
+      setTimeout(()=>proof.remove(),290);
+    }
     if (!handheldView.matches || labelled!==i) showCartonLabels(i);
     changeEffects.forEach(effect => effect.cancel());
     if (switching && handheldView.matches && onScreen && !dialog.open && !reducedMotion.matches) {
@@ -309,6 +337,10 @@ whenChapterNear(document.getElementById('packaging'), () => {
       return;
     }
     retry.hidden = true;
+    if (!rig && handheldView.matches) {
+      if (labelled!==i) showCartonLabels(i);
+      showProof(i);
+    }
     pending = !rig || index !== i;
     ready();
     if (dialog.open) showSheet(i);
@@ -318,7 +350,7 @@ whenChapterNear(document.getElementById('packaging'), () => {
     }
     let atlas, prepared;
     try {
-      [atlas] = await Promise.all([preparePrint(i), surfaceReady]);
+      [atlas] = await Promise.all([preparePrint(i), ensureSurface()]);
       if (!rig && handheldView.matches) {
         // Only an empty surface can be staged. Keep the previous carton
         // completely intact on subsequent changes, even on a rapid reversal.
@@ -341,9 +373,12 @@ whenChapterNear(document.getElementById('packaging'), () => {
     // Commit the picture, label, dimensions and plan together. The previous
     // frame stays visible for the entire download, including slow connections.
     const reveal = !rig && handheldView.matches && !dialog.open && !reducedMotion.matches;
+    const earlyUnfold=reveal && endpoint && visible;
+    if (earlyUnfold) endpoint=0;
     paintWork(i, atlas, prepared);
     pending = false;
-    if (reveal && !progress && !gesture) {
+    if (earlyUnfold) unfold();
+    else if (reveal && !progress && !gesture) {
       yaw -= 16;
       if (visible) {
         rotor.animate([{opacity:0},{opacity:1}],{duration:220,easing:'ease-out'});
@@ -756,17 +791,45 @@ whenChapterNear(document.getElementById('packaging'), () => {
   // orbit. A one-shot worker drops its canvases after transferring the bitmaps.
   let threadedPrint=handheldView.matches && window.Worker && window.OffscreenCanvas &&
     OffscreenCanvas.prototype.transferToImageBitmap && window.createImageBitmap;
+  async function pressPhoto(path) {
+    const panel=document.getElementById('folio-load');
+    const saved=panel && (panel.stills ||= new Map());
+    const img=saved?.get(path) || new Image();
+    img.decoding='async';
+    img.fetchPriority='high';
+    if (!img.src) {
+      saved?.set(path,img);
+      img.src=path;
+    }
+    try {
+      if (img.decode) await img.decode();
+      else if (!img.complete) await new Promise((resolve,reject)=>{
+        img.addEventListener('load',resolve,{once:true});
+        img.addEventListener('error',reject,{once:true});
+      });
+      if (!img.naturalWidth) throw Error('Empty print');
+      return img;
+    } catch (error) {
+      if (saved?.get(path)===img) saved.delete(path);
+      throw error;
+    }
+  }
   async function printAtlas(work,parts,region,limit) {
+    // Share the book's print across both chapters. Only time the actual
+    // press work, not the cellular download. Keep the source for fallback.
+    const path=handheldView.matches && cartonPhoto(work.id);
+    const source=path ? await pressPhoto(path) : undefined;
     if (threadedPrint && handheldView.matches) {
-      let worker, timer;
+      let worker, timer, photo;
       try {
-        worker=new Worker('packaging-press.js?v=dc3354bbf089');
+        photo=source && await createImageBitmap(source);
+        worker=new Worker('packaging-press.js?v=4ab90955532f');
         const planes=await new Promise((resolve,reject)=>{
           worker.onmessage=e=>resolve(e.data);
           worker.onerror=e=>{e.preventDefault();reject()};
           worker.onmessageerror=reject;
           timer=setTimeout(reject,3500);
-          worker.postMessage([work,parts,region,limit]);
+          worker.postMessage([work,parts,region,limit,false,photo],photo?[photo]:[]);
         });
         if (planes) {
           const [ink,finish]=planes;
@@ -777,10 +840,11 @@ whenChapterNear(document.getElementById('packaging'), () => {
         threadedPrint=false;
       } finally {
         clearTimeout(timer);
+        photo?.close();
         worker?.terminate();
       }
     }
-    return packagePress(work,parts,region,limit);
+    return packagePress(work,parts,region,limit,false,source);
   }
   function preparePrint(i) {
     const w=data[i], id=w.id-1;
@@ -1055,10 +1119,8 @@ whenChapterNear(document.getElementById('packaging'), () => {
       draw(faces, width, height) {
         const dpr = slot ? 2 : Math.min(Math.max(1.5,devicePixelRatio), 2, 2560 / Math.max(width, height));
         const w = Math.round(width * dpr), h = Math.round(height * dpr);
-        if (canvas.width !== w || canvas.height !== h) {
-          canvas.width = w;
-          canvas.height = h;
-        }
+        if (canvas.width !== w) canvas.width = w;
+        if (canvas.height !== h) canvas.height = h;
         if (gpu) gpu.draw(faces, width, height);
         else drawPaper(faces, width, height);
       },
@@ -1445,7 +1507,7 @@ whenChapterNear(document.getElementById('packaging'), () => {
   });
 
   // Defer print decoding and graphics allocation until the chapter is near.
-  let prepare, mounted = false, onScreen = !handheldView.matches,
+  let pendingResize=0, prepare, mounted = false, onScreen = !handheldView.matches,
     visible = false;
   const requestedBox = new URLSearchParams(location.search).get('box');
   const firstBox = Math.max(0, data.findIndex(work => work.code === requestedBox));
@@ -1462,6 +1524,15 @@ whenChapterNear(document.getElementById('packaging'), () => {
           (now-frame<phoneRefresh.period()*.45 || now-since>=68)) return;
     }
   }
+  function ensureSurface() {
+    if (!surfaceReady) {
+      surfaceReady=quietFrame().then(()=>makeSurface()).then(renderer=>{surface=renderer},err=>{
+        surfaceReady=null;
+        throw err;
+      });
+    }
+    return surfaceReady;
+  }
   function mount(first = firstBox) {
     if (mounted) return;
     mounted = true;
@@ -1475,9 +1546,16 @@ whenChapterNear(document.getElementById('packaging'), () => {
       if (!w || !h || (w===stageWidth && h===stageHeight)) return;
       stageWidth=w;
       stageHeight=h;
-      if (rig) { endTurn(); turn(); }
+      if (!rig) return;
+      endTurn();
+      clearTimeout(pendingResize);
+      pendingResize=0;
+      if (!onScreen && handheldView.matches) {
+        // Ignore intermediate toolbar sizes while another chapter is on
+        // screen. An immediate swipe back still paints at the new size.
+        pendingResize=setTimeout(()=>{pendingResize=0;turn()},180);
+      } else turn();
     }).observe(stage);
-    surfaceReady = quietFrame().then(()=>makeSurface()).then(renderer=>{ surface=renderer; });
     choose(first, true);
   }
   if (handheldView.matches) {
@@ -1502,6 +1580,11 @@ whenChapterNear(document.getElementById('packaging'), () => {
       const entry = entries[entries.length-1];
       const height = Math.min(entry.boundingClientRect.height, entry.rootBounds?.height || innerHeight);
       onScreen = entry.intersectionRect.height > 0;
+      if (onScreen && pendingResize) {
+        clearTimeout(pendingResize);
+        pendingResize=0;
+        turn();
+      }
       visible = height > 0 && entry.intersectionRect.height >= height * 0.48;
       if (visible && handheldView.matches) {
         enterCarton();

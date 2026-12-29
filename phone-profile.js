@@ -19,7 +19,7 @@
   let tx=0,ty=0,frame=0,active=false,away=false,loaded=false;
   let paint,previous=0,time=0,dirty=true,queued=false,unavailable=false;
   const gaps=new Float32Array(4);
-  const smoke=source.art || new Image();
+  const smoke=source.art ||= new Image();
   smoke.decoding='async';
   smoke.fetchPriority='high';
   const plates=[source.facets || new Image(),atlas.art || new Image()];
@@ -58,11 +58,10 @@
     if(!plates[1].src)plates[1].src=atlas.href;
     fit();
   }
-  function compose(w,h,end){
+  function compose(w,h,end,start,yearsEnd,top,nameWidth){
     const wide=w>h,unit=Math.min(w,h*.62,470)/100;
-    const name=section.querySelector('#overview-title'),start=offset(section.querySelector('#overview-label'));
-    const room=[[0,start],[start,offset(years)+years.offsetHeight],[offset(years)+years.offsetHeight,offset(heading)],
-      [offset(heading),end],[end,h]];
+    const room=[[0,start],[start,yearsEnd],[yearsEnd,top],[top,end],[end,h]];
+    const halfText=Math.max(nameWidth/2,w*.21);
     chips.forEach(([n,x,y,size,angle,z,alpha,zone],i)=>{
       const [a,b]=room[zone],height=b-a;
       let px=x*w*.01,py=a+y*height*.01;
@@ -73,7 +72,6 @@
       const lean=Math.min(w*.135,h*.084)*z;
       let dx=lean,dy=lean*.57;
       if(zone===1){
-        const halfText=Math.max(name.offsetWidth/2,w*.21);
         const safe=Math.max(3,Math.abs(px-w*.5)-halfText-half-4);
         dx=Math.sign(lean)*Math.min(Math.abs(lean),safe);
       }else if(zone===3){
@@ -103,10 +101,15 @@
     if(!w || !h)return;
     const scale=Math.min(devicePixelRatio||1,2,Math.sqrt((qqPhone()?475000:675000)/(w*h)));
     const cw=Math.round(w*scale),ch=Math.round(h*scale);
-    if(canvas.width!==cw || canvas.height!==ch){canvas.width=cw;canvas.height=ch}
+    // Measure the complete text stack once before touching any of the
+    // 27 spare planes. Interleaving the reads forces multiple layouts.
     const top=offset(heading),end=offset(story)+story.offsetHeight;
-    compose(w,h,end);
-    gaps[0]=(offset(years)+years.offsetHeight+top)*.5/h;
+    const start=offset(section.querySelector('#overview-label')),yearsEnd=offset(years)+years.offsetHeight;
+    const nameWidth=section.querySelector('#overview-title').offsetWidth;
+    if(canvas.width!==cw)canvas.width=cw;
+    if(canvas.height!==ch)canvas.height=ch;
+    compose(w,h,end,start,yearsEnd,top,nameWidth);
+    gaps[0]=(yearsEnd+top)*.5/h;
     gaps[1]=(end+.47*(h-end))/h;
     gaps[2]=top/h;gaps[3]=end/h;
     air.style.setProperty('--cross',gaps[0]*100+'%');
@@ -164,10 +167,15 @@
     gl.uniform1i(loc('weave'),0);gl.uniform1i(loc('field'),1);
     gl.clearColor(0,0,0,0);gl.enable(gl.BLEND);
     const cuts=loc('chips[0]');
-    let seen=0,mapped=false;
+    let seen=0,mapped=false,uploaded=0;
     function bindCuts(){
-      if(mapped || !plates.every(im=>im.complete && im.naturalWidth))return;
-      texture(2,plates[0]);texture(3,plates[1]);
+      // A late sheet must not upload and generate two sets of mipmaps on
+      // the same swipe frame. CSS keeps the original cuts and tilt until
+      // the complete pair is ready, even on a quick return from the doors.
+      if(mapped || !plates[uploaded].complete || !plates[uploaded].naturalWidth)return;
+      if(movingOnPhone(performance.now()) && scrollY>innerHeight+1 && !calm.matches)return;
+      texture(2+uploaded,plates[uploaded]);
+      if(++uploaded<2){request();return}
       gl.uniform1i(loc('facets'),2);gl.uniform1i(loc('gems'),3);
       mapped=true;art.dataset.cuts='ready';
     }
@@ -242,10 +250,35 @@
       if(!handheldView.matches && art.isConnected){box?.disconnect();art.remove()}
     }else{dirty=true;request()}
   }
-  for(const image of plates)image.onload=()=>{dirty=true;request()};
-  smoke.onload=prepare;
-  smoke.onerror=()=>{if(smoke.src===source.href && navigator.onLine!==false)smoke.src=source.href+'?retry=1'};
-  if(smoke.src && smoke.complete && !smoke.naturalWidth)smoke.onerror();
+  // A failed response may be cached by an in-app browser. Retry just the
+  // lost plate. Keep the other layers, animation clock and tilt calibration.
+  function monitor(image,url,ready){
+    let timer=0,attempt=0;
+    function retry(){
+      if(timer || attempt>=2 || document.hidden || navigator.onLine===false || !handheldView.matches)return;
+      timer=setTimeout(()=>{
+        timer=0;
+        if(document.hidden || navigator.onLine===false || !handheldView.matches ||
+           !image.complete || image.naturalWidth)return;
+        image.src=url+'?retry='+(++attempt);
+      },attempt?1150:360);
+    }
+    function resume(){
+      if(image.src && image.complete && !image.naturalWidth)retry();
+    }
+    image.addEventListener('load',()=>{clearTimeout(timer);timer=0;ready()});
+    image.addEventListener('error',retry);
+    document.addEventListener('visibilitychange',resume);
+    window.addEventListener('online',()=>{attempt=0;resume()});
+    resume();
+  }
+  plates.forEach((image,i)=>monitor(image,i?atlas.href:'assets/mobile/facets.webp',()=>{
+    if(image.src.includes('?retry='))for(const chip of spares){
+      if(chip.classList.contains('long-cut')===!i)chip.style.backgroundImage='url("'+image.src+'")';
+    }
+    dirty=true;request();
+  }));
+  monitor(smoke,source.href,prepare);
   canvas.addEventListener('webglcontextlost',event=>{
     event.preventDefault();paint=null;delete art.dataset.lit;delete art.dataset.cuts;
   });
@@ -261,7 +294,6 @@
   watchPhoneDialogs(sync);
   handheldView.addEventListener('change',sync);
   calm.addEventListener('change',sync);
-  window.addEventListener('online',()=>{if(loaded && !smoke.naturalWidth)smoke.src=source.href});
   window.addEventListener('pageshow',()=>{away=false;sync()});
   window.addEventListener('pagehide',()=>{away=true;sync()});
   document.addEventListener('visibilitychange',sync);

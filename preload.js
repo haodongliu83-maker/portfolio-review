@@ -32,6 +32,7 @@
     if (!repaint) repaint = setTimeout(draw,70);
   }
   function problem(label,again) {
+    panel.classList.add('fl-error');
     panel.bindHero?.();
     panel.started = true;
     panel.release();
@@ -39,6 +40,7 @@
     state.textContent = label;
     retry.hidden = false;
     retry.onclick = () => {
+      panel.classList.remove('fl-error');
       retry.hidden = true;
       state.textContent = panel.backgroundLabel;
       again();
@@ -155,6 +157,9 @@
   // the original films, music, galleries and models when they are needed.
   const homeEntry = !location.hash || location.hash === '#home';
   function baseAsset(path) {
+    // Let the opening's own font face populate the CSS cache. A fetch
+    // cannot be coalesced in QQ while that preload is still in flight.
+    if (!desktop && path==='assets/BarlowCondensed-ExtraBold.woff2') return false;
     if (path === 'phone-sivan-familiar-v1.webp') return !desktop;
     if (/^assets\/(Barlow|music-wizard|cursor-arrow|prism-nocturne)/.test(path)) return true;
     if (path === 'phone-gems-v1.webp' || path === 'assets/mobile/facets.webp') return !desktop && homeEntry;
@@ -243,7 +248,7 @@
     const slow = /(^|-)2g|3g/.test(navigator.connection?.effectiveType || '');
     const mediaJobs = [worker(films,first)];
     if (!slow) mediaJobs.push(worker(films));
-    await panel.entered;
+    await (panel.opening ? panel.ready : panel.entered);
     collect(observer.takeRecords());
     const imageJobs = Array.from({length:slow?1:3},()=>worker(images));
     await Promise.all([...imageJobs,...mediaJobs,panel.ready]);
@@ -258,7 +263,8 @@
       return;
     }
     draw(true);
-    state.textContent = panel.progressLabel+'就绪';
+    state.textContent = panel.opening ? '视觉 & AI 设计展示' : panel.progressLabel+'就绪';
+    if (panel.opening) await panel.entered;
     setTimeout(() => {
       panel.classList.add('fl-done');
       setTimeout(() => {

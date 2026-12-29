@@ -1,4 +1,8 @@
-@font-face{font-family:Barlow;src:url("assets/BarlowCondensed-ExtraBold.woff2") format("woff2");font-weight:800;font-display:swap}
+/* On phones the opening already defines this face before the bundle.
+   Declaring it again forces some no-store WebViews to transfer it twice. */
+@media (min-width:701px) and (min-height:501px), (min-width:701px) and (pointer:fine) {
+  @font-face{font-family:Barlow;src:url("assets/BarlowCondensed-ExtraBold.woff2") format("woff2");font-weight:800;font-display:swap}
+}
 /* Keep a medium floor for Latin in mixed-script labels. Chinese glyphs
    retain their own weight and the custom signatures still use Barlow. */
 @font-face {

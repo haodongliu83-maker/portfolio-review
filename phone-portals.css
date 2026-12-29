@@ -64,7 +64,27 @@
     border-radius:50%;
     transition:opacity .30s cubic-bezier(.44,.16,.77,.54);
   }
-  .commerce-portals.portal-near .portal-art::before {background-image:url("phone-portal-start-v1.webp")}
+  /* While the finger is moving we avoid creating a GL context. Light
+     both openings immediately, using the profile silk already in memory.
+     Reduced-motion and software-only paths retain the original poster. */
+  @media(prefers-reduced-motion:no-preference) {
+    .commerce-portals.portal-near:not(.portal-poster) .portal-art::before {
+      inset:0;
+      background:
+        url("assets/overview-inflow-weave.webp") center/cover no-repeat,
+        conic-gradient(from -30deg,var(--gate-current),var(--facet-shadow) 9%,var(--facet-glint) 21%,
+          var(--facet-right) 32%,var(--facet-lower) 55%,var(--gate-secondary) 65%,var(--facet-left) 78%,var(--gate-current));
+      background-blend-mode:screen;
+      --gate-mask:radial-gradient(closest-side,transparent 51%,#0002 69%,#0007 80%,#0004 84%,
+        #000d 86%,#000 87%,#0009 89%,#0003 93%,transparent 100%);
+      -webkit-mask-image:var(--gate-mask);
+      mask-image:var(--gate-mask);
+    }
+    .commerce-portals.portal-near.portal-poster .portal-art::before {background-image:url("phone-portal-start-v1.webp")}
+  }
+  @media(prefers-reduced-motion:reduce) {
+    .commerce-portals.portal-near .portal-art::before {background-image:url("phone-portal-start-v1.webp")}
+  }
   .commerce-portals [data-market=crossborder] .portal-art::before {background-position:center bottom}
   .commerce-portals:not(.portal-near) .portal-art::before {content:none}
   .commerce-portals:not(.portal-live) .commerce-portal:is(:hover,:focus-visible) .portal-art {filter:none}
@@ -74,8 +94,10 @@
     background:conic-gradient(from -11deg,var(--gate-secondary),transparent 10%,transparent 16%,
       var(--gate-current) 24%,#fff 26%,transparent 31%,transparent 53%,
       var(--gate-secondary) 65%,var(--facet-glint) 69%,transparent 76%,transparent 87%,var(--gate-secondary));
-    mask-image:radial-gradient(closest-side,transparent 60%,#0002 69%,transparent 78%,
+    --reflection-mask:radial-gradient(closest-side,transparent 60%,#0002 69%,transparent 78%,
       #0005 85%,#000b 88%,#0002 90%,transparent 92%,#000a 93%,transparent 93.7%);
+    -webkit-mask-image:var(--reflection-mask);
+    mask-image:var(--reflection-mask);
     opacity:.72;
     mix-blend-mode:normal;
   }
@@ -92,6 +114,9 @@
   }
   @supports not ((mask-image:linear-gradient(white,black)) or (-webkit-mask-image:linear-gradient(white,black))) {
     .commerce-portals .portal-art::after {display:none}
+    .commerce-portals.portal-near:not(.portal-poster) .portal-art::before {
+      background:radial-gradient(closest-side,transparent 74%,var(--gate-current) 87%,transparent 93%);
+    }
   }
   @keyframes phone-orbit {to{transform:rotate(1turn)}}
   .commerce-portals.portal-awake .portal-orbit {

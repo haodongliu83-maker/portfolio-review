@@ -512,6 +512,9 @@ function mountHeroShards() {
       }
       if (position) placed.push(position);
     }
+    // Read the film planes while the layout is still clean. Moving all the
+    // small pieces first used to force a second layout on every rotation.
+    mobileLayout=measurePhonePlates(w,h,placed);
     // The four foreground cuts have independent orbits. Smaller distant
     // fragments sharing a current move on a single tightly bounded layer.
     cluster.style.left=cluster.style.top='0';
@@ -563,11 +566,14 @@ function mountHeroShards() {
     elements.push(...currents.map(item=>item.plane));
     if (!cluster.isConnected) display.append(cluster);
     if (elements.length!==cluster.childElementCount || elements.some((e,i)=>e!==cluster.children[i])) cluster.replaceChildren(...elements);
+    mobileSurface?.worker.postMessage({layout:mobileLayout});
+  }
+  function measurePhonePlates(w,h,placed){
     // Read geometry only on an actual layout change. The worker can then
     // animate every facet without measuring or writing the document again.
     const dpr=Math.min(devicePixelRatio||1,2.75,Math.sqrt(1650000/(w*h)));
     const copy=stage.parentElement.querySelector('.greet-composition');
-    mobileLayout={
+    return {
       w,h,dpr,calm:calmGlass.matches,
       copyW:copy.offsetWidth,copyH:copy.offsetHeight,
       plates:plates.map((plate,i)=>{
@@ -581,7 +587,6 @@ function mountHeroShards() {
         angle:(tilt+(cell<16 ? (cell%2 ? -90 : 90) : 1))*Math.PI/180,
         ratio:cell<16?cuts[cell+(cell<5?1:2)][0]:1}))
     };
-    mobileSurface?.worker.postMessage({layout:mobileLayout});
   }
 
   let layoutStamp = '';

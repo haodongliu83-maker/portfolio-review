@@ -10,6 +10,20 @@
   }
   #manuals::before {background:linear-gradient(#06091175,transparent 45%,#06091187)}
   #packaging::before {background:linear-gradient(#06091187,transparent 52%,#060911bc)}
+  /* Individual rotate is missing in some in-app WebViews. */
+  :is(#packaging,#packaging-reader) .prev svg {rotate:none;transform:rotate(180deg)}
+  #pkg-stage .carton-proof {
+    position:absolute;inset:0;width:100%;height:100%;object-fit:contain;
+    pointer-events:none;transition:opacity .24s ease;
+  }
+  #packaging[data-current] .carton-proof {opacity:0}
+  #packaging:not([data-current]) .carton-hint {visibility:hidden}
+  #pkg-works .choice:first-child .thumb:empty {
+    background:url("phone-s716-pose-v1.webp") center/contain no-repeat;
+  }
+  #manuals .print-set[data-model="S716"] .mp-photo img:not(.printed) {
+    background:url("assets/manuals/small-S716-front.webp") center/contain no-repeat;
+  }
   .screening-heading-text{
     font-weight:730;letter-spacing:-.035em;-webkit-text-stroke:0;
   }

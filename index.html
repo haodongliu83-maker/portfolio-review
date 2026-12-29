@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-folio-build="f17916c6bab8" lang="zh-CN">
+<html data-folio-build="fe5b9067d4f9" lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -88,8 +88,8 @@
     })();
   </script>
   <!-- Start the phone bundles before the artwork while keeping the loader paint independent of the stylesheet. -->
-  <link rel="preload" as="style" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.css?v=25bafd0cbdb7">
-  <link rel="preload" as="script" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.js?v=087637641489">
+  <link rel="preload" as="style" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.css?v=d4c86199373b">
+  <link rel="preload" as="script" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.js?v=8a992893778a">
   <link id="phone-profile" as="image" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="low" href="assets/overview-inflow-weave.webp">
   <link id="phone-pieces" as="image" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="low" href="phone-profile-cuts-v1.webp">
   <link id="overview-material" as="image" media="(min-width:701px) and (min-height:501px), (min-width:701px) and (pointer:fine)" href="assets/overview-natural-cleavage.webp">
@@ -148,7 +148,7 @@
   <link rel="preload" as="image" media="(min-width:701px) and (any-hover:hover) and (any-pointer:fine) and (forced-colors:none)" href="assets/cursor-crystal-grip.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%230b101b'/%3E%3Cpath d='M47 14H22l-8 17 25 5-5 10H14l-4 7h28l10-22-25-5 3-5h18z' fill='%23dce8fe'/%3E%3C/svg%3E">
   <link rel="preload" href="preload-map.json?v=4f13d179eb" as="fetch" fetchpriority="low" crossorigin>
-  <link rel="preload" href="assets/BarlowCondensed-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/BarlowCondensed-ExtraBold.woff2" media="(min-width:701px) and (min-height:501px), (min-width:701px) and (pointer:fine)" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/sivan-inter-latin.woff2" media="(min-width:701px) and (min-height:501px), (min-width:701px) and (pointer:fine)" as="font" type="font/woff2" crossorigin>
   <style>
     #folio-load[hidden],#folio-load [hidden]{display:none!important}
@@ -197,8 +197,35 @@
     #folio-load.fl-done{opacity:0;pointer-events:none;transition:opacity .32s}
     html[data-portfolio-loading] body>:not(#folio-load){interactivity:inert}
     @media(max-width:700px),(max-height:500px) and (pointer:coarse){
+      @font-face{font-family:Barlow;src:url("assets/BarlowCondensed-ExtraBold.woff2") format("woff2");font-weight:800;font-display:swap}
       #folio-load:not(.fl-small)::before{animation:none;inset:0}
       #folio-load:not(.fl-small)::after{content:none}
+      #folio-load.fl-opening:not(.fl-small) {
+        background:radial-gradient(ellipse 110% 58% at 15% 67%,#17295666,transparent),
+          radial-gradient(ellipse 80% 55% at 93% 25%,#3e234e70,transparent),#06091a;
+      }
+      #folio-load.fl-opening:not(.fl-small)::before {
+        inset:-10%;background:url("assets/overview-inflow-weave.webp") center/cover no-repeat;
+        mix-blend-mode:screen;opacity:.23;
+      }
+      #folio-load.fl-opening:not(.fl-small) .fl-title{font-size:clamp(66px,19vw,96px)}
+      #folio-load.fl-opening:not(.fl-small) .fl-row{margin-top:14px;min-height:30px;align-items:center}
+      #folio-load.fl-opening:not(.fl-small) .fl-state{font-size:13px;letter-spacing:.08em}
+      #folio-load.fl-opening:not(.fl-small) .fl-enter{min-height:44px;margin-left:auto}
+      #folio-load.fl-opening:not(.fl-small) :is(.fl-amount,.fl-bytes){display:none}
+      #folio-load.fl-opening.fl-leaving{opacity:0;pointer-events:none;transition:opacity .22s ease}
+      #folio-load.fl-opening.fl-leaving .fl-body{transform:translateY(-8px);transition:transform .22s ease}
+      #folio-load.fl-opening:not(.fl-small) .fl-track{height:2px}
+      @media(prefers-reduced-motion:no-preference){
+        #folio-load.fl-opening:not(.fl-small)::before{animation:fl-air 4s ease-in-out infinite alternate}
+        #folio-load.fl-opening:not(.fl-small) .fl-track::before{
+          content:"";position:absolute;inset:0 72% 0 0;
+          background:linear-gradient(90deg,transparent,#d6f6ff,transparent);
+          animation:fl-sweep 1.6s ease-in-out alternate infinite;
+        }
+        @keyframes fl-sweep{to{transform:translateX(256%)}}
+      }
+      #folio-load.fl-small.fl-opening:not(.fl-error){visibility:hidden}
       /* Never put a stale 0% over playing crystals. Allow the retry button
          through even if the manifest itself was unavailable. */
       #folio-load.fl-small.fl-cover.fl-away:has(.fl-retry[hidden]),
@@ -256,14 +283,22 @@
       // but never delay it beyond two seconds.
       const profile = document.getElementById('phone-profile');
       if (panel.onDemand && (!location.hash || location.hash === '#home') && matchMedia(profile.media).matches) {
+        // Spend at most the first three seconds of a cold navigation on
+        // the opening. A reload, history traversal or re-entry never replays it.
+        const nav=performance.getEntriesByType('navigation')[0];
+        if ((!nav || nav.type==='navigate') && !new URLSearchParams(location.search).has('__folio_update') &&
+            !matchMedia('(prefers-reduced-motion:reduce)').matches) {
+          panel.opening=true;
+          panel.classList.add('fl-opening');
+          panel.querySelector('.fl-amount').textContent='';
+        }
         const warmup = new AbortController();
         const {signal} = warmup;
         let deadline;
         root.dataset.deferProfile = '';
         panel.classList.add('fl-cover');
-        // Use the exact opening glyphs while the two visible chapters load.
-        // Restore the catalogue face on first playback, a jump past the
-        // profile, or a bounded delay, even on a device with no decoder.
+        // The compact face covers the profile, both doors and vv. Do not put
+        // the full catalogue font in front of the gate textures mid-swipe.
         root.dataset.openingType = '';
         const textWatch = new AbortController();
         const typeDeadline = setTimeout(completeType, 12000);
@@ -272,11 +307,16 @@
           clearTimeout(typeDeadline);
           delete root.dataset.openingType;
         }
-        window.addEventListener('portfolio:film', completeType, {signal:textWatch.signal});
+        window.addEventListener('portfolio:film', () => {
+          if (scrollY < innerHeight * .5) completeType();
+        }, {once:true,signal:textWatch.signal});
+        window.addEventListener('portfolio:portals-ready', completeType, {signal:textWatch.signal});
         window.addEventListener('scroll', () => {
-          if (scrollY > innerHeight * 1.04) completeType();
+          if (scrollY > innerHeight * 2.04) completeType();
         }, {passive:true,signal:textWatch.signal});
-        window.addEventListener('hashchange',completeType,{signal:textWatch.signal});
+        window.addEventListener('hashchange',() => {
+          if (!['','#home','#overview','#work','#/work/2d'].includes(location.hash)) completeType();
+        },{signal:textWatch.signal});
         // The small progress card belongs to the cover. A slow background
         // transfer must never cover the name on page two. Keep retry usable.
         function leftCover() {
@@ -300,6 +340,24 @@
           image.src = url;
           return image;
         }
+        // Keep the first prints independent of DOMContentLoaded.
+        // A slow bundle can arrive after the opening has already yielded.
+        panel.stills=new Map();
+        const modelPose='assets/render/turntable-poster.webp?v=stand-arm3';
+        function keepPrint(path) {
+          if (panel.stills.has(path)) return;
+          const image=artwork(path);
+          image.onerror=()=>{if (panel.stills.get(path)===image) panel.stills.delete(path)};
+          panel.stills.set(path,image);
+        }
+        function canPrint() {
+          return !document.hidden && navigator.onLine!==false && !navigator.connection?.saveData &&
+            !/2g/.test(navigator.connection?.effectiveType||'');
+        }
+        panel.warmPrints=()=>{
+          if (canPrint()) [modelPose,'assets/mobile/poison-girl-poster.webp','assets/manuals/small-S716-front.webp',
+                           'phone-s716-pose-v1.webp'].forEach(keepPrint);
+        };
         function warm() {
           document.head.append(optics);
           // Keep the actual images alive across the gesture. The profile
@@ -307,7 +365,9 @@
           const pieces = document.getElementById('phone-pieces');
           profile.art = artwork(profile.href);
           profile.facets = artwork('assets/mobile/facets.webp');
+          if (canPrint()) keepPrint(modelPose);
           pieces.art = artwork(pieces.href);
+          panel.warmPrints();
         }
         if (!skin || performance.getEntriesByName?.(skin.href)?.length) warm();
         else skin.addEventListener('load',warm,{once:true});
@@ -338,8 +398,16 @@
         lock.abort();
         delete root.dataset.portfolioLoading;
         performance.mark('portfolio-entry');
-        panel.classList.add('fl-small');
-        if (!panel.classList.contains('fl-done')) panel.querySelector('.fl-state').textContent = panel.backgroundLabel;
+        function minimize() {
+          panel.classList.add('fl-small');
+          panel.classList.remove('fl-leaving');
+          if (!panel.classList.contains('fl-done') && !panel.classList.contains('fl-error'))
+            panel.querySelector('.fl-state').textContent = panel.backgroundLabel;
+        }
+        if (panel.opening && !panel.classList.contains('fl-error')) {
+          panel.classList.add('fl-leaving');
+          setTimeout(minimize,230);
+        } else minimize();
         if (enter === document.activeElement) enter.blur();
         window.dispatchEvent(new Event('portfolio:enter'));
       }
@@ -347,7 +415,13 @@
       enter.onclick = release;
       // The site's styles and deferred interaction scripts are ready here.
       // The full catalogue has its own progress and never gates first use.
-      panel.ready.then(() => requestAnimationFrame(release));
+      panel.ready.then(() => {
+        if (panel.opening && !lock.signal.aborted) {
+          panel.preparing=true;
+          window.dispatchEvent(new Event('portfolio:prepare'));
+          setTimeout(()=>requestAnimationFrame(release),Math.max(0,3000-performance.now()));
+        } else requestAnimationFrame(release);
+      });
       const options = {capture:true,passive:false,signal:lock.signal};
       window.addEventListener('wheel', e => {
         if (!e.ctrlKey) {e.stopImmediatePropagation();e.preventDefault();}
@@ -366,9 +440,9 @@
       },Math.max(0,8000-performance.now()));
     })();
   </script>
-  <link rel="stylesheet" fetchpriority="high" href="folio.min.css?v=25bafd0cbdb7">
-  <script defer fetchpriority="high" src="folio.min.js?v=087637641489"></script>
-  <script async src="preload.js?v=a89bf84c1c4f" onerror="const box=document.getElementById('folio-load');box.bindHero?.();box.hidden=true;box.release()"></script>
+  <link rel="stylesheet" fetchpriority="high" href="folio.min.css?v=d4c86199373b">
+  <script defer fetchpriority="high" src="folio.min.js?v=8a992893778a"></script>
+  <script async src="preload.js?v=c14cff2cae4b" onerror="const box=document.getElementById('folio-load');box.bindHero?.();box.hidden=true;box.release()"></script>
   <a class="skip-nav" href="#work">跳到作品</a>
   <header class="portfolio-header at-cover">
     <nav class="portfolio-nav" aria-label="作品集导航">
