@@ -85,7 +85,7 @@ export function createGlass({shareMap,cadence,canvas:output,posters,layout,optic
 
   function arm(){
     clearTimeout(watch);
-    if(worker&&running)watch=setTimeout(fallback,shown?3500:5400);
+    if(worker&&running)watch=setTimeout(fallback,shown?3500:14500);
   }
   function show(packet){
     // A frame can still be in transit after a resize or a route change.
@@ -161,12 +161,13 @@ export function createGlass({shareMap,cadence,canvas:output,posters,layout,optic
     accelerated=gpu;
     try{
       if(!window.OffscreenCanvas)throw Error('No worker surface');
-      const target=worker=gpu?new Worker('phone-prism.js?v=45e7423bfbc2&qq-frame'):
+      const target=worker=gpu?new Worker('phone-prism.js?v=6b9500814066&qq-frame'):
         new Worker(import.meta.url,{type:'module'});
       target.onerror=()=>{if(worker===target)fallback()};
       target.onmessage=({data})=>{
         if(worker!==target||stopped)return;
         if(data.type==='map'){shareMap(target,data.path);return}
+        if(data.type==='progress'){if(!shown)arm();return}
         if(data.failed||data.type==='fallback'){fallback();return}
         if(data.type==='book'){enable();return}
         if(data.type)return;

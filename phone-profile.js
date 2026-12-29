@@ -19,9 +19,10 @@
   let tx=0,ty=0,frame=0,active=false,away=false,loaded=false;
   let paint,previous=0,time=0,dirty=true,queued=false,unavailable=false;
   const gaps=new Float32Array(4);
-  const smoke=new Image();
+  const smoke=source.art || new Image();
   smoke.decoding='async';
-  const plates=[new Image(),new Image()];
+  smoke.fetchPriority='high';
+  const plates=[source.facets || new Image(),atlas.art || new Image()];
   // The first two zones sit above and beside the identity, then the
   // crossing, the page margins and the open space below the last line.
   // Each tuple gives the atlas cell, position in the zone, size, roll
@@ -53,7 +54,8 @@
       chip.style.backgroundPosition=(cell%cols)*100/(cols-1)+'% '+Math.floor(cell/cols)*50+'%';
       (z>.36?near:far).append(chip);spares.push(chip);
     });
-    plates[0].src='assets/mobile/facets.webp';plates[1].src=atlas.href;
+    if(!plates[0].src)plates[0].src='assets/mobile/facets.webp';
+    if(!plates[1].src)plates[1].src=atlas.href;
     fit();
   }
   function compose(w,h,end){
@@ -225,7 +227,11 @@
     }
     const arrived=section.classList.contains('phone-arrived');
     if(handheldView.matches && (!root.hasAttribute('data-defer-profile') || arrived)){
-      if(!loaded){loaded=true;scatter();smoke.src=source.href}
+      if(!loaded){
+        loaded=true;
+        scatter();
+        if(!smoke.src)smoke.src=source.href;
+      }
       if(!away)prepare();
     }
     active=handheldView.matches && arrived && !away && !document.hidden &&
@@ -239,6 +245,7 @@
   for(const image of plates)image.onload=()=>{dirty=true;request()};
   smoke.onload=prepare;
   smoke.onerror=()=>{if(smoke.src===source.href && navigator.onLine!==false)smoke.src=source.href+'?retry=1'};
+  if(smoke.src && smoke.complete && !smoke.naturalWidth)smoke.onerror();
   canvas.addEventListener('webglcontextlost',event=>{
     event.preventDefault();paint=null;delete art.dataset.lit;delete art.dataset.cuts;
   });

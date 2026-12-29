@@ -29,7 +29,7 @@ let share=false;
 const waiting=new Map();
 function fromPage(path){
   return new Promise(resolve=>{
-    const timeout=setTimeout(()=>finish(null),3200);
+    const timeout=setTimeout(()=>finish(null),14000);
     function finish(bitmap){
       clearTimeout(timeout);
       waiting.delete(path);
@@ -51,6 +51,7 @@ async function still(path) {
   gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
   bitmap.close();
+  if(!first)postMessage({type:'progress'});
   return map;
 }
 
@@ -103,13 +104,93 @@ function filmExtent(header){
   }
   throw Error('Missing film extent');
 }
+// Keep enough original samples for an immediate first frame, then yield
+// bandwidth to the chapter actually on screen. QQ keeps its GL renderer
+// running behind the next page, so motion and network have separate gates.
+const prefixSize=65536,waitingFilms=new Set(),transfers=new Set();
+let parkTimer=0;
+function needsFilm(){
+  return active && !(packed && pages && layout && pageY>=layout.h-.5);
+}
+function updateTransfers(){
+  if(needsFilm()){
+    clearTimeout(parkTimer);parkTimer=0;
+    for(const wake of waitingFilms)wake();
+    waitingFilms.clear();
+  }else if(transfers.size && !parkTimer){
+    parkTimer=setTimeout(()=>{
+      parkTimer=0;
+      if(!needsFilm())for(const request of transfers)request.abort();
+    },480);
+  }
+}
+function extentOf(response){
+  const m=/^bytes (\d+)-(\d+)\/(\d+)$/i.exec(response.headers.get('content-range')||'');
+  if(m && +m[1]<=+m[2] && +m[2]<+m[3] && +m[3]<=8e6)
+    return {from:+m[1],end:+m[2]+1,total:+m[3]};
+}
+async function opening(url){
+  // A server that ignores Range returns a usable full stream. Keep it.
+  let response;
+  try{response=await fetch(url,{headers:{Range:'bytes=0-'+(prefixSize-1)}})}catch{}
+  if(response?.ok && response.status!==206)return {response};
+  const part=response?.status===206 && extentOf(response);
+  if(part && !part.from && part.end===prefixSize && response.body?.getReader)
+    return {response,part};
+  await response?.body?.cancel();
+  response=await fetch(url);
+  if(!response.ok || response.status===206)throw Error('Film unavailable');
+  return {response};
+}
+async function continueFilm(url,data,offset,advance){
+  let retry=false;
+  while(offset<data.length && !failed){
+    if(!first || !needsFilm()){
+      await new Promise(resolve=>waitingFilms.add(resolve));
+      continue;
+    }
+    const request=new AbortController();
+    transfers.add(request);
+    try{
+      const init={signal:request.signal};
+      if(!retry)init.headers={Range:'bytes='+offset+'-'};
+      const res=await fetch(url,init);
+      let pos=0;
+      if(res.status===206){
+        const part=extentOf(res);
+        if(!part || part.from!==offset || part.total!==data.length || part.end!==data.length)
+          throw Error('Invalid film continuation');
+        pos=offset;
+      }else if(res.status!==200)throw Error('Film continuation unavailable');
+      const reader=res.body.getReader();
+      while(!failed){
+        const {done,value}=await reader.read();
+        if(done)break;
+        // Some intermediaries return 200 on the second request. Skip
+        // the already verified prefix without resetting clocks or frames.
+        const skip=Math.max(0,offset-pos);
+        pos+=value.length;
+        if(pos>offset){
+          data.set(value.subarray(skip),offset);
+          offset=pos;advance(offset);
+        }
+      }
+      if(offset!==data.length)throw Error('Incomplete film continuation');
+    }catch(error){
+      if(request.signal.aborted)continue;
+      request.abort();
+      if(retry)throw error;
+      retry=true;
+    }finally{transfers.delete(request)}
+  }
+}
 async function film(name,slot) {
-  const response=await fetch('prism-'+name+'-hd2.mp4');
-  if(!response.ok) throw Error('Film unavailable');
+  const url='prism-'+name+'-hd2.mp4';
+  const {response,part}=await opening(url);
   let received=0,data,reader;
   if(response.body?.getReader) {
     reader=response.body.getReader();
-    let size=Number(response.headers.get('content-length'));
+    let size=part?.total || Number(response.headers.get('content-length'));
     if(!(size>0 && size<=8e6)){
       const prefix=new Uint8Array(8192),chunks=[];
       while(received<prefix.length){
@@ -129,17 +210,24 @@ async function film(name,slot) {
     }else data=new Uint8Array(size);
     const read=async()=>{
       const {value,done}=await reader.read();
-      if(done){if(received!==size)throw Error('Interrupted film');return false}
+      if(done){
+        if(received!==(part?.end||size))throw Error('Interrupted film');
+        return false;
+      }
       data.set(value,received);
       received+=value.length;
       return true;
     };
     while(received<8192 && await read()){}
-    (async()=>{while(!failed && await read()){}})().catch(faults);
+    (async()=>{
+      while(!failed && await read()){}
+      if(part)await continueFilm(url,data,received,n=>{received=n});
+    })().catch(faults);
   }else{
     data=new Uint8Array(await response.arrayBuffer());received=data.length;
   }
   const {key,count,config,offsets}=table(data,data.length);
+  postMessage({type:'progress'});
   const queue=[];
   const map=texture();
   // Phase the four independent 25 fps clocks across a 40 ms interval.
@@ -943,7 +1031,7 @@ function tick(now){
       }
       if(!first){
         if(gl.getError()!==gl.NO_ERROR)throw Error('Film upload');
-        first=true;postMessage({type:'painted'});
+        first=true;updateTransfers();postMessage({type:'painted'});
         if(packed && !layout.calm)prepareBook().catch(()=>gl.useProgram(program));
       }
     }
@@ -953,6 +1041,7 @@ function tick(now){
 function sync(run){
   if(!packed && run && first)resumed=true;
   active=run;
+  updateTransfers();
   if(!active)rateX=rateY=lightKick=0;
   clearTimeout(release);
   if(!active){
@@ -1007,8 +1096,11 @@ onmessage=({data})=>{
   }else if(packed && data.pages!==undefined){
     pages=data.pages;
     if(!pages)pageY=0;
+    updateTransfers();
   }else if(packed && data.pageY!==undefined){
+    const needed=needsFilm();
     pageY=data.pageY;
+    if(needed!==needsFilm())updateTransfers();
     lastPan=performance.now();
     if(frame && mistTick){
       clearTimeout(frame);frame=0;

@@ -91,9 +91,9 @@
   [data-qq-phone] #prism-stage {background:#070b18 url(qq-sky0-v1.webp) center/100% 100%}
   [data-qq-phone] #prism-stage::before {content:none}
   [data-qq-phone] #prism-stage.is-diffuse::after {background:url(qq-sky1-v1.webp) center/100% 100%}
-  [data-qq-phone] #home .phone-afterglow::before {background:url(qq-sky2-v1.webp) center/100% 100%}
-  [data-qq-phone] #home .phone-afterglow::after {background:url(qq-sky3-v1.webp) center/100% 100%}
-  [data-qq-phone] #home .crystal-title-shade {
+  [data-qq-phone]:not([data-qq-optics]) #home .phone-afterglow::before {background:url(qq-sky2-v1.webp) center/100% 100%}
+  [data-qq-phone]:not([data-qq-optics]) #home .phone-afterglow::after {background:url(qq-sky3-v1.webp) center/100% 100%}
+  [data-qq-phone]:not([data-qq-optics]) #home .crystal-title-shade {
     -webkit-mask:none;mask:none;background:url(qq-sky4-v1.webp) center/100% 100%;
   }
   [data-qq-phone] #home .hero-shards:not(.prism-live) {-webkit-mask:none;mask:none}

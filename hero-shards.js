@@ -1068,7 +1068,8 @@ function mountHeroShards() {
       const instance=mobileSurface={canvas,timer:0,worker:{postMessage(){},terminate(){}},
         run(on){
           clearTimeout(instance.timer);
-          if(on && !instance.painted)instance.timer=setTimeout(fail,9000);
+          // Once imported, the renderer owns the progress-aware watchdog.
+          if(on && !instance.worker.run)instance.timer=setTimeout(fail,16000);
           instance.worker.run?.(on);
           alignBack();
         }};
@@ -1121,7 +1122,7 @@ function mountHeroShards() {
       }
       display.append(canvas);
       instance.run(active);
-      import('./qq-glass-v1.js?v=25c5e26125ce').then(({createGlass})=>{
+      import('./qq-glass-v1.js?v=3cb35ecb1656').then(({createGlass})=>{
         if(mobileSurface!==instance)return;
         instance.worker=createGlass({shareMap,cadence:phoneRefresh.period,canvas,layout:mobileLayout,posters,optics,crops:paneCrops,fail,present});
         instance.run(active);
@@ -1146,16 +1147,23 @@ function mountHeroShards() {
     try {
       canvas.className='phone-prism';
       const output=canvas.transferControlToOffscreen();
-      const worker=new Worker('phone-prism.js?v=45e7423bfbc2');
+      const worker=new Worker('phone-prism.js?v=6b9500814066');
       const instance=mobileSurface={worker,canvas,timer:0,run(on){
         clearTimeout(instance.timer);
-        if(on && !instance.painted)instance.timer=setTimeout(fallback,11000);
+        if(on && !instance.painted)instance.timer=setTimeout(fallback,15000);
         worker.postMessage({run:on});
       }};
       worker.onerror=fallback;
       worker.onmessage=({data})=>{
         if(mobileSurface!==instance)return;
         if(data.type==='map'){shareMap(worker,data.path);return}
+        if(data.type==='progress'){
+          if(active && !instance.painted){
+            clearTimeout(instance.timer);
+            instance.timer=setTimeout(fallback,15000);
+          }
+          return;
+        }
         if(data.type==='fallback'){fallback();return;}
         if(data.type!=='painted' && data.type!=='resumed')return;
         homeFrame();

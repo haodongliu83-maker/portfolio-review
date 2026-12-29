@@ -5,6 +5,11 @@
   src:url("phone-han-v1.woff2") format("woff2");
   unicode-range:U+3000-303F,U+3400-9FFF,U+FF01-FF60;
 }
+@font-face {
+  font-family:"Folio Opening";font-weight:100 900;font-display:swap;
+  src:url("phone-opening-a8aa4a5e5f.woff2") format("woff2");
+  unicode-range:U+3000-303F,U+3400-9FFF,U+FF01-FF60;
+}
 .phone-covered #home .facet-film {visibility:hidden!important}
 .phone-covered #home .hero *, .phone-covered .music-wizard #header-sound *,
 .phone-covered .music-wizard *::before,.phone-covered .music-wizard *::after {animation-play-state:paused!important}
@@ -17,15 +22,16 @@
   .music-wizard .wizard-notes {display:none}
   .sound-on .wizard-notes {display:block}
   #home .hero {min-height:100svh}
+  :root[data-opening-type] {--folio-han:"Folio Opening"}
   :root {
-    --phone-sans:"Portfolio Latin","Folio Han","PingFang SC","Microsoft YaHei",sans-serif;
-    --english:"Portfolio Latin","Folio Han","Segoe UI",sans-serif;
+    --phone-sans:"Portfolio Latin",var(--folio-han,"Folio Han"),"PingFang SC","Microsoft YaHei",sans-serif;
+    --english:"Portfolio Latin",var(--folio-han,"Folio Han"),"Segoe UI",sans-serif;
   }
   body,.screening-quality,
   .hero .greeting .overline,.hero .greeting .manifesto,#folio-load .fl-state {font-family:var(--phone-sans)}
   .hero .greet-composition {top:50%;max-width:none;width:max-content}
   #home .hero .greeting {--display-size:min(18.8vw,8.8svh,104px)}
-  #home .hero .greeting #welcome {font-family:"Sivan Greeting","Folio Han","PingFang SC",sans-serif}
+  #home .hero .greeting #welcome {font-family:"Sivan Greeting",var(--folio-han,"Folio Han"),"PingFang SC",sans-serif}
   #home .greeting .overline {
     display:flex;align-items:center;justify-content:center;gap:1em;
     margin:0 0 1.3svh;font-size:clamp(12px,min(3.7vw,2.2svh),18px);
