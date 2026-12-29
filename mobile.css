@@ -1,6 +1,6 @@
 /* Handheld layout shares the desktop contents, route state and dialogs. */
 .screening-reel {display:none}
-.manual-stage .manual-read,.ep-contacts .ep-copy-mail {display:none}
+.ep-contacts .ep-copy-mail{display:none}
 .domestic-page .deck-sheet img[hidden] {display:none}
 .gallery-preview {display:block;width:100%;height:100%;border-radius:3px;opacity:.7}
 .gallery-light-table .gallery-retry {
@@ -77,8 +77,6 @@
   #packaging .thumb {height:34px}
   #packaging .choice small {display:none}
   #packaging #pkg-stage,#packaging #pkg-product {touch-action:pan-y}
-  #manuals .manual-layout {inset-block:var(--portfolio-nav-clearance) 15%}
-  #manuals .manual-selector {bottom:max(6px,env(safe-area-inset-bottom))}
   .screening-lineup {--rows:3}
   .screening-layout {grid-template-columns:minmax(170px,.35fr) minmax(0,1fr);gap:16px}
   #screening-title .print-monogram {font-size:32px}
@@ -91,16 +89,6 @@
   #packaging .headline {grid-template-columns:auto auto 1fr auto;gap:2.4vw}
   #packaging #pkg-toggle {font-size:13px;min-height:36px;padding-inline:8px}
   #packaging .caption {justify-content:center}
-  #manual-reader .manual-actions {padding-block:4px}
-  #manual-reader .manual-reader-head {min-height:44px}
-  #manuals .manual-arrow {width:38px}
-  #manuals .manual-list small {display:none}
-  #manuals .manual-list button>span+span b {font-size:11px;white-space:normal}
-  #manuals .manual-intro {gap:2vw}
-  #manuals #manual-heading {font-size:20px}
-  #manuals #manual-name {font-size:17px}
-  #manuals #manual-summary {display:none}
-  #manuals .manual-edition {font-size:12px}
   #portfolio-end .ep-credits {left:max(5vw,env(safe-area-inset-left));top:51%;font-size:13px}
   #portfolio-end .ep-contacts {display:grid;grid-template-columns:1fr;gap:0;margin-top:10px;padding-top:4px}
   #portfolio-end .ep-contacts :is(a,button) {min-height:36px}
@@ -304,48 +292,18 @@
   }
 
   /* Folding sheets and dielines keep their physical proportions at any width. */
-  #manuals,#packaging {display:grid;align-content:space-evenly}
+  #packaging {display:grid;align-content:space-evenly}
   #manuals[hidden],#packaging[hidden] {display:none}
-  #manuals {gap:24px; grid-template-columns:minmax(0,1fr)}
-  .manual-layout,.manual-selector {position:static;min-width:0}
-  .manual-layout {gap:clamp(20px,4svh,42px);grid-template-columns:minmax(0,1fr)}
-  .manual-intro {flex-direction:column;gap:10px;padding:0}
-  #manual-heading,#packaging #packaging-title {font-size:var(--phone-title);justify-content:center}
-  .manual-edition {font-size:13px;gap:7px;margin-top:12px}
-  #manual-name {font-size:21px}
-  #manual-summary {font-size:14px;max-width:24em;line-height:1.7}
-  .manual-spread {width:105%;grid-template-columns:1fr auto 1fr;gap:18px;--arrow-size:44px}
-  .manual-stage .manual-read {
-    display:inline-flex;align-self:center;gap:9px;min-height:44px;padding:0 20px;
-    font-size:14px;font-weight:600;letter-spacing:.05em;border-radius:30px;
-    color:#111a33;background:var(--phone-pearl);box-shadow:inset 0 1px #fffc,0 4px 18px #05071b4d
-  }
-  .manual-read::before {
-    content:"";width:15px;aspect-ratio:1;border:1.6px solid currentColor;
-    clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 0,35% 0,35% 35%,0 35%,0 65%,35% 65%,35% 100%,65% 100%,65% 65%,100% 65%,100% 35%,65% 35%,65% 0)
-  }
-  .manual-stage[data-paper="opening"] .manual-read {visibility:hidden}
-  .manual-desk {grid-area:1/1/2/-1;height:auto;aspect-ratio:2.36}
-  .manual-spread [data-step="-1"] {justify-self:end}
-  .manual-spread [data-step="1"] {justify-self:start}
-  .manual-list,#packaging #pkg-works {
+  #packaging #packaging-title{font-size:var(--phone-title);justify-content:center}
+  #packaging #pkg-works{
     display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;
     -webkit-overflow-scrolling:touch;scrollbar-width:none;padding:8px var(--edge);margin:0 calc(-1 * var(--edge));
   }
-  .manual-list::-webkit-scrollbar,#pkg-works::-webkit-scrollbar {display:none}
-  .manual-stage .manual-list button,#packaging .choice {flex:0 0 clamp(104px,28vw,144px);flex-direction:column;
+  #pkg-works::-webkit-scrollbar{display:none}
+  #packaging .choice{flex:0 0 clamp(104px,28vw,144px);flex-direction:column;
     scroll-snap-align:center;align-items:center;text-align:center;gap:9px;padding-top:16px}
-  .manual-list .manual-mini {width:clamp(42px,12vw,68px)}
-  .manual-list button>span+span b,#packaging .choice b {font-size:13px}
-  .manual-list small,#packaging .choice small {display:block;font-size:10px;margin-top:4px}
-  #manual-reader {height:100dvh;padding:env(safe-area-inset-top) 0 var(--phone-safe)}
-  .manual-reader-head {min-height:78px}
-  .manual-actions {flex-wrap:wrap;gap:12px;padding:10px var(--edge)}
-  .manual-chapters {order:-1;position:static;transform:none;width:100%;overflow:auto;gap:20px;justify-content:safe center}
-  .manual-chapters button {font-size:14px}
-  .manual-actions .manual-arrow,.manual-close {width:44px}
-  .manual-chapters button {min-height:36px}
-  .manual-zoom button {min-height:42px;min-width:40px}
+  #packaging .choice b{font-size:13px}
+  #packaging .choice small{display:block;font-size:10px;margin-top:4px}
 
   #packaging {grid-template-columns:minmax(0,1fr)}
   #packaging .packaging-layout {padding:0;grid-template-rows:auto auto auto;grid-template-columns:minmax(0,1fr);gap:18px}
@@ -458,7 +416,7 @@
   .ep-credits .ep-notice {top:auto;bottom:-24px;font-size:13px}
   #portfolio-end :is(.ep-home,.ep-about) {min-height:44px}
   .ep-contacts b {letter-spacing:.015em}
-  .ep-contacts :is(button,a):active,.manual-stage .manual-read:active {opacity:.7}
+  .ep-contacts :is(button,a):active{opacity:.7}
 
   /* Keep enough room for a full chapter with the browser chrome expanded.
      Leave the section free to grow for accessibility text sizes. */
@@ -479,13 +437,7 @@
     .render-studio {--tiles:min(100%,43svh)}
     .render-model-slot {row-gap:6px}
     .screening-lineup {--rows:3;height:clamp(220px,38svh,266px)}
-    #manuals {gap:14px}
-    .manual-layout {gap:16px}
-    .manual-intro {gap:6px}
-    .manual-edition {margin-top:4px}
-    .manual-spread {gap:12px}
-    .manual-list .manual-mini {width:36px}
-    .manual-stage .manual-list button,#packaging .choice {gap:6px;padding-top:10px}
+    #packaging .choice{gap:6px;padding-top:10px}
     #packaging .thumb {height:44px}
     #packaging #pkg-works {min-height:112px}
     #packaging .scene {grid-template-rows:clamp(154px,calc(100svh - 459px),250px) 90px}
@@ -497,14 +449,9 @@
     #portfolio-end .ep-credits {top:63%;font-size:13px}
     .ep-credits .ep-author .panel-sign {font-size:3em}
     .ep-credits .ep-notice {bottom:-19px}
-    .manual-reader-head {min-height:56px}
-    .manual-actions {gap:4px}
-    .manual-chapters {gap:14px}
     .render-studio {--tiles:min(100%,39svh)}
     .render-studio,.render-bench {gap:8px}
-    #manuals,.manual-layout {gap:8px}
-    #manual-summary {font-size:13px;line-height:1.45}
-    .manual-list .manual-mini {width:30px}
+    #manuals{gap:8px}
     #packaging .packaging-layout {gap:7px}
     #packaging .scene {grid-template-rows:148px 82px;gap:6px 0}
     #packaging #pkg-name {font-size:16px}

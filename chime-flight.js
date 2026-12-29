@@ -47,9 +47,12 @@ function createChimeFlight(button,acting,afterTrip) {
         pose = to(rect('.screening-next'),.5,.5,-.4,-.93);
         break;
       case 'manuals': {
-        const desk=rect('.manual-desk');
-        if (desk?.width) side=Math.min(side,Math.max(size*1.3,(width-desk.right)*1.43));
-        pose = to(rect('.manual-spread .manual-arrow[data-step="1"]'),.5,.28,-.22,-.90);
+        // Park in the margin beside the reading key, clear of the printed
+        // pages and their caption. The pointing hand is enough here.
+        const key=rect('#manuals .manual-read');
+        if(!key?.width)return;
+        side=Math.min(side,Math.max(39,(width-key.right-9)*.83),key.height*1.25);
+        pose=to(key,1,.5,.69,0);
         break;
       }
       case 'packaging':
@@ -282,7 +285,7 @@ function createChimeFlight(button,acting,afterTrip) {
       commerce:key==='commerce' && Math.abs(end.aims[0][1]-end.aims[1][1])>end.size ? ['上面逛国内，','下面看海外。'] : ['左边逛国内，','右边看海外。'],
       render:['按住模型，转一圈！'],
       'ai-video':['点这里，换一部。'],
-      manuals:['点箭头，翻下一本。'],
+      manuals:[],
       packaging:[document.getElementById('pkg-toggle').ariaPressed==='true'
         ? '点这里，把它折回去。' : '点这里，我拆给你看。'],
       gallery:['左右拖一拖，还有副图。']
@@ -298,7 +301,7 @@ function createChimeFlight(button,acting,afterTrip) {
           : [light,{...light,offset:.45},{...dim,offset:.55},dim],hold,out);
       }
     }
-    dust.append(speech);
+    if(key!=='manuals')dust.append(speech);
     const bw=speech.offsetWidth,bh=speech.offsetHeight;
     let cx=end.x,cy=end.y-end.size*.64-bh/2;
     let side='top';
@@ -395,7 +398,7 @@ function createChimeFlight(button,acting,afterTrip) {
     wake(0,out,360);
     // Draw the speech light only during the visible pause at the artwork.
     const arrival=animate(dust,[{transform:'none'},{transform:'none'}],out-64);
-    arrival.onfinish=()=>{if(group===trip) trip.stopTide=playChimeTide(speech);};
+    arrival.onfinish=()=>{if(group===trip && speech.isConnected) trip.stopTide=playChimeTide(speech);};
     // The return stroke starts on the same timeline as the trip.
     const cue=animate(dust,[{transform:'none'},{transform:'none'}],lift);
     cue.onfinish=()=>{

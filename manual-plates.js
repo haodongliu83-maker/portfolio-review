@@ -1,5 +1,5 @@
-// Print artwork for the four connected leaves. All three views use the same
-// typeset pages. The interface and the folding rig live in manuals.js.
+// Four 600 × 960 faces per edition. The display and reader choose their
+// own scale without changing these line breaks or the relative image sizes.
 function manualPlates() {
   const wrap=(cls,s)=>'<span class="mp-'+cls+'">'+s+'</span>';
   const art=(src,alt)=>'<img draggable="false" decoding="async" alt="'+alt+'" src="assets/manuals/'+src+(src.includes('.')?'':'.webp')+'">';
@@ -18,6 +18,17 @@ function manualPlates() {
   const title=s=>'<strong class="mp-name">'+s+'</strong>';
   const deck=s=>wrap('deck',s);
   const cover=(src,name)=>wrap('photo',art(src,name));
+
+  // A continuous sweep from pale gloss to the two blue inks of the footer.
+  // Keep this beneath the product, with no filters or extra bitmap textures.
+  const s716Field=wrap('field',vector(600,960,
+    '<g stroke="none">'+
+    '<path fill="#fff" opacity=".42" d="M0 553C252 444 490 472 600 218V960H0Z"/>'+
+    '<path fill="#7edcff" d="M0 848C187 718 436 816 600 604V960H0Z"/>'+
+    '<path fill="#009ee9" d="M0 848C180 766 404 831 600 659V960H0Z"/>'+
+    '<path fill="#005ab4" d="M0 848C162 798 354 876 600 715V960H0Z"/>'+
+    '<path fill="#004694" d="M0 848C217 871 383 876 600 768V960H0Z"/>'+
+    '</g><path stroke="white" opacity=".78" stroke-width="2" d="M0 519C250 412 431 477 600 205M0 832C171 677 444 794 600 575"/>'));
 
   const coffeeCup=(size,name,copy)=>wrap('cup',vector(128,84,
     '<path stroke-width="1.3" d="M10 74q58 8 108 0M16 74h96M54 24c-7-9 6-10 0-20m11 20c-7-9 6-10 0-20"/>'+
@@ -40,7 +51,7 @@ function manualPlates() {
       summary:'剃须步骤与刀头清洗',
       text:'从保护盖的两种用法到刀头清洗，用连续图解呈现完整的护理步骤。',
       color:'#0056a6',tint:'#e5f3fc',tabs:['产品一览','剃须步骤','日常清洁'],
-      front:top('PHILIPS','个人护理')+title('便携式剃须刀')+deck('S716')+
+      front:s716Field+top('PHILIPS','个人护理')+title('便携式剃须刀')+deck('S716')+
         cover('S716-front','飞利浦 S716 便携式剃须刀')+wrap('signature','<b>使用说明书</b><span>简体中文</span>'),
       pages:[
         ['产品一览','认识剃须刀',
