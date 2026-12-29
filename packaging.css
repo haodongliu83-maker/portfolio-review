@@ -177,6 +177,7 @@ body:has(.portfolio-nav [data-collection="packaging"][aria-current="location"])
    entire width of the stage available to the hands and moving flaps. */
 #packaging[hidden]{display:none}
 #portfolio-main #packaging{
+  contain:layout style paint;
   --case-gap:clamp(10px,2.15svh,26px);
   position:relative;isolation:isolate;overflow:hidden;
   scroll-snap-align:start;scroll-snap-stop:always;

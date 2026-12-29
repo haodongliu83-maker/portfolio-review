@@ -67,7 +67,7 @@ prepareGalleryChapter(document.getElementById('manuals'), warm => {
   function queuePrint(){
     coverFrame=requestAnimationFrame(()=>{
       coverFrame=0;
-      if (!window.requestIdleCallback) return fillCovers();
+      if (!window.requestIdleCallback || visible || !warm) return fillCovers();
       idle=requestIdleCallback(deadline=>{
         idle=0;
         if (!deadline.didTimeout && deadline.timeRemaining()<3 && deferrals++<2) return queuePrint();
@@ -79,16 +79,17 @@ prepareGalleryChapter(document.getElementById('manuals'), warm => {
     cancelAnimationFrame(coverFrame);
     if (idle) window.cancelIdleCallback?.(idle);
     idle=coverFrame=deferrals=0;
-    const incremental=warm && !visible;
-    do {
-      const face=unprinted.shift();
-      if (face) {
-        face.surface.innerHTML=panel(face.item,face.index);
-      } else if (covers<catalog.length) {
-        list.children[covers].firstElementChild.innerHTML=panel(catalog[covers],0);
-        covers++;
-      } else return;
-    } while(!incremental);
+    // Entering the viewport can interrupt preprinting. Finish one plate per
+    // display frame even then, rather than laying out twelve at touch release.
+    const face=unprinted.shift();
+    if (face) {
+      face.surface.innerHTML=panel(face.item,face.index);
+      face.surface.parentElement.style.visibility='';
+      if (!unprinted.length && visible && !seen.has(current)) present();
+    } else if (covers<catalog.length) {
+      list.children[covers].firstElementChild.innerHTML=panel(catalog[covers],0);
+      covers++;
+    }
     if (unprinted.length || covers<catalog.length) queuePrint();
   }
   function mount(){
@@ -103,9 +104,10 @@ prepareGalleryChapter(document.getElementById('manuals'), warm => {
       onTap(b,()=>show(i));
       list.append(b);
     }
-    displayBook(warm);
-    if (warm) queuePrint();
-    else fillCovers();
+    displayBook(true);
+    // The cover is the only exposed page at the start of the fan.
+    for (const face of unprinted) face.surface.parentElement.style.visibility='hidden';
+    fillCovers();
     if ('ResizeObserver' in window){
       const ro=new ResizeObserver(measure);
       ro.observe(desk);
@@ -195,8 +197,8 @@ prepareGalleryChapter(document.getElementById('manuals'), warm => {
     if(!visible&&e.intersectionRatio>=.14) {
       visible=true;
       mount();
-      if(unprinted.length || covers<catalog.length)fillCovers();
-      if(!seen.has(current))present();
+      if (unprinted.length) fillCovers();
+      else if (!seen.has(current)) present();
     }else if(visible && e.intersectionRatio<.1){
       visible=false;
       stopTurns();

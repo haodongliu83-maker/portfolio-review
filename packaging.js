@@ -1,5 +1,5 @@
 // Mobile packaging gallery. The PDF coordinates below are millimetres.
-prepareGalleryChapter(document.getElementById('packaging'), warm => {
+whenChapterNear(document.getElementById('packaging'), () => {
   const root = document.getElementById('packaging');
   const reader = document.getElementById('packaging-reader');
   const reducedMotion = matchMedia('(prefers-reduced-motion:reduce)');
@@ -143,7 +143,20 @@ prepareGalleryChapter(document.getElementById('packaging'), warm => {
       onTap(b, () => { if (mounted) choose(i); else mount(i); });
     });
   }
-  let buildingThumbs=false;
+  // 3 × 2 lossless export of the six original 292 × 216 mini renders.
+  // Decode once while reading the book. Keep the live press as an offline
+  // fallback and retain the canvases used in the dimension viewer.
+  let buildingThumbs=false, proofSheet;
+  async function loadProofs() {
+    const img=new Image();
+    img.decoding='async';
+    img.fetchPriority='low';
+    img.src='phone-cartons-v1.webp';
+    try {
+      await img.decode();
+      if (img.naturalWidth===876 && img.naturalHeight===432) return img;
+    } catch { /* Use the same meshes and inks locally. */ }
+  }
   async function thumbs() {
     if (buildingThumbs) return;
     buildingThumbs=true;
@@ -153,8 +166,22 @@ prepareGalleryChapter(document.getElementById('packaging'), warm => {
   }
   async function drawThumbnails() {
     const slots = all('.thumb');
+    if (slots.every(el=>el.childElementCount)) return;
+    const sheet=handheldView.matches && await (proofSheet ||= loadProofs());
     for (const [i,el] of slots.entries()) {
       if (el.childElementCount) continue;
+      if (sheet) {
+        // Populate pairs behind the book, never delay a visible strip.
+        if (!onScreen && i%2===0) await new Promise(requestAnimationFrame);
+        const stamp=document.createElement('canvas');
+        stamp.width=292;
+        stamp.height=216;
+        stamp.getContext('2d').drawImage(sheet,(i%3)*292,Math.floor(i/3)*216,292,216,0,0,292,216);
+        el.append(stamp);
+        const target=proofStrip?.children[i]?.querySelector('canvas');
+        if (target) copyThumb(stamp,target);
+        continue;
+      }
       const w=data[i], id=w.id-1;
       if (handheldView.matches) {
         if (!onScreen && !dialog.open) return;
@@ -169,6 +196,7 @@ prepareGalleryChapter(document.getElementById('packaging'), warm => {
       if (target) copyThumb(el.querySelector('canvas'),target);
       await new Promise(requestAnimationFrame);
     }
+    proofSheet=null;
   }
   let surface, surfaceReady, pending = false, wanted = 0, turnId = 0, resetId = 0;
   let deferredSelection = false;
@@ -210,7 +238,7 @@ prepareGalleryChapter(document.getElementById('packaging'), warm => {
     settle(start);
   }
   let changeEffects = [];
-  function paintWork(i, atlas) {
+  function paintWork(i, atlas, prepared) {
     const work = data[i];
     const switching = rig && i !== index;
     endTurn();
@@ -225,10 +253,10 @@ prepareGalleryChapter(document.getElementById('packaging'), warm => {
     product.classList.remove('working');
     labelMode();
     surface.upload(atlas);
-    rig = makeRig(work);
+    rig = prepared || makeRig(work);
     turn();
     root.dataset.current = work.code;
-    showCartonLabels(i);
+    if (!handheldView.matches || labelled!==i) showCartonLabels(i);
     changeEffects.forEach(effect => effect.cancel());
     if (switching && handheldView.matches && onScreen && !dialog.open && !reducedMotion.matches) {
       changeEffects = [rotor, $('.caption'), $('.carton-index')].map(part => part.animate([
@@ -238,7 +266,9 @@ prepareGalleryChapter(document.getElementById('packaging'), warm => {
     }
     warmNeighbours(i);
   }
+  let labelled;
   function showCartonLabels(i) {
+    labelled=i;
     const work = data[i];
     $('.pool').style.color = work.tint;
     all('.choice').forEach((b, j) => b.setAttribute('aria-current', String(i === j)));
@@ -286,13 +316,20 @@ prepareGalleryChapter(document.getElementById('packaging'), warm => {
       warmNeighbours(i);
       return;
     }
-    let atlas;
+    let atlas, prepared;
     try {
       [atlas] = await Promise.all([preparePrint(i), surfaceReady]);
-      // If a second swipe has started, don't upload the texture mid-scroll.
-      while (token === cycle && movingOnPhone(performance.now())) {
-        await new Promise(requestAnimationFrame);
-      }
+      if (!rig && handheldView.matches) {
+        // Only an empty surface can be staged. Keep the previous carton
+        // completely intact on subsequent changes, even on a rapid reversal.
+        for (let step=0; step<3; step++) {
+          await quietFrame();
+          if (token !== cycle) return;
+          if (!step) prepared=makeRig(data[i]);
+          else if (!surface.prime(atlas,step-1)) break;
+        }
+        await quietFrame();
+      } else if (movingOnPhone(performance.now())) await quietFrame();
     } catch {
       if (token !== cycle) return;
       pending = false;
@@ -304,7 +341,7 @@ prepareGalleryChapter(document.getElementById('packaging'), warm => {
     // Commit the picture, label, dimensions and plan together. The previous
     // frame stays visible for the entire download, including slow connections.
     const reveal = !rig && handheldView.matches && !dialog.open && !reducedMotion.matches;
-    paintWork(i, atlas);
+    paintWork(i, atlas, prepared);
     pending = false;
     if (reveal && !progress && !gesture) {
       yaw -= 16;
@@ -901,16 +938,24 @@ prepareGalleryChapter(document.getElementById('packaging'), warm => {
       }
       let vertices = new Float32Array(0);
       const order = [0, 1, 2, 0, 2, 3];
+      // Avoid uploading either plate twice. A superseding selection can
+      // replace each independently before the first draw call.
+      const textures=[];
+      function plane(i,bitmap) {
+        if (textures[i]===bitmap) return;
+        gl.activeTexture(gl.TEXTURE0+i);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bitmap);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        textures[i]=bitmap;
+      }
       return {
+        plane,
         upload(image) {
           const liner = [null,[.78,.64,.47],[.66,.54,.43],[.69,.57,.42],
             [.23,.085,.14],[.99,.95,.86],[.66,.74,.92]];
           gl.uniform3fv(gl.getUniformLocation(program, 'backing'), liner[data[index].id]);
-          for (const [i,plane] of [image,image.finish].entries()) {
-            gl.activeTexture(gl.TEXTURE0+i);
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, plane);
-            gl.generateMipmap(gl.TEXTURE_2D);
-          }
+          plane(0,image);
+          plane(1,image.finish);
         },
         draw(faces, width, height) {
           gl.uniform1f(formed,1-flow(progress,.36,.98));
@@ -1001,6 +1046,11 @@ prepareGalleryChapter(document.getElementById('packaging'), warm => {
       }
     }
     return {
+      prime(image,i) {
+        if (!gpu) return false;
+        gpu.plane(i,i ? image.finish : image);
+        return true;
+      },
       upload: textureForSurface,
       draw(faces, width, height) {
         const dpr = slot ? 2 : Math.min(Math.max(1.5,devicePixelRatio), 2, 2560 / Math.max(width, height));
@@ -1399,33 +1449,40 @@ prepareGalleryChapter(document.getElementById('packaging'), warm => {
     visible = false;
   const requestedBox = new URLSearchParams(location.search).get('box');
   const firstBox = Math.max(0, data.findIndex(work => work.code === requestedBox));
+  async function quietFrame() {
+    do { await new Promise(requestAnimationFrame); }
+    while (movingOnPhone(performance.now()));
+  }
   function mount(first = firstBox) {
     if (mounted) return;
-    stageWidth=stage.clientWidth;
-    stageHeight=stage.clientHeight;
     mounted = true;
     prepare?.disconnect();
     makeChoices();
     thumbs();
-    surfaceReady = makeSurface().then(renderer => { surface = renderer; });
-    choose(first, true);
-    new ResizeObserver(() => {
-      if (!stage.clientWidth || !stage.clientHeight) return;
-      if (stageWidth === stage.clientWidth && stageHeight === stage.clientHeight) return;
-      endTurn();
-      stageWidth = stage.clientWidth;
-      stageHeight = stage.clientHeight;
-      thumbs();
-      turn();
+    // The stage has no border or padding. Consume the observed box after
+    // grid layout instead of forcing synchronous layout after makeChoices.
+    new ResizeObserver(([{contentRect}]) => {
+      const w=Math.round(contentRect.width), h=Math.round(contentRect.height);
+      if (!w || !h || (w===stageWidth && h===stageHeight)) return;
+      stageWidth=w;
+      stageHeight=h;
+      if (rig) { endTurn(); turn(); }
     }).observe(stage);
+    surfaceReady = quietFrame().then(()=>makeSurface()).then(renderer=>{ surface=renderer; });
+    choose(first, true);
   }
   if (handheldView.matches) {
-    // Stills from the same folded meshes keep fast swipes free of blank frames.
-    makeChoices();
-    showCartonLabels(firstBox);
-
-    if (warm) mount();
-    else whenSectionSettles(root,mount,165);
+    // The 40% observer margin starts decoding once the book occupies 60%
+    // of the viewport. Only worker / image decoding runs during the swipe.
+    // If an explicit choice mounts the stage first, never reset it here.
+    proofSheet=loadProofs();
+    if (threadedPrint) preparePrint(firstBox).catch(()=>{});
+    quietFrame().then(()=>{
+      if (mounted) return;
+      makeChoices();
+      showCartonLabels(firstBox);
+      mount();
+    });
   } else {
     prepare = new IntersectionObserver((entries) => {
       if (entries[entries.length-1].isIntersecting && !root.hidden) mount();
@@ -1435,7 +1492,7 @@ prepareGalleryChapter(document.getElementById('packaging'), warm => {
   new IntersectionObserver(
     (entries) => {
       const entry = entries[entries.length-1];
-      const height = Math.min(entry.boundingClientRect.height, innerHeight);
+      const height = Math.min(entry.boundingClientRect.height, entry.rootBounds?.height || innerHeight);
       onScreen = entry.intersectionRect.height > 0;
       visible = height > 0 && entry.intersectionRect.height >= height * 0.48;
       if (visible && handheldView.matches) {
@@ -1447,4 +1504,4 @@ prepareGalleryChapter(document.getElementById('packaging'), warm => {
     },
     { threshold: [0, 0.001, 0.15, 0.25, 0.4, 0.48] }
   ).observe(root);
-});
+}, .4);

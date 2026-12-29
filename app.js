@@ -1928,6 +1928,9 @@ function pinchScrollableArt(surface, image, resize) {
         if (Math.abs(dx)>=7 && Math.abs(dx)>Math.abs(dy)) start.horizontal=true;
         if (start.horizontal || Math.abs(dy)<6 || Math.abs(dy)<1.16*Math.abs(dx)) return false;
         start.owns=true;
+        // A print job can finish between the first touchmove and followDrag.
+        // Protect that frame as well as the scroll events which follow it.
+        pageMovingUntil=performance.now()+130;
         turning=assistingSwipe=true;
         document.documentElement.style.scrollSnapType='none';
       }
@@ -1972,8 +1975,11 @@ function pinchScrollableArt(surface, image, resize) {
       mark();
     }
     function settlePage(start,dy,dx,elapsed,cancelled) {
-      if (!start.bounds || !eligible() || Math.abs(innerHeight-start.height)>start.height*.035 ||
-          (!start.owns && (cancelled || !claim(start,dy,dx)))) return false;
+      // A resize cancels an owned gesture in cancelTurn. Reuse the measured
+      // height at release instead of forcing layout while the pages fan out.
+      if (!start.bounds || !eligible() ||
+          (!start.owns && (cancelled || Math.abs(innerHeight-start.height)>start.height*.035 ||
+            !claim(start,dy,dx)))) return false;
       cancelAnimationFrame(dragFrame);dragFrame=0;
       const {before,origin,after}=start.bounds;
       const h=start.height;

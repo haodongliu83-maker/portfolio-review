@@ -2,6 +2,7 @@
    artwork but keeps the controls and the zoom camera outside the plate. */
 #manuals.manual-stage[hidden]{display:none}
 #manuals.manual-stage{
+  contain:layout style paint;
   --book-gap:clamp(10px,2.15svh,26px);
   position:relative;isolation:isolate;overflow:hidden;
   scroll-snap-align:start;scroll-snap-stop:always;

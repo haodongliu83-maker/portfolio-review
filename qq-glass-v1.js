@@ -24,6 +24,10 @@ export function createGlass({cadence,canvas:output,posters,layout,optics,crops,p
     view.classList.toggle('qq-scene',on);
   }
   function position(event){
+    // The assisted drag delivers its exact position via portfolio:pan.
+    // Once the portals are offscreen, do not force a second layout in the
+    // delayed scroll event. Native scrolling and the final snap still sync.
+    if (event?.type==='scroll' && !near && root.style.scrollSnapType==='none') return;
     const y=Math.max(0,event?.type==='portfolio:pan'?event.detail:scrollY);
     near=!!geometry && y<geometry.gateTop+geometry.gates && !document.hidden &&
       !root.classList.contains('phone-covered');
