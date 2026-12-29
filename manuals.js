@@ -67,7 +67,7 @@ prepareGalleryChapter(document.getElementById('manuals'), warm => {
   function queuePrint(){
     coverFrame=requestAnimationFrame(()=>{
       coverFrame=0;
-      if (!window.requestIdleCallback || visible || !warm) return fillCovers();
+      if (unprinted.length || !window.requestIdleCallback || visible || !warm) return fillCovers();
       idle=requestIdleCallback(deadline=>{
         idle=0;
         if (!deadline.didTimeout && deadline.timeRemaining()<3 && deferrals++<2) return queuePrint();
@@ -83,7 +83,7 @@ prepareGalleryChapter(document.getElementById('manuals'), warm => {
     // display frame even then, rather than laying out twelve at touch release.
     // On a direct jump to packaging, the previous book can still be
     // printing when the next gesture begins. Yield until that turn lands.
-    if (warm && !visible && movingOnPhone(performance.now())) return queuePrint();
+    if (!visible && !unprinted.length && movingOnPhone(performance.now())) return queuePrint();
     const face=unprinted.shift();
     if (face) {
       face.surface.innerHTML=panel(face.item,face.index);

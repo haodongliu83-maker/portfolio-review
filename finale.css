@@ -292,7 +292,7 @@
       radial-gradient(ellipse 66% 44% at 72% 58%,#be89ff38,transparent);
     animation:ep-refraction .56s ease-out both;
   }
-  #portfolio-main[data-returning="reveal"] #home .greet-composition {
+  #portfolio-main[data-returning="reveal"] #home .greet-composition > * {
     animation:ep-welcome .43s .19s cubic-bezier(.2,.65,.2,1) both;
   }
   @keyframes ep-release {

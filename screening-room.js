@@ -450,8 +450,12 @@ prepareGalleryChapter(document.getElementById('ai-screening'), warm => {
   list.addEventListener('pointermove', event => {
     if (drag?.id !== event.pointerId) return;
     const dy = drag.sideways ? drag.x - event.clientX : drag.y - event.clientY;
-    if (!drag.moved && drag.sideways && (Math.abs(dy) < 9 ||
-        Math.abs(event.clientY - drag.y) > Math.abs(dy))) return;
+    if (drag.paging) return;
+    if (!drag.moved && drag.sideways) {
+      const vertical=Math.abs(event.clientY-drag.y);
+      if (vertical>=9 && vertical>Math.abs(dy)) drag.paging=true;
+      if (drag.paging || Math.abs(dy)<9) return;
+    }
     if (!drag.moved && Math.abs(dy) < 5) return;
     drag.moved = true;
     position = drag.start + dy / (drag.sideways ? Math.max(80,drag.height) : drag.height);
@@ -460,7 +464,16 @@ prepareGalleryChapter(document.getElementById('ai-screening'), warm => {
   function release(event) {
     if (drag?.id !== event.pointerId) return;
     const {entry, moved} = drag;
+    // An owned book gesture can end with pointerup, even after a long
+    // vertical drag. Never interpret its starting card as a film choice.
+    const paging = drag.sideways && !moved && (drag.paging ||
+      event.type!=='pointerup' || Math.abs(event.clientY-drag.y)>=9);
     drag = null;
+    if (paging) {
+      if (position!==target) moveTo(target);
+      else syncPreview();
+      return;
+    }
     if (moved || event.type !== 'pointerup') {
       moveTo(Math.round(position));
       return;

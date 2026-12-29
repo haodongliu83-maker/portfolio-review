@@ -1450,8 +1450,17 @@ whenChapterNear(document.getElementById('packaging'), () => {
   const requestedBox = new URLSearchParams(location.search).get('box');
   const firstBox = Math.max(0, data.findIndex(work => work.code === requestedBox));
   async function quietFrame() {
-    do { await new Promise(requestAnimationFrame); }
-    while (movingOnPhone(performance.now()));
+    // Continuous flicks may not leave a single fully idle interval until
+    // after the credits. Spread the first live rig and each original atlas
+    // plane over separate display ticks, preferring frames with headroom.
+    const since=performance.now();
+    for (;;) {
+      const frame=await new Promise(requestAnimationFrame);
+      const now=performance.now();
+      if (!movingOnPhone(now)) return;
+      if (!rig && now-since>=24 &&
+          (now-frame<phoneRefresh.period()*.45 || now-since>=68)) return;
+    }
   }
   function mount(first = firstBox) {
     if (mounted) return;
@@ -1472,9 +1481,8 @@ whenChapterNear(document.getElementById('packaging'), () => {
     choose(first, true);
   }
   if (handheldView.matches) {
-    // The 40% observer margin starts decoding once the book occupies 60%
-    // of the viewport. Only worker / image decoding runs during the swipe.
-    // If an explicit choice mounts the stage first, never reset it here.
+    // Prepare from either neighbour. Keep the actual entrance bound to
+    // the visible crossing and never override an explicit selection.
     proofSheet=loadProofs();
     if (threadedPrint) preparePrint(firstBox).catch(()=>{});
     quietFrame().then(()=>{
@@ -1504,4 +1512,4 @@ whenChapterNear(document.getElementById('packaging'), () => {
     },
     { threshold: [0, 0.001, 0.15, 0.25, 0.4, 0.48] }
   ).observe(root);
-}, .4);
+}, .72);

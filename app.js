@@ -203,7 +203,10 @@ function prepareGalleryChapter(element, run) {
   },{threshold:.65});
   for (const page of [element.previousElementSibling,element.nextElementSibling])
     if (page) neighbours.observe(page);
-  whenChapterNear(element,open);
+  // A continuous flick can cross a neighbour before the quiet timer
+  // fires. Assemble its still layout just ahead of the edge. Playback
+  // and the first page fan still depend on their own visible area.
+  whenChapterNear(element,()=>open(true),element.id==='manuals' ? .26 : .18);
 }
 function whenSectionSettles(element, run, delay = 160) {
   if (!handheldView.matches) { run(); return; }
@@ -1882,7 +1885,7 @@ function pinchScrollableArt(surface, image, resize) {
         book.removeAttribute('data-finale-cover');
         // A stalled decoder must never trap the visitor behind the credits.
         deadline=setTimeout(()=>{
-          window.dispatchEvent(new Event('portfolio:home-fallback'));
+          if (scrollY<=1) window.dispatchEvent(new Event('portfolio:home-fallback'));
           revealHome();
         },380);
       }
@@ -1965,24 +1968,42 @@ function pinchScrollableArt(surface, image, resize) {
       !document.querySelector('dialog[open]') && work.hasAttribute('data-render-sequence');
     // All eight stops share one measurement until the page boxes change.
     let cachedStops;
-    function stopsForTouch(start) {
+    // During a reversal keep the destination of the interrupted settle as
+    // the reference. The finger itself always starts at the live pixel.
+    function touchBounds(marks,top,h,landing) {
+      let i=marks.indexOf(landing);
+      const caught=i>=0 && Math.abs(landing-top)<=h+1;
+      if (!caught) {
+        i=0;
+        for (let j=1;j<marks.length;j++) {
+          if (Math.abs(marks[j]-top)<Math.abs(marks[i]-top)) i=j;
+        }
+      }
+      const origin=marks[i];
+      const before=i>0 ? Math.max(marks[i-1],origin-h) : origin;
+      const after=marks[i+1] ?? origin;
+      if (after-origin>h*1.035 || (!caught && Math.abs(top-origin)>h*.54)) return;
+      if (i>0 && origin-marks[i-1]>h*1.035 && top<origin-4) return;
+      return {before,origin,after,caught};
+    }
+    function stopsForTouch(start,landing) {
       if (!eligible()) return;
       const h = start.height;
       if (!cachedStops || cachedStops.height!==h || !window.ResizeObserver) {
         const last = document.documentElement.scrollHeight - h;
-        cachedStops={height:h,marks:sequencePages.map(page=>Math.max(0,Math.min(last,pageTop(page))))};
+        cachedStops={height:h,marks:sequencePages.map(page=>
+          returning && page===tail ? last : Math.max(0,Math.min(last,pageTop(page))))};
       }
-      const {marks}=cachedStops;
-      let i = 0;
-      for (let j=1;j<marks.length;j++) {
-        if (Math.abs(marks[j]-start.top) < Math.abs(marks[i]-start.top)) i=j;
-      }
-      const origin = marks[i];
-      const before = i>0 ? Math.max(marks[i-1],origin-h) : origin;
-      const after = marks[i+1] ?? origin;
-      if (after-origin > h*1.035 || Math.abs(start.top-origin)>h*.54) return;
-      if (i>0 && origin-marks[i-1]>h*1.035 && start.top<origin-4) return;
-      return {before,origin,after};
+      return touchBounds(cachedStops.marks,start.top,h,landing);
+    }
+    function releaseStop(bounds,initial,travel,clear) {
+      const {before,origin,after,caught}=bounds;
+      const delta=clear ? travel : initial-origin;
+      // A second flick in the same direction must first reach the
+      // unfinished stop. Do not queue a flight through an unseen page.
+      if (caught && travel*(initial-origin)<0) return origin;
+      if (!clear && Math.abs(delta)<=.51*(delta>0 ? after-origin : origin-before)) return origin;
+      return delta>0 ? after : before;
     }
     function shiftPage(y) {
       assistedPageY=y;
@@ -2055,16 +2076,15 @@ function pinchScrollableArt(surface, image, resize) {
           (!start.owns && (cancelled || Math.abs(innerHeight-start.height)>start.height*.035 ||
             !claim(start,dy,dx)))) return false;
       cancelAnimationFrame(dragFrame);dragFrame=0;
-      const {before,origin,after}=start.bounds;
+      const {before,after}=start.bounds;
       const h=start.height;
       const travel=cancelled ? scrollY-start.top : dy;
       const flick=!cancelled && Math.abs(travel)>h*.12 && elapsed>0 && Math.abs(travel)/elapsed>.58;
       const clear=Math.abs(travel)>=h*.25 || flick;
-      const delta=clear ? travel : start.top+travel-origin;
-      const target=clear || Math.abs(delta)>h*.51 ? (delta>0 ? after : before) : origin;
-      destination=target;
       // A release between two frames must include the last finger position.
       const initial=Math.min(after,Math.max(before,start.top+travel));
+      const target=releaseStop(start.bounds,initial,travel,clear);
+      destination=target;
       const distance=Math.abs(initial-target);
       const began=performance.now();
       const duration=reducedMotion.matches || distance<1 ? 0 : 130+240*Math.sqrt(distance/h);
@@ -2135,6 +2155,7 @@ function pinchScrollableArt(surface, image, resize) {
       cancelAnimationFrame(settleFrame);
       cancelAnimationFrame(dragFrame);
       dragFrame=0;
+      const landing=turning ? destination : null;
       if (turning) destination=null;
       // A new finger may catch the previous release mid-flight. Re-enabling
       // mandatory snap here teleports to a boundary before the new drag.
@@ -2155,7 +2176,7 @@ function pinchScrollableArt(surface, image, resize) {
       clearTimeout(turnTimeout);
       destination = null;
       finger = {x:touch.clientX, y:touch.clientY, top:scrollY, height:innerHeight, timeStamp:event.timeStamp, travel:0, time:event.timeStamp, dy:0, speed:0};
-      if (book?.contains(event.target)) finger.bounds=stopsForTouch(finger);
+      if (book?.contains(event.target)) finger.bounds=stopsForTouch(finger,landing);
       if(caught && !finger.bounds)restoreSnap();
     }, {passive:true});
     // A slow release just short of halfway otherwise starts two animations:
@@ -2290,7 +2311,9 @@ function pinchScrollableArt(surface, image, resize) {
     // A user can cancel a smooth turn with the scrollbar, another anchor
     // or browser navigation; release the pending target immediately.
     function cancelTurn(event) {
-      finishReturn();
+      // A touch may land before the first new frame. The closing film is
+      // already anchored to home and can travel with the finger as it fades.
+      if (event?.type!=='pointerdown' || event.pointerType!=='touch') finishReturn();
       if(turning && event?.type==='pointerdown' && event.pointerType==='touch')return;
       cancelAnimationFrame(reboundFrame);
       cancelAnimationFrame(settleFrame);

@@ -100,7 +100,9 @@ export function createGlass({cadence,canvas:output,posters,layout,optics,crops,p
     // At the top the ordinary cover already fills the screen. Do not
     // make QQ redraw a fixed background behind it on every sensor pose.
     place(!!packet.book && near && packet.y>0);
-    if(!shown || (awaitingHome && !packet.y)){
+    // A second gesture may have already brought the next page into view.
+    // Accept its actual composite, never the parked frame from the portals.
+    if(!shown || (awaitingHome && (!packet.y || near && Math.abs(packet.y-lastY)<1))){
       shown=true;
       awaitingHome=false;
       present();

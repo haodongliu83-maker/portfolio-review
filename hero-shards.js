@@ -1102,7 +1102,7 @@ function mountHeroShards() {
       }
       display.append(canvas);
       instance.run(active);
-      import('./qq-glass-v1.js?v=8b17eea867fc').then(({createGlass})=>{
+      import('./qq-glass-v1.js?v=2126b2e8e638').then(({createGlass})=>{
         if(mobileSurface!==instance)return;
         instance.worker=createGlass({cadence:phoneRefresh.period,canvas,layout:mobileLayout,posters,optics,crops:paneCrops,fail,present});
         instance.run(active);

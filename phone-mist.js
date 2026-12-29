@@ -365,7 +365,10 @@
     const y=stops && assistedPageY!==null ? assistedPageY : window.scrollY;
     if(!stops){
       const bottom=document.documentElement.scrollHeight-innerHeight;
+      // The live closing layer covers home briefly. The last stop still
+      // belongs at the end of the book, including during the next swipe.
       const tops=chapters.map(page=>page.getBoundingClientRect().top+y);
+      if(main.hasAttribute('data-returning'))tops[tops.length-1]=bottom;
       stops=tops.slice(1).map((top,i)=>[Math.max(tops[i],top-innerHeight),Math.min(top,bottom)]);
     }
     for(let i=0;i<stops.length;i++){
@@ -385,7 +388,7 @@
     frame=0;
     if(!enabled||main.hidden||(press&&!press.moved))return;
     if(readPosition){
-      target=press?press.value:main.hasAttribute('data-returning')?0:progress();
+      target=press?press.value:progress();
       readPosition=false;
     }
     const gap=displayed-target;
