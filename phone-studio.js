@@ -22,10 +22,10 @@
   // frames, but let direct manipulation bypass the cross-fade immediately.
   function openingShot() {
     const slot=studio.querySelector('.render-turntable');
-    let timer,opening;
+    let revealFrame,opening;
     function release(e) {
       if (!opening) return;
-      clearTimeout(timer);
+      cancelAnimationFrame(revealFrame);
       opening.setAttribute('auto-rotate-delay','900');
       slot.toggleAttribute('data-grabbed',e?.type==='pointerdown' || e?.type==='keydown');
       slot.removeAttribute('data-opening');
@@ -40,7 +40,15 @@
       opening=model;
       slot.setAttribute('data-opening','');
       model.setAttribute('auto-rotate-delay','1600');
-      timer=setTimeout(release,1200);
+      // The mobile renderer now prepares materials before load. Align the
+      // poster handoff with the live canvas, even on a slow first orbit.
+      let painted=0, attempts=0;
+      const reveal=()=>{
+        if (model!==opening)return;
+        if (!model.isConnected || ++attempts>=30 || (model.modelIsVisible && ++painted>=3)) return release();
+        revealFrame=requestAnimationFrame(reveal);
+      };
+      revealFrame=requestAnimationFrame(reveal);
     },true);
     slot.addEventListener('pointerdown',release,{capture:true,passive:true});
     slot.addEventListener('keydown',release,true);

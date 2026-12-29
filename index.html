@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-folio-build="9d816fc763a4" lang="zh-CN">
+<html data-folio-build="f34ed6246026" lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -89,7 +89,7 @@
   </script>
   <!-- Start the phone bundles before the artwork while keeping the loader paint independent of the stylesheet. -->
   <link rel="preload" as="style" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.css?v=bcfde8cd96c3">
-  <link rel="preload" as="script" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.js?v=b93538bef71c">
+  <link rel="preload" as="script" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="high" href="folio.min.js?v=14930d945d6e">
   <link id="phone-profile" as="image" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="low" href="assets/overview-inflow-weave.webp">
   <link id="phone-pieces" as="image" media="(max-width:700px), (max-height:500px) and (pointer:coarse)" fetchpriority="low" href="phone-profile-cuts-v1.webp">
   <link id="overview-material" as="image" media="(min-width:701px) and (min-height:501px), (min-width:701px) and (pointer:fine)" href="assets/overview-natural-cleavage.webp">
@@ -135,7 +135,7 @@
       poster.href = 'assets/render/turntable-poster.webp?v=stand-arm3';
       const viewer = document.createElement('link');
       viewer.rel = 'modulepreload';
-      viewer.href = 'vendor/model-viewer-4.1.0/model-viewer.min.js';
+      viewer.href = 'phone-model-viewer.js?v=a41813647759';
       document.head.append(poster, viewer);
     } else if (location.hash === '#overview') {
       document.getElementById('phone-profile').rel = 'preload';
@@ -147,7 +147,7 @@
   <link rel="preload" as="image" media="(min-width:701px) and (any-hover:hover) and (any-pointer:fine) and (forced-colors:none)" href="assets/cursor-crystal-open.png">
   <link rel="preload" as="image" media="(min-width:701px) and (any-hover:hover) and (any-pointer:fine) and (forced-colors:none)" href="assets/cursor-crystal-grip.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%230b101b'/%3E%3Cpath d='M47 14H22l-8 17 25 5-5 10H14l-4 7h28l10-22-25-5 3-5h18z' fill='%23dce8fe'/%3E%3C/svg%3E">
-  <link rel="preload" href="preload-map.json?v=40c825cd03" as="fetch" fetchpriority="low" crossorigin>
+  <link rel="preload" href="preload-map.json?v=4f13d179eb" as="fetch" fetchpriority="low" crossorigin>
   <link rel="preload" href="assets/BarlowCondensed-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/sivan-inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <style>
@@ -312,7 +312,7 @@
     })();
   </script>
   <link rel="stylesheet" fetchpriority="high" href="folio.min.css?v=bcfde8cd96c3">
-  <script defer fetchpriority="high" src="folio.min.js?v=b93538bef71c"></script>
+  <script defer fetchpriority="high" src="folio.min.js?v=14930d945d6e"></script>
   <script async src="preload.js?v=a89bf84c1c4f" onerror="const box=document.getElementById('folio-load');box.bindHero?.();box.hidden=true;box.release()"></script>
   <a class="skip-nav" href="#work">跳到作品</a>
   <header class="portfolio-header at-cover">

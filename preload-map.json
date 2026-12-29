@@ -336,11 +336,11 @@
   ["assets/splinter-9.webp",50996,1],
   ["phone-drone-coat1.glb",1954868,0],
   ["phone-gems-v1.webp",97210,1],
+  ["phone-model-viewer.js?v=a41813647759",1123007,0],
   ["phone-sivan-familiar-v1.webp",37730,1],
   ["phone-sneaker-knit1.glb",2174080,0],
   ["render-framing.js?v=touch3",11347,0],
   ["vendor/draco-gltf/draco_decoder.js",512465,0],
   ["vendor/draco-gltf/draco_decoder.wasm",192420,0],
-  ["vendor/draco-gltf/draco_wasm_wrapper.js",58456,0],
-  ["vendor/model-viewer-4.1.0/model-viewer.min.js",979139,0]
+  ["vendor/draco-gltf/draco_wasm_wrapper.js",58456,0]
 ]

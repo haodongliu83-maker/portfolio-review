@@ -840,10 +840,10 @@ function pinchScrollableArt(surface, image, resize) {
     // Fetch the viewer during the approach. Evaluation and WebGL
     // initialization still wait until the visitor stops on the model.
     if (handheldView.matches && window.WebGL2RenderingContext && !navigator.connection?.saveData &&
-        !document.querySelector('link[rel="modulepreload"][href$="/model-viewer.min.js"]')) {
+        !document.querySelector('link[rel="modulepreload"][href*="phone-model-viewer.js"]')) {
       const link = document.createElement('link');
       link.rel = 'modulepreload';
-      link.href = 'vendor/model-viewer-4.1.0/model-viewer.min.js';
+      link.href = 'phone-model-viewer.js?v=a41813647759';
       link.fetchPriority = 'low';
       document.head.append(link);
     }
@@ -864,10 +864,14 @@ function pinchScrollableArt(surface, image, resize) {
         return false;
       }
     }
-    const modules = new Promise(resolve=>whenSectionSettles(renderStage,resolve,420)).then(()=>{
-      if (handheldView.matches && !canDrawModel()) return [];
+    const modules = new Promise(resolve=>whenSectionSettles(renderStage,resolve,handheldView.matches ? 240 : 420)).then(async()=>{
+      if (handheldView.matches) {
+        if (!canDrawModel()) return [];
+        // Never initialise two contexts and parse the viewer in the same frame.
+        await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+      }
       return Promise.all([
-        import('./vendor/model-viewer-4.1.0/model-viewer.min.js'),
+        import('./phone-model-viewer.js?v=a41813647759'),
         import('./render-framing.js?v=touch3')
       ]);
     });
