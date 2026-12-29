@@ -199,56 +199,13 @@
 #ai-screening .film-face .screening-frame {width:27%;max-width:118cqh;flex:none}
 #ai-screening .film-face .film-light {opacity:.36}
 #ai-screening [aria-selected=true] .film-light {opacity:.79}
-#portfolio-end {--foot:calc(76px + env(safe-area-inset-bottom));min-height:100svh;height:100svh;--inset:max(7vw,36px);--low:max(6px,env(safe-area-inset-bottom))}
-#portfolio-end .ep-details {display:block;position:absolute;inset:auto var(--inset) calc(var(--foot) + 3svh);transform:none;translate:none;width:auto;max-width:none;font-size:clamp(12px,3.68vw,17px)}
-#portfolio-end .ep-details .panel-sign {font-size:clamp(46px,min(15vw,8.7svh),88px)}
-#portfolio-end .ep-byline {gap:.7em;align-items:center;margin-top:5px}
-#portfolio-end .ep-byline h2 {font-size:1.35em}
-#portfolio-end .ep-byline p {font-size:.9em}
-#portfolio-end .ep-lines {display:grid;grid-template-columns:minmax(0,1fr) 44px;margin-top:1em;width:100%;--label:4.85em;align-items:center}
-#portfolio-end .ep-lines .ep-line {min-height:clamp(44px,6svh,56px);grid-template-columns:var(--label) minmax(0,1fr) 44px}
-#portfolio-end .ep-line:last-of-type:not(button){grid-column:1/-1}
-#portfolio-end .ep-line a {min-width:0}
-#portfolio-end .ep-line b {font-size:clamp(13px,4.1vw,19px);letter-spacing:0}
-#portfolio-end .ep-copy,#portfolio-end .ep-reveal svg {width:18px;height:18px}
-#portfolio-end .ep-line .ep-copy {justify-self:center}
-#portfolio-end .ep-reveal {display:grid;place-items:center;width:44px;height:44px;color:#c1d6ff}
-#portfolio-end .ep-reveal:active {color:#fff}
-#portfolio-end .ep-confirm {top:100%;font-size:12px}
-#portfolio-end .ep-colophon {display:flex;align-items:center;justify-content:space-between;bottom:var(--low);height:68px;gap:10px;font-size:12px;left:var(--inset);right:var(--inset);width:auto}
-#portfolio-end .ep-colophon .ep-legal {position:static;display:flex;flex-direction:column;align-items:start;transform:none;translate:none;font-size:10.5px;gap:0}
-#portfolio-end .ep-domain,#portfolio-end .ep-rights,#portfolio-end .ep-legal>:nth-child(n+2)::before,#portfolio-end .ep-about svg,#portfolio-end .ep-record a svg {display:none}
-#portfolio-end .ep-colophon :is(.ep-home,.ep-about){letter-spacing:0;position:static;gap:4px;white-space:nowrap}
-#portfolio-end .ep-record {display:flex;position:relative;gap:0}
-#portfolio-end .ep-record a {letter-spacing:0;min-height:30px}
-#portfolio-end .ep-record button {width:30px;justify-content:center;min-height:30px}
-#portfolio-end .ep-record .ep-copy {width:13px;height:13px}
-#portfolio-end .ep-record .ep-filing {display:none}
-#portfolio-end .ep-record [data-copied]+.ep-filing,#portfolio-end .ep-record[data-feedback] .ep-filing {display:block;visibility:visible;opacity:1;pointer-events:none;transform:none;position:absolute;bottom:100%;left:0;right:auto;width:max-content;font-size:12px;padding:10px 12px}
-#portfolio-end .ep-filing>*:not(.ep-feedback){display:none}
-#portfolio-end .ep-filing .ep-feedback {position:static;opacity:1;visibility:visible}
-#contact-card {background:transparent;padding:0;border:none;overflow:visible;max-width:95vw;--paper:min(68vw,64svh,306px);--rim:14px;box-shadow:none;color:white;margin:auto}
+#contact-card {width:fit-content;background:transparent;padding:0;border:none;overflow:visible;max-width:95vw;--paper:min(68vw,calc(100svh - 142px),306px);--rim:14px;box-shadow:none;color:white;margin:auto}
 #contact-card::backdrop {background:#020617c9;backdrop-filter:blur(7px)}
 #contact-card .ep-scan-face::before {display:none}
 #contact-card .close-card {border:1px solid #adcbff77;border-radius:50%;width:44px;height:44px;display:block;margin:12px auto 0;background:#162342;color:white;font:300 25px/1 var(--phone-sans)}
 #contact-card[open] {animation:card-in .25s var(--show-ease)}
 @keyframes card-in {from {opacity:0;transform:translateY(9px) scale(.96)}}
-@media (max-width:355px){
- #portfolio-end {--inset:26px}
- #portfolio-end .ep-colophon {font-size:11px;gap:6px}
- #portfolio-end .ep-line b {font-size:13px}
- #portfolio-end .ep-colophon .ep-legal {font-size:10px}
-}
 @media (orientation:landscape) and (max-height:500px){
- #portfolio-end {--inset:max(5vw,40px);--foot:56px}
- #portfolio-end .ep-world {height:100%;top:0;left:35%;mask-image:linear-gradient(90deg,transparent,black 55%)}
- #portfolio-end .ep-details {width:46vw;max-width:412px;font-size:12px}
- #portfolio-end .ep-details .panel-sign{font-size:clamp(32px,11svh,54px)}
- #portfolio-end .ep-line b{font-size:14px}
- #portfolio-end .ep-lines{margin-top:.4em}
- #portfolio-end .ep-lines .ep-line,#portfolio-end .ep-reveal{min-height:35px;height:35px}
- #portfolio-end .ep-colophon {height:45px}
- #portfolio-end .ep-colophon .ep-legal {flex-direction:row;align-items:center;gap:16px}
  .music-wizard .chime-aside{font-size:13px}
 }
 @media (prefers-reduced-motion:reduce){#contact-card[open]{animation:none}}
@@ -263,24 +220,13 @@ html[data-domestic-page] #header-sound:not([data-flying]) {visibility:hidden}
 html[data-domestic-page] #header-sound[data-flying]::before,html[data-domestic-page] #header-sound[data-flying]::after {display:none}
 html[data-domestic-page] #header-sound {pointer-events:none}
 .music-wizard .chime-aside {font-size:clamp(12px,3.35vw,15px);padding:.59em .76em}
-#portfolio-end {--inset:max(7vw, var(--rail-gutter,44px));--ep-right:max(5.5vw,env(safe-area-inset-right))}
-#portfolio-end .ep-details,#portfolio-end .ep-colophon {right:var(--ep-right)}
-#portfolio-end .ep-details {left:var(--inset)}
-#portfolio-end .ep-record .ep-filing .ep-feedback {display:block}
 @media (max-width:355px){
  .music-wizard .chime-speech {padding:10px 21px 9px 10px;max-width:178px}
  .music-wizard .chime-answers button:not([hidden]) {font-size:12px;padding-inline:7px}
  .music-wizard #wizard-portal-hint {font-size:14px}
- #portfolio-end .ep-colophon {gap:7px}
- #portfolio-end .ep-lines {--label:4.35em}
- #portfolio-end .ep-colophon .ep-legal{font-size:10px}
- #portfolio-end .ep-colophon .ep-home {font-size:0}
- #portfolio-end .ep-colophon .ep-home svg {width:33px;height:33px;padding:8px}
 }
 @media (orientation:landscape) and (max-height:500px) {
  .portfolio-header + .music-wizard {--wizard-size:44px}
- #portfolio-end {--inset:max(5vw,40px)}
- #portfolio-end .ep-details {right:auto}
 }
 
 /* A stable touch footprint, even while the inner glass is lit. */

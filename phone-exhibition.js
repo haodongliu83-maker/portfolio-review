@@ -24,7 +24,4 @@
     });
   }
   card.addEventListener('click',e=>{if(e.target===card||e.target===close)card.close()});
-  const record=document.querySelector('.ep-record');
-  const feedback=record.querySelector('.ep-feedback');
-  new MutationObserver(()=>record.toggleAttribute('data-feedback',!!feedback.textContent)).observe(feedback,{childList:true});
 })();

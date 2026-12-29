@@ -1,6 +1,5 @@
 /* Handheld layout shares the desktop contents, route state and dialogs. */
 .screening-reel {display:none}
-.ep-contacts .ep-copy-mail{display:none}
 .domestic-page .deck-sheet img[hidden] {display:none}
 .gallery-preview {display:block;width:100%;height:100%;border-radius:3px;opacity:.7}
 .gallery-light-table .gallery-retry {
@@ -11,9 +10,6 @@
 .gallery-retry[hidden] {display:none}
 .gallery-zoom:disabled {opacity:.5}
 [aria-current] .gallery-preview {opacity:1}
-.ep-world canvas {display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 17%}
-.ep-world[data-loop] canvas {display:block}
-.ep-world[data-loop] video {opacity:0}
 /* A moving light pass survives unavailable WebGL and slow shader startup.
    Only the colour layer travels. The type and tap targets stay anchored. */
 @media (max-width:700px), (max-height:500px) and (pointer:coarse) {
@@ -71,10 +67,6 @@
   .screening-heading-text {font-size:20px}
   .screening-screen {max-width:calc((100cqh - 8px)*16/9);width:100%}
   .screening-player-shell {width:min(96%,calc((100dvh - 70px)*16/9))}
-  #portfolio-end .ep-credits {left:max(5vw,env(safe-area-inset-left));top:51%;font-size:13px}
-  #portfolio-end .ep-contacts {display:grid;grid-template-columns:1fr;gap:0;margin-top:10px;padding-top:4px}
-  #portfolio-end .ep-contacts :is(a,button) {min-height:36px}
-  #portfolio-end {--low:max(4px,env(safe-area-inset-bottom))}
   #viewer[data-view="gallery"] .gallery-stage {touch-action:none}
 }
 @media (orientation:landscape) and (max-height:500px) and (max-width:700px) {
@@ -337,27 +329,6 @@
 
 }
 @media(max-width:700px) and (orientation:portrait), (max-width:700px) and (min-height:501px) {
-  /* Frame the marching figures above the selectable contact details. */
-  #portfolio-end {--inset:7vw;--low:var(--phone-safe);height:max(100svh,650px)}
-  #portfolio-end .ep-world {height:55%;top:0;mask-image:linear-gradient(transparent,#000 20% 73%,transparent)}
-  #portfolio-end[data-near] .ep-world:not([data-playing]) {background-position:74% center;background-size:cover}
-  #portfolio-end .ep-world video,#portfolio-end .ep-world canvas {object-position:74% center;object-fit:cover}
-  #portfolio-end .ep-credits {top:69%;width:86%;display:block;font-size:clamp(14px,3.85vw,18px)}
-  .ep-credits .ep-author .panel-sign {font-size:3.8em}
-  .ep-credits .ep-author h2 {font-size:1.65em}
-  .ep-credits .ep-role {margin-top:7px}
-  .ep-credits .ep-contacts {grid-template-columns:minmax(0,1fr) 44px;gap:0;margin-top:15px;padding-top:4px}
-  .ep-credits .ep-contacts::before {display:block}
-  .ep-credits .ep-contacts :is(button,a) {grid-column:1/-1;min-height:clamp(44px,6svh,58px);align-items:center;
-    width:100%;border-bottom:1px solid #afc9ff1c}
-  .ep-credits .ep-contacts span {min-width:3.25em;font-size:.9em;text-align:left}
-  .ep-credits .ep-contacts button::after {width:10px;height:12px;opacity:.95;margin:2px 17px 0 auto;border-radius:2px}
-  .ep-credits .ep-contacts a {grid-area:3/1}
-  .ep-credits .ep-contacts .ep-copy-mail {display:flex;grid-area:3/2}
-  .ep-credits .ep-notice {top:auto;bottom:-24px;font-size:13px}
-  #portfolio-end :is(.ep-home,.ep-about) {min-height:44px}
-  .ep-contacts b {letter-spacing:.015em}
-  .ep-contacts :is(button,a):active{opacity:.7}
 
   /* Keep enough room for a full chapter with the browser chrome expanded.
      Leave the section free to grow for accessibility text sizes. */
@@ -374,14 +345,8 @@
     .render-studio {--tiles:min(100%,43svh)}
     .render-model-slot {row-gap:6px}
     .screening-lineup {--rows:3;height:clamp(220px,38svh,266px)}
-    #portfolio-end {height:max(100svh,540px)}
-    #portfolio-end .ep-credits {top:65%}
-    .ep-credits .ep-contacts {margin-top:8px;padding-top:5px}
   }
   @media (max-height:620px) {
-    #portfolio-end .ep-credits {top:63%;font-size:13px}
-    .ep-credits .ep-author .panel-sign {font-size:3em}
-    .ep-credits .ep-notice {bottom:-19px}
     .render-studio {--tiles:min(100%,39svh)}
     .render-studio,.render-bench {gap:8px}
     #manuals{gap:8px}

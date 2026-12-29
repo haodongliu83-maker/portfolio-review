@@ -7,121 +7,85 @@
   const contacts = end.querySelector('.ep-lines');
   const record = end.querySelector('.ep-record');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let inView=false, here=false, awake=true, toast, retry, film, attempts=0;
 
-  let inView = false, warm = false, here = false, toast, retry, film, attempts = 0;
   function present(image) {
     if (image !== march && !image.isConnected) stage.append(image);
-    stage.toggleAttribute('data-loop', image !== march);
-    if (!stage.hasAttribute('data-playing')) stage.dataset.playing = '';
+    if (stage.hasAttribute('data-loop') !== (image !== march))
+      stage.toggleAttribute('data-loop',image !== march);
+    if (!stage.hasAttribute('data-playing')) stage.dataset.playing='';
   }
-  function stop() {
+  function stop(){
     clearTimeout(retry);
     film?.stop();
     march.pause();
+    end.removeAttribute('data-lit');
   }
-  function sync() {
-    const still = reduced.matches && !handheldView.matches;
-    if (!handheldView.matches) {
-      film?.stop();
-      delete stage.dataset.loop;
-    }
-    if (still) delete stage.dataset.playing;
-    if (!warm || document.hidden || still || document.querySelector('dialog[open]') ||
-        document.documentElement.hasAttribute('data-portfolio-loading')) {
+  function sync(){
+    const live=awake && !document.hidden && !document.querySelector('dialog[open]') &&
+      !document.documentElement.hasAttribute('data-portfolio-loading');
+    if (!live || !inView || reduced.matches) {
       stop();
+      if (reduced.matches) stage.removeAttribute('data-playing');
       return;
     }
-    if (!inView) {
-      stop();
-      if (navigator.connection?.saveData || !document.getElementById('folio-load')?.onDemand) return;
+    end.toggleAttribute('data-lit',here);
+    if (!march.hasAttribute('src') || (march.error && attempts <= 2)) {
+      march.muted=true;
+      march.preload='auto';
+      const path=attempts===0 ? 'assets/mobile/march-v2-720.mp4' : 'assets/finale/march-v2.mp4';
+      march.src=window.portfolioMedia?.(path) || path;
     }
-    if (!march.hasAttribute('src') || (inView && march.error && attempts <= 2)) {
-      march.muted = true;
-      march.preload = 'auto';
-      const path = attempts === 0 && handheldView.matches
-        ? 'assets/mobile/march-v2-720.mp4' : 'assets/finale/march-v2.mp4';
-      march.src = window.portfolioMedia?.(path) || path;
-    }
-    if (inView && handheldView.matches) {
-      film ??= phoneFilm(march,'march-loop-1.webp',15,present);
-      film.start();
-    } else if (inView && march.paused && !march.error) {
-      // Keep the matching first frame in place when autoplay is unavailable.
-      march.play().catch(() => {
-        if (!march.currentTime && march.paused) delete stage.dataset.playing;
-      });
-    }
+    film ??= phoneFilm(march,'march-loop-1.webp',15,present);
+    film.start();
   }
-  march.addEventListener('playing', () => {
-    attempts = 0;
-    if (!handheldView.matches && !reduced.matches) present(march);
-  });
-  march.addEventListener('error', () => {
-    if (!stage.hasAttribute('data-loop')) delete stage.dataset.playing;
-    if (inView && ++attempts <= 2) retry = setTimeout(sync, 750 * attempts);
+  march.addEventListener('playing',()=>{attempts=0});
+  march.addEventListener('error',()=>{
+    if(!stage.hasAttribute('data-loop')) stage.removeAttribute('data-playing');
+    if (inView && ++attempts<=2) retry=setTimeout(sync,750*attempts);
   });
 
-  function check() {
-    const rect = end.getBoundingClientRect();
-    const visible = !main.hidden && rect.height > 0;
-    main.toggleAttribute('data-finale-cover',visible && rect.top<=1 && rect.bottom>=innerHeight-1);
-    const near = visible && rect.top < innerHeight * 1.5;
-    if (near && !end.hasAttribute('data-near')) end.dataset.near = '';
-    stage.toggleAttribute('hidden', !near);
-
-    const active = visible && rect.top <= innerHeight * (here ? .19 : .12);
-    if (active !== here) {
-      here = active;
-      if (handheldView.matches) end.toggleAttribute('data-credits',here);
-      // On phones the sound control belongs to the persistent top bar.
-      wizard.inert = here && !handheldView.matches;
+  // The poster arrives first. Start the full film as the previous chapter
+  // recedes, then settle the signature without replaying on a small bounce.
+  function check(){
+    const rect=end.getBoundingClientRect();
+    const height=Math.min(innerHeight,rect.height);
+    const visible=!main.hidden && height>0;
+    const fraction=visible ? (Math.min(innerHeight,rect.bottom)-Math.max(rect.top,0))/height : 0;
+    const near=visible && rect.top<innerHeight*1.5;
+    if (near && !end.hasAttribute('data-near')) end.dataset.near='';
+    if (stage.hidden===near) stage.hidden=!near;
+    main.toggleAttribute('data-finale-cover',visible && rect.top<=1 && rect.bottom>=height-1);
+    const active=fraction>=(here ? .56 : .74);
+    const next=fraction>=(inView ? .08 : .3);
+    if (active && !end.hasAttribute('data-arrived')) end.dataset.arrived='';
+    if (fraction<=0) end.removeAttribute('data-arrived');
+    if (active===here && next===inView) return;
+    if (next && !inView) attempts=0;
+    inView=next;
+    if (active!==here) {
+      here=active;
+      end.toggleAttribute('data-credits',here);
       if (here) wizard.dispatchEvent(new Event('stage-enter'));
     }
-    const next = visible && rect.top < innerHeight && rect.bottom > 0;
-    // On phones only the matching still is needed on the approach.
-    const approach = handheldView.matches ? next : visible && rect.top < innerHeight * 2.1;
-    if (next !== inView || approach !== warm) {
-      if (next) attempts = 0;
-      warm = approach;
-      inView = next;
-      sync();
-    }
+    sync();
   }
-  // Keep links separate from their copy actions. If clipboard access
-  // is blocked, select only the value so the browser's Copy still works.
-  let copyRequest = 0;
-  // Let Escape clear a preview without moving focus away from Copy.
-  const scanRows = contacts.querySelectorAll('button.ep-line');
-  document.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || !here || document.querySelector('dialog[open]')) return;
-    if (record) record.dataset.scanOff = '';
-    for (const row of scanRows) {
-      if (row.matches(':hover,:focus-visible')) row.dataset.scanOff = '';
-    }
-  });
-  const showRecord = () => delete record.dataset.scanOff;
-  // A cached entry page may still have the old plain filing link.
-  record?.addEventListener('pointerenter', showRecord);
-  record?.addEventListener('focusin', showRecord);
-  for (const row of scanRows) {
-    // A native title tooltip would land on top of the QR preview.
-    row.setAttribute('aria-label', row.title + ' ' + row.dataset.copy);
+  const notice=contacts.querySelector('.ep-confirm');
+  end.append(notice);
+  let copyRequest=0;
+  for(const row of contacts.querySelectorAll('button.ep-line')){
+    row.setAttribute('aria-label',row.title+' '+row.dataset.copy);
     row.removeAttribute('title');
-    const reset = () => delete row.dataset.scanOff;
-    row.addEventListener('pointerenter', reset);
-    row.addEventListener('focus', reset);
   }
   for (const button of end.querySelectorAll('[data-copy]')) {
     const row = button.closest('.ep-line');
     const value = row ? row.querySelector('b') : record.querySelector('.ep-code');
     const label = row ? row.querySelector('.ep-label').textContent.trim() : '备案号';
-    const notice = row ? contacts.querySelector('.ep-confirm') : record.querySelector('.ep-feedback');
     button.addEventListener('click', async () => {
       const request = ++copyRequest;
       clearTimeout(toast);
-      if (!row) showRecord();
       end.querySelector('[data-copied]')?.removeAttribute('data-copied');
-      for (const status of end.querySelectorAll('.ep-confirm,.ep-feedback')) status.textContent = '';
+      notice.textContent='';
       try {
         await navigator.clipboard.writeText(value.textContent);
         if (request !== copyRequest) return;
@@ -143,32 +107,24 @@
       }, 2100);
     });
   }
-  // Only the last screen needs pixel-accurate cover and wizard transitions.
-  if (handheldView.matches) {
-    new IntersectionObserver(entries => {
-      if (entries[entries.length-1].isIntersecting) window.addEventListener('scroll',check,{passive:true});
-      else window.removeEventListener('scroll',check);
-      check();
-    },{rootMargin:'0px 0px ' + Math.ceil(innerHeight * .55) + 'px'}).observe(end);
-  } else window.addEventListener('scroll',check,{passive:true});
+
+  const observer = new IntersectionObserver(check,{threshold:[0,.08,.3,.56,.74,.99,1]});
+  observer.observe(end);
+  new IntersectionObserver(entries=>{
+    if (entries[entries.length-1].isIntersecting)
+      window.addEventListener('scroll',check,{passive:true});
+    else window.removeEventListener('scroll',check);
+    check();
+  },{rootMargin:'0px 0px '+Math.ceil(innerHeight*.55)+'px'}).observe(end);
   window.addEventListener('resize',check,{passive:true});
-  window.addEventListener('pageshow',()=>{check();sync()});
-  window.addEventListener('pagehide',stop);
+  window.addEventListener('pageshow',()=>{awake=true;check();sync()});
+  window.addEventListener('pagehide',()=>{awake=false;stop()});
   window.addEventListener('portfolio:enter',sync,{once:true});
   document.addEventListener('visibilitychange',sync);
   window.addEventListener('online',()=>{attempts=0;sync()});
-  window.addEventListener('focus',sync);
-  window.addEventListener('pointerdown',()=>{if(inView && march.paused && !march.error) sync()},{passive:true});
-  const dialogs = new MutationObserver(sync);
-  for (const dialog of document.querySelectorAll('dialog')) {
-    dialogs.observe(dialog,{attributes:true,attributeFilter:['open']});
-  }
+  const dialogs=new MutationObserver(sync);
+  for(const dialog of document.querySelectorAll('dialog')) dialogs.observe(dialog,{attributes:true,attributeFilter:['open']});
   new MutationObserver(check).observe(main,{attributes:true,attributeFilter:['hidden']});
-  new IntersectionObserver(check,{threshold:[0,.8,.9,1]}).observe(end);
   reduced.addEventListener('change',sync);
-  handheldView.addEventListener('change',()=>{
-    wizard.inert = here && !handheldView.matches;
-    sync();
-  });
   check();
 })();

@@ -39,7 +39,7 @@ function phoneFilm(video, sheetURL, fps, present) {
   for (const key of ['muted','playsinline','webkit-playsinline','x5-playsinline']) video.setAttribute(key,'');
   video.setAttribute('x5-video-player-type','h5-page');
   video.disablePictureInPicture = true;
-  let active = false, raf = 0, lastTime, lastPaint, sheet, startTime, lastIndex;
+  let active = false, raf = 0, lastTime, watchdog, shown, sheet, startTime, lastIndex;
   let blocked = false, pending = false;
   const strip = document.createElement('canvas');
   const pen = strip.getContext('2d',{alpha:false});
@@ -60,55 +60,67 @@ function phoneFilm(video, sheetURL, fps, present) {
     pen.drawImage(sheet,(i%6)*w,Math.floor(i/6)*h,w,h,0,0,w,h);
     present(strip,-1-i);
   }
+  // Native playback owns its own clock. Only a blocked video needs the
+  // fallback sheet or a JS frame callback. Rejoin on the first real frame.
   function tick(now) {
-    if (!active) return;
-    raf = requestAnimationFrame(tick);
-    if (movingOnPhone(now)) return;
-    const t = video.currentTime;
-    if (!video.paused && video.readyState >= 2 && video.videoWidth && t > 0 &&
-        (lastTime == null || t < lastTime || t-lastTime >= 1/30)) {
-      lastTime = t;
-      // Keep the preview if this WebView cannot copy hardware video to canvas.
-      if (present(video,t) !== false) {
-        lastPaint = now;
-        blocked = false;
-        sheet = startTime = lastIndex = null;
-        return;
-      }
-      blocked = true;
+    raf=0;
+    if (!active || !blocked) return;
+    if (!movingOnPhone(now)) preview(now);
+    raf=requestAnimationFrame(tick);
+  }
+  function stalled() {
+    if (!active || blocked) return;
+    blocked=true;
+    raf=requestAnimationFrame(tick);
+  }
+  function watch(){
+    clearTimeout(watchdog);
+    watchdog=setTimeout(stalled,1350);
+  }
+  function frame(){
+    if(!active || video.paused || video.readyState<2 || !video.videoWidth) return;
+    if (video.currentTime===lastTime && shown) return;
+    lastTime=video.currentTime;
+    if (!shown || blocked) {
+      cancelAnimationFrame(raf);
+      blocked=false;
+      shown=true;
+      present(video,lastTime);
+      sheet=startTime=lastIndex=null;
     }
-    if (blocked || now-lastPaint > 1350) preview(now);
+    watch();
   }
+  video.addEventListener('playing',frame);
+  video.addEventListener('timeupdate',frame);
   function play() {
-    if (!active || !video.hasAttribute('src') || !video.paused || pending) return;
-    video.muted = true;
-    pending = true;
-    Promise.resolve(video.play()).catch(() => { if (active && video.paused) blocked = true; })
-      .finally(() => { pending = false; });
+    if(!active || !video.hasAttribute('src') || pending) return;
+    if(!video.paused){frame();return}
+    video.muted=true;
+    pending=true;
+    Promise.resolve(video.play()).then(frame,()=>{if(video.paused)stalled()})
+      .finally(()=>{pending=false});
   }
-  for (const type of ['pointerup','touchend','click','WeixinJSBridgeReady']) {
+  for(const type of ['pointerup','touchend','click','WeixinJSBridgeReady'])
     document.addEventListener(type,play,{passive:true,capture:true});
-  }
-  for (const type of ['online','pageshow']) window.addEventListener(type,play);
+  for(const type of ['online','pageshow']) window.addEventListener(type,play);
   return {
     start() {
-      if (!active) {
-        active = true;
-        lastTime = null;
-        lastPaint = performance.now();
-        video.autoplay = true;
-        raf = requestAnimationFrame(tick);
+      if(!active){
+        active=true;
+        lastTime=null;
+        shown=false;
+        watch();
       }
       play();
     },
     stop() {
-      if (!active) return;
-      active = false;
-      video.autoplay = false;
-      video.pause();
+      if(!active) return;
+      active=false;
+      clearTimeout(watchdog);
       cancelAnimationFrame(raf);
-      sheet = startTime = lastIndex = null;
-      blocked = false;
+      video.pause();
+      sheet=startTime=lastIndex=null;
+      blocked=false;
     }
   };
 }
@@ -1581,6 +1593,7 @@ function pinchScrollableArt(surface, image, resize) {
     // A full-screen reader suspends page snapping. Keep its source in view
     // when rotation or the browser toolbars change the height of each chapter.
     const player = document.getElementById('screening-player');
+    const contactCard = document.getElementById('contact-card');
     window.addEventListener('resize', () => {
       if (activeScene) {
         if (viewer.open && deckVisit && returnFocus?.isConnected) {
@@ -1591,6 +1604,7 @@ function pinchScrollableArt(surface, image, resize) {
       }
       const anchor = player?.open ? screening : manualReader?.open ? manuals :
         packagingReader?.open ? packaging :
+        (contactCard?.open || (viewer.open && returnFocus?.closest("#portfolio-end"))) ? tail :
         viewer.open && viewer.dataset.market === 'render' ? renderStage : null;
       if (anchor && !anchor.hidden) window.scrollTo({top:pageTop(anchor), behavior:'instant'});
     }, {passive:true});

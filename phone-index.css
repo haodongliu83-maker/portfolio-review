@@ -145,7 +145,6 @@
   #portfolio-main :is(#render-stage.render-studio,#packaging,#manuals,#ai-screening) {
     padding-left:var(--rail-gutter);
   }
-  #portfolio-end .ep-credits {padding-left:max(0px,calc(var(--rail-gutter) - var(--inset,7vw)))}
   @media (orientation:portrait), (min-height:501px) {
     #portfolio-main #manuals .manual-spread {width:100%}
   }

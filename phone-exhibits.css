@@ -63,17 +63,6 @@
   #packaging-reader #pkg-desk img{-webkit-touch-callout:none}
   #packaging-reader .tools button{min-height:44px}
   #packaging-reader .foot .round {width:44px;flex:none}
-  #portfolio-end .ep-author .panel-sign {-webkit-background-clip:text;background-clip:text}
-  #portfolio-end .ep-contacts :is(button,a) {touch-action:manipulation}
-  @media (prefers-reduced-motion:no-preference) {
-    #portfolio-end[data-credits] .ep-author,#portfolio-end[data-credits] .ep-role,
-    #portfolio-end[data-credits] .ep-contacts {
-      animation:phone-credits .58s cubic-bezier(.2,.74,.28,1) backwards;
-    }
-    #portfolio-end[data-credits] .ep-role {animation-delay:65ms}
-    #portfolio-end[data-credits] .ep-contacts {animation-delay:120ms}
-    @keyframes phone-credits {from {opacity:.2;transform:translateY(10px)}}
-  }
 }
 
 @media (max-width:700px) and (orientation:portrait),
@@ -202,60 +191,6 @@
   #packaging-reader .proof-strip img {width:100%;height:clamp(38px,7.6svh,76px);object-fit:contain}
   #packaging-reader #pkg-desk.zoom + .proof-strip {display:none}
 
-  #portfolio-end {
-    --inset:var(--edge);--low:max(12px,env(safe-area-inset-bottom));
-    --credit-height:clamp(238px,32svh,304px);
-    min-height:475px;height:100svh;
-  }
-  #portfolio-end .ep-world {
-    top:0;height:calc(100% - var(--low) - var(--credit-height));
-    -webkit-mask-image:linear-gradient(transparent,#000 17% 69%,transparent);
-    mask-image:linear-gradient(transparent,#000 17% 69%,transparent);
-  }
-  #portfolio-end::before {background:linear-gradient(transparent 45%,#05071038 62%,#050710 77%)}
-  #portfolio-end .ep-credits {
-    top:auto;bottom:calc(var(--low) + clamp(67px,11svh,110px));translate:none;
-    left:var(--inset);width:calc(100% - var(--inset) * 2);max-width:none;
-    font-size:clamp(13px,3.6vw,17px);
-  }
-  #portfolio-end .ep-author .panel-sign {font-size:clamp(42px,min(14vw,8svh),72px)}
-  #portfolio-end .ep-credits .ep-role {font-size:1.05em;letter-spacing:.10em;margin-top:4px}
-  #portfolio-end .ep-contacts {
-    margin-top:clamp(10px,2svh,20px);padding-top:4px;
-    grid-template-columns:minmax(0,1fr) var(--show-hit);gap:0;
-  }
-  #portfolio-end .ep-contacts :is(a,button) {
-    display:flex;align-items:center;min-height:clamp(44px,5.6svh,56px);
-    padding:0;gap:var(--show-inset);border:0;
-  }
-  #portfolio-end .ep-contacts button:nth-child(1) {grid-area:1/1/2/3}
-  #portfolio-end .ep-contacts button:nth-child(2) {grid-area:2/1/3/3}
-  #portfolio-end .ep-contacts a {grid-area:3/1;width:auto}
-  #portfolio-end .ep-contacts .ep-copy-mail {grid-area:3/2}
-  #portfolio-end .ep-contacts span {min-width:2.4em;font-size:.9em;letter-spacing:.04em}
-  #portfolio-end .ep-contacts b {font-size:1.08em;-webkit-user-select:text;user-select:text}
-  #portfolio-end .ep-contacts button::after {margin:0 16px 0 auto;opacity:.85}
-  #portfolio-end .ep-contacts button[data-copied]::after {
-    width:7px;height:13px;margin-right:18px;transform:rotate(42deg) translateY(-2px);
-    border:solid #9bf4ff;border-width:0 2px 2px 0;opacity:1;box-shadow:none;
-  }
-  #portfolio-end .ep-notice {
-    top:auto;bottom:calc(100% + 12px);left:var(--rail-gutter);right:auto;
-    color:#ccf7ff;font-size:13px;pointer-events:none;
-  }
-  #portfolio-end .ep-notice:not(:empty) {
-    padding:6px 14px;background:#0a162cea;border:1px solid #97d7ff63;border-radius:22px;
-  }
-  @media (prefers-reduced-motion:no-preference) {
-    #portfolio-end .ep-notice:not(:empty) {animation:copy-confirm .22s var(--show-ease)}
-    @keyframes copy-confirm {from {opacity:0;transform:translateY(5px)}}
-  }
-  #portfolio-end .ep-legal {translate:none;transform:translateX(-50%)}
-  @media (max-width:349px) {
-    #portfolio-end .ep-contacts {font-size:12px}
-    #portfolio-end .ep-contacts span {min-width:2.2em}
-    #portfolio-end .ep-legal {font-size:10px}
-  }
 }
 
 /* Sideways the picture and captions can sit beside one another again.
@@ -316,16 +251,4 @@
   #packaging-reader .bar .tools {width:auto}
   #packaging-reader .bar b,#packaging-reader .bar #pkg-sheetNum {font-size:15px}
   #packaging-reader .foot span {font-size:12px}
-  #portfolio-end {min-height:298px;height:100svh;--low:max(2px,env(safe-area-inset-bottom))}
-  #portfolio-end .ep-credits {display:block;left:max(4vw,env(safe-area-inset-left));top:54%;translate:none;transform:translateY(-50%);font-size:12px}
-  #portfolio-end .ep-contacts {display:grid;grid-template-columns:max-content 34px;gap:0;margin-top:6px;padding-top:3px}
-  #portfolio-end .ep-contacts :is(a,button) {min-height:34px;padding:0;align-items:center;grid-column:1/-1;width:100%}
-  #portfolio-end .ep-contacts a {grid-area:3/1}
-  #portfolio-end .ep-contacts .ep-copy-mail {display:flex;grid-area:3/2}
-  #portfolio-end .ep-contacts button::after {margin:0 12px 0 auto;opacity:.85;width:9px;height:11px}
-  #portfolio-end .ep-role {display:block;font-size:12px;margin-top:3px;letter-spacing:.08em}
-  #portfolio-end .ep-author .panel-sign {font-size:clamp(31px,10svh,42px)}
-  #portfolio-end .ep-author h2 {font-size:19px}
-  #portfolio-end .ep-legal {gap:.4em;font-size:10px}
-  #portfolio-end :is(.ep-home,.ep-about) {font-size:12px}
 }
