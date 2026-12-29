@@ -47,19 +47,33 @@ function createChimeFlight(button,acting,afterTrip) {
         pose = to(rect('.screening-next'),.5,.5,-.4,-.93);
         break;
       case 'manuals': {
-        // Park in the margin beside the reading key, clear of the printed
-        // pages and their caption. The pointing hand is enough here.
+        // Make room for the line above the caption, clear of the reading
+        // key and both arrows. Keep pointing at the actual touch target.
         const key=rect('#manuals .manual-read');
         if(!key?.width)return;
         side=Math.min(side,Math.max(39,(width-key.right-9)*.83),key.height*1.25);
-        pose=to(key,1,.5,.69,0);
+        pose=to(key,.78,.5,.69,0);
+        const copy=rect('#manuals .manual-spread');
+        if (pose && copy?.width) {
+          const narrow=height<=650 && height>width;
+          pose.y=copy.top-side*(narrow ? .43 : .64);
+          pose.x=Math.min(width-side*.78,copy.right-side*.71);
+        }
         break;
       }
       case 'packaging': {
         const action=rect('#pkg-toggle');
         if(!action?.width)return;
         side=Math.min(side,action.height*1.06,action.left*.80);
-        pose=to(action,0,.5,-.67,0);
+        pose=to(action,.28,.5,-.67,0);
+        const hint=rect('#packaging .carton-hint');
+        const label=rect('#packaging .caption');
+        if (pose && label?.width) {
+          const across=height<=500 && width>height;
+          const above=across ? rect('#packaging .scene').top : hint?.height ? Math.min(hint.top,label.top) : label.top;
+          pose.y=above-side*(height<=650 && !across ? .46 : .65);
+          pose.x=Math.max(46+side*.54,action.left+side*.06);
+        }
         break;
       }
       case 'gallery': {
@@ -79,6 +93,17 @@ function createChimeFlight(button,acting,afterTrip) {
       }
     }
     if (!pose) return;
+    if (width>height && height<=500 && (key==='manuals' || key==='packaging')) {
+      const paper=key==='manuals';
+      const heading=rect(paper?'#manuals .print-title':'#packaging .carton-title');
+      const row=rect(paper?'#manuals .manual-spread':'#packaging .scene');
+      // Landscape uses the right-hand column. Keep the hat off its page
+      // count, with the line between heading and controls.
+      const gap=row.top-heading.bottom;
+      side=clamp(gap*.84,32,49);
+      pose.x=paper ? row.right-side*.94 : row.left+side*.88;
+      pose.y=(heading.bottom+row.top)/2;
+    }
     pose.x = clamp(pose.x,side*.55,width-side*.55);
     const top=side*.57+10;
     pose.y = clamp(pose.y,top,height-side*.56);
@@ -93,6 +118,7 @@ function createChimeFlight(button,acting,afterTrip) {
     previous.animations.forEach(animation=>animation.cancel());
     cancelAnimationFrame(previous.frame);
     acting.stop();
+    previous.observer?.disconnect();
     previous.stopTide?.();
     previous.dust?.remove();
     button.removeAttribute('data-flying');
@@ -145,7 +171,7 @@ function createChimeFlight(button,acting,afterTrip) {
   }
   const transform=(x,y,angle,scale)=>'translate3d('+x+'px,'+y+'px,0) rotate('+angle+'deg) scale('+scale+')';
 
-  function fly(key, done) {
+  function fly(key, done, onCaption) {
     const w=document.documentElement.clientWidth, h=innerHeight;
     const r=button.getBoundingClientRect();
     if (!r.width || h<310) return false;
@@ -289,8 +315,9 @@ function createChimeFlight(button,acting,afterTrip) {
       commerce:key==='commerce' && Math.abs(end.aims[0][1]-end.aims[1][1])>end.size ? ['上面逛国内，','下面看海外。'] : ['左边逛国内，','右边看海外。'],
       render:['按住模型，转一圈！'],
       'ai-video':['点这里，换一部。'],
-      manuals:[],
-      packaging:[],
+      manuals:['点这里看内页。'],
+      packaging:[document.getElementById('pkg-toggle')?.getAttribute('aria-pressed')==='true'
+        ? '点「折回成盒」还原。' : '点「展开包装」试试。'],
       gallery:['左右拖一拖，还有副图。']
     };
     const line=words[key];
@@ -304,18 +331,30 @@ function createChimeFlight(button,acting,afterTrip) {
           : [light,{...light,offset:.45},{...dim,offset:.55},dim],hold,out);
       }
     }
-    if(key!=='manuals')dust.append(speech);
-    const bw=speech.offsetWidth,bh=speech.offsetHeight;
-    let cx=end.x,cy=end.y-end.size*.64-bh/2;
-    let side='top';
-    const space=end.size*.59+bw/2;
-    if (end.x-space-bw*.5>17) {cx=end.x-space;cy=end.y;side='left'}
-    else if (end.x+space+bw*.5<w-12) {cx=end.x+space;cy=end.y;side='right'}
-    const x=clamp(cx,bw*.5+41,w-bw*.5-12),y=clamp(cy,bh*.5+12,h-bh*.5-12);
-    speech.dataset.side=side;
-    speech.style.left=(x-r.left-bw/2)+'px';
-    speech.style.top=(y-r.top-bh/2)+'px';
-    speech.style.setProperty('--tip',clamp(end.x-x+bw/2,24,bw-24)+'px');
+    dust.append(speech);
+    // The approach lasts at least 850 ms. Use its first normal layout
+    // pass for the caption's measured box instead of forcing a reflow here.
+    function placeSpeech(bw,bh) {
+      let cx=end.x,cy=end.y-end.size*.64-bh/2;
+      let side='top';
+      const space=end.size*.59+bw/2;
+      if (key==='packaging') {cx=end.x+space;cy=end.y;side='right'}
+      else if (key==='manuals' || end.x-space-bw*.5>17) {cx=end.x-space;cy=end.y;side='left'}
+      else if (end.x+space+bw*.5<w-12) {cx=end.x+space;cy=end.y;side='right'}
+      const x=clamp(cx,bw*.5+41,w-bw*.5-12),y=clamp(cy,bh*.5+12,h-bh*.5-12);
+      speech.dataset.side=side;
+      speech.style.left=(x-r.left-bw/2)+'px';
+      speech.style.top=(y-r.top-bh/2)+'px';
+      speech.style.setProperty('--tip',clamp(end.x-x+bw/2,24,bw-24)+'px');
+    }
+    if (window.ResizeObserver) {
+      trip.observer=new ResizeObserver(([entry])=>{
+        if(group!==trip) return;
+        const box=entry.borderBoxSize?.[0];
+        placeSpeech(box?.inlineSize || speech.offsetWidth,box?.blockSize || speech.offsetHeight);
+      });
+      trip.observer.observe(speech);
+    } else placeSpeech(speech.offsetWidth,speech.offsetHeight);
     animate(speech,[
       {opacity:0,transform:'translateY(7px) scale(.83)'},
       {opacity:1,transform:'translateY(-1px) scale(1.038)',offset:.105},
@@ -402,6 +441,11 @@ function createChimeFlight(button,acting,afterTrip) {
     // Draw the speech light only during the visible pause at the artwork.
     const arrival=animate(dust,[{transform:'none'},{transform:'none'}],out-64);
     arrival.onfinish=()=>{if(group===trip && speech.isConnected) trip.stopTide=playChimeTide(speech);};
+    // Count only a fully readable caption, never a cancelled approach.
+    const spoken=animate(dust,[{transform:'none'},{transform:'none'}],out+175);
+    spoken.onfinish=()=>{
+      if (group===trip && speech.isConnected && !document.hidden) onCaption?.();
+    };
     // The return stroke starts on the same timeline as the trip.
     const cue=animate(dust,[{transform:'none'},{transform:'none'}],lift);
     cue.onfinish=()=>{

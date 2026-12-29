@@ -61,17 +61,35 @@ prepareGalleryChapter(document.getElementById('manuals'), warm => {
     };
     button.onclick=e=>{if((!e.detail && e.pointerType!=='touch') || performance.now()-handled>650)act()};
   }
-  // Reserve every tap target immediately. Spread the eight miniature
-  // print layouts across quiet frames while the facing chapter is on screen.
-  let covers=0,coverFrame=0;
+  // Build the shell before the art. Give each full-size print plate its own
+  // layout pass, front first. All faces use the very same markup as the reader.
+  let covers=0,coverFrame=0,idle=0,deferrals=0,unprinted=[];
+  function queuePrint(){
+    coverFrame=requestAnimationFrame(()=>{
+      coverFrame=0;
+      if (!window.requestIdleCallback) return fillCovers();
+      idle=requestIdleCallback(deadline=>{
+        idle=0;
+        if (!deadline.didTimeout && deadline.timeRemaining()<3 && deferrals++<2) return queuePrint();
+        fillCovers();
+      },{timeout:65});
+    });
+  }
   function fillCovers(){
     cancelAnimationFrame(coverFrame);
-    const end=warm && !visible ? Math.min(catalog.length,covers+2) : catalog.length;
-    while(covers<end){
-      list.children[covers].firstElementChild.innerHTML=panel(catalog[covers],0);
-      covers++;
-    }
-    if (covers<catalog.length) coverFrame=requestAnimationFrame(fillCovers);
+    if (idle) window.cancelIdleCallback?.(idle);
+    idle=coverFrame=deferrals=0;
+    const incremental=warm && !visible;
+    do {
+      const face=unprinted.shift();
+      if (face) {
+        face.surface.innerHTML=panel(face.item,face.index);
+      } else if (covers<catalog.length) {
+        list.children[covers].firstElementChild.innerHTML=panel(catalog[covers],0);
+        covers++;
+      } else return;
+    } while(!incremental);
+    if (unprinted.length || covers<catalog.length) queuePrint();
   }
   function mount(){
     if(mounted)return;
@@ -85,8 +103,8 @@ prepareGalleryChapter(document.getElementById('manuals'), warm => {
       onTap(b,()=>show(i));
       list.append(b);
     }
-    displayBook();
-    if (warm) coverFrame=requestAnimationFrame(fillCovers);
+    displayBook(warm);
+    if (warm) queuePrint();
     else fillCovers();
     if ('ResizeObserver' in window){
       const ro=new ResizeObserver(measure);
@@ -108,7 +126,7 @@ prepareGalleryChapter(document.getElementById('manuals'), warm => {
     read.setAttribute('aria-label',read.textContent.trim()+'，'+catalog[current].summary);
     desk.setAttribute('aria-label','查看'+catalog[current].name+'，'+(k?catalog[current].tabs[k-1]:'封面')+'。左右滑动切换作品');
   }
-  function displayBook(){
+  function displayBook(stagePrint=false){
     const item=catalog[current];
     design(stack,item);
     pick('.manual-number').textContent=serial(current+1);
@@ -117,7 +135,11 @@ prepareGalleryChapter(document.getElementById('manuals'), warm => {
     pick('.print-lang').textContent=languageEditions[item.lang] || item.language+'版';
     pick('#manual-name').textContent=item.name;
     Array.from(list.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===current)));
-    stack.innerHTML=[0,1,2,3].map(i=>'<span class="print-page"><span class="print-surface">'+panel(item,i)+'</span></span>').join('');
+    unprinted=[];
+    stack.innerHTML=[0,1,2,3].map(i=>'<span class="print-page"><span class="print-surface">'+(stagePrint?'':panel(item,i))+'</span></span>').join('');
+    if (stagePrint) unprinted=[0,1,3,2].map(index=>({
+      item,index,surface:stack.children[index].firstElementChild
+    }));
     selectPage(0);
   }
 
@@ -173,7 +195,7 @@ prepareGalleryChapter(document.getElementById('manuals'), warm => {
     if(!visible&&e.intersectionRatio>=.14) {
       visible=true;
       mount();
-      if(covers<catalog.length)fillCovers();
+      if(unprinted.length || covers<catalog.length)fillCovers();
       if(!seen.has(current))present();
     }else if(visible && e.intersectionRatio<.1){
       visible=false;

@@ -352,10 +352,16 @@
   function reset(){
     cancelAnimationFrame(frame);frame=lastTime=velocity=0;
   }
+  // The spring keeps moving after scrollend. Sample the page only when
+  // its position changes, never from a settling frame after DOM writes.
+  let target=0,readPosition=true;
   function glide(now){
     frame=0;
     if(!enabled||main.hidden||(press&&!press.moved))return;
-    const target=press?press.value:progress();
+    if(readPosition){
+      target=press?press.value:progress();
+      readPosition=false;
+    }
     const gap=displayed-target;
     if(selection<0||Math.abs(gap)<.00035&&Math.abs(velocity)<.012){
       if(!strip||selection<0||target!==displayed)position(target);
@@ -363,7 +369,7 @@
     }
     // Analytic, critically damped travel. Keep velocity between samples
     // so fast swipes, interrupted snaps and tap jumps all remain continuous.
-    const dt=lastTime?Math.min(.032,Math.max(.001,(now-lastTime)*.001)):1/60;
+    const dt=lastTime?Math.min(.032,Math.max(.001,(now-lastTime)*.001)):phoneRefresh.period()*.001;
     const omega=press?54:(reduced.matches?28:14.2);
     const decay=Math.exp(-omega*dt),carry=(velocity+omega*gap)*dt;
     lastTime=now;
@@ -373,6 +379,7 @@
     frame=requestAnimationFrame(glide);
   }
   function follow(){
+    readPosition=true;
     if(enabled&&!frame)frame=requestAnimationFrame(glide);
   }
   function measure(){

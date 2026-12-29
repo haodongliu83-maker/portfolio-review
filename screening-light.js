@@ -60,11 +60,18 @@ function mountScreeningLights(room,screen,entries,reduced) {
       if (card.ctx) paintFilmLight(card,time);
     }
   }
+  // Only take the extra display ticks when both the measured draw and
+  // preceding work fit comfortably in this frame. Every pass uses all strands.
+  let drawCost=0;
   function tick(now) {
-    if (now-last>=phoneRefresh.interval(40,2) && !movingOnPhone(now)) {
+    const period=phoneRefresh.period();
+    const start=performance.now();
+    const fast=period<=11.2 && drawCost<period*.23 && start-now<period*.5;
+    if (now-last>=phoneRefresh.interval(40,fast?1:2) && (fast || !movingOnPhone(now))) {
       time+=Math.min(65,now-last)/1000;
       last=now;
       paint();
+      drawCost+=.2*(performance.now()-start-drawCost);
     }
     raf=requestAnimationFrame(tick);
   }

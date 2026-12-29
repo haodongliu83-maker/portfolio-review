@@ -15,10 +15,11 @@
   const compact = matchMedia('(max-width:700px), (max-height:500px) and (pointer:coarse)');
   const motion = matchMedia('(prefers-reduced-motion:no-preference)');
   const deck = createVvDeck(button,panel,audio,motion);
-  // One automatic guide per scene in this document. Count at launch so even
-  // interrupted flights stay dismissed on back/forward navigation.
+  // One readable cue per scene. Leaving during the approach must not
+  // silently consume a caption the visitor has never seen.
   const sceneKey = key => key === 'flat' ? 'packaging' : key;
   const seen = new Set();
+  let approached='',retryFlight=false;
   const fold = document.getElementById('pkg-toggle');
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
   let chapter = '', message = '', settling, timeout, hover, origin;
@@ -163,26 +164,30 @@
     if (!available()) return;
     const next = current();
     const changed = sceneKey(chapter) !== sceneKey(next);
+    if (changed) approached='';
     if (chapter !== next) {
       dismiss(true);
       if (wizard.hasAttribute('data-open')) toggle(false);
       chapter = next;
     }
     const state = portfolioSoundtrack.state;
-    if (changed && !seen.has(sceneKey(next)) && motion.matches && !drag && !isOpen() && !problems.has(state)) {
+    if ((changed || retryFlight) && !seen.has(sceneKey(next)) && motion.matches && !drag && !isOpen() && !problems.has(state)) {
       clearTimeout(hover);
       launchY=scrollY;
-      const launched = flight.fly(sceneKey(next),()=>{ if (current()===next) blink(); });
+      retryFlight=false;
+      const launched = flight.fly(sceneKey(next),()=>{ if (current()===next) blink(); },
+        ()=>seen.add(sceneKey(next)));
       if (launched) {
         clearTimeout(grinTimer);
         wizard.removeAttribute('data-smile');
-        seen.add(sceneKey(next));
+        approached=sceneKey(next);
         tx=ty=0;
         wake();
         return;
       }
     }
-    speak(problems.has(state) ? state : chapter);
+    if (approached!==sceneKey(chapter) || problems.has(state))
+      speak(problems.has(state) ? state : chapter);
   }
   function schedule() {
     clearTimeout(settling);
@@ -194,7 +199,7 @@
     if (e.type==='pointerdown') {
       flight.cancel();
       clearTimeout(settling);
-      if (chapter!==current()) seen.add(sceneKey(current()));
+      retryFlight=false;
     }
     if (isOpen()) toggle(false);
     if (message) dismiss();
@@ -229,7 +234,14 @@
   },{passive:true});
   document.addEventListener('close',schedule,true);
   window.addEventListener('portfolio:enter',schedule);
-  window.addEventListener('resize',()=>{flight.cancel(true);dock();},{passive:true});
+  window.addEventListener('resize',()=>{
+    if (flight.active) {
+      retryFlight=button.dataset.flying!=='return' && !seen.has(sceneKey(chapter));
+      flight.cancel(true);
+    }
+    dock();
+    if (retryFlight) schedule();
+  },{passive:true});
   const layout = new ResizeObserver(dock);
   layout.observe(nav); layout.observe(button);
   // ResizeObserver also reports the transition into and out of display:none.

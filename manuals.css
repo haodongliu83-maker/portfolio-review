@@ -59,6 +59,9 @@
   background:radial-gradient(closest-side,#00041dd6,transparent);
 }
 .print-set{position:absolute;inset:0;display:block}
+/* These printed inserts are always clipped by their own paper. Scope
+   layout and paint to a single face while the adjacent film is playing. */
+#manuals .print-surface,#manuals .print-thumb{contain:layout style paint}
 .print-page{
   display:block;position:absolute;inset:0;transform-origin:50% 75%;
   box-shadow:0 1px 0 #bcc6d8,0 2px 0 #f5f8ff,0 3px 0 #95a2bc,0 5px 8px #01082855,0 10px 22px #0105166b;
