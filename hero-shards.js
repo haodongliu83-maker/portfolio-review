@@ -1089,9 +1089,9 @@ function mountHeroShards() {
       }
       display.append(canvas);
       instance.run(active);
-      import('./qq-glass-v1.js?v=cb680cfd0bcb').then(({createGlass})=>{
+      import('./qq-glass-v1.js?v=7fdabc915788').then(({createGlass})=>{
         if(mobileSurface!==instance)return;
-        instance.worker=createGlass({canvas,layout:mobileLayout,posters,optics,crops:paneCrops,fail,present});
+        instance.worker=createGlass({cadence:phoneRefresh.period,canvas,layout:mobileLayout,posters,optics,crops:paneCrops,fail,present});
         instance.run(active);
         viewpoint?.refresh();
       }).catch(fail);
@@ -1114,7 +1114,7 @@ function mountHeroShards() {
     try {
       canvas.className='phone-prism';
       const output=canvas.transferControlToOffscreen();
-      const worker=new Worker('phone-prism.js?v=daf73b477b2d');
+      const worker=new Worker('phone-prism.js?v=e167e2f7192b');
       const instance=mobileSurface={worker,canvas,timer:0,run(on){
         clearTimeout(instance.timer);
         if(on && !instance.painted)instance.timer=setTimeout(fallback,11000);

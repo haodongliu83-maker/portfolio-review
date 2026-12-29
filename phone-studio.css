@@ -261,6 +261,10 @@
   }
   #render-stage .render-arrow::after {width:9px;height:9px;border-width:1.5px 1.5px 0 0}
   @media(prefers-reduced-motion:no-preference) {
+    #render-stage .render-arrow::after {transition:scale .16s ease-out}
+    #render-stage .render-arrow:active::after {scale:.81}
+    #render-stage .render-turntable:not(.is-interactive)::before,
+    #render-stage .render-turntable:not(.is-interactive) model-viewer {transition:opacity .15s ease-in-out}
     #render-stage.studio-visible .render-orbit-mark::after {animation:model-glint 2.3s ease-in-out infinite alternate}
     @keyframes model-glint {to{transform:translate(-12px,-3px);opacity:.6}}
     #render-stage.studio-visible .render-grid {animation:studio-rise .48s ease-out backwards}

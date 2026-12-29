@@ -207,7 +207,8 @@
       move(air,-12,-7);move(far,-10,-9);move(near,18,13);
     }
     if(!paint){dirty=false;return}
-    const interval=movingOnPhone(now)?30:dirty?12:16;
+    const moving=movingOnPhone(now);
+    const interval=phoneRefresh.interval(moving?30:dirty?12:16,moving?2:1);
     if(!previous || now-previous>=interval || calm.matches){
       if(previous && !calm.matches)time+=Math.min(.09,(now-previous)/1000);
       previous=now;dirty=false;

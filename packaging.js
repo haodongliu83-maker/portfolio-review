@@ -1,5 +1,5 @@
 // Mobile packaging gallery. The PDF coordinates below are millimetres.
-preparePrintChapter(document.getElementById('packaging'), warm => {
+prepareGalleryChapter(document.getElementById('packaging'), warm => {
   const root = document.getElementById('packaging');
   const reader = document.getElementById('packaging-reader');
   const reducedMotion = matchMedia('(prefers-reduced-motion:reduce)');

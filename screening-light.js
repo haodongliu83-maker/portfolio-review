@@ -61,7 +61,7 @@ function mountScreeningLights(room,screen,entries,reduced) {
     }
   }
   function tick(now) {
-    if (now-last>=40 && !movingOnPhone(now)) {
+    if (now-last>=phoneRefresh.interval(40,2) && !movingOnPhone(now)) {
       time+=Math.min(65,now-last)/1000;
       last=now;
       paint();

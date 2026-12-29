@@ -208,9 +208,11 @@
     const width=42;
     let frame=0,last=0,time=Math.random()*9,draw,h=0,lift=0;
     function run(now){
-      // Use the display cadence while rolling. Idle drift is capped.
+      phoneRefresh.sample(now);
+      // Follow the display during a roll; drift slowly between gestures.
       const rolling=press||Math.abs(velocity)>.01;
-      const interval=reduced.matches?65:(qqPhone()?(movingOnPhone(now)?64:32):(rolling?14:24));
+      const normal=qqPhone()?(movingOnPhone(now)?64:32):(rolling?14:24);
+      const interval=reduced.matches ? 65 : phoneRefresh.interval(normal,rolling && !qqPhone() ? 1 : 2);
       if(!last||now-last>=interval){
         const dt=last?Math.min(.08,(now-last)*.001):0;
         last=now;

@@ -710,7 +710,8 @@
     const moving = movingOnPhone(now);
     // During a swipe both chapters may be drawing. Keep the flow advancing
     // even on QQ, using the same simulation time as the settled animation.
-    const interval = moving || modestGPU || qqPhone() ? 30 : 13.5;
+    const shared = moving || modestGPU || qqPhone();
+    const interval = phoneRefresh.interval(shared ? 30 : 13.5, shared ? 2 : 1);
     if (handheldView.matches && previous && now-previous < interval && !gates.some(g=>g.ignition !== null)) return;
     for (const gate of gates) {
       // A phone reveals the artwork by scrolling, without a second expansion.

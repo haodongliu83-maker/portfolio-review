@@ -839,7 +839,7 @@ function draw(dt){
 // While QQ is compositing a swipe, wait for a returned buffer instead of
 // queueing old poses. The display can have at most one waiting frame and
 // the worker at most one in progress. Use a timer on the detached surface.
-let outstanding=0, lastPan=0, mistTick=false;
+let outstanding=0, lastPan=0, mistTick=false, period=1000/60;
 const pool=[];
 function schedule(){
   if(frame||!ready||!active||failed)return;
@@ -849,7 +849,7 @@ function schedule(){
   const now=performance.now();
   // Only the slow mist remains behind both chapters once a turn settles.
   mistTick=!!pages && pageY>=layout.h*.96 && now-lastPan>125;
-  frame=setTimeout(()=>tick(performance.now()),Math.max(1,(mistTick?33.33:16.67)-now+stamp));
+  frame=setTimeout(()=>tick(performance.now()),Math.max(1,(mistTick?period*2:period)-now+stamp));
 }
 function publish(){
   const w=canvas.width,h=canvas.height,size=w*h*4;
@@ -864,9 +864,8 @@ function publish(){
 function tick(now){
   frame=0;
   if(!active||failed)return;
-  // Match whole refresh intervals on 60/90/120/144 Hz displays. A 15 ms
-  // gate discarded every other 90 Hz tick and two of three at 144 Hz.
-  if(!packed && stamp && now-stamp<9.75){schedule();return}
+  // A transferred canvas is already synchronized to the display. Keep
+  // every tick, including 8.33 ms. Video timestamps and tilt use real time.
   const dt=stamp?Math.max(0,Math.min(80,now-stamp)):0;
   stamp=now;clock+=dt;
   try {
@@ -943,6 +942,7 @@ async function start(options) {
 }
 onmessage=({data})=>{
   if(packed && data.recycle){
+    period=data.period||1000/60;
     outstanding--;
     if(pool.length<2)pool.push(data.recycle);
     schedule();

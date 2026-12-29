@@ -1,4 +1,4 @@
-preparePrintChapter(document.getElementById('manuals'), warm => {
+prepareGalleryChapter(document.getElementById('manuals'), warm => {
   'use strict';
   const stage = document.querySelector('#manuals');
   const reader = document.querySelector('#manual-reader');

@@ -19,6 +19,35 @@ window.addEventListener('scroll', () => {
 }, {passive:true});
 const movingOnPhone = now => now < pageMovingUntil && handheldView.matches;
 
+// Sample the rail's existing display clock, not sensor frequency or device
+// identity. Require sustained headroom before increasing canvas work. Two
+// slower windows absorb individual stalls and allow variable-rate displays
+// to return to the WebView's current budget without a polling loop.
+function phoneClock() {
+  let last,elapsed=0,count=0,hz=60,slower=0;
+  function sample(now) {
+    const delta=now-last;
+    last=now;
+    if (!(delta>0) || delta>150) {
+      count=elapsed=slower=0;
+      if (delta>150) hz=60;
+      return;
+    }
+    elapsed+=delta;
+    if (++count<24) return;
+    const average=elapsed/count;
+    const next=average<=7.45 ? 144 : average<=9.35 ? 120 : average<=12.1 ? 90 : average<=14.25 ? 75 : 60;
+    if (next>=hz || ++slower>=2) {
+      hz=next;
+      slower=0;
+    }
+    count=elapsed=0;
+  }
+  const interval=(normal,ticks=1)=>hz>60 ? Math.min(normal,1000*ticks/hz-.9) : normal;
+  return {sample,interval,period:()=>1000/hz};
+}
+const phoneRefresh=phoneClock();
+
 // A modal covers a chapter without moving it out of its intersection box.
 // Observe open directly so closing by back/escape also restores the scene.
 const phoneDialogOpen = () => handheldView.matches && !!document.querySelector('dialog[open]');
@@ -138,9 +167,9 @@ function whenChapterNear(element, run, screens = -.015) {
   }, {rootMargin:margin + 'px 0px'});
   observer.observe(element);
 }
-// Prepare the neighbouring print layout on a quiet frame. The real edge
+// Prepare the neighbouring gallery or screening layout on a quiet frame. The real edge
 // observer stays armed for direct links, fast swipes and quick reversals.
-function preparePrintChapter(element, run) {
+function prepareGalleryChapter(element, run) {
   if (!element || !handheldView.matches || !window.IntersectionObserver)
     return whenChapterNear(element,run);
   let timer, done=false;
@@ -887,7 +916,31 @@ function pinchScrollableArt(surface, image, resize) {
     const stillSource = p => 'assets/render/'+p.folder+(p.poster || 'poster.webp')+'?v='+p.posterRevision;
     const seenViews = new Set();
     let mountTimer, lastStep = -Infinity;
-    let onScreen = false, inView = false;
+    let onScreen = false, inView = false, modelVisible = false;
+    let desired=0, pendingTurn, turnTimer, pendingMount, retiring, earliestMount=0;
+    // The grid remains visible below the model. Stop the turntable as soon as
+    // its own slot leaves, while keeping the scene and its exact orbit alive.
+    new IntersectionObserver(entries=>{
+      modelVisible=entries[entries.length-1].intersectionRatio>=.01;
+      if (modelVisible && pendingTurn) finishTurn(pendingTurn);
+      syncPlayback();
+      tryMount();
+    },{threshold:[0,.01]}).observe(frame);
+    function tryMount() {
+      if (!pendingMount) return;
+      clearTimeout(mountTimer);
+      if (desired!==current) return;
+      if (handheldView.matches && (!modelVisible || document.hidden || phoneDialogOpen())) return;
+      const now=performance.now();
+      const wait=handheldView.matches ? Math.max(earliestMount,pageMovingUntil)-now : 0;
+      if (wait>0) {
+        mountTimer=setTimeout(tryMount,Math.ceil(wait));
+        return;
+      }
+      const start=pendingMount;
+      pendingMount=null;
+      start();
+    }
     new IntersectionObserver(entries=>{
       const ratio = entries[entries.length-1].intersectionRatio;
       onScreen = ratio > .02;
@@ -935,7 +988,11 @@ function pinchScrollableArt(surface, image, resize) {
         card.dataset.decoded = key;
         revealReady();
       };
-      img.onload = () => img.decode ? img.decode().then(ready,failed) : ready();
+      img.onload = () => {
+        if (tile.firstElementChild!==card) return;
+        if (img.decode) img.decode().then(ready,failed);
+        else ready();
+      };
       function failed() {
         if (tile.firstElementChild!==card) return;
         if (img.getAttribute('src')!==slide.src) {
@@ -951,7 +1008,7 @@ function pinchScrollableArt(surface, image, resize) {
     }
     function syncPlayback() {
       if (!activeModel?.loaded) return;
-      const running = onScreen && !document.hidden && !document.querySelector('dialog[open]');
+      const running = onScreen && (!handheldView.matches || modelVisible) && !document.hidden && !document.querySelector('dialog[open]');
       activeModel.toggleAttribute('auto-rotate', running && handheldView.matches && !reducedMotion.matches);
       if (!products[current].animation) return;
       if (!running || (reducedMotion.matches && !handheldView.matches)) activeModel.pause();
@@ -961,6 +1018,8 @@ function pinchScrollableArt(surface, image, resize) {
     handheldView.addEventListener('change', syncPlayback);
     function syncStudio() {
       syncPlayback();
+      if (pendingTurn) finishTurn(pendingTurn);
+      tryMount();
       revealReady();
       planNext();
     }
@@ -974,7 +1033,7 @@ function pinchScrollableArt(surface, image, resize) {
     // time, once the current model has settled, without a second visible GPU
     // surface or autoplaying the rotor animation in the background.
     let warming, warmTimer, warmIdle, directionOfTravel=1;
-    const warmable = () => inView && activeModel?.loaded && loadedDetails.has(detailSource(products[current])) && !document.hidden &&
+    const warmable = () => desired===current && inView && activeModel?.loaded && loadedDetails.has(detailSource(products[current])) && !document.hidden &&
       (!handheldView.matches || (window.phoneStudio?.fullModel() && navigator.connection?.type==='wifi')) && !document.querySelector('dialog[open]') &&
       !navigator.connection?.saveData && !/2g/.test(navigator.connection?.effectiveType) &&
       (navigator.deviceMemory || 8)>4 && (navigator.hardwareConcurrency || 8)>4;
@@ -1036,10 +1095,11 @@ function pinchScrollableArt(surface, image, resize) {
     function displayProduct(index, direction = 0) {
       stopWarm();
       clearTimeout(mountTimer);
+      pendingMount=null;
       const repeated = performance.now()-lastStep < 400;
       if (direction) lastStep = performance.now();
       directionOfTravel=direction || 1;
-      current = wrapSlide(index, products.length);
+      desired = current = wrapSlide(index, products.length);
       const product = products[current];
       const base = 'assets/render/' + product.folder;
       title.textContent = product.name;
@@ -1055,7 +1115,24 @@ function pinchScrollableArt(surface, image, resize) {
       cancelUpgrade = null;
       releaseFit?.();
       releaseFit = null;
-      activeModel?.remove();
+      retiring?.remove();
+      retiring=null;
+      const outgoing=activeModel;
+      const blend=direction && handheldView.matches && !reducedMotion.matches && outgoing?.loaded && modelVisible;
+      if (blend) {
+        // Let the decoded poster show through as the old canvas dissolves.
+        // Detach before the new viewer is connected, even on a warm cache.
+        outgoing.inert=true;
+        outgoing.removeAttribute('auto-rotate');
+        if (outgoing.hasAttribute('animation-name')) outgoing.pause();
+        retiring=outgoing;
+        setTimeout(()=>{
+          if (retiring!==outgoing) return;
+          outgoing.remove();
+          retiring=null;
+        },155);
+      } else outgoing?.remove();
+      earliestMount=performance.now()+(blend ? 165 : 0);
       const model = template.content.firstElementChild.cloneNode(true);
       activeModel = model;
       const isStand = current === 0;
@@ -1121,25 +1198,83 @@ function pinchScrollableArt(surface, image, resize) {
         if (!framing) return showPoster();
         function mount() {
           if (activeModel!==model) return;
+          outgoing?.remove();
           model.setAttribute('src',source);
           frame.prepend(model);
           model.shadowRoot?.querySelector('.userInput')?.part.add('orbit-surface');
           releaseFit = framing.fitRenderModel(model, frame, isStand);
         }
         // Don't decode models skipped while the visitor holds an arrow key.
-        if (repeated && !loadedDetails.has(detailURL)) mountTimer=setTimeout(mount,125);
+        if (handheldView.matches) {
+          pendingMount=mount;
+          tryMount();
+        } else if (repeated && !loadedDetails.has(detailURL)) mountTimer=setTimeout(mount,125);
         else mount();
       }).catch(showPoster);
 
       transitions.forEach(effect => effect.cancel());
       if (direction && !reducedMotion.matches) {
+        if (handheldView.matches) {
+          transitions = [title.animate([
+            {transform:'translate3d('+direction*14+'px,0,0)',opacity:.66},
+            {transform:'translate3d(0,0,0)',opacity:1}
+          ],{duration:255,easing:'cubic-bezier(.17,.72,.23,1)'})];
+          return;
+        }
         transitions = [title, frame].map(element => element.animate([
           {transform:'translateX(' + direction * 35 + 'px)', opacity:.45},
           {transform:'translateX(0)', opacity:1}
         ], {duration:280, easing:'cubic-bezier(.2,.72,.28,1)'}));
       }
     }
-    const step = direction => displayProduct(current + direction, direction);
+    // Intent advances on every tap. Only the final resting stop replaces the
+    // title, plates and scene. Reversing to the same item keeps the live orbit.
+    let lastIntent=-Infinity;
+    function finishTurn(turn) {
+      if (turn!==pendingTurn || !modelVisible || document.hidden || phoneDialogOpen()) return;
+      clearTimeout(turnTimer);
+      const now=performance.now();
+      const delay=Math.max(turn.ready ? turn.at : turn.deadline, pageMovingUntil)-now;
+      if (delay>0) {
+        turnTimer=setTimeout(()=>finishTurn(turn),Math.ceil(delay));
+        return;
+      }
+      pendingTurn=null;
+      displayProduct(desired,turn.direction);
+    }
+    function step(direction) {
+      if (!handheldView.matches) {
+        pendingTurn=null;
+        return displayProduct(current+direction,direction);
+      }
+      clearTimeout(turnTimer);
+      stopWarm();
+      const now=performance.now();
+      const rapid=now-lastIntent<330;
+      lastIntent=now;
+      desired=wrapSlide(desired+direction,products.length);
+      pendingTurn=null;
+      if (desired===current) {
+        // Passing through the original item mid-burst is not a request to
+        // instantiate an unmounted GLB for the remaining fraction of a tap.
+        if (!activeModel?.isConnected) earliestMount=Math.max(earliestMount,now+160);
+        tryMount();
+        planNext();
+        return;
+      }
+      const poster=new Image();
+      const turn=pendingTurn={direction,poster,ready:false,at:now+(rapid?174:128),deadline:now+520};
+      const ready=()=>{
+        if (turn!==pendingTurn) return;
+        turn.ready=true;
+        finishTurn(turn);
+      };
+      poster.decoding='async';
+      poster.onload=()=>poster.decode ? poster.decode().then(ready,ready) : ready();
+      poster.onerror=ready;
+      poster.src=stillSource(products[desired]);
+      finishTurn(turn);
+    }
     displayProduct(0);
     renderStage.querySelector('.render-prev').addEventListener('click', () => step(-1));
     renderStage.querySelector('.render-next').addEventListener('click', () => step(1));
@@ -1150,6 +1285,12 @@ function pinchScrollableArt(surface, image, resize) {
       step(event.key === 'ArrowRight' ? 1 : -1);
     });
     tiles.forEach((tile, index) => tile.addEventListener('click', () => {
+      if (pendingTurn) {
+        clearTimeout(turnTimer);
+        pendingTurn=null;
+        desired=current;
+        tryMount();
+      }
       if (tile.querySelector('.is-missing')) return presentTile(tile,slides[index],index);
       deckVisit = {hash:location.hash, scroll:window.scrollY};
       showGallery(title.textContent, 'render', slides, index, at => { returnFocus = tiles[at]; });

@@ -2,7 +2,7 @@
 // GPU-backed canvas. Keep the optics and videos in the prism worker.
 // Only the finished pixels cross into the WebView's software compositor.
 const threaded=typeof document==='undefined';
-export function createGlass({canvas:output,posters,layout,optics,crops,present,fail}){
+export function createGlass({cadence,canvas:output,posters,layout,optics,crops,present,fail}){
   const inputs=posters.map(p=>({src:p.src,film:p.dataset.film}));
   let renderer,worker,running=false,stopped=false,shown=false,watch=0;
   let tilt=[0,0],pending=null,frame=0,accelerated=false;
@@ -101,9 +101,12 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
   }
   function accept(image){
     if(!worker||!image)return;
-    if(!accelerated){worker.postMessage({accepted:true});return}
+    // Piggyback on the returned buffer. A busy compositor meters the worker
+    // without another message stream or an extra full-screen allocation.
+    const period=Math.max(1000/120,cadence());
+    if(!accelerated){worker.postMessage({accepted:true,period});return}
     const recycle=(image.image||image).data.buffer;
-    worker.postMessage({recycle},[recycle]);
+    worker.postMessage({recycle,period},[recycle]);
   }
   function paintLatest(){
     frame=0;
@@ -147,7 +150,7 @@ export function createGlass({canvas:output,posters,layout,optics,crops,present,f
     accelerated=gpu;
     try{
       if(!window.OffscreenCanvas)throw Error('No worker surface');
-      const target=worker=gpu?new Worker('phone-prism.js?v=daf73b477b2d&qq-frame'):
+      const target=worker=gpu?new Worker('phone-prism.js?v=e167e2f7192b&qq-frame'):
         new Worker(import.meta.url,{type:'module'});
       target.onerror=()=>{if(worker===target)fallback()};
       target.onmessage=({data})=>{
@@ -353,10 +356,10 @@ function paint({inputs,layout,optics,crops},deliver,fail){
     ctx.drawImage(star,-size/2,-size/6,size,size/3);
     ctx.restore();
   }
-  let inFlight=0;
+  let inFlight=0,period=16;
   function request(){
     if(done||!running||!ready||frame||inFlight)return;
-    if(threaded)frame=setTimeout(()=>draw(performance.now()),Math.max(0,16-performance.now()+last));
+    if(threaded)frame=setTimeout(()=>draw(performance.now()),Math.max(0,period-performance.now()+last));
     else frame=requestAnimationFrame(draw);
   }
   function publish(){
@@ -422,7 +425,7 @@ function paint({inputs,layout,optics,crops},deliver,fail){
   return {
     run(on){running=on;if(on)request();else{threaded?clearTimeout(frame):cancelAnimationFrame(frame);frame=last=0}},
     postMessage(data){
-      if(data.accepted){inFlight--;request()}
+      if(data.accepted){period=data.period||16;inFlight--;request()}
       if(data.layout){layout=data.layout;if(ready)fit()}
       if(data.tilt)[targetX,targetY]=data.tilt;
     },

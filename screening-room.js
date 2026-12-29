@@ -1,4 +1,6 @@
-whenChapterNear(document.getElementById('ai-screening'), () => {
+// Assemble the still artwork before the turn, without requesting video
+// or running the film lights while the visitor is inspecting the model.
+prepareGalleryChapter(document.getElementById('ai-screening'), warm => {
   const room = document.getElementById('ai-screening');
   const player = document.getElementById('screening-player');
   if (!room || !player) return;
@@ -12,6 +14,10 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
   const seek = progress.querySelector('input');
   const screen = room.querySelector('.screening-screen');
   const cover = screen.querySelector('.screening-poster');
+  if (warm && !navigator.connection?.saveData) {
+    cover.decoding='async';
+    cover.loading='eager';
+  }
   const housePoster = cover.dataset.src || cover.src;
   const video = screen.querySelector('.screening-preview');
   const label = screen.querySelector('.screening-film-label');
@@ -288,6 +294,10 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
     if (player.open) error.hidden = false;
     else retryPreview();
   });
+  // The screen sits high on the page. Watch the entire chapter as well:
+  // start after the turntable exits, and keep the current frame on a
+  // small reversal instead of repeatedly pausing and seeking.
+  let inRoom=!smallScreen.matches;
   function checkView(force = false, entry) {
     const rect = entry?.boundingClientRect || screen.getBoundingClientRect();
     const height = innerHeight;
@@ -297,7 +307,7 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
       rect.top < height * 2.4 && rect.bottom > -height);
     const visibleHeight = Math.min(rect.bottom, height) - Math.max(0, rect.top);
     // Use the observer's own threshold measurement at fractional pixel boundaries.
-    const visible = near && (entry ? entry.intersectionRatio >= .35 :
+    const visible = (!smallScreen.matches || inRoom) && near && (entry ? entry.intersectionRatio >= .35 :
       visibleHeight >= Math.min(rect.height, height) * .35);
     if (force !== true && screenVisible === visible && nearby === near) return;
     if (visible !== screenVisible) attempts = 0;
@@ -308,6 +318,14 @@ whenChapterNear(document.getElementById('ai-screening'), () => {
   const resume = () => checkView(true);
   watchPhoneDialogs(resume);
   if (smallScreen.matches) {
+    new IntersectionObserver(entries=>{
+      const view=entries[entries.length-1];
+      const capacity=Math.min(view.boundingClientRect.height,view.rootBounds?.height || innerHeight);
+      const next=capacity>0 && view.intersectionRect.height>=capacity*(inRoom ? .42 : .61);
+      if (inRoom===next) return;
+      inRoom=next;
+      checkView();
+    },{threshold:[0,.35,.42,.5,.55,.61,.7,.85,1]}).observe(room);
     new IntersectionObserver(entries => checkView(false, entries[entries.length-1]),
       {threshold:[0,.35]}).observe(screen);
   } else window.addEventListener('scroll', checkView, {passive:true});
