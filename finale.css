@@ -264,3 +264,51 @@
   .ep-ink{color:CanvasText;background:none}
   .ep-gem{filter:none}
 }
+
+/* The closing film and the opening crystals share a horizon. Leave the
+   footer in flow, with no change to the book height or its other stops. */
+@media (max-width:700px), (max-height:500px) and (pointer:coarse) {
+  #portfolio-main[data-returning] footer#portfolio-end {
+    z-index:12;scroll-snap-align:none;pointer-events:none;
+    animation:none;animation-timeline:auto;animation-range:normal;transform:translate3d(0,var(--ep-origin),0);
+  }
+  #portfolio-main[data-returning] #portfolio-end :is(.ep-details,.ep-colophon) {
+    animation:ep-release .22s cubic-bezier(.32,0,.3,1) both;
+  }
+  #portfolio-main[data-returning] #portfolio-end .ep-colophon {animation-duration:.20s}
+  #portfolio-main[data-returning="reveal"] footer#portfolio-end {
+    animation:ep-depart .64s cubic-bezier(.42,0,.21,1) both;
+    animation-timeline:auto;animation-range:normal;
+  }
+  #portfolio-main[data-returning="reveal"] #portfolio-end .ep-world {
+    animation:ep-dissolve .32s ease-in-out both;
+  }
+  @keyframes ep-dissolve {to {opacity:0}}
+  #portfolio-main[data-returning="reveal"] #portfolio-end::after {
+    content:"";position:absolute;z-index:2;pointer-events:none;
+    width:136%;left:-18%;top:12%;height:46%;
+    background:radial-gradient(ellipse 38% 1% at 50% 50%,#fff9,#9af1ff5c 28%,transparent 96%),
+      radial-gradient(ellipse 50% 13%,#9bdfff59,#609cff38 43%,transparent 94%),
+      radial-gradient(ellipse 66% 44% at 72% 58%,#be89ff38,transparent);
+    animation:ep-refraction .56s ease-out both;
+  }
+  #portfolio-main[data-returning="reveal"] #home .greet-composition {
+    animation:ep-welcome .43s .19s cubic-bezier(.2,.65,.2,1) both;
+  }
+  @keyframes ep-release {
+    to {opacity:0;transform:translate3d(0,14px,0)}
+  }
+  @keyframes ep-depart {
+    from {opacity:1}
+    to {opacity:0;transform:translate3d(0,var(--ep-origin),0) scale(1.055)}
+  }
+  @keyframes ep-refraction {
+    from {opacity:0;transform:translate3d(-22%,16%,0) rotate(-7deg)}
+    36% {opacity:1}
+    to {opacity:0;transform:translate3d(18%,-18%,0) rotate(-13deg)}
+  }
+  @keyframes ep-welcome {
+    from {opacity:0;translate:0 -14px}
+    to {opacity:1;translate:0 0}
+  }
+}

@@ -1019,6 +1019,17 @@ function mountHeroShards() {
   // A single offscreen WebGL canvas owns all four mobile film tracks.
   // Keep the native full-length animations as a warm visual fallback for
   // embedded browsers without workers, WebCodecs or transferable canvases.
+  // Only expose a resumed surface after its first complete home pose.
+  // A delayed worker can still recover over the original optical plates.
+  function homeFrame(){
+    window.dispatchEvent(new Event('portfolio:home-frame'));
+  }
+  window.addEventListener('portfolio:home-fallback',()=>{
+    if(!active || !mobileSurface?.painted)return;
+    stage.classList.remove('prism-live');
+    mobileSurface.painted=false;
+    mobileSurface.run(true);
+  });
   function leaveMobileSurface() {
     if(!mobileSurface)return;
     mobileSurface.uncover?.();
@@ -1080,16 +1091,18 @@ function mountHeroShards() {
       function present(){
         if(mobileSurface!==instance)return;
         clearTimeout(instance.timer);
+        if(instance.painted){homeFrame();return}
         instance.painted=true;
         stage.classList.add('prism-live');
         root.setAttribute('data-qq-glass','');
         alignBack();
+        homeFrame();
         viewpoint?.refresh();
         window.dispatchEvent(new Event('portfolio:film'));
       }
       display.append(canvas);
       instance.run(active);
-      import('./qq-glass-v1.js?v=bd020a55d6b8').then(({createGlass})=>{
+      import('./qq-glass-v1.js?v=8b17eea867fc').then(({createGlass})=>{
         if(mobileSurface!==instance)return;
         instance.worker=createGlass({cadence:phoneRefresh.period,canvas,layout:mobileLayout,posters,optics,crops:paneCrops,fail,present});
         instance.run(active);
@@ -1114,7 +1127,7 @@ function mountHeroShards() {
     try {
       canvas.className='phone-prism';
       const output=canvas.transferControlToOffscreen();
-      const worker=new Worker('phone-prism.js?v=e167e2f7192b');
+      const worker=new Worker('phone-prism.js?v=44933204e5c9');
       const instance=mobileSurface={worker,canvas,timer:0,run(on){
         clearTimeout(instance.timer);
         if(on && !instance.painted)instance.timer=setTimeout(fallback,11000);
@@ -1124,7 +1137,9 @@ function mountHeroShards() {
       worker.onmessage=({data})=>{
         if(mobileSurface!==instance)return;
         if(data.type==='fallback'){fallback();return;}
-        if(data.type!=='painted')return;
+        if(data.type!=='painted' && data.type!=='resumed')return;
+        homeFrame();
+        if(instance.painted)return;
         instance.painted=true;
         clearTimeout(instance.timer);
         stage.classList.add('prism-live');
@@ -1199,6 +1214,7 @@ function mountHeroShards() {
       else if(active)startMobileSurface();
       viewpoint??=phoneViewpoint(stage,display,cluster,()=>mobileSurface,()=>mobileLayout);
       viewpoint.on(active);
+      if(active && !mobileSurface)homeFrame();
     } else {
       viewpoint?.on(false);
       leaveMobileSurface();

@@ -4,7 +4,7 @@
 const threaded=typeof document==='undefined';
 export function createGlass({cadence,canvas:output,posters,layout,optics,crops,present,fail}){
   const inputs=posters.map(p=>({src:p.src,film:p.dataset.film}));
-  let renderer,worker,running=false,stopped=false,shown=false,watch=0;
+  let renderer,worker,running=false,stopped=false,awaitingHome=false,shown=false,watch=0;
   let tilt=[0,0],pending=null,frame=0,accelerated=false;
   const view=document.createElement('canvas');
   const screen=view.getContext('2d',{willReadFrequently:true});
@@ -90,7 +90,7 @@ export function createGlass({cadence,canvas:output,posters,layout,optics,crops,p
   function show(packet){
     // A frame can still be in transit after a resize or a route change.
     // Never show a background from the previous chapter layout.
-    if(packet.book && (packet.generation!==geometry?.generation || (packet.y>0&&!near)))return;
+    if(packet.book && (packet.generation!==geometry?.generation || (packet.y>0&&(!near||lastY===0))))return;
     const image=packet.image||packet;
     if(view.width!==image.width||view.height!==image.height){
       view.width=image.width;
@@ -100,7 +100,11 @@ export function createGlass({cadence,canvas:output,posters,layout,optics,crops,p
     // At the top the ordinary cover already fills the screen. Do not
     // make QQ redraw a fixed background behind it on every sensor pose.
     place(!!packet.book && near && packet.y>0);
-    if(!shown){shown=true;present()}
+    if(!shown || (awaitingHome && !packet.y)){
+      shown=true;
+      awaitingHome=false;
+      present();
+    }
     arm();
   }
   function accept(image){
@@ -154,7 +158,7 @@ export function createGlass({cadence,canvas:output,posters,layout,optics,crops,p
     accelerated=gpu;
     try{
       if(!window.OffscreenCanvas)throw Error('No worker surface');
-      const target=worker=gpu?new Worker('phone-prism.js?v=e167e2f7192b&qq-frame'):
+      const target=worker=gpu?new Worker('phone-prism.js?v=44933204e5c9&qq-frame'):
         new Worker(import.meta.url,{type:'module'});
       target.onerror=()=>{if(worker===target)fallback()};
       target.onmessage=({data})=>{
@@ -193,6 +197,7 @@ export function createGlass({cadence,canvas:output,posters,layout,optics,crops,p
     },
     run(on){
       wanted=on;
+      if(on)awaitingHome=true;
       drive(on||near);
     },
     terminate(){

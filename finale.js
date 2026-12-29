@@ -80,7 +80,7 @@
     const height=Math.min(entry.rootBounds?.height || innerHeight,rect.height);
     const visible=!main.hidden && height>0;
     const fraction=visible ? entry.intersectionRect.height/height : 0;
-    main.toggleAttribute('data-finale-cover',visible && rect.top<=1 && rect.bottom>=height-1);
+    main.toggleAttribute('data-finale-cover',visible && rect.top<=1 && rect.bottom>=height-1 && !main.hasAttribute('data-returning'));
     const active=fraction>=(here ? .56 : .74);
     const next=fraction>=(inView ? .08 : .3);
     if (active && !end.hasAttribute('data-arrived')) end.dataset.arrived='';

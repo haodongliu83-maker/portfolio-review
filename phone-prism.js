@@ -5,6 +5,7 @@
 // sends opaque, top-down RGBA buffers to a software-backed display canvas.
 const packed=new URL(self.location.href).searchParams.has('qq-frame');
 let canvas,gl,layout,program,loc,frame=0,active=false,ready=false,failed=false,visible=1;
+let resumed=false;
 let optics,polished,crystal,horizon,tracks=[],stamp=0,clock=0,first=false,release=0;
 const {PI,cos,sin}=Math;
 const faults = error => {
@@ -890,6 +891,10 @@ function tick(now){
       if(coverVisible)draw(dt);
       if(turning)turn();
       if(packed)publish();
+      else if(resumed && visible>=.73){
+        resumed=false;
+        postMessage({type:'resumed'});
+      }
       if(!first){
         if(gl.getError()!==gl.NO_ERROR)throw Error('Film upload');
         first=true;postMessage({type:'painted'});
@@ -900,6 +905,7 @@ function tick(now){
   schedule();
 }
 function sync(run){
+  if(!packed && run && first)resumed=true;
   active=run;
   if(!active)rateX=rateY=lightKick=0;
   clearTimeout(release);

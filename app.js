@@ -1838,6 +1838,73 @@ function pinchScrollableArt(surface, image, resize) {
       turnPage(pageTop(overview));
     });
 
+    // A return is one cut, not seven page turns. Move the real closing
+    // layer by the exact scroll delta so its film stays in place while the
+    // cover underneath wakes up. Never copy a canvas or create a second film.
+    let returning=false, deadline, revealFrame;
+    function finishReturn() {
+      if (!returning) return;
+      returning=false;
+      clearTimeout(deadline);
+      cancelAnimationFrame(revealFrame);
+      book.removeAttribute('data-returning');
+      tail.style.removeProperty('--ep-origin');
+      cachedStops=null;
+    }
+    function revealHome() {
+      if (!returning || revealFrame) return;
+      clearTimeout(deadline);
+      // Let the incoming canvas reach the compositor before exposing it.
+      revealFrame=requestAnimationFrame(()=>{
+        book.dataset.returning='reveal';
+        deadline=setTimeout(finishReturn,920);
+      });
+    }
+    tail.addEventListener('animationend',event=>{
+      if (event.target===tail && event.animationName==='ep-depart') finishReturn();
+    });
+    window.addEventListener('portfolio:home-frame',revealHome);
+    tail.querySelector('.ep-home')?.addEventListener('click',event=>{
+      if (!handheldView.matches || event.defaultPrevented || event.button!==0 ||
+          event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
+          activeScene || sceneChange || window.visualViewport?.scale>1.01) return;
+      event.preventDefault();
+      if (returning) return;
+      cancelTurn();
+      const origin=window.scrollY;
+      if (!origin) return;
+      if (location.hash!=='#home') history.pushState(null,'','#home');
+      if (!reducedMotion.matches) {
+        returning=true;
+        revealFrame=0;
+        tail.style.setProperty('--ep-origin',-origin+'px');
+        book.dataset.returning='hold';
+        book.removeAttribute('data-finale-cover');
+        // A stalled decoder must never trap the visitor behind the credits.
+        deadline=setTimeout(()=>{
+          window.dispatchEvent(new Event('portfolio:home-fallback'));
+          revealHome();
+        },380);
+      }
+      // Do not ask the router for a second scroll, even if its previous
+      // anchor is still #home from a very fast trip down the rail.
+      previousHash='#home';
+      window.scrollTo({top:0,behavior:'instant'});
+      if (qqClient) window.dispatchEvent(new CustomEvent('portfolio:pan',{detail:0}));
+      syncProjectRoute();
+      window.dispatchEvent(new Event('portfolio:home-return'));
+      const heading=home.querySelector('#welcome');
+      heading.tabIndex=-1;
+      heading.focus({preventScroll:true});
+      heading.addEventListener('blur',()=>heading.removeAttribute('tabindex'),{once:true});
+    });
+    window.addEventListener('popstate',finishReturn,true);
+    window.addEventListener('hashchange',finishReturn,true);
+    window.addEventListener('pagehide',finishReturn);
+    window.addEventListener('wheel',finishReturn,{passive:true});
+    window.addEventListener('keydown',finishReturn);
+    reducedMotion.addEventListener('change',finishReturn);
+
     function syncVisibleSection() {
       if (turning) return;
       if (assistingSwipe && destination !== null && Math.abs(scrollY - destination) <= tolerance) restoreSnap();
@@ -1872,6 +1939,7 @@ function pinchScrollableArt(surface, image, resize) {
     const chapterObserver = new IntersectionObserver(entries => {
       if (!handheldView.matches || activeScene || document.querySelector('dialog[open]')) return;
       for (const entry of entries) {
+        if (returning && entry.target===tail) continue;
         if (entry.intersectionRatio < .55) continue;
         const index = sequencePages.indexOf(entry.target);
         if (index >= 0 && navLinks[index]) setCurrentLink(navLinks[index].hash);
@@ -2222,6 +2290,7 @@ function pinchScrollableArt(surface, image, resize) {
     // A user can cancel a smooth turn with the scrollbar, another anchor
     // or browser navigation; release the pending target immediately.
     function cancelTurn(event) {
+      finishReturn();
       if(turning && event?.type==='pointerdown' && event.pointerType==='touch')return;
       cancelAnimationFrame(reboundFrame);
       cancelAnimationFrame(settleFrame);
