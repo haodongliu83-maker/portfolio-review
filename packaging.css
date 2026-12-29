@@ -1,4 +1,3 @@
-/* Packaging follows the manuals in the desktop scroll sequence. */
 :is(#packaging, #packaging-reader) {
   color-scheme: dark;
   --ink: #f5f7ff;
@@ -9,41 +8,6 @@
   font-family: "Portfolio Latin", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
   user-select: none;
 }
-#packaging[hidden] {
-  display: none;
-}
-#packaging {
-  height: max(100svh, 440px);
-  position: relative;
-  isolation: isolate;
-  overflow: clip;
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
-  background: #070b12;
-  color: var(--ink);
-}
-#packaging .packaging-foil {
-  display: block;
-  inset-block: -2px;
-  background: #070b12;
-}
-#packaging-refraction {
-  display: block;
-  width: 100%;
-  height: 100%;
-  opacity: 0.66;
-  transform: scale(1.095);
-}
-#packaging .packaging-foil::after {
-  background:
-    linear-gradient(180deg, #080b10f5, transparent 17%, transparent 65%, #080b10f5 100%),
-    linear-gradient(90deg, #06081257, transparent 66%),
-    radial-gradient(ellipse at 28% 45%, #0809149c, transparent 49%);
-}
-#packaging-title,
-#pkg-name {
-  margin: 0;
-}
 #packaging-reader {
   border-radius: 0;
 }
@@ -52,40 +16,6 @@
     opacity: 0;
     transform: translateY(1.5vh);
   }
-}
-:is(#packaging, #packaging-reader) .packaging-layout {
-  height: 100%;
-  display: grid;
-  grid-template-rows: 9.2vh minmax(0, 1fr) clamp(76px, 12.5vh, 169px);
-  padding: max(var(--portfolio-nav-clearance), 10.6svh) var(--g) 3.4vh;
-}
-:is(#packaging, #packaging-reader) #packaging-title {
-  display: flex;
-  align-items: center;
-  gap: 0.36em;
-  letter-spacing: -0.05em;
-  font-size: clamp(26px, 2.58vw, 5.55vh);
-  font-weight: 900;
-  -webkit-text-stroke: 0.037em;
-  line-height: 1.12;
-}
-:is(#packaging, #packaging-reader) #packaging-title svg {
-  width: 1.43em;
-  height: 1.4em;
-  filter: drop-shadow(0 0 16px #8198fc24);
-}
-:is(#packaging, #packaging-reader) #packaging-title i {
-  height: 1.38em;
-  width: 1px;
-  transform: skewX(-9deg);
-  margin: 0 0.1em 0 -0.07em;
-  background: linear-gradient(transparent, #b6ceff, transparent);
-}
-:is(#packaging, #packaging-reader) .scene {
-  position: relative;
-  display: grid;
-  grid-template-columns: 6.2% 27.5% 60.1% 6.2%;
-  align-items: center;
 }
 :is(#packaging, #packaging-reader) .round {
   display: grid;
@@ -121,260 +51,6 @@
 }
 :is(#packaging, #packaging-reader) .round:hover svg {
   transform: translateX(8%);
-}
-:is(#packaging, #packaging-reader) .meta {
-  display: flex;
-  align-items: center;
-  font-size: clamp(14px, 1.08vw, 2.27vh);
-  gap: 0.68em;
-  line-height: 1;
-  color: var(--dim);
-  font-family: var(--english);
-  font-variant-numeric: tabular-nums;
-  font-weight: 550;
-}
-:is(#packaging, #packaging-reader) .meta em,
-:is(#packaging, #packaging-reader) #pkg-sheetNum {
-  font: 700 1.85em/1 var(--english);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -.035em;
-  background: var(--pearl);
-  background-clip: text;
-  color: transparent;
-}
-:is(#packaging, #packaging-reader) .meta span {
-  opacity: 0.45;
-}
-:is(#packaging, #packaging-reader) .meta i {
-  height: 1px;
-  width: 2.6em;
-  background: linear-gradient(90deg, #9bb4d3a6, #b8a7ed33);
-  margin: 0 0.24em;
-}
-:is(#packaging, #packaging-reader) .meta strong {
-  font: 400 0.99em "Portfolio Latin", "Microsoft YaHei", sans-serif;
-  letter-spacing: 0.045em;
-}
-:is(#packaging, #packaging-reader) #pkg-brand {
-  font-family: var(--english);
-  letter-spacing: 0.1em;
-  color: #bdcde3;
-  font-weight: 600;
-  font-size: clamp(13px, 0.99vw, 2.13vh);
-  margin: 0;
-  text-transform: uppercase;
-}
-:is(#packaging, #packaging-reader) #pkg-name {
-  font-size: clamp(21px, 1.84vw, 4.1vh);
-  letter-spacing: -0.04em;
-  font-weight: 800;
-  line-height: 1.22;
-  -webkit-text-stroke: 0.022em;
-  background: linear-gradient(165deg, #fff 16%, #e6ebfb 68%, #c7cde3);
-  background-clip: text;
-  color: transparent;
-}
-:is(#packaging, #packaging-reader) #pkg-dims {
-  font-family: var(--english);
-  font-variant-numeric: tabular-nums;
-  font-size: 1.09em;
-  color: #f2f6ff;
-  font-weight: 580;
-  letter-spacing: 0.012em;
-  margin: 0;
-}
-:is(#packaging, #packaging-reader) #pkg-toggle {
-  display: flex;
-  align-items: center;
-  gap: 0.7em;
-  padding: 0.72em 1.43em;
-  background: linear-gradient(128deg, #b2cbed, #f1f3ff 46%, #c4b5df);
-  color: #161b30;
-  position: relative;
-  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
-  font-weight: 700;
-  font-size: clamp(15px, 1.22vw, 2.56vh);
-  letter-spacing: 0.02em;
-  box-shadow:
-    inset 0 1px 2px #fff,
-    inset 0 -2px 3px #4949735e;
-  transition: filter 0.23s;
-  min-width: 8.5em;
-  justify-self: end;
-  justify-content: center;
-}
-:is(#packaging, #packaging-reader) #pkg-toggle svg {
-  height: 1.25em;
-  width: 1.25em;
-}
-:is(#packaging, #packaging-reader) #pkg-toggle:hover {
-  filter: brightness(1.1);
-}
-:is(#packaging, #packaging-reader) #pkg-product {
-  height: 100%;
-  min-height: 0;
-  position: relative;
-  touch-action: none;
-}
-:is(#packaging, #packaging-reader) .pool,
-:is(#packaging, #packaging-reader) .shadow {
-  position: absolute;
-  inset: -22% -16% -6%;
-  pointer-events: none;
-  opacity: 0.4;
-  background: radial-gradient(ellipse, currentColor, transparent 67%);
-}
-#packaging .pool {
-  color: transparent;
-  transition: color 0.32s ease;
-}
-:is(#packaging, #packaging-reader) .shadow {
-  inset: auto 12% 7%;
-  height: 12%;
-  border-radius: 50%;
-  background: #000;
-  filter: blur(2vw);
-  opacity: 0.76;
-  bottom: 11%;
-  transition: opacity 0.35s;
-}
-:is(#packaging, #packaging-reader) #pkg-stage {
-  position: absolute;
-  inset: 0 1% 7% 3%;
-  cursor:
-    url(assets/cursor-crystal-open.png) 24 27,
-    grab;
-  touch-action: none;
-  outline-offset: 0;
-}
-:is(#packaging, #packaging-reader) #pkg-stage.drag {
-  cursor:
-    url(assets/cursor-crystal-grip.png) 24 27,
-    grabbing;
-}
-#packaging .thumb canvas, #packaging-reader .proof-strip canvas {
-  width:100%;
-  height:100%;
-  object-fit:contain;
-  pointer-events: none;
-}
-#pkg-intro,
-#pkg-rotor,
-#pkg-rotor canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-#pkg-product .retry {
-  position: absolute;
-  left: 50%;
-  bottom: 12%;
-  transform: translateX(-50%);
-  padding: 0.7em 1.2em;
-  background: #172339;
-  border-radius: 8px;
-  color: var(--ink);
-}
-:is(#packaging, #packaging-reader) .hint {
-  position: absolute;
-  bottom: 4%;
-  left: 51%;
-  translate: -50%;
-  display: flex;
-  align-items: center;
-  gap: 0.95em;
-  font-size: clamp(12px, 0.94vw, 2.06vh);
-  color: #d7e3ff;
-  letter-spacing: 0.11em;
-  white-space: nowrap;
-  pointer-events: none;
-  transition: opacity 0.24s;
-}
-:is(#packaging, #packaging-reader) .hint span {
-  color: #a9b8cf;
-}
-:is(#packaging, #packaging-reader) .hint svg {
-  height: 1.65em;
-  width: 2.65em;
-  rotate: -19deg;
-}
-:is(#packaging, #packaging-reader) #pkg-works {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 1.26vw;
-  margin: 0 1vw;
-  position: relative;
-  z-index: 3;
-}
-:is(#packaging, #packaging-reader) .choice {
-  position: relative;
-  display: flex;
-  gap: 0.57vw;
-  align-items: center;
-  justify-content: flex-start;
-  text-align: left;
-  color: #bfc9df;
-  transition: color 0.3s;
-  padding-top: 0.63vh;
-}
-:is(#packaging, #packaging-reader) .choice:before,
-:is(#packaging, #packaging-reader) .choice:after {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 1px;
-  background: #aabbde45;
-}
-:is(#packaging, #packaging-reader) .choice:after {
-  height: 2px;
-  background: var(--line);
-  box-shadow: 0 -1px 13px #93a8ff9c;
-  transition: transform 0.38s;
-  transform: scaleX(0);
-  transform-origin: left;
-}
-:is(#packaging, #packaging-reader) .choice[aria-current="true"]:after {
-  transform: scaleX(1);
-}
-:is(#packaging, #packaging-reader) .choice[aria-current="true"],
-:is(#packaging, #packaging-reader) .choice:hover {
-  color: #fff;
-}
-:is(#packaging, #packaging-reader) .choice[aria-current="true"] b {
-  font-weight: 700;
-}
-:is(#packaging, #packaging-reader) .choice b {
-  font-size: clamp(14px, 1.08vw, 2.26vh);
-  font-weight: 400;
-  line-height: 1.36;
-  white-space: nowrap;
-}
-:is(#packaging, #packaging-reader) .choice small {
-  display: block;
-  color: #9daecc;
-  margin-top: 0.52em;
-  font: 550 clamp(11px, 0.79vw, 1.76vh) var(--english);
-  letter-spacing: 0.095em;
-}
-:is(#packaging, #packaging-reader) .choice[aria-current="true"] small {
-  color: #c7d7fb;
-}
-:is(#packaging, #packaging-reader) .thumb {
-  width: 38%;
-  height: 75%;
-  position: relative;
-  perspective: 380px;
-  transition: transform 0.4s;
-  opacity: 0.85;
-}
-:is(#packaging, #packaging-reader) .choice[aria-current="true"] .thumb,
-:is(#packaging, #packaging-reader) .choice:hover .thumb {
-  opacity: 1;
-  transform: translateY(-2px);
 }
 #packaging-reader {
   position: fixed;
@@ -477,254 +153,6 @@
 :is(#packaging, #packaging-reader) .foot span {
   font-size: clamp(14px, 1vw, 21px);
 }
-:is(#packaging, #packaging-reader) .headline {
-  display: grid;
-  grid-template-columns: 29% 25% 1fr auto;
-  align-items: center;
-  white-space: nowrap;
-}
-:is(#packaging, #packaging-reader) .caption {
-  display: flex;
-  gap: 1.12vw;
-  align-items: center;
-}
-:is(#packaging, #packaging-reader) .drawing {
-  position: relative;
-  height: 86%;
-  max-height: 36vw;
-  margin-left: 1.8vw;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
-  justify-items: stretch;
-  gap: 1.28vh;
-  text-align: left;
-  width: calc(100% - 3.9vw);
-  align-items: center;
-}
-:is(#packaging, #packaging-reader) .draw-head,
-:is(#packaging, #packaging-reader) .measure {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.25em;
-  font-size: clamp(12px, 1.04vw, 2.25vh);
-  color: #d6def1;
-  letter-spacing: 0.05em;
-}
-:is(#packaging, #packaging-reader) .draw-head {
-  padding-bottom: 1.45vh;
-  border-bottom: 1px solid #bdcbe043;
-}
-:is(#packaging, #packaging-reader) .draw-head b {
-  font-weight: 550;
-  font-size: 1.08em;
-}
-:is(#packaging, #packaging-reader) .draw-head svg {
-  width: 1.45em;
-  transition: transform 0.3s;
-}
-:is(#packaging, #packaging-reader) .drawing:hover .draw-head svg {
-  transform: scale(1.2);
-}
-:is(#packaging, #packaging-reader) .blueprint {
-  width: 100%;
-  height: 100%;
-  position: relative;
-  display: block;
-}
-:is(#packaging, #packaging-reader) .blueprint svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-:is(#packaging, #packaging-reader) .drawing .cut {
-  stroke: #ff697c;
-  stroke-width: 1.4;
-  fill: rgba(255, 233, 246, 0.049);
-  stroke-linejoin: round;
-}
-:is(#packaging, #packaging-reader) .drawing .fold {
-  stroke: #90c9ff;
-  stroke-width: 1;
-  stroke-dasharray: 4 3;
-  fill: none;
-}
-:is(#packaging, #packaging-reader) .drawing text {
-  fill: #dbe6fc;
-  font-size: 14px;
-  font-family: var(--english);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
-}
-:is(#packaging, #packaging-reader) .drawing .dim {
-  stroke: #b7c8ea95;
-  stroke-width: 0.9;
-  fill: none;
-}
-:is(#packaging, #packaging-reader) .measure {
-  border-top: 1px solid #bccdeb43;
-  padding-top: 1.65vh;
-  font-size: clamp(12px, 0.94vw, 2.1vh);
-  color: #c5d0e4;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-}
-:is(#packaging, #packaging-reader) .legend {
-  display: flex;
-  align-items: center;
-  font-size: clamp(11px, 0.81vw, 1.78vh);
-  gap: 0.7em;
-  color: #a9bbd5;
-}
-:is(#packaging, #packaging-reader) .legend i {
-  width: 1.7em;
-  height: 0;
-  border-top: 1.5px solid #ff697c;
-}
-:is(#packaging, #packaging-reader) .legend i + i {
-  border-top: 1.5px dashed #90c9ff;
-  margin-left: 1.3em;
-}
-:is(#packaging, #packaging-reader) .flat .shadow {
-  opacity: 0;
-}
-:is(#packaging, #packaging-reader) .flat .hint {font-size:0}
-#packaging .flat .hint > * {display:none}
-#packaging .flat .hint::after {
-  content:"点击展开图，放大查看刀版";
-  font-size:clamp(13px,1vw,2.15vh);
-  letter-spacing:.06em;
-}
-:is(#packaging, #packaging-reader) .flat #pkg-stage {
-  cursor: zoom-in;
-}
-@media (max-width: 1040px) {
-  :is(#packaging, #packaging-reader) {
-    --g: 3.1vw;
-  }
-  #packaging .headline {
-    grid-template-columns: 27% 29% 1fr auto;
-  }
-  #packaging .meta i { width: 1.6em; }
-  :is(#packaging, #packaging-reader) .meta {
-    font-size: 1.48vw;
-  }
-  :is(#packaging, #packaging-reader) #pkg-brand,
-  :is(#packaging, #packaging-reader) #pkg-dims {
-    font-size: 1.32vw;
-  }
-  :is(#packaging, #packaging-reader) #pkg-toggle {
-    font-size: 1.46vw;
-  }
-  :is(#packaging, #packaging-reader) #packaging-title {
-    font-size: 2.85vw;
-  }
-  :is(#packaging, #packaging-reader) #pkg-name {
-    font-size: 2.05vw;
-  }
-  :is(#packaging, #packaging-reader) .choice {
-    gap: 0.3vw;
-  }
-  :is(#packaging, #packaging-reader) .choice b,
-  :is(#packaging, #packaging-reader) .measure {
-    font-size: 1.22vw;
-  }
-  :is(#packaging, #packaging-reader) .choice small {
-    font-size: 1.08vw;
-  }
-  :is(#packaging, #packaging-reader) .bar,
-  :is(#packaging, #packaging-reader) .bar > div {
-    gap: 1vw;
-  }
-  :is(#packaging, #packaging-reader) .drawing {
-    height: 85%;
-    max-height: 44vw;
-  }
-}
-:is(#packaging, #packaging-reader) .drawing {
-  isolation: isolate;
-}
-#packaging .finish-line {display:none}
-@media (min-width: 850px) {
-  #packaging .headline {grid-template-columns:26% 27% 1fr auto}
-  #packaging .meta {gap:.52em}
-  #packaging .meta strong, #packaging #pkg-brand {font-size:clamp(13px,1.25vw,2.68vh);font-weight:600;letter-spacing:.01em}
-  #packaging .drawing {
-    height:94%;max-height:40vw;
-    grid-template-rows:auto minmax(0,1fr) auto auto auto;
-    gap:1.05vh;
-  }
-  #packaging .draw-head b {font-size:1.28em}
-  #packaging .draw-head small {font-size:.69em;color:#b8c3dc}
-  #packaging .drawing .blueprint {
-    background: radial-gradient(circle,#bed8ff26 .7px,transparent 1px) 50% 50% / 15px 15px;
-  }
-  #packaging .drawing .cut {fill:#b8d7ff0e;stroke:#ff8291}
-  #packaging .drawing .dim {stroke:#bacfeeab}
-  #packaging .drawing .legend {grid-row:3;font-size:clamp(11px,.86vw,1.96vh);justify-content:center}
-  #packaging .drawing .measure {grid-row:4;margin-top:.4vh}
-  #packaging .drawing .finish-line {display:flex;justify-content:space-between}
-  #packaging .drawing :is(.measure,.finish-line) {font-size:clamp(11px,min(1vw,2.15vh),21px);color:#b4c5e3;letter-spacing:0}
-  #packaging .drawing :is(.measure,.finish-line) b {color:#f0f5ff;font-weight:550}
-  #packaging .scene .hint {font-size:clamp(13px,1vw,2.15vh)}
-  #packaging .thumb {opacity:.98}
-}
-:is(#packaging, #packaging-reader) .drawing:before {
-  position: absolute;
-  content: "";
-  inset: -15% -22%;
-  z-index: -1;
-  background: radial-gradient(ellipse closest-side, #080b18a1, transparent);
-  pointer-events: none;
-}
-:is(#packaging, #packaging-reader) #pkg-product.working #pkg-stage {
-  cursor: default;
-}
-:is(#packaging, #packaging-reader) .scene #pkg-product.working .hint {
-  opacity: 0;
-}
-:is(#packaging, #packaging-reader) #pkg-toggle[aria-pressed="true"] svg {
-  filter: brightness(0.48) saturate(0.8);
-}
-@media (min-width: 1300px) {
-  :is(#packaging, #packaging-reader) .drawing .cut {
-    stroke-width: 1.5;
-  }
-  :is(#packaging, #packaging-reader) .drawing text {
-    font-size: 15px;
-  }
-}
-@media (min-aspect-ratio: 21/10) {
-  :is(#packaging, #packaging-reader) .drawing {
-    height: 94%;
-    max-height: none;
-  }
-  :is(#packaging, #packaging-reader) .drawing .cut {
-    stroke-width: 1.7;
-  }
-  :is(#packaging, #packaging-reader) .drawing text {
-    font-size: 16px;
-  }
-  :is(#packaging, #packaging-reader) .draw-head,
-  :is(#packaging, #packaging-reader) .measure {
-    font-size: 2vh;
-  }
-  :is(#packaging, #packaging-reader) .legend {
-    font-size: 1.7vh;
-  }
-  :is(#packaging, #packaging-reader) .hint {
-    bottom: 3%;
-  }
-}
-:is(#packaging, #packaging-reader) .draw-head small {
-  font-weight: 400;
-  color: #a7b5ca;
-  letter-spacing: 0.06em;
-  margin-left: 0.24em;
-  font-size: 0.76em;
-}
 /* Keep the music control usable when the invitation would land on the product name. */
 body:has(.portfolio-nav [data-collection="packaging"][aria-current="location"])
   .music-wizard:not([data-placed])[data-pop-side="below"]
@@ -745,69 +173,214 @@ body:has(.portfolio-nav [data-collection="packaging"][aria-current="location"])
     animation: none !important;
   }
 }
-
-/* The carton and its proof share one work caption. Leave the artwork itself
-   unobstructed, with the drawing and the rotation cue underneath. */
-@media (max-width:700px) and (orientation:portrait), (max-width:700px) and (min-height:501px) {
-  #packaging .headline .meta {color:#d2def5;font-size:13px;gap:6px}
-  #packaging .headline .caption {align-items:baseline;gap:3px 8px}
-  #packaging .headline #pkg-name {font-size:clamp(18px,5.15vw,22px);letter-spacing:-.015em}
-  #packaging .headline #pkg-brand {letter-spacing:.055em;color:#cbdbf9}
-  #packaging .headline #pkg-toggle {
-    clip-path:none;border-radius:24px;gap:7px;padding-inline:13px;
-    background:linear-gradient(125deg,#badbff,#f7fbff 44%,#d2c9ff);
-    box-shadow:inset 0 1px #fff,0 4px 17px #060d2633;
-  }
-  #packaging .headline #pkg-toggle:active {opacity:.75}
-  #packaging .scene #pkg-stage {inset-inline:clamp(34px,9.25vw,42px)}
-  #packaging .scene .round {background:linear-gradient(140deg,#a1caff26,#7a82c40a),#080d1c66;border-color:#c4d7ff91}
-  #packaging .scene .prev {translate:-6px}
-  #packaging .scene .next {translate:6px}
-  #packaging .scene .hint {left:50%;gap:10px;letter-spacing:.045em;font-size:13px;color:#e4edff}
-  #packaging .scene .hint span {color:#bdcce7}
-  #packaging .scene .drawing {
-    column-gap:clamp(10px,3.5vw,18px);background:linear-gradient(90deg,#99bbff0b,#97adff04);
-  }
-  #packaging .drawing .blueprint {
-    background:radial-gradient(circle,#a8cdff29 .75px,transparent 1px) 50% 50% / 10px 10px;
-  }
-  /* A 360-unit viewBox is only about 95 CSS pixels tall on a phone. */
-  #packaging .drawing .blueprint :is(.cut,.fold,.dim) {vector-effect:non-scaling-stroke}
-  #packaging .drawing .cut {stroke:#ff8797;stroke-width:.85;fill:#ffbada0d}
-  #packaging .drawing .fold {stroke:#a0d5ff;stroke-width:.7;stroke-dasharray:2 1.5}
-  #packaging .drawing .dim {stroke-width:.55}
-  #packaging .drawing text {font-size:18px}
-  #packaging .drawing .draw-head {font-size:13px;color:#f3f7ff}
-  #packaging .drawing .draw-head::before {
-    content:"放大查看";order:1;margin-left:auto;font-size:11px;letter-spacing:0;color:#c0d7ff;
-  }
-  #packaging .drawing .draw-head svg {order:2;width:16px;color:#c0d7ff}
-  #packaging .drawing .measure {font-size:12px;color:#c9d6ef}
-  #packaging .drawing #pkg-dims {font-size:13px;letter-spacing:0}
-  #packaging .drawing .legend {font-size:11px;gap:7px;color:#bdcde9;white-space:nowrap}
-  #packaging .drawing .legend i+i {margin-left:8px}
-  #packaging #pkg-works .choice {
-    flex-basis:clamp(88px,calc((100vw - 2 * var(--edge) - 20px) / 3),144px);
-  }
-  #packaging #pkg-works .choice[aria-current="true"] {
-    background:linear-gradient(180deg,#aec6ff18,transparent 76%);
-  }
-  #packaging #pkg-works .choice b {font-size:clamp(13px,3.6vw,15px)}
-  #packaging #pkg-works .choice small {font-size:11px;color:#adbeda}
-  #packaging #pkg-works .choice[aria-current="true"] small {color:#d8e6ff}
-  #packaging-reader .bar b {font-size:clamp(17px,5vw,21px)}
+/* The carton and the manual are neighbouring print exhibits. Leave the
+   entire width of the stage available to the hands and moving flaps. */
+#packaging[hidden]{display:none}
+#portfolio-main #packaging{
+  --case-gap:clamp(10px,2.15svh,26px);
+  position:relative;isolation:isolate;overflow:hidden;
+  scroll-snap-align:start;scroll-snap-stop:always;
+  width:100%;height:100svh;min-height:0;box-sizing:border-box;
+  padding:calc(var(--portfolio-nav-clearance,48px) + clamp(3px,1.4svh,16px)) var(--edge,18px)
+          max(10px,env(safe-area-inset-bottom),2.6svh) var(--rail-gutter,44px);
+  color:#f3f6ff;font-family:var(--phone-sans);
 }
-@media (max-width:700px) and (max-height:730px) and (orientation:portrait) {
-  #packaging .scene .hint {font-size:12px}
-  #packaging #pkg-works .choice {gap:5px;padding-top:9px}
-  #packaging .scene .drawing {row-gap:4px;padding-block:5px}
+#portfolio-main #packaging:not([hidden]){display:block}
+#packaging .carton-hall{
+  height:100%;width:100%;max-width:580px;min-height:0;margin:auto;
+  display:grid;align-content:stretch;align-items:center;justify-items:center;
+  grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto auto;
+  grid-template-areas:"heading" "case" "legend" "tools" "shelf";row-gap:var(--case-gap);
 }
-@media (max-width:365px) and (orientation:portrait), (max-width:700px) and (max-height:620px) and (orientation:portrait) {
-  #packaging .headline .meta {font-size:11px;gap:4px}
-  #packaging .headline #pkg-name {font-size:16px}
-  #packaging .headline #pkg-brand {font-size:10px}
-  #packaging .headline #pkg-toggle {gap:5px;padding-inline:10px;font-size:13px}
-  #packaging .drawing #pkg-dims {font-size:12px}
-  #packaging .drawing .draw-head {font-size:12px}
-  #packaging .drawing .legend i {width:13px}
+.carton-title{
+  grid-area:heading;display:flex;width:100%;justify-content:space-between;
+  align-items:center;gap:10px;
+}
+#packaging #packaging-title{
+  display:flex;align-items:center;white-space:nowrap;margin:0;
+  font:750 clamp(20px,6.3vw,31px)/1.2 var(--phone-sans);letter-spacing:-.035em;
+}
+#packaging-title svg{width:1.46em;height:1.26em}
+#packaging-title i{
+  width:1px;height:1.32em;margin:0 .4em 0 .26em;transform:skew(-8deg);
+  background:linear-gradient(transparent,#b8cbefba 25%,#bba2da96 75%,transparent)
+}
+.carton-index{
+  display:flex;align-items:baseline;gap:8px;
+  font:500 clamp(13px,3.6vw,17px)/1 var(--english);font-variant-numeric:tabular-nums;color:#b8caeb;
+}
+.carton-index b{
+  background:linear-gradient(143deg,#fff 22%,#b5dafa 60%,#ccb6f9);
+  background-clip:text;-webkit-background-clip:text;color:transparent;font-size:2em;letter-spacing:-.04em;
+}
+.carton-index i{height:1.2em;width:1px;transform:skew(-13deg);background:#b6c6ef99}
+#pkg-product{
+  grid-area:case;position:relative;width:100%;height:100%;min-height:0;isolation:isolate;
+  touch-action:pan-y pinch-zoom;-webkit-touch-callout:none;
+}
+#packaging .pool{
+  position:absolute;inset:-12% -15%;pointer-events:none;transition:color .42s;
+  background:radial-gradient(ellipse at 56% 50%,currentColor,transparent 65%),
+    radial-gradient(ellipse at 24% 52%,#5893ff33,transparent 61%);
+}
+#packaging .shadow{
+  position:absolute;left:6%;width:88%;top:50%;height:14%;
+  background:radial-gradient(ellipse closest-side,#010318df,#03041a77 52%,transparent);
+  pointer-events:none;transform-origin:50% 50%;
+}
+#pkg-stage{
+  position:absolute;inset:0 -1% 26px;outline-offset:-2px;cursor:grab;
+  touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;
+}
+#pkg-stage.drag{cursor:grabbing}
+#pkg-product.working #pkg-stage{cursor:default}
+#pkg-product.flat #pkg-stage{cursor:zoom-in}
+#pkg-intro,#pkg-rotor,#pkg-rotor canvas{
+  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
+}
+#pkg-product .retry{
+  position:absolute;left:50%;bottom:20%;transform:translateX(-50%);
+  padding:12px 16px;border-radius:20px;background:#172339;white-space:nowrap;
+}
+.carton-hint,.carton-flat-hint{
+  display:flex;align-items:center;justify-content:center;gap:9px;color:#b7c9e9;font-size:12px;
+  width:100%;height:22px;position:absolute;bottom:0;letter-spacing:.05em;
+  transition:opacity .24s;pointer-events:none;
+}
+.carton-hint svg{width:27px;transform:rotate(-14deg)}
+.carton-hint span{color:#eaf3ff}
+#pkg-product.working .carton-hint,#pkg-product.working .carton-flat-hint,
+#pkg-product.flat .carton-hint,#pkg-stage.drag~.carton-hint,.carton-flat-hint{opacity:0}
+#pkg-product.flat:not(.working) .carton-flat-hint{opacity:1}
+#packaging .scene{
+  grid-area:legend;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;
+  align-items:center;width:100%;min-width:0;gap:4px;
+}
+#packaging .scene .round{
+  width:44px;height:44px;display:grid;place-items:center;
+  border:1px solid #bbcdf36e;border-radius:50%;color:#eff4ff;cursor:pointer;
+}
+#packaging .round svg{width:24px;height:24px}
+#packaging .round:active{background-color:#c0dcff40}
+#packaging .caption{display:grid;gap:6px;text-align:center;min-width:0}
+#packaging #pkg-name{
+  margin:0;font:680 clamp(16px,5.1vw,25px)/1.27 var(--phone-sans);letter-spacing:.005em;
+}
+#packaging .caption p{
+  display:flex;align-items:center;justify-content:center;gap:9px;margin:0;
+  color:#c9d6ee;font-size:clamp(12px,3.6vw,16px);letter-spacing:.025em;line-height:1.3;
+}
+#packaging .caption i,.carton-hint i{width:3px;height:3px;border-radius:50%;background:#b5caf0}
+#pkg-brand{font:560 1.03em var(--english);letter-spacing:.05em;color:#bddfff}
+.carton-tools{
+  grid-area:tools;display:flex;justify-content:center;gap:12px;max-width:100%;
+}
+.carton-tools button{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:44px;padding:0 clamp(12px,4.6vw,24px);white-space:nowrap;
+  font:650 clamp(13px,3.8vw,16px)/1.2 var(--phone-sans);letter-spacing:.035em;
+  border-radius:30px;cursor:pointer;touch-action:manipulation;
+  transition:transform .22s,background-color .22s;
+}
+.carton-tools svg{height:20px;width:20px}
+#pkg-toggle{
+  border:1px solid #e9f5ff99;color:#101831;
+  background:linear-gradient(109deg,#bcdffb,#f5f8ff 49%,#cfbfee);
+  box-shadow:0 5px 20px #354c952b,inset 0 1px #fff;
+}
+#pkg-toggle[aria-pressed=true] svg{filter:brightness(.5)}
+#pkg-view{
+  color:#deebff;background:linear-gradient(140deg,#abcbff23,#988afb08);
+  box-shadow:inset 0 1px #eef4ff11;border:1px solid #c1d6ff62;
+}
+.carton-tools button:active{transform:scale(.965)}
+/* Match the backlit halftone and hairline on the original print shelf. */
+#packaging #pkg-works{
+  --gap:var(--show-gap,8px);
+  --tile:calc((100% - var(--gap) * 2) / 3);
+  --art:clamp(45px,8svh,76px);
+  grid-area:shelf;display:flex;gap:var(--gap);position:relative;isolation:isolate;
+  width:100%;min-width:0;min-height:0;padding:4px 0 0;
+  overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;
+  scrollbar-width:none;-webkit-touch-callout:none;
+}
+#pkg-works::-webkit-scrollbar{display:none}
+#packaging .choice{
+  flex:0 0 var(--tile);min-width:0;position:relative;scroll-snap-align:center;
+  padding:clamp(7px,1.4svh,14px) 0 1px;
+  display:grid;justify-items:center;align-items:start;gap:clamp(4px,1svh,9px);
+  color:#c0cce8;cursor:pointer;transition:color .25s;touch-action:manipulation;
+}
+#packaging .choice::before,#packaging-reader .proof-strip button[aria-pressed=true]::before{
+  content:"";pointer-events:none;position:absolute;inset:0;z-index:-1;
+  background:var(--show-dots),radial-gradient(ellipse at 50% 0%,#8ad4ff84,transparent);
+  -webkit-mask-image:radial-gradient(ellipse 70% 65% at 50% 0%,#000,transparent 97%);
+  mask-image:radial-gradient(ellipse 70% 65% at 50% 0%,#000,transparent 97%);
+  opacity:0;transition:opacity .36s var(--show-ease,ease);
+}
+#packaging .choice::after{
+  content:"";position:absolute;inset:0 0 auto;height:1px;pointer-events:none;
+  background:linear-gradient(90deg,#becbff1a,#b5d3ff4f,#becbff1a);
+}
+#packaging .choice[aria-current=true]::before,#packaging-reader .proof-strip button[aria-pressed=true]::before{opacity:.58}
+#packaging #pkg-works::after{
+  content:"";position:absolute;top:4px;left:0;width:var(--tile);height:2px;
+  background:var(--show-rule);box-shadow:0 3px 10px #84cdff55;pointer-events:none;
+  transform:translateX(calc((100% + var(--gap)) * var(--selection,0)));
+  transition:transform .39s var(--show-ease,ease);
+}
+#packaging .thumb{
+  display:block;height:var(--art);width:92%;pointer-events:none;
+  opacity:.84;transform:scale(.92);transition:opacity .25s,transform .38s var(--show-ease,ease);
+}
+#packaging .thumb canvas{width:100%;height:100%;display:block;object-fit:contain}
+#packaging .choice b{
+  display:block;font:530 clamp(12px,3.45vw,15px)/1.25 var(--phone-sans);
+  white-space:nowrap;text-align:center;
+}
+#packaging .choice small{
+  display:block;margin-top:3px;font:570 clamp(10.5px,2.95vw,13px)/1.25 var(--english);
+  letter-spacing:.06em;color:#aabbdc;
+}
+#packaging .choice[aria-current=true] b{color:#fff;font-weight:700}
+#packaging .choice[aria-current=true] small{color:#d6e6ff}
+#packaging [aria-current=true] .thumb{opacity:1;transform:scale(1)}
+#packaging-reader .proof-strip button{position:relative;isolation:isolate}
+#packaging-reader .proof-strip canvas{display:block;width:100%;height:clamp(38px,7.6svh,76px);object-fit:contain}
+#packaging-reader .foot #pkg-sheetType{white-space:pre-line;text-align:center}
+#packaging-reader #pkg-sheetType small{display:block;font-size:.95em;color:#c0cceb}
+@media (orientation:landscape) and (max-height:500px){
+  #packaging-reader[open] .proof-strip{display:none}
+}
+#packaging button:focus-visible{outline:2px solid var(--folio-focus,#bde7ff);outline-offset:-2px}
+@media(max-height:650px) {
+  #portfolio-main #packaging{--case-gap:9px;padding-top:calc(var(--portfolio-nav-clearance,48px) + 1px);padding-bottom:max(6px,env(safe-area-inset-bottom))}
+  #packaging #packaging-title{font-size:21px}
+  #packaging #pkg-name{font-size:clamp(16px,4.75vw,17px)}
+  #packaging #pkg-works{--art:clamp(38px,7.5svh,46px)}
+  #packaging .caption{gap:3px}
+  #pkg-stage{bottom:20px}
+  .carton-hint,.carton-flat-hint{height:18px;font-size:11px}
+}
+@media(max-width:345px){
+  #packaging #pkg-works{--gap:4px}
+  .carton-tools{gap:8px}
+  .carton-tools button{padding:0 12px}
+  #packaging .caption p{gap:5px;font-size:11px;letter-spacing:0;white-space:nowrap}
+  #packaging #pkg-brand{letter-spacing:.01em}
+}
+@media (orientation:landscape) and (max-height:500px){
+  #portfolio-main #packaging{padding:calc(10px + env(safe-area-inset-top)) max(3vw,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) var(--rail-gutter)}
+  #packaging .carton-hall{
+    max-width:960px;grid-template-columns:1fr minmax(min(280px,51vw),.92fr);
+    grid-template-rows:1fr auto .95fr auto;column-gap:3vw;row-gap:4px;
+    grid-template-areas:"case heading" "case legend" "case tools" "case shelf"
+  }
+  #packaging .caption p{font-size:12px}
+  .carton-tools button{font-size:13px;padding:0 13px}
+  .carton-index{font-size:13px}
+  #packaging .choice b{font-size:12px}
+  #packaging .choice small{font-size:10.5px}
+  #packaging #pkg-name{font-size:clamp(16px,2.5vw,22px)}
+  #packaging #pkg-works{--art:clamp(34px,12svh,49px)}
 }

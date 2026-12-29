@@ -55,9 +55,13 @@ function createChimeFlight(button,acting,afterTrip) {
         pose=to(key,1,.5,.69,0);
         break;
       }
-      case 'packaging':
-        pose = to(rect('#pkg-toggle'),.5,.78,0,1.04);
+      case 'packaging': {
+        const action=rect('#pkg-toggle');
+        if(!action?.width)return;
+        side=Math.min(side,action.height*1.06,action.left*.80);
+        pose=to(action,0,.5,-.67,0);
         break;
+      }
       case 'gallery': {
         const deck=rect('.domestic-page:not([hidden]) .deck-stage');
         if (deck?.width) {
@@ -286,8 +290,7 @@ function createChimeFlight(button,acting,afterTrip) {
       render:['按住模型，转一圈！'],
       'ai-video':['点这里，换一部。'],
       manuals:[],
-      packaging:[document.getElementById('pkg-toggle').ariaPressed==='true'
-        ? '点这里，把它折回去。' : '点这里，我拆给你看。'],
+      packaging:[],
       gallery:['左右拖一拖，还有副图。']
     };
     const line=words[key];

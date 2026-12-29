@@ -1,4 +1,4 @@
-// Folding study for the desktop portfolio. The PDF coordinates below are millimetres.
+// Mobile packaging gallery. The PDF coordinates below are millimetres.
 whenChapterNear(document.getElementById('packaging'), () => {
   const root = document.getElementById('packaging');
   const reader = document.getElementById('packaging-reader');
@@ -101,16 +101,46 @@ whenChapterNear(document.getElementById('packaging'), () => {
     moved = false,
     gesture = null,
     cycle = 0;
+  // WebViews sometimes swallow a tap after a swipe. Act at touch-up,
+  // then consume only the matching compatibility click. Opening the
+  // proof can retarget it to the sheet that has just appeared underneath.
+  let handled=-Infinity;
+  for (const panel of [root,reader]) {
+    panel.addEventListener('pointerdown',()=>{handled=-Infinity},true);
+    panel.addEventListener('click',e=>{
+      if ((e.detail || e.pointerType==='touch') && performance.now()-handled<650) {
+        handled=-Infinity;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    },true);
+  }
+  function onTap(button,act){
+    let start;
+    button.onpointerdown=e=>{
+      start=e.isPrimary && e.pointerType==='touch' ? [e.clientX,e.clientY] : null;
+    };
+    button.onpointercancel=()=>{start=null};
+    button.onpointerup=e=>{
+      if(start && e.isPrimary && Math.hypot(e.clientX-start[0],e.clientY-start[1])<9){
+        handled=performance.now();
+        act();
+      }
+      start=null;
+    };
+    button.onclick=act;
+  }
   function makeChoices() {
     if ($('#pkg-works').childElementCount) return;
     data.forEach((w, i) => {
       const b = add($('#pkg-works'), 'choice', 'button');
       const thumb = add(b, 'thumb');
       thumb.setAttribute('aria-hidden', 'true');
-      const label = add(b, '', 'b');
-      label.textContent = w.name;
-      add(label, '', 'small').textContent = w.code;
-      b.onclick = () => { if (mounted) choose(i); else mount(i); };
+      b.setAttribute('aria-label', w.name+' · '+w.code);
+      const label=add(b,'','b');
+      label.textContent=w.name;
+      add(label,'','small').textContent=w.code;
+      onTap(b, () => { if (mounted) choose(i); else mount(i); });
     });
   }
   let buildingThumbs=false;
@@ -128,10 +158,10 @@ whenChapterNear(document.getElementById('packaging'), () => {
       const w=data[i], id=w.id-1;
       if (handheldView.matches) {
         if (!onScreen && !dialog.open) return;
-        while (movingOnPhone(performance.now()) && onScreen) await new Promise(requestAnimationFrame);
+        while (onScreen && (movingOnPhone(performance.now()) || pending || gesture || rafId || resetId || coast)) await new Promise(requestAnimationFrame);
         if (!onScreen && !dialog.open) return;
       }
-      const mini=await makeSurface(el);
+      const mini=await makeSurface(el,w);
       const atlas=await packagePress(w,diagrams[id],regions[id],472,true);
       mini.upload(atlas);
       makeRig(w,mini,true)(0);
@@ -149,7 +179,8 @@ whenChapterNear(document.getElementById('packaging'), () => {
   retry.hidden = true;
   retry.onclick = () => choose(wanted, true);
   function ready() {
-    root.dataset.ready = pending || rafId || resetId || !rig ? 'wait' : 'yes';
+    const value = pending || rafId || resetId || !rig ? 'wait' : 'yes';
+    if (root.dataset.ready!==value) root.dataset.ready=value;
   }
   function turn() {
     if (rig) rig(progress);
@@ -168,7 +199,7 @@ whenChapterNear(document.getElementById('packaging'), () => {
     const [p, y] = data[index].angle;
     const dp = pitch - p, dy = shortAngle(yaw - y), start = performance.now();
     function settle(now) {
-      const t = reducedMotion.matches || (handheldView.matches && !onScreen) ? 1 : flow(now - start, 0, 420);
+      const t = reducedMotion.matches || (handheldView.matches && !onScreen) ? 1 : flow(now - start, 0, 480);
       orbit=portion(fromQ,1-t);
       pitch = p + dp * (1 - t);
       yaw = y + dy * (1 - t);
@@ -185,7 +216,7 @@ whenChapterNear(document.getElementById('packaging'), () => {
     endTurn();
     stopReset();
     cancelAnimationFrame(rafId);
-    rafId = 0;
+    rafId = foldSpeed = 0;
     index = i;
     progress = endpoint;
     returnPose = null;
@@ -196,12 +227,11 @@ whenChapterNear(document.getElementById('packaging'), () => {
     surface.upload(atlas);
     rig = makeRig(work);
     turn();
-    stage.style.removeProperty('background');
     root.dataset.current = work.code;
     showCartonLabels(i);
     changeEffects.forEach(effect => effect.cancel());
     if (switching && handheldView.matches && onScreen && !dialog.open && !reducedMotion.matches) {
-      changeEffects = [rotor, $('.caption'), $('.blueprint')].map(part => part.animate([
+      changeEffects = [rotor, $('.caption'), $('.carton-index')].map(part => part.animate([
         { opacity: .48, transform: 'translateY(7px)' },
         { opacity: 1, transform: 'translateY(0)' }
       ], { duration: 240, easing: 'cubic-bezier(.2,.74,.3,1)' }));
@@ -210,11 +240,10 @@ whenChapterNear(document.getElementById('packaging'), () => {
   }
   function showCartonLabels(i) {
     const work = data[i];
-    drawPlan(work);
-    $('#pkg-finish').textContent=work.finish;
     $('.pool').style.color = work.tint;
     all('.choice').forEach((b, j) => b.setAttribute('aria-current', String(i === j)));
     const rail = $('#pkg-works');
+    rail.style.setProperty('--selection',i);
     if (rail.scrollWidth > rail.clientWidth) {
       const tab = rail.children[i];
       rail.scrollTo({left:tab.offsetLeft - (rail.clientWidth - tab.offsetWidth)/2, behavior:reducedMotion.matches ? 'instant' : 'smooth'});
@@ -224,7 +253,6 @@ whenChapterNear(document.getElementById('packaging'), () => {
     $('#pkg-brand').textContent = work.code;
     $('#pkg-name').textContent =
       (work.brand === 'PHILIPS' ? '飞利浦' : work.brand === 'usmile' ? '笑容加' : '') + work.name;
-    $('#pkg-dims').textContent = work.size.join(' × ') + ' mm';
   }
   async function choose(i, force = false) {
     i = wrap(i);
@@ -268,6 +296,7 @@ whenChapterNear(document.getElementById('packaging'), () => {
     paintWork(i, atlas);
     pending = false;
     if (reveal && !progress && !gesture) {
+      rotor.animate([{opacity:0},{opacity:1}],{duration:220,easing:'ease-out'});
       yaw -= 16;
       reset();
     }
@@ -289,7 +318,15 @@ whenChapterNear(document.getElementById('packaging'), () => {
     sheetSwipe = null;
     endPan();
     didPan=true;
-    return pinchScrollableArt(desk,()=>sheet,setSheetWidth)(origin);
+    // Proof sheets are canvases, with a width but no image.naturalWidth.
+    const art=sheet, frame=desk.getBoundingClientRect(), initial=art.getBoundingClientRect();
+    if (art.hidden || !initial.width || !initial.height) return;
+    const x=(origin.x-initial.left)/initial.width, y=(origin.y-initial.top)/initial.height;
+    return (factor,now)=>{
+      if (sheet!==art) return;
+      setSheetWidth(initial.width*factor);
+      desk.scrollTo(x*art.clientWidth-now.x+frame.left,y*art.clientHeight-now.y+frame.top);
+    };
   });
   function zoom(ev) {
     if (sheet.hidden || !sheet.width) return;
@@ -341,8 +378,7 @@ whenChapterNear(document.getElementById('packaging'), () => {
     if (Math.abs(dx)>42 && Math.abs(dx)>Math.abs(dy)*1.35) choose(wanted-Math.sign(dx));
   };
   desk.onpointercancel = () => { sheetSwipe=null; endPan(); };
-  // The rotation gallery has already fetched these six cutouts. Reuse
-  // them to jump directly between print proofs without loading extra PDFs.
+  // Use the same six rendered thumbnails in the proof reader.
   let proofStrip;
   function copyThumb(source,thumb) {
     if (!source) return;
@@ -357,12 +393,12 @@ whenChapterNear(document.getElementById('packaging'), () => {
       for (const [n,choice] of [...$('#pkg-works').children].entries()) {
         const button = document.createElement('button');
         button.type = 'button';
-        button.setAttribute('aria-label',choice.querySelector('b').textContent);
+        button.setAttribute('aria-label',choice.getAttribute('aria-label'));
         const thumb = document.createElement('canvas');
         const source=choice.querySelector('canvas');
         copyThumb(source,thumb);
         button.append(thumb);
-        button.onclick = () => { if (n !== wanted) choose(n); };
+        onTap(button, () => { if (n !== wanted) choose(n); });
         proofStrip.append(button);
       }
       desk.after(proofStrip);
@@ -442,7 +478,9 @@ whenChapterNear(document.getElementById('packaging'), () => {
       syncProofStrip(i);
       $('#pkg-sheetName').textContent = w.name + ' · ' + w.code;
       $('#pkg-sheetNum').textContent = String(i + 1).padStart(2, '0') + ' / 06';
-      $('#pkg-sheetType').textContent = w.type + '　' + w.size.join(' × ') + ' mm';
+      const spec=$('#pkg-sheetType');
+      spec.textContent = w.type + '　' + w.size.join(' × ') + ' mm';
+      add(spec, '', 'small').textContent = w.finish;
     }
     if (first) caption();
     warmNeighbours(i);
@@ -494,18 +532,18 @@ whenChapterNear(document.getElementById('packaging'), () => {
     }
   });
   message.querySelector('button').onclick = () => showSheet(wanted);
-  $('#pkg-view').onclick = () => { mount(); showSheet(wanted); };
-  zoomButton.onclick = () => zoom();
+  onTap($('#pkg-view'), () => { mount(); showSheet(wanted); });
+  onTap(zoomButton, () => { if (!zoomButton.disabled) zoom(); });
   desk.onclick = (e) => {
     if (e.target === sheet && !didPan && performance.now()-lastSwipe>100) zoom(e);
   };
-  $('#pkg-back').onclick = () => dialog.close();
-  for (const b of all('.prev,.next')) b.onclick = () => {
+  onTap($('#pkg-back'), () => dialog.close());
+  for (const b of all('.prev,.next')) onTap(b, () => {
     const next = wanted + (b.classList.contains('prev') ? -1 : 1);
     if (mounted) choose(next);
     else mount(next);
-  };
-  $('#pkg-toggle').onclick = unfold;
+  });
+  onTap($('#pkg-toggle'), unfold);
   stage.onclick = () => {
     if (progress===1 && endpoint && !pending) showSheet(index);
   };
@@ -550,8 +588,8 @@ whenChapterNear(document.getElementById('packaging'), () => {
     coast=0;
   }
   stage.onpointerdown = e => {
-    if (!e.isPrimary || e.button!==0 || gesture || progress || endpoint) return;
-    if (!mounted && e.pointerType==='touch') return;
+    if (!e.isPrimary || e.button!==0 || gesture || progress || endpoint || rafId) return;
+    if (!mounted && e.pointerType==='touch' && !visible) return;
     mount();
     if (!rig || pending) return;
     stopCoast();
@@ -579,10 +617,11 @@ whenChapterNear(document.getElementById('packaging'), () => {
     // screen axes exactly, even with the carton upside down.
     const nx=(g.x-g.cx)/g.r, ny=(g.y-g.cy)/g.r;
     const rim=.4*flow(Math.hypot(nx,ny),.58,1.08);
-    const delta=[x*1.33/g.r,y*1.33/g.r,(nx*y-ny*x)*rim/g.r];
+    const delta=[x*1.54/g.r,y*1.54/g.r,(nx*y-ny*x)*rim/g.r];
     rotateBy(...delta);
     const dt=Math.max(e.timeStamp-g.t,4);
-    g.v=g.v.map((v,i)=>.52*v+.48*delta[i]/dt);
+    const follow=1-Math.exp(-dt/32);
+    g.v=g.v.map((v,i)=>v+(delta[i]/dt-v)*follow);
     g.x=e.clientX; g.y=e.clientY; g.t=e.timeStamp;
     if (!turnId) turnId=requestAnimationFrame(()=>{turnId=0;turn();});
   };
@@ -594,18 +633,20 @@ whenChapterNear(document.getElementById('packaging'), () => {
     gesture=null;
     if (g && stage.hasPointerCapture(g.id)) stage.releasePointerCapture(g.id);
     stage.classList.remove('drag');
-    if (e?.type!=='pointerup' || !moved || e.timeStamp-g.t>58 || reducedMotion.matches) return;
+    if (!g || e?.type!=='pointerup' || !moved || e.timeStamp-g.t>58 || reducedMotion.matches) return;
     const speed=Math.hypot(...g.v);
     if (speed<.0006) return;
-    const cap=Math.min(1,.005/speed);
+    // The same easing distance on a 60 or 120 Hz panel, even after a missed frame.
+    const cap=Math.min(1,.0045/speed)*Math.exp(-Math.max(0,e.timeStamp-g.t-12)/42);
+    const decay=148;
     const start=performance.now();
     let last=1;
     function glide(now) {
-      const weight=Math.exp(-Math.max(now-start,0)/79);
-      rotateBy(...g.v.map(v=>v*cap*79*(last-weight)));
+      const weight=Math.exp(-Math.max(now-start,0)/decay);
+      rotateBy(...g.v.map(v=>v*cap*decay*(last-weight)));
       last=weight;
       turn();
-      coast=weight>.025 ? requestAnimationFrame(glide) : 0;
+      coast=weight>.009 ? requestAnimationFrame(glide) : 0;
     }
     coast=requestAnimationFrame(glide);
   }
@@ -625,96 +666,13 @@ whenChapterNear(document.getElementById('packaging'), () => {
   };
 
 
-  // Reference lines and moving faces share the PDF coordinate system.
-  const fixed = (n) => +n.toFixed(3),
-    clamp01 = (x) => Math.max(0, Math.min(1, x));
+  const clamp01 = (x) => Math.max(0, Math.min(1, x));
   function flow(t, a = 0, b = 1) {
     const x = clamp01((t - a) / (b - a));
     return x * x * (3 - 2 * x);
   }
-  function paths(lines, x, y, u) {
-    return lines
-      .map((p) => p.map(([a, b], i) => (i ? 'L' : 'M') + fixed((a - x) * u) + ' ' + fixed((b - y) * u)).join(''))
-      .join('');
-  }
-  function drawPlan(work) {
-    const source = diagrams[work.id - 1];
-    let svg = '<svg viewBox="0 0 360 350" aria-hidden="true">';
-    const fmt = (v) => +v.toFixed(2);
-    function detail(d, start, height) {
-      const [x, y, w, h] = d.box,
-        u = Math.min(316 / w, (height - 34) / h),
-        a = (360 - u * w) / 2 - 10,
-        b = start + (height - h * u - 28) / 2 + 4,
-        W = w * u,
-        H = h * u;
-      svg +=
-        '<g transform="translate(' +
-        a +
-        ' ' +
-        b +
-        ')"><path class="cut" d="' +
-        paths(d.CUT, x, y, u) +
-        '"/><path class="fold" d="' +
-        paths(d.CREASE, x, y, u) +
-        '"/>';
-      svg +=
-        '<path class="dim" d="M0 ' +
-        (H + 6) +
-        'v18 M' +
-        W +
-        ' ' +
-        (H + 6) +
-        'v18 M0 ' +
-        (H + 15) +
-        'H' +
-        (W / 2 - 25) +
-        ' M' +
-        (W / 2 + 25) +
-        ' ' +
-        (H + 15) +
-        'H' +
-        W +
-        ' M' +
-        (W + 5) +
-        ' 0h17 M' +
-        (W + 5) +
-        ' ' +
-        H +
-        'h17 M' +
-        (W + 14) +
-        ' 0V' +
-        (H / 2 - 20) +
-        ' M' +
-        (W + 14) +
-        ' ' +
-        (H / 2 + 20) +
-        'V' +
-        H +
-        '"/>';
-      svg +=
-        '<text text-anchor="middle" x="' +
-        W / 2 +
-        '" y="' +
-        (H + 20) +
-        '">' +
-        fmt(w) +
-        '</text><text text-anchor="middle" transform="translate(' +
-        (W + 19) +
-        ' ' +
-        H / 2 +
-        ') rotate(-90)">' +
-        fmt(h) +
-        '</text></g>';
-    }
-    if (source.length === 1) detail(source[0], 0, 350);
-    else {
-      const a = work.id === 4 ? 112 : work.id === 6 ? 142 : 171;
-      detail(source[0], 0, a);
-      detail(source[1], a + 8, 342 - a);
-    }
-    $('.blueprint').innerHTML = svg + '</svg>';
-  }
+  const shadow=product.querySelector('.shadow');
+  let stageWidth, stageHeight, foldSpeed=0;
   let rig,
     returnPose = null,
     progress = 0,
@@ -772,7 +730,7 @@ whenChapterNear(document.getElementById('packaging'), () => {
 
   // One depth buffer for every flap. Independent preserve-3d layers used to
   // drop panels, especially when the two cartons passed through edge-on poses.
-  async function makeSurface(slot) {
+  async function makeSurface(slot,model) {
     let canvas, gpu, atlas, paper, fallback;
     function makeCanvas() {
       canvas = document.createElement('canvas');
@@ -796,7 +754,7 @@ whenChapterNear(document.getElementById('packaging'), () => {
       const ctx = paper.getContext('2d');
       ctx.drawImage(image, 0, 0);
       ctx.globalCompositeOperation = 'source-in';
-      ctx.fillStyle = data[index].id === 4 ? '#4d2e3d' : '#d9d3c9';
+      ctx.fillStyle = (model || data[index]).id === 4 ? '#4d2e3d' : '#d9d3c9';
       ctx.fillRect(0, 0, paper.width, paper.height);
     }
     async function setup(gl) {
@@ -1042,7 +1000,7 @@ whenChapterNear(document.getElementById('packaging'), () => {
       faces.push({ parent, points, dim });
     }
     function bend(parent, axis, at, deg, start = 0.2, end = 0.92) {
-      const hinge = { parent, axis, at, deg, start, end };
+      const hinge = { parent, axis, at, deg, start, end, m:{} };
       hinges.push(hinge);
       return hinge;
     }
@@ -1200,11 +1158,27 @@ whenChapterNear(document.getElementById('packaging'), () => {
         }
         part.m = view.translate(a, b, z).rotateSelf(rx, 0, 0).rotateSelf(0, ry, 0).translateSelf(-cx, -cy);
       }
+      // Multiply by T(axis) R T(-axis) in place. Each hinge keeps its
+      // own three basis vectors and position for the life of the model.
       for (const h of hinges) {
-        const angle = h.deg * (1 - flow(step, h.start, h.end));
-        h.m = h.axis === 'X'
-          ? h.parent.m.translate(0, h.at).rotateSelf(angle, 0, 0).translateSelf(0, -h.at)
-          : h.parent.m.translate(h.at, 0).rotateSelf(0, angle, 0).translateSelf(-h.at, 0);
+        const p=h.parent.m, m=h.m;
+        const a=h.deg*(Math.PI/180)*(1-flow(step,h.start,h.end));
+        const c=Math.cos(a), s=Math.sin(a);
+        if (h.axis==='X') {
+          m.m11=p.m11; m.m12=p.m12; m.m13=p.m13;
+          m.m21=c*p.m21+s*p.m31; m.m22=c*p.m22+s*p.m32; m.m23=c*p.m23+s*p.m33;
+          m.m31=c*p.m31-s*p.m21; m.m32=c*p.m32-s*p.m22; m.m33=c*p.m33-s*p.m23;
+          m.m41=p.m41+h.at*(p.m21-m.m21);
+          m.m42=p.m42+h.at*(p.m22-m.m22);
+          m.m43=p.m43+h.at*(p.m23-m.m23);
+        } else {
+          m.m21=p.m21; m.m22=p.m22; m.m23=p.m23;
+          m.m11=c*p.m11-s*p.m31; m.m12=c*p.m12-s*p.m32; m.m13=c*p.m13-s*p.m33;
+          m.m31=c*p.m31+s*p.m11; m.m32=c*p.m32+s*p.m12; m.m33=c*p.m33+s*p.m13;
+          m.m41=p.m41+h.at*(p.m11-m.m11);
+          m.m42=p.m42+h.at*(p.m12-m.m12);
+          m.m43=p.m43+h.at*(p.m13-m.m13);
+        }
       }
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const f of faces) {
@@ -1238,7 +1212,7 @@ whenChapterNear(document.getElementById('packaging'), () => {
       return frame;
     });
     return step => {
-      const width = mini?146:stage.clientWidth, height = mini?108:stage.clientHeight;
+      const width = mini?146:stageWidth, height = mini?108:stageHeight;
       if (!width || !height) return;
       const f = step * count, i = Math.min(count - 1, Math.floor(f));
       const at = key => camera[i][key] + (camera[i + 1][key] - camera[i][key]) * (f - i);
@@ -1246,15 +1220,29 @@ whenChapterNear(document.getElementById('packaging'), () => {
       const p = pitch + (returnPose ? returnPose[0] * recovery : 0);
       const y = yaw + (returnPose ? returnPose[1] * recovery : 0);
       const bounds = mini ? pose(0,...w.angle) : pose(step,p,y,true);
-      const flat = flow(step, 0.76, 1);
       const x = at('x') * (1 - recovery) + bounds.x * recovery;
       const cy = at('y') * (1 - recovery) + bounds.y * recovery;
-      const phone = handheldView.matches;
-      const unit = mini ? Math.min(width*.96/bounds.w,height*.96/bounds.h) : Math.min(
-        width * (phone ? .96 : 0.89 + 0.06 * flat) / at('w'), height * (phone ? .94 : 0.9 + 0.018 * flat) / at('h'),
-        width * (phone ? .97 : .94) / (bounds.w + 2 * Math.abs(bounds.x - x)),
-        height * (phone ? .96 : .91) / (bounds.h + 2 * Math.abs(bounds.y - cy))
-      );
+      // Fit the projected corners, including the nearer flaps. Respect the
+      // paper fallback's orthographic bounds as well as the GPU depth range.
+      const iw=2/(width*.974), ih=2/(height*.968), iz=1/Math.max(width,height);
+      let safe=0;
+      for (const face of faces) {
+        for (const v of face.points) {
+          const near=Math.max(0,v.z*iz);
+          safe=Math.max(safe,near*1.16,
+            Math.max(Math.abs(v.x-x)*iw,Math.abs(v.y-cy)*ih)+near*.145);
+        }
+      }
+      const ideal=mini ? 0 : Math.max(at('w')/(width*.967),at('h')/(height*.95));
+      // Ease through a change of limiting edge rather than kicking the camera.
+      const band=.05*safe, overlap=Math.max(0,band-Math.abs(ideal-safe));
+      const unit=1/(Math.max(ideal,safe)+overlap*overlap/(4*band));
+      if (!mini) {
+        const drop=(bounds.y-cy+bounds.h/2)*unit;
+        const spread=Math.min(1,bounds.w*unit/width);
+        shadow.style.transform='translate3d(0,calc(-50% + '+(drop-10).toFixed(2)+'px),0) scaleX('+spread.toFixed(3)+')';
+        shadow.style.opacity=(.88*(1-flow(step,.06,.56))).toFixed(3);
+      }
       for (const face of faces) {
         for (const v of face.points) {
           v.x = (v.x - x) * unit;
@@ -1296,17 +1284,36 @@ whenChapterNear(document.getElementById('packaging'), () => {
     endpoint = goal;
     labelMode();
     cancelAnimationFrame(rafId);
-    const t = performance.now(),
-      from = progress,
-      duration = Math.abs(endpoint - from) * (reducedMotion.matches ? (handheldView.matches ? 650 : 0) : 1480);
-    $('#pkg-product').classList.add('working');
+    // A reversal brakes the current motion before the hinges turn back.
+    // Bound the braking distance by the travel left on that side.
+    const t=performance.now(), from=progress, v=foldSpeed;
+    const brake=v ? Math.min(120,1.8*(v>0 ? 1-from : from)/Math.abs(v)) : 0;
+    const start=from+v*brake*.5;
+    const distance=goal-start, ramp=.18;
+    const duration=distance ? Math.max(210,Math.abs(distance)*1580) : 0;
+    product.classList.add('working');
     root.dataset.ready = 'wait';
     function tick(now) {
-      // Finish the fold on exit so the next chapter owns the frame budget.
-      const f = duration && (!handheldView.matches || onScreen) ? clamp01((now - t) / duration) : 1;
-      progress = f === 1 ? goal : from + (goal - from) * f;
+      const elapsed=Math.max(0,now-t);
+      const done=elapsed>=brake+duration || reducedMotion.matches || !onScreen || dialog.open;
+      if (done) {
+        progress=goal;
+        foldSpeed=0;
+      } else if (elapsed<brake) {
+        const u=elapsed/brake;
+        progress=from+v*elapsed*(1-u*.5);
+        foldSpeed=v*(1-u);
+      } else {
+        // Mostly constant speed between the two eased ends. The individual
+        // panels already have their own staggered acceleration profiles.
+        const u=(elapsed-brake)/duration;
+        const a=u<ramp ? u*u/(2*ramp) : u>1-ramp ?
+          1-ramp-(1-u)*(1-u)/(2*ramp) : u-ramp/2;
+        progress=clamp01(start+distance*a/(1-ramp));
+        foldSpeed=distance*Math.min(1,u/ramp,(1-u)/ramp)/(duration*(1-ramp));
+      }
       rig(progress);
-      if (f < 1) rafId = requestAnimationFrame(tick);
+      if (!done) rafId = requestAnimationFrame(tick);
       else {
         if (goal === 0 && returnPose) {
           pitch += returnPose[0];
@@ -1354,13 +1361,14 @@ whenChapterNear(document.getElementById('packaging'), () => {
     thumbs();
     surfaceReady = makeSurface().then(renderer => { surface = renderer; });
     choose(first, true);
-    let width = stage.clientWidth, height = stage.clientHeight;
+    stageWidth=stage.clientWidth;
+    stageHeight=stage.clientHeight;
     new ResizeObserver(() => {
       if (!stage.clientWidth || !stage.clientHeight) return;
-      if (width === stage.clientWidth && height === stage.clientHeight) return;
+      if (stageWidth === stage.clientWidth && stageHeight === stage.clientHeight) return;
       endTurn();
-      width = stage.clientWidth;
-      height = stage.clientHeight;
+      stageWidth = stage.clientWidth;
+      stageHeight = stage.clientHeight;
       thumbs();
       turn();
     }).observe(stage);
@@ -1371,7 +1379,7 @@ whenChapterNear(document.getElementById('packaging'), () => {
     thumbs();
     showCartonLabels(firstBox);
 
-    whenSectionSettles(root,mount,340);
+    whenSectionSettles(root,mount,100);
   } else {
     prepare = new IntersectionObserver((entries) => {
       if (entries[entries.length-1].isIntersecting && !root.hidden) mount();

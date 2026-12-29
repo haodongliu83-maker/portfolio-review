@@ -52,9 +52,6 @@
   #home .hero .greeting {--display-size:min(12.5vw,16.5svh)}
   #home .hero .greet-composition {top:53%}
   #home .hero .overline {font-size:13px}
-  #packaging .legend {font-size:10px;white-space:nowrap}
-  #packaging .legend i {width:12px}
-  #packaging .legend i+i {margin-left:5px}
   #screening-list,.screening-progress input {touch-action:pan-y pinch-zoom}
   .music-wizard #header-sound-tip.wizard-invitation:not([hidden]) {display:none!important}
   :root {scroll-snap-type:y mandatory}
@@ -68,27 +65,12 @@
   .render-model-slot {row-gap:4px}
   .render-model-hint,.render-model-note {font-size:11px;margin-block:0}
   .render-studio .render-arrow {opacity:1;pointer-events:auto}
-  #packaging .packaging-layout {
-    grid-template-rows:40px minmax(0,1fr) 54px;
-    padding:var(--portfolio-nav-clearance) max(var(--g),env(safe-area-inset-left),env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom))
-  }
-  #packaging #packaging-title {font-size:21px}
-  #packaging .choice {padding-block:4px;min-height:0}
-  #packaging .thumb {height:34px}
-  #packaging .choice small {display:none}
-  #packaging #pkg-stage,#packaging #pkg-product {touch-action:pan-y}
   .screening-lineup {--rows:3}
   .screening-layout {grid-template-columns:minmax(170px,.35fr) minmax(0,1fr);gap:16px}
   #screening-title .print-monogram {font-size:32px}
   .screening-heading-text {font-size:20px}
   .screening-screen {max-width:calc((100cqh - 8px)*16/9);width:100%}
   .screening-player-shell {width:min(96%,calc((100dvh - 70px)*16/9))}
-  #packaging .choice b {font-size:11px}
-  #packaging .hint {font-size:11px}
-  #packaging .round {width:38px}
-  #packaging .headline {grid-template-columns:auto auto 1fr auto;gap:2.4vw}
-  #packaging #pkg-toggle {font-size:13px;min-height:36px;padding-inline:8px}
-  #packaging .caption {justify-content:center}
   #portfolio-end .ep-credits {left:max(5vw,env(safe-area-inset-left));top:51%;font-size:13px}
   #portfolio-end .ep-contacts {display:grid;grid-template-columns:1fr;gap:0;margin-top:10px;padding-top:4px}
   #portfolio-end .ep-contacts :is(a,button) {min-height:36px}
@@ -105,8 +87,6 @@
   .render-heading {justify-content:center}
   #render-stage .render-prev {left:3px}
   #render-stage .render-next {right:3px}
-  #packaging .meta {display:none}
-  #packaging .headline {grid-template-columns:auto 1fr auto}
   #ai-screening .screening-lineup-head {gap:4px}
   #ai-screening .screening-count {display:none}
   #screening-list .screening-duration {display:none}
@@ -292,47 +272,8 @@
   }
 
   /* Folding sheets and dielines keep their physical proportions at any width. */
-  #packaging {display:grid;align-content:space-evenly}
   #manuals[hidden],#packaging[hidden] {display:none}
-  #packaging #packaging-title{font-size:var(--phone-title);justify-content:center}
-  #packaging #pkg-works{
-    display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;
-    -webkit-overflow-scrolling:touch;scrollbar-width:none;padding:8px var(--edge);margin:0 calc(-1 * var(--edge));
-  }
-  #pkg-works::-webkit-scrollbar{display:none}
-  #packaging .choice{flex:0 0 clamp(104px,28vw,144px);flex-direction:column;
-    scroll-snap-align:center;align-items:center;text-align:center;gap:9px;padding-top:16px}
-  #packaging .choice b{font-size:13px}
-  #packaging .choice small{display:block;font-size:10px;margin-top:4px}
 
-  #packaging {grid-template-columns:minmax(0,1fr)}
-  #packaging .packaging-layout {padding:0;grid-template-rows:auto auto auto;grid-template-columns:minmax(0,1fr);gap:18px}
-  #packaging .headline {grid-template-columns:1fr auto;gap:10px}
-  #packaging #packaging-title {grid-column:1/-1;margin-bottom:10px}
-  #packaging .meta {grid-area:2/1;font-size:12px;gap:5px}
-  #packaging .caption {grid-area:3/1;flex-wrap:wrap;gap:4px 8px;white-space:normal}
-  #packaging #pkg-name {font-size:19px}
-  #packaging #pkg-brand {font-size:12px}
-  #packaging #pkg-toggle {grid-area:2/2/4/3;font-size:14px;min-height:44px;padding:0 11px;min-width:0}
-  #packaging .scene {grid-template-columns:44px minmax(0,1fr) 44px;grid-template-rows:clamp(238px,36svh,410px) 112px;gap:14px 0}
-  #packaging .scene .prev {grid-area:1/1}
-  #packaging .scene .next {grid-area:1/3}
-  #packaging #pkg-product {grid-area:1/1/2/-1;touch-action:pan-y pinch-zoom}
-  #packaging #pkg-stage {inset:0 42px 10%;touch-action:pan-y pinch-zoom}
-  #packaging .hint {font-size:12px;bottom:0}
-  #packaging .drawing {grid-area:2/1/3/-1;max-height:none;height:100%;margin:0;width:100%;
-    grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto;padding:7px 0;
-    gap:6px 14px;border-block:1px solid #cadfff38}
-  #packaging .drawing::before {display:none}
-  #packaging .blueprint {grid-area:1/1/4/2;min-height:0;height:100%}
-  #packaging .draw-head,#packaging .measure {grid-column:2;padding:0;border:0;font-size:12px}
-  #packaging .legend {grid-column:2}
-  #packaging #pkg-dims {font-size:12px}
-  #packaging .thumb {width:80%;height:60px}
-  #packaging .thumb img {display:block;width:100%;height:100%;object-fit:contain}
-  /* Reserve the selector before the carton loads. Late changes of height
-     otherwise move the snap targets below it during a swipe. */
-  #packaging #pkg-works {min-height:137px}
   #packaging-reader[open] {height:100dvh;width:100%;max-height:none;padding:calc(env(safe-area-inset-top) + 15px) var(--edge) var(--phone-safe);
     grid-template-rows:auto minmax(0,1fr) auto}
   #packaging-reader .bar {flex-wrap:wrap;gap:14px}
@@ -427,20 +368,12 @@
     .render-turntable {height:clamp(156px,min(71vw,calc(64svh - 246px)),310px)}
     .screening-layout {gap:18px}
     .screening-lineup {height:clamp(272px,44svh,384px)}
-    #packaging .scene {grid-template-rows:clamp(162px,calc(100svh - 511px),320px) 102px;gap:10px 0}
-    #packaging .packaging-layout {gap:13px}
-    #packaging .headline {gap:6px}
-    #packaging #packaging-title {margin-bottom:5px}
   }
   @media (max-height:730px) {
     :root {--phone-safe:max(12px,env(safe-area-inset-bottom))}
     .render-studio {--tiles:min(100%,43svh)}
     .render-model-slot {row-gap:6px}
     .screening-lineup {--rows:3;height:clamp(220px,38svh,266px)}
-    #packaging .choice{gap:6px;padding-top:10px}
-    #packaging .thumb {height:44px}
-    #packaging #pkg-works {min-height:112px}
-    #packaging .scene {grid-template-rows:clamp(154px,calc(100svh - 459px),250px) 90px}
     #portfolio-end {height:max(100svh,540px)}
     #portfolio-end .ep-credits {top:65%}
     .ep-credits .ep-contacts {margin-top:8px;padding-top:5px}
@@ -452,11 +385,6 @@
     .render-studio {--tiles:min(100%,39svh)}
     .render-studio,.render-bench {gap:8px}
     #manuals{gap:8px}
-    #packaging .packaging-layout {gap:7px}
-    #packaging .scene {grid-template-rows:148px 82px;gap:6px 0}
-    #packaging #pkg-name {font-size:16px}
-    #packaging #pkg-brand {font-size:10px}
-    #packaging .hint {font-size:11px}
   }
 }
 @media(max-width:700px) and (max-height:500px) and (orientation:landscape) {

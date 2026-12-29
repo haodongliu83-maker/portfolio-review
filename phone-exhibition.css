@@ -256,20 +256,6 @@
 .music-wizard .wizard-control-row {grid-area:1/3}
 .music-wizard .wizard-card .chime-close {min-height:32px}
 .music-wizard #wizard-volume {height:5px;min-height:5px;box-shadow:0 0 0 15px transparent}
-#packaging .scene .drawing .finish-line {display:flex;justify-content:space-between;gap:3px;flex-wrap:nowrap;white-space:nowrap;font:450 clamp(10px,2.9vw,12px)/1.4 var(--phone-sans);color:#bfcee8}
-#packaging .scene .finish-line b {font-weight:550;color:#edf2ff}
-@media (orientation:portrait),(min-height:501px) {
- #packaging .scene .drawing {grid-template-rows:repeat(4,minmax(0,1fr));row-gap:1px}
- #packaging .scene .drawing .blueprint {grid-row:1/5}
- #packaging .scene .drawing .finish-line {grid-area:3/2;align-items:center}
- #packaging .scene .drawing .legend {grid-area:4/2}
- #packaging .scene {grid-template-rows:minmax(136px,1fr) clamp(89px,14.7svh,137px)}
- #packaging .scene .drawing .measure {padding:0}
-}
-@media (orientation:landscape) and (max-height:500px) {
- #packaging .scene .drawing {grid-template-rows:auto minmax(0,1fr) auto auto auto;row-gap:3px}
- #packaging .scene .drawing .finish-line {font-size:10px}
-}
 
 /* On catalogue pages vv gives a single cue, leaving the return button clear. */
 html[data-domestic-page] .portfolio-header + .music-wizard {display:block;left:calc(50% - 24px);top:8px;pointer-events:none}
@@ -306,7 +292,7 @@ html[data-domestic-page] #header-sound {pointer-events:none}
 :is(#render-stage .render-arrow,#manuals .manual-arrow,#ai-screening .screening-lineup-head button,#packaging .scene .round,.domestic-page .deck-switch button):enabled:active {
  border-color:#dcf1ffbf;background-color:#304065;box-shadow:inset 0 1px #fff4,0 0 14px #90bbff36;scale:.95;
 }
-#packaging .choice:focus-visible,.ep-reveal:focus-visible{outline:2px solid var(--folio-focus);outline-offset:1px}
+.ep-reveal:focus-visible{outline:2px solid var(--folio-focus);outline-offset:1px}
 #contact-card .ep-qr {color-scheme:light;forced-color-adjust:none}
 #packaging-reader .foot #pkg-sheetType {text-wrap:balance;line-height:1.45}
 @media (max-width:375px) { #packaging-reader .foot #pkg-sheetType {font-size:12px} }

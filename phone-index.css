@@ -148,7 +148,6 @@
   #portfolio-end .ep-credits {padding-left:max(0px,calc(var(--rail-gutter) - var(--inset,7vw)))}
   @media (orientation:portrait), (min-height:501px) {
     #portfolio-main #manuals .manual-spread {width:100%}
-    #portfolio-main #packaging .scene .prev {margin-left:7px}
   }
   @media (orientation:landscape) and (max-height:500px) {
     #portfolio-main #render-stage.render-studio .render-prev {left:var(--rail-gutter)}
