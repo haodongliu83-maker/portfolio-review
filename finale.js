@@ -8,6 +8,34 @@
   const record = end.querySelector('.ep-record');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let inView=false, here=false, awake=true, toast, retry, film, attempts=0;
+  let nearby=false, warmTimer, deferrals=0;
+  const carton=document.getElementById('packaging');
+  const live=()=>awake && !main.hidden && !document.hidden && !document.querySelector('dialog[open]') &&
+    !document.documentElement.hasAttribute('data-portfolio-loading');
+
+  function prepare() {
+    film ??= phoneFilm(march,'march-loop-1.webp',15,present);
+    if (!march.hasAttribute('src') || (march.error && attempts <= 2)) {
+      march.preload='auto';
+      const path=attempts===0 ? 'assets/mobile/march-v2-720.mp4' : 'assets/finale/march-v2.mp4';
+      march.src=window.portfolioMedia?.(path) || path;
+    }
+  }
+
+  // Prime the very same muted element during a pause on the carton.
+  // Keep playback, the fallback clock and the title at their own crossings.
+  function warm() {
+    clearTimeout(warmTimer);
+    if (!nearby || inView || !live() || reduced.matches || march.hasAttribute('src') ||
+        navigator.connection?.saveData || /2g/.test(navigator.connection?.effectiveType)) return;
+    // A mounted carton stays in 'wait' during its entrance rotation. Its ink
+    // is already uploaded at data-current, so the decoder can start then.
+    if (movingOnPhone(performance.now()) || (carton?.dataset.ready==='wait' && !carton.dataset.current)) {
+      if (deferrals++<16) warmTimer=setTimeout(warm,65);
+      return;
+    }
+    prepare();
+  }
 
   function present(image) {
     if (image !== march && !image.isConnected) stage.append(image);
@@ -22,21 +50,21 @@
     end.removeAttribute('data-lit');
   }
   function sync(){
-    const live=awake && !document.hidden && !document.querySelector('dialog[open]') &&
-      !document.documentElement.hasAttribute('data-portfolio-loading');
-    if (!live || !inView || reduced.matches) {
+    clearTimeout(warmTimer);
+    const enabled=live();
+    if (!enabled || !inView || reduced.matches) {
       stop();
-      if (reduced.matches) stage.removeAttribute('data-playing');
+      if (reduced.matches) {
+        stage.removeAttribute('data-playing');
+        stage.removeAttribute('data-loop');
+      } else if (nearby && !inView && enabled && !march.hasAttribute('src')) {
+        deferrals=0;
+        warmTimer=setTimeout(warm,165);
+      }
       return;
     }
     end.toggleAttribute('data-lit',here);
-    if (!march.hasAttribute('src') || (march.error && attempts <= 2)) {
-      march.muted=true;
-      march.preload='auto';
-      const path=attempts===0 ? 'assets/mobile/march-v2-720.mp4' : 'assets/finale/march-v2.mp4';
-      march.src=window.portfolioMedia?.(path) || path;
-    }
-    film ??= phoneFilm(march,'march-loop-1.webp',15,present);
+    prepare();
     film.start();
   }
   march.addEventListener('playing',()=>{attempts=0});
@@ -45,16 +73,13 @@
     if (inView && ++attempts<=2) retry=setTimeout(sync,750*attempts);
   });
 
-  // The poster arrives first. Start the full film as the previous chapter
-  // recedes, then settle the signature without replaying on a small bounce.
-  function check(){
-    const rect=end.getBoundingClientRect();
-    const height=Math.min(innerHeight,rect.height);
+  // The observer measures both boxes in the same layout pass. No scroll
+  // listener or synchronous geometry query is needed during a mobile drag.
+  function check(entry){
+    const rect=entry.boundingClientRect;
+    const height=Math.min(entry.rootBounds?.height || innerHeight,rect.height);
     const visible=!main.hidden && height>0;
-    const fraction=visible ? (Math.min(innerHeight,rect.bottom)-Math.max(rect.top,0))/height : 0;
-    const near=visible && rect.top<innerHeight*1.5;
-    if (near && !end.hasAttribute('data-near')) end.dataset.near='';
-    if (stage.hidden===near) stage.hidden=!near;
+    const fraction=visible ? entry.intersectionRect.height/height : 0;
     main.toggleAttribute('data-finale-cover',visible && rect.top<=1 && rect.bottom>=height-1);
     const active=fraction>=(here ? .56 : .74);
     const next=fraction>=(inView ? .08 : .3);
@@ -108,23 +133,22 @@
     });
   }
 
-  const observer = new IntersectionObserver(check,{threshold:[0,.08,.3,.56,.74,.99,1]});
-  observer.observe(end);
+  new IntersectionObserver(entries=>check(entries[entries.length-1]),{
+    threshold:[0,.001,.08,.3,.56,.74,.99,.999,1]
+  }).observe(end);
   new IntersectionObserver(entries=>{
-    if (entries[entries.length-1].isIntersecting)
-      window.addEventListener('scroll',check,{passive:true});
-    else window.removeEventListener('scroll',check);
-    check();
+    nearby=entries[entries.length-1].isIntersecting;
+    if (nearby) end.dataset.near='';
+    stage.hidden=!nearby;
+    if (!inView) sync();
   },{rootMargin:'0px 0px '+Math.ceil(innerHeight*.55)+'px'}).observe(end);
-  window.addEventListener('resize',check,{passive:true});
-  window.addEventListener('pageshow',()=>{awake=true;check();sync()});
-  window.addEventListener('pagehide',()=>{awake=false;stop()});
+  window.addEventListener('pageshow',()=>{awake=true;sync()});
+  window.addEventListener('pagehide',()=>{awake=false;clearTimeout(warmTimer);stop()});
   window.addEventListener('portfolio:enter',sync,{once:true});
   document.addEventListener('visibilitychange',sync);
   window.addEventListener('online',()=>{attempts=0;sync()});
   const dialogs=new MutationObserver(sync);
   for(const dialog of document.querySelectorAll('dialog')) dialogs.observe(dialog,{attributes:true,attributeFilter:['open']});
-  new MutationObserver(check).observe(main,{attributes:true,attributeFilter:['hidden']});
+  new MutationObserver(sync).observe(main,{attributes:true,attributeFilter:['hidden']});
   reduced.addEventListener('change',sync);
-  check();
 })();

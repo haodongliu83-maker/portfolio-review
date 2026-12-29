@@ -14,6 +14,7 @@ if (qqClient) {
 }
 // Leave room for the compositor while two full-screen scenes overlap.
 let pageMovingUntil = 0;
+let assistedPageY = null;
 window.addEventListener('scroll', () => {
   if (handheldView.matches) pageMovingUntil = performance.now() + 130;
 }, {passive:true});
@@ -70,9 +71,12 @@ function phoneFilm(video, sheetURL, fps, present) {
   video.disablePictureInPicture = true;
   let active = false, raf = 0, lastTime, watchdog, shown, sheet, startTime, lastIndex;
   let blocked = false, pending = false;
-  const strip = document.createElement('canvas');
-  const pen = strip.getContext('2d',{alpha:false});
+  let strip, pen;
   function preview(now) {
+    if (!strip) {
+      strip=document.createElement('canvas');
+      pen=strip.getContext('2d',{alpha:false});
+    }
     if (!pen) return;
     if (!sheet) {
       sheet = new Image();
@@ -1761,6 +1765,7 @@ function pinchScrollableArt(surface, image, resize) {
     let turnTimeout;
     let assistingSwipe = false;
     function restoreSnap() {
+      assistedPageY=null;
       turning=false;
       cancelAnimationFrame(dragFrame);
       dragFrame=0;
@@ -1912,6 +1917,7 @@ function pinchScrollableArt(surface, image, resize) {
       return {before,origin,after};
     }
     function shiftPage(y) {
+      assistedPageY=y;
       pageMovingUntil=performance.now()+130;
       window.scrollTo({top:y,behavior:'instant'});
       // Give the optical worker the same pose now, without waiting for the
@@ -2014,7 +2020,10 @@ function pinchScrollableArt(surface, image, resize) {
         shiftPage(target);
         restoreSnap();
         destination=null;
-        syncVisibleSection();
+        // Restoring scroll-snap invalidates layout. Let this landing paint
+        // before reading the chapter positions again. cancelTurn and the
+        // next touch can still cancel this pending update.
+        settleFrame=requestAnimationFrame(syncVisibleSection);
       }
       settleFrame=requestAnimationFrame(settle);
       return true;

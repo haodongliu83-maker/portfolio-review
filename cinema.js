@@ -42,12 +42,14 @@
   let lastBandUpdate = 0;
 
   function covered() {
-    return main.hidden || main.hasAttribute('data-finale-cover') ||
+    return main.hidden ||
       screeningPlayer?.open || manualReader?.open ||
       packagingReader?.open || (viewer.open && (handheldView.matches || viewer.dataset.view === 'gallery'));
   }
   function suspended() {
-    return document.hidden || covered() ||
+    // The last chapter only covers the fixed backdrop. The hero has already
+    // stopped offscreen. Avoid restyling every facet and pausing vv on landing.
+    return document.hidden || covered() || main.hasAttribute('data-finale-cover') ||
       (handheldView.matches && document.documentElement.hasAttribute('data-portfolio-loading'));
   }
   function animateFoil() {

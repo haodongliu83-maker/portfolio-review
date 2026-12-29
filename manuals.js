@@ -81,6 +81,9 @@ prepareGalleryChapter(document.getElementById('manuals'), warm => {
     idle=coverFrame=deferrals=0;
     // Entering the viewport can interrupt preprinting. Finish one plate per
     // display frame even then, rather than laying out twelve at touch release.
+    // On a direct jump to packaging, the previous book can still be
+    // printing when the next gesture begins. Yield until that turn lands.
+    if (warm && !visible && movingOnPhone(performance.now())) return queuePrint();
     const face=unprinted.shift();
     if (face) {
       face.surface.innerHTML=panel(face.item,face.index);

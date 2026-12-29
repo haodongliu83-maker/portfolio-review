@@ -8,7 +8,7 @@
   --hit:clamp(44px,6.85svh,60px);
   --sign:clamp(62px,min(26vw,13.2svh),136px);
   --scene:66% 50%;
-  position:relative;isolation:isolate;overflow:hidden;
+  position:relative;isolation:isolate;overflow:hidden;contain:layout style paint;
   display:grid;gap:0;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;
   grid-template-areas:"scene" "credit" "foot";align-content:stretch;
   height:100vh;height:100svh;padding:0 0 var(--bottom);border:0;
@@ -174,10 +174,9 @@
 #portfolio-end :is(.ep-line a,button.ep-line,.ep-record a,.ep-reveal):active{opacity:.74}
 .ep-colophon :is(.ep-home,.ep-about):active{transform:scale(.966)}
 
-.ep-scan{display:none}
 .ep-scan-face {
   display:grid;justify-items:center;gap:.72em;position:relative;
-  padding:var(--rim) var(--rim) .88em;
+  padding:5px var(--rim) var(--rim);
   border-radius:calc(var(--rim) + 12px);border:1px solid transparent;
   background:linear-gradient(145deg,#1e2948,#0c1022 70%,#1c1832) padding-box,
     linear-gradient(137deg,#c7edff,#89afff73 34%,#908dff52 65%,#d2caffb8) border-box;
@@ -185,17 +184,11 @@
   font-weight:500;line-height:1.45;letter-spacing:.065em;
   box-shadow:0 16px 52px #02051999,0 0 26px #6183ff2b;
 }
-.ep-scan-face::before {
-  content:"";position:absolute;left:-1px;top:50%;width:.68em;height:.68em;
-  background:#18213a;border:solid #819bce;border-width:1px 0 0 1px;
-  transform:translate(-50%,-50%) rotate(-45deg);
+#contact-card .ep-qr{
+  display:block;width:var(--paper);height:var(--paper);border-radius:14px;
+  pointer-events:auto;touch-action:auto;-webkit-touch-callout:default;
+  -webkit-user-select:auto;user-select:auto;object-fit:contain;
 }
-.ep-qr {
-  display:block;width:var(--paper);height:var(--paper);padding:calc(var(--paper) * .112);
-  border-radius:13px;background:white;pointer-events:none;
-}
-.ep-scan--qq .ep-qr {background:#131925;box-shadow:inset 0 0 0 1px #dce9ff27}
-
 @media(max-width:350px){
   #portfolio-end{--right:max(14px,env(safe-area-inset-right))}
   .ep-byline{gap:9px}

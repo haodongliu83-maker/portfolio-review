@@ -336,7 +336,10 @@
   function progress(){
     if(!work.hasAttribute('data-render-sequence'))
       return Math.max(0,links.findIndex(a=>a.hasAttribute('aria-current')));
-    const y=window.scrollY;
+    // During an assisted turn the book has just written this position.
+    // Reading it back after drawing the carton forces synchronous layout.
+    // Use the real viewport for first measurement and native gestures.
+    const y=stops && assistedPageY!==null ? assistedPageY : window.scrollY;
     if(!stops){
       const bottom=document.documentElement.scrollHeight-innerHeight;
       const tops=chapters.map(page=>page.getBoundingClientRect().top+y);
