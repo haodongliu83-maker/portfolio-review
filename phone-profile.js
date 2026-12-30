@@ -18,6 +18,9 @@
   const heading=section.querySelector('h3');
   let tx=0,ty=0,frame=0,active=false,away=false,loaded=false;
   let paint,previous=0,time=0,dirty=true,queued=false,unavailable=false;
+  let priming=false,preflight=0,retryWarm=0;
+  const opening=document.getElementById('folio-load');
+  const moving=()=>assistedPageY!==null || movingOnPhone(performance.now()) || opening?.classList.contains('fl-cut');
   const gaps=new Float32Array(4);
   const smoke=source.art ||= new Image();
   smoke.decoding='async';
@@ -44,7 +47,14 @@
   const chips=clusters.flatMap((list,zone)=>list.map(row=>[...row,zone])).sort((a,b)=>a[5]-b[5]);
   const poses=new Float32Array(chips.length*12),spares=[];
   let revision=0;
+  function placeChip(i){
+    const k=i*12;
+    Object.assign(spares[i].style,{left:poses[k]*100+'%',top:poses[k+1]*100+'%',
+      width:poses[k+2]*100*(chips[i][0]<16 ? .5 : 1)+'%',opacity:poses[k+7]});
+  }
   function scatter(){
+    if(loaded)return;
+    loaded=true;
     // A non-WebGL browser keeps the same composition and tilt.
     chips.forEach(([n,x,y,size,angle,z,alpha],i)=>{
       const chip=document.createElement('i'),long=n<16,cell=long?n:n-16,cols=long?5:6;
@@ -56,7 +66,11 @@
     });
     if(!plates[0].src)plates[0].src='assets/mobile/facets.webp';
     if(!plates[1].src)plates[1].src=atlas.href;
-    fit();
+    // The section has already been measured. Apply its saved coordinates
+    // to the spare planes without forcing a new layout after 27 inserts.
+    if(revision)spares.forEach((_,i)=>placeChip(i));
+    else fit();
+    if(!smoke.src)smoke.src=source.href;
   }
   function compose(w,h,end,start,yearsEnd,top,nameWidth){
     const wide=w>h,unit=Math.min(w,h*.62,470)/100;
@@ -84,7 +98,7 @@
       if(zone===1 && px<w*.3 && !wide)py=Math.max(76+span*.55,py);
       const dim=height<43&&zone===0 ? .26:1;
       poses.set([px/w,py/h,span/w,span/h,angle*Math.PI/180,n,z,alpha*dim,dx/w,dy/h,unit/w,unit/h],i*12);
-      if(spares[i])Object.assign(spares[i].style,{left:px+'px',top:py+'px',width:span*(n<16 ? .5:1)+'px',opacity:alpha*dim});
+      if(spares[i])placeChip(i);
     });
     revision++;
   }
@@ -116,16 +130,26 @@
     air.style.setProperty('--tide',gaps[1]*100+'%');
     dirty=true;request();
   }
+  let linking;
   function renderer(){
     const gl=canvas.getContext('webgl2',{alpha:true,depth:false,stencil:false,antialias:false,powerPreference:'low-power'});
     if(!gl)return;
-    const program=gl.createProgram();
-    for(const [type,code] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
-      const shader=gl.createShader(type);
-      gl.shaderSource(shader,code);gl.compileShader(shader);
-      gl.attachShader(program,shader);gl.deleteShader(shader);
+    if(!linking){
+      const program=gl.createProgram();
+      const parallel=gl.getExtension('KHR_parallel_shader_compile');
+      for(const [type,code] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
+        const shader=gl.createShader(type);
+        gl.shaderSource(shader,code);gl.compileShader(shader);
+        gl.attachShader(program,shader);gl.deleteShader(shader);
+      }
+      gl.linkProgram(program);
+      linking={program,parallel};
     }
-    gl.linkProgram(program);
+    const {program,parallel}=linking;
+    // LINK_STATUS and uniform lookup can otherwise wait for the entire GPU
+    // queue, including the wave and the first four decoded film frames.
+    if(parallel && !gl.getProgramParameter(program,parallel.COMPLETION_STATUS_KHR))return;
+    linking=null;
     if(!gl.getProgramParameter(program,gl.LINK_STATUS)){
       console.warn('Profile light',gl.getProgramInfoLog(program));gl.deleteProgram(program);return;
     }
@@ -166,18 +190,23 @@
     texture(0,plate);texture(1,noise);
     gl.uniform1i(loc('weave'),0);gl.uniform1i(loc('field'),1);
     gl.clearColor(0,0,0,0);gl.enable(gl.BLEND);
-    const cuts=loc('chips[0]');
-    let seen=0,mapped=false,uploaded=0;
+    const cuts=loc('chips[0]'),cutMix=loc('cutMix');
+    let seen=0,mapped=false,uploaded=0,mixAt=null;
     function bindCuts(){
       // A late sheet must not upload and generate two sets of mipmaps on
       // the same swipe frame. CSS keeps the original cuts and tilt until
       // the complete pair is ready, even on a quick return from the doors.
       if(mapped || !plates[uploaded].complete || !plates[uploaded].naturalWidth)return;
-      if(movingOnPhone(performance.now()) && scrollY>innerHeight+1 && !calm.matches)return;
+      if(moving() && !calm.matches)return;
       texture(2+uploaded,plates[uploaded]);
-      if(++uploaded<2){request();return}
+      if(++uploaded<2){request();prime();return}
       gl.uniform1i(loc('facets'),2);gl.uniform1i(loc('gems'),3);
-      mapped=true;art.dataset.cuts='ready';
+      mapped=true;
+      if(active && !calm.matches){
+        // Late atlases dissolve over the moving fallback in the same pose.
+        mixAt=time;
+        art.dataset.mixing='';
+      }else art.dataset.cuts='ready';
     }
     return (t,x,y)=>{
       gl.viewport(0,0,canvas.width,canvas.height);
@@ -189,21 +218,46 @@
       gl.uniform1i(stars,1);gl.drawArrays(gl.POINTS,0,149);
       bindCuts();
       if(mapped){
+        const mix=mixAt===null || calm.matches ? 1 : Math.min(1,(t-mixAt)/.22);
+        gl.uniform1f(cutMix,mix);
+        if(mixAt!==null && mix===1){
+          art.dataset.cuts='ready';
+          delete art.dataset.mixing;
+          mixAt=null;
+        }
         if(seen!==revision){gl.uniform4fv(cuts,poses);seen=revision}
         gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
         gl.uniform1i(stars,2);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,chips.length);
       }
     };
   }
+  // Reuse the real canvas. Stage the program and each original atlas on
+  // separate frames behind the cover, without advancing any entrance clock.
+  function prime(){
+    if(!priming || active || preflight || !paint || art.dataset.cuts)return;
+    preflight=requestAnimationFrame(()=>{
+      preflight=0;
+      if(!paint || !priming || active || away || document.hidden || !art.isConnected || moving())return;
+      paint(time,tx,ty);
+      art.dataset.lit='';
+    });
+  }
   function prepare(){
-    if(!art.isConnected || !handheldView.matches || queued || paint || unavailable || !smoke.naturalWidth)return;
+    if(!loaded || !art.isConnected || !handheldView.matches || queued || paint || unavailable || !smoke.naturalWidth)return;
     queued=true;
     const warm=()=>{
       queued=false;
-      if(!art.isConnected || document.hidden || !handheldView.matches || paint)return;
-      try{paint=renderer()}catch{paint=null}
+      if(!art.isConnected || away || document.hidden || !handheldView.matches || paint)return;
+      // A late texture should not force a shader link during a finger drag.
+      if(moving() && !calm.matches){
+        clearTimeout(retryWarm);
+        retryWarm=setTimeout(prepare,155);
+        return;
+      }
+      try{paint=renderer()}catch{paint=linking=null}
+      if(linking){queued=true;requestAnimationFrame(warm);return}
       unavailable=!paint;
-      dirty=true;request();
+      dirty=true;request();prime();
     };
     if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:540});
     else setTimeout(warm,55);
@@ -235,11 +289,7 @@
     }
     const arrived=section.classList.contains('phone-arrived');
     if(handheldView.matches && (!root.hasAttribute('data-defer-profile') || arrived)){
-      if(!loaded){
-        loaded=true;
-        scatter();
-        if(!smoke.src)smoke.src=source.href;
-      }
+      scatter();
       if(!away)prepare();
     }
     active=handheldView.matches && arrived && !away && !document.hidden &&
@@ -248,7 +298,7 @@
     if(!active){
       cancelAnimationFrame(frame);frame=previous=0;
       if(!handheldView.matches && art.isConnected){box?.disconnect();art.remove()}
-    }else{dirty=true;request()}
+    }else{priming=false;dirty=true;request()}
   }
   // A failed response may be cached by an in-app browser. Retry just the
   // lost plate. Keep the other layers, animation clock and tilt calibration.
@@ -276,11 +326,11 @@
     if(image.src.includes('?retry='))for(const chip of spares){
       if(chip.classList.contains('long-cut')===!i)chip.style.backgroundImage='url("'+image.src+'")';
     }
-    dirty=true;request();
+    dirty=true;request();prime();
   }));
   monitor(smoke,source.href,prepare);
   canvas.addEventListener('webglcontextlost',event=>{
-    event.preventDefault();paint=null;delete art.dataset.lit;delete art.dataset.cuts;
+    event.preventDefault();paint=linking=null;delete art.dataset.lit;delete art.dataset.cuts;delete art.dataset.mixing;
   });
   canvas.addEventListener('webglcontextrestored',()=>{unavailable=false;prepare()});
   const box=window.ResizeObserver && new ResizeObserver(fit);
@@ -292,6 +342,15 @@
     tx=detail.x;ty=detail.y;dirty=true;request();
   });
   watchPhoneDialogs(sync);
+  window.addEventListener('portfolio:prepare',()=>{
+    if(!handheldView.matches || !art.isConnected || calm.matches || loaded || navigator.connection?.saveData)return;
+    priming=true;
+    requestAnimationFrame(()=>{
+      if(away || !art.isConnected || active || !handheldView.matches)return;
+      scatter();
+      prepare();
+    });
+  },{once:true});
   handheldView.addEventListener('change',sync);
   calm.addEventListener('change',sync);
   window.addEventListener('pageshow',()=>{away=false;sync()});
@@ -425,6 +484,7 @@ uniform vec4 gap;
 uniform sampler2D weave;
 uniform int stars;
 uniform sampler2D facets,gems;
+uniform float cutMix;
 in vec4 beam;
 in vec4 ink;
 in vec4 flow;
@@ -452,7 +512,7 @@ void main(){
     vec3 rgb=mix(cut.rgb,vec3(dot(cut.rgb,vec3(.21,.66,.13))),.12);
     rgb=rgb*(1.22+.08*eddy.z)+tint*(.14*bevel+.09*shine)+vec3(.72,.87,1.)*shine*(.32+.68*bevel);
     float opacity=cut.a*min(1.,glass)*smoothstep(.0,.033,min(pos.y,1.-pos.y));
-    pixel=vec4(rgb*opacity,opacity);return;
+    pixel=vec4(rgb*opacity,opacity)*cutMix;return;
   }
   if(stars==1){
     vec2 p=abs(gl_PointCoord-.5)*2.;

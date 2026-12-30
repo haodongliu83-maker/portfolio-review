@@ -115,6 +115,7 @@
     transform:translateY(-50%) rotate(-11deg);
   }
   .profile-air::after {top:var(--tide,88%);filter:hue-rotate(37deg);transform:translateY(-50%) rotate(8deg)}
+  #overview .profile-sculpture[data-mixing] :is(.profile-far,.profile-near) {opacity:0;transition:opacity .22s linear}
   #overview .profile-sculpture[data-cuts] :is(.profile-far,.profile-near) {display:none}
   #overview .profile-sculpture i {
     position:absolute;display:block;aspect-ratio:1;background-size:600% 300%;background-repeat:no-repeat;

@@ -15,7 +15,7 @@ export function createGlass({shareMap,cadence,canvas:output,posters,layout,optic
   const work=document.getElementById('work'),gates=work?.querySelector('.commerce-portals');
   let lastY=-1,movingUntil=0;
   let enabled=false,unified=false,near=false,wanted=false,geometry,generation=0;
-  let resize,state;
+  let resize,state,bookReady=false,joined=false;
   function place(on){
     if(unified===on)return;
     unified=on;
@@ -129,6 +129,7 @@ export function createGlass({shareMap,cadence,canvas:output,posters,layout,optic
     }catch{fallback()}
   }
   function cleanup(){
+    bookReady=false;
     if(enabled){
       enabled=false;
       resize.disconnect();state.disconnect();
@@ -169,7 +170,7 @@ export function createGlass({shareMap,cadence,canvas:output,posters,layout,optic
         if(data.type==='map'){shareMap(target,data.path);return}
         if(data.type==='progress'){if(!shown)arm();return}
         if(data.failed||data.type==='fallback'){fallback();return}
-        if(data.type==='book'){enable();return}
+        if(data.type==='book'){bookReady=true;if(joined)enable();return}
         if(data.type)return;
         if(!running){accept(data);return}
         // Match the phone's presentation clock. If a later pose arrives
@@ -194,6 +195,9 @@ export function createGlass({shareMap,cadence,canvas:output,posters,layout,optic
   }
   start(!!window.VideoDecoder);
   return {
+    // Keep the fixed chapter canvas out of the first crossfade. The
+    // presenter and the background shader can become ready in either order.
+    joinScene(){joined=true;if(bookReady&&!stopped)enable()},
     postMessage(data){
       if(stopped)return;
       if(data.tilt)tilt=data.tilt;

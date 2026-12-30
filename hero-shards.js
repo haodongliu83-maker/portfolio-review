@@ -1038,6 +1038,7 @@ function mountHeroShards() {
   });
   function leaveMobileSurface() {
     if(!mobileSurface)return;
+    mobileSurface.finishOpening?.();
     mobileSurface.uncover?.();
     const {worker,canvas,timer,observer}=mobileSurface;
     mobileSurface=null;
@@ -1075,6 +1076,33 @@ function mountHeroShards() {
       if(mobileSurface===instance&&instance.worker===worker)worker.postMessage({standby:false});
     },{once:true});
   }
+  // A cold swipe owns the optical plates until the reader returns. Keep
+  // the four stream heads and worker, but don't replace the visible scene
+  // with a late frame from the top of the page. Live films keep running.
+  function guardOpening(instance){
+    if(!document.getElementById('folio-load')?.opening)return;
+    const run=instance.run;
+    let away=false;
+    function move(event){
+      const next=(event.type==='portfolio:pan'?event.detail:scrollY)>0;
+      if(next===away)return;
+      away=next;
+      if(active)instance.run(true);
+    }
+    instance.run=on=>{
+      instance.parked=away;
+      run(on&&!away);
+    };
+    instance.finishOpening=()=>{
+      window.removeEventListener('portfolio:pan',move);
+      window.removeEventListener('scroll',move);
+      instance.run=run;
+      instance.finishOpening=null;
+    };
+    window.addEventListener('portfolio:pan',move);
+    window.addEventListener('scroll',move,{passive:true});
+    away=scrollY>0;
+  }
   function startMobileSurface() {
     if(qqPhone() && /Android/i.test(navigator.userAgent) && !nativeOnly && mobileLayout &&
        (window.VideoDecoder || window.ImageDecoder) && window.Path2D){
@@ -1097,7 +1125,6 @@ function mountHeroShards() {
         if(covered){covered=false;root.removeAttribute('data-qq-cover')}
       }
       function alignBack(){
-        if(arrival&&(!active||scrollY>0))completeMix();
         if(!active || !instance.painted || unlock || !qqPhone() || scrollY>0)revealBack();
         else if(!covered){covered=true;root.setAttribute('data-qq-cover','')}
       }
@@ -1133,17 +1160,19 @@ function mountHeroShards() {
         arrival?.cancel();
         arrival=null;
         instance.painted=true;
+        instance.worker.joinScene();
         alignBack();
         homeFrame();
         viewpoint?.refresh();
       }
       function present(){
-        if(mobileSurface!==instance)return;
+        if(mobileSurface!==instance||instance.parked)return;
+        instance.finishOpening?.();
         clearTimeout(instance.timer);
         if(instance.painted){homeFrame();return}
         if(arrival)return;
         // If QQ's first opaque frame arrives late, mix it over the four
-        // stills *before* hiding the fallback. A swipe takes over immediately.
+        // stills. Keep both layers in the cover until the mix completes.
         const panel=document.getElementById('folio-load');
         if(panel?.opening&&!panel.wave?.staging&&active&&!scrollY&&canvas.animate&&
            !matchMedia('(prefers-reduced-motion:reduce)').matches){
@@ -1153,8 +1182,9 @@ function mountHeroShards() {
         window.dispatchEvent(new Event('portfolio:film'));
       }
       display.append(canvas);
+      guardOpening(instance);
       instance.run(active);
-      import('./qq-glass-v1.js?v=7e11800d76bf').then(({createGlass})=>{
+      import('./qq-glass-v1.js?v=fa1ddd6a6439').then(({createGlass})=>{
         if(mobileSurface!==instance)return;
         instance.worker=createGlass({shareMap,cadence:phoneRefresh.period,canvas,layout:mobileLayout,posters,optics,crops:paneCrops,fail,present});
         primeSurface(instance);
@@ -1199,6 +1229,8 @@ function mountHeroShards() {
         }
         if(data.type==='fallback'){fallback();return;}
         if(data.type!=='painted' && data.type!=='resumed')return;
+        if(instance.parked)return;
+        instance.finishOpening?.();
         homeFrame();
         if(instance.painted)return;
         instance.painted=true;
@@ -1208,6 +1240,7 @@ function mountHeroShards() {
         window.dispatchEvent(new Event('portfolio:film'));
       };
       display.append(canvas);
+      guardOpening(instance);
       worker.postMessage({canvas:output,layout:mobileLayout,share:!!(window.createImageBitmap && Image.prototype.decode)},[output]);
       primeSurface(instance);
       // Cull only fully offscreen pixels. A margin protects rapid reversals.
