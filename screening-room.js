@@ -243,7 +243,7 @@ prepareGalleryChapter(document.getElementById('ai-screening'), warm => {
   // The first 'playing' on a congested connection can mean only a few
   // frames. Protect the opening shot once, while the artwork is still on
   // screen. A user gesture, a new selection or leaving the room cancels it.
-  let requestedAt=0,primed=false,preroll=0;
+  let requestedAt=0,primed=false,preroll=0,bufferStart,bufferBase;
   function stopPreroll() {
     clearTimeout(preroll);
     preroll=0;
@@ -255,7 +255,16 @@ prepareGalleryChapter(document.getElementById('ai-screening'), warm => {
     if (canPreview()) startFilm();
   }
   function checkPreroll() {
-    if (video.readyState===4 || bufferedAhead()>=1.8) roll();
+    const ahead=bufferedAhead(), ms=performance.now()-bufferStart;
+    // Compare media seconds arriving to seconds elapsed. On a slow link
+    // cover the estimated shortfall of this clip, with a bounded wait.
+    const rate=(ahead-bufferBase)*1000/Math.max(1,ms);
+    const deficit=(video.duration-video.currentTime)*(1-rate)+.9;
+    const target=ms<900 || !Number.isFinite(deficit) ? 1.8 : Math.min(3.6,Math.max(1.8,deficit));
+    if (video.readyState===4 || ahead>=target || ms>=4600) return roll();
+    // A player which stops downloading while paused must not hang here.
+    clearTimeout(preroll);
+    preroll=setTimeout(roll,Math.min(1450,4600-ms));
   }
   function bufferOpening() {
     if (primed || !smallScreen.matches || !canPreview()) return false;
@@ -263,12 +272,12 @@ prepareGalleryChapter(document.getElementById('ai-screening'), warm => {
     if (video.readyState!==3 || video.currentTime>.1 || performance.now()-requestedAt<650 ||
         !video.buffered.length || bufferedAhead()>=1.2) return false;
     hint('waiting');
+    bufferStart=performance.now();
+    bufferBase=bufferedAhead();
     video.pause();
     video.addEventListener('progress',checkPreroll);
     video.addEventListener('canplaythrough',checkPreroll);
-    // Some WebViews stop downloading when paused. Always let their native
-    // buffering take over, even without further progress events.
-    preroll=setTimeout(roll,3000);
+    preroll=setTimeout(roll,1450);
     return true;
   }
   function cancelPreview() {
