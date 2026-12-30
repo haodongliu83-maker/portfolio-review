@@ -860,14 +860,6 @@ function pinchScrollableArt(surface, image, resize) {
     });
     deck.addEventListener('click', event => openSheet(event.target));
   }
-  function fetchStudioViewer() {
-    if (!handheldView.matches || !window.WebGL2RenderingContext || navigator.connection?.saveData ||
-        document.querySelector('link[rel="modulepreload"][href*="phone-model-viewer.js"]')) return;
-    const link = document.createElement('link');
-    link.rel = 'modulepreload';
-    link.href = 'phone-model-viewer.js?v=a41813647759';
-    document.head.append(link);
-  }
   function mountRenderStudio() {
     const frame = renderStage.querySelector('.render-turntable');
     const template = frame.querySelector('template');
@@ -907,9 +899,39 @@ function pinchScrollableArt(surface, image, resize) {
         return false;
       }
     }
-    const modules = new Promise(resolve=>whenSectionSettles(renderStage,resolve,handheldView.matches ? 240 : 420)).then(async()=>{
+    // On a through-swipe leave the viewer and its decoder out of the queue.
+    // On a real stop overlap the first GLB transfer with the module download.
+    // Give the original URL to the viewer only after the bytes arrive AND
+    // tryMount confirms the stand is still visible and the finger has lifted.
+    function warmViewerFile(url,module=false) {
+      const link=document.createElement('link');
+      link.rel=module?'modulepreload':'preload';
+      if (!link.relList.supports?.(link.rel)) return;
+      if (!module) {
+        link.as='fetch';
+        link.crossOrigin='anonymous';
+        link.fetchPriority='low';
+      }
+      link.href=url;
+      return new Promise(resolve=>{
+        const finish=()=>{
+          clearTimeout(timeout);
+          link.onload=link.onerror=null;
+          resolve();
+        };
+        const timeout=setTimeout(finish,15000);
+        link.onload=link.onerror=finish;
+        document.head.append(link);
+      });
+    }
+    let firstSource,firstBytes;
+    const modules = new Promise(resolve=>whenSectionSettles(renderStage,resolve,handheldView.matches ? 155 : 420)).then(async()=>{
       if (handheldView.matches) {
         if (!canDrawModel()) return [];
+        const viewerBytes=!document.querySelector('link[rel="modulepreload"][href*="phone-model-viewer.js"]') &&
+          warmViewerFile('phone-model-viewer.js?v=a41813647759',true);
+        if (firstSource && current===0 && desired===0 && !navigator.connection?.saveData)
+          firstBytes=warmViewerFile(firstSource);
         // All four products use the same Draco decoder. Let the browser
         // fetch it alongside the viewer, without executing it on the drag.
         if (!navigator.connection?.saveData && window.WebAssembly) {
@@ -923,6 +945,11 @@ function pinchScrollableArt(surface, image, resize) {
         }
         // Never initialise two contexts and parse the viewer in the same frame.
         await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+        // Downloading may have taken an entire chapter. Don't evaluate the
+        // renderer over a movie or while the visitor is still turning back.
+        if (viewerBytes) await viewerBytes;
+        if (!modelVisible || document.hidden || phoneDialogOpen() || assistedPageY!==null || movingOnPhone(performance.now()))
+          await new Promise(resolve=>whenSectionSettles(frame,resolve,80));
       }
       return Promise.all([
         import('./phone-model-viewer.js?v=a41813647759'),
@@ -1183,6 +1210,7 @@ function pinchScrollableArt(surface, image, resize) {
       const detailURL = detailSource(product);
       const usePreview = product.preview && !loadedDetails.has(detailURL) && (!handheldView.matches || !window.phoneStudio?.fullModel());
       const source = usePreview ? base + 'preview.glb?v=' + product.revision : detailURL;
+      if (!direction && isStand) firstSource=source;
       model.setAttribute('alt', product.name + '三维模型，可按住拖动旋转');
       model.setAttribute('camera-orbit', product.orbit);
       if (product.exposure) model.setAttribute('exposure',product.exposure);
@@ -1234,9 +1262,14 @@ function pinchScrollableArt(surface, image, resize) {
         if (model.getAttribute('src') !== detailURL) model.setAttribute('src', detailURL);
         else showPoster();
       });
-      modules.then(([, framing]) => {
+      modules.then(async ([, framing]) => {
         if (activeModel !== model) return;
         if (!framing) return showPoster();
+        if (firstBytes && source===firstSource) {
+          await firstBytes;
+          if (activeModel !== model) return;
+          firstBytes=null;
+        }
         function mount() {
           if (activeModel!==model) return;
           outgoing?.remove();
@@ -1350,7 +1383,7 @@ function pinchScrollableArt(surface, image, resize) {
   modelLayout.observe(renderStage);
   modelLayout.observe(renderStage.querySelector('.render-heading'));
   // The four small renders can be requested independently of an unfinished
-  // portal. Keep the large module and WebGL out of the preceding chapter.
+  // portal. Only a visitor who settles on this chapter needs the viewer.
   let studioBuilt=false;
   function prepareStudio() {
     if (studioBuilt || renderStage.hidden) return;
@@ -1363,7 +1396,6 @@ function pinchScrollableArt(surface, image, resize) {
     if (renderStage.hidden || !entries.some(entry => entry.intersectionRatio >= .12)) return;
     studioObserver.disconnect();
     prepareStudio();
-    fetchStudioViewer();
   }, {rootMargin:handheldView.matches ? '0px 0px 24px' : '0px 0px '+Math.round(innerHeight*1.15)+'px 0px',threshold:.12});
   studioObserver.observe(renderStage);
 
@@ -2102,7 +2134,10 @@ function pinchScrollableArt(surface, image, resize) {
         cachedStops=null;
         const enabled = handheldView.matches && work.hasAttribute('data-render-sequence') &&
           !(window.visualViewport?.scale>1.01);
-        for (const page of [home,overview,work]) page.toggleAttribute('data-phone-leaf',
+        // The renderer, film and book use the same assisted chapter turn.
+        // Otherwise a WebView can keep flinging under the release animation
+        // and skip the cinema when snap is restored. Preserve horizontal pan.
+        for (const page of [home,overview,work,renderStage,screening,manuals]) page.toggleAttribute('data-phone-leaf',
           enabled && Math.abs(page.offsetHeight-innerHeight) < innerHeight*.035);
       };
       if (window.ResizeObserver) {

@@ -47,6 +47,22 @@
   }
   #ai-screening .screening-lineup-head button:active{background:#d7e5ff;color:#151b31}
   #ai-screening .screening-preview {object-fit:contain}
+  /* Each lightweight print sits directly under its actual poster. */
+  #ai-screening :is(.screening-frame,.screening-aperture)[data-print] {
+    background-image:var(--film-primer);
+    background-size:300% 600%;
+    background-position:var(--film-x) var(--film-y);
+    background-repeat:no-repeat;
+  }
+  #ai-screening :is(.screening-frame,.screening-aperture)[data-print="0"] {
+    background-size:100% 200%;background-position:0 0;
+  }
+  #ai-screening [data-print] > img:not([data-developed]) {opacity:0}
+  #ai-screening .screening-screen:not(.is-showing) .screening-preview {transition:none}
+  @media (prefers-reduced-motion:no-preference) {
+    #ai-screening [data-print] > img[data-developed],
+    #ai-screening .screening-screen.is-showing .screening-preview {transition:opacity .18s ease-out}
+  }
   #ai-screening .screening-progress:focus-within::after {width:10px;height:10px}
   #ai-screening #screening-list li {font-variant-numeric:tabular-nums;letter-spacing:.015em}
   #ai-screening #screening-list li[aria-selected=true] {background:linear-gradient(100deg,#709fe832,#a3a9dc14 76%,transparent)}

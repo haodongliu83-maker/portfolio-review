@@ -72,6 +72,25 @@ prepareGalleryChapter(document.getElementById('manuals'), warm => {
   // Build the shell before the art. Give each full-size print plate its own
   // layout pass, front first. All faces use the very same markup as the reader.
   let covers=0,coverFrame=0,idle=0,deferrals=0,unprinted=[];
+  // Keep the front plate ready across the seam. Interior photos can use
+  // the connection after playback settles, or as soon as the book enters.
+  const cinema=document.getElementById('ai-screening');
+  let waitForFilm=warm && handheldView.matches && cinema?.hasAttribute('data-buffering-start');
+  function printInside(){
+    if (!waitForFilm) return;
+    waitForFilm=false;
+    window.removeEventListener('portfolio:screening-ready',printInside);
+    const front=stack.querySelector('img[data-full-print]');
+    if (front) {
+      front.src=front.dataset.fullPrint;
+      front.removeAttribute('data-full-print');
+    }
+    if (!coverFrame && !idle) queuePrint();
+  }
+  if (waitForFilm) {
+    window.addEventListener('portfolio:screening-ready',printInside);
+    whenChapterNear(stage,printInside,-.002);
+  }
   function queuePrint(){
     coverFrame=requestAnimationFrame(()=>{
       coverFrame=0;
@@ -94,7 +113,11 @@ prepareGalleryChapter(document.getElementById('manuals'), warm => {
     if (!visible && !unprinted.length && movingOnPhone(performance.now())) return queuePrint();
     const face=unprinted.shift();
     if (face) {
-      face.surface.innerHTML=panel(face.item,face.index);
+      const plate=panel(face.item,face.index);
+      face.surface.innerHTML=waitForFilm && face.index===0
+        ? plate.replace('src="assets/manuals/S716-front.webp"',
+            'src="assets/manuals/small-S716-front.webp" data-full-print="assets/manuals/S716-front.webp"')
+        : plate;
       face.surface.parentElement.style.visibility='';
       if (!unprinted.length && visible && !seen.has(current)) present();
     } else if (covers<catalog.length) {
@@ -107,7 +130,7 @@ prepareGalleryChapter(document.getElementById('manuals'), warm => {
         : cover;
       covers++;
     }
-    if (unprinted.length || covers<catalog.length) queuePrint();
+    if (!waitForFilm && (unprinted.length || covers<catalog.length)) queuePrint();
   }
   function mount(){
     if(mounted)return;
@@ -213,6 +236,7 @@ prepareGalleryChapter(document.getElementById('manuals'), warm => {
     const e=entries[entries.length-1];
     if(!visible&&e.intersectionRatio>=.14) {
       visible=true;
+      printInside();
       mount();
       if (unprinted.length) fillCovers();
       else if (!seen.has(current)) present();

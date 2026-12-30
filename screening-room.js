@@ -53,6 +53,24 @@ prepareGalleryChapter(document.getElementById('ai-screening'), warm => {
   // Five rows can be visible at once. Recycle the sixth just above the list.
   const offsetFor = index => wrap(index - position + 1) - 1;
 
+  // A delayed poster must never reveal a blank picture, or the old
+  // selection under a different title. Retain the real image at full size.
+  function printPoster(image,surface,index,path) {
+    if (smallScreen.matches && index>=0 && index<8) {
+      surface.dataset.print=index;
+      if (index) {
+        surface.style.setProperty('--film-x',((index-1)%3)*50+'%');
+        surface.style.setProperty('--film-y',60+Math.floor((index-1)/3)*20+'%');
+      }
+      image.removeAttribute('data-developed');
+      image.onload=()=>{
+        if (image.naturalWidth && image.getAttribute('src')===path)
+          image.setAttribute('data-developed','');
+      };
+    } else surface.removeAttribute('data-print');
+    image.src=path;
+  }
+
   entries.forEach((entry, index) => {
     entry.id = 'screening-film-' + (index + 1);
     entry.dataset.title = entry.textContent.trim();
@@ -68,7 +86,7 @@ prepareGalleryChapter(document.getElementById('ai-screening'), warm => {
       thumbnail.loading = 'lazy';
       thumbnail.decoding = 'async';
       if (smallScreen.matches) thumbnail.fetchPriority = 'low';
-      thumbnail.src = entry.dataset.poster;
+      printPoster(thumbnail,frame,index,entry.dataset.poster);
       frame.append(thumbnail);
     }
     const duration = document.createElement('span');
@@ -99,7 +117,53 @@ prepareGalleryChapter(document.getElementById('ai-screening'), warm => {
       !player.open && !phoneDialogOpen() && !drag && selected?.dataset.src;
   }
   function showSignal(running) {
-    if (smallScreen.matches) room.toggleAttribute('data-projecting', running);
+    if (smallScreen.matches) room.toggleAttribute('data-projecting', running && screen.classList.contains('is-showing'));
+  }
+  // Give the opening preview a small runway before warming the manual.
+  // Moving on to chapter six bypasses this even if autoplay is blocked.
+  if (smallScreen.matches) room.setAttribute('data-buffering-start','');
+  function bufferedAhead() {
+    const t=video.currentTime, buffered=video.buffered;
+    for (let i=0;i<buffered.length;i++) {
+      if (buffered.start(i)<=t && t<buffered.end(i)) return buffered.end(i)-t;
+    }
+    return 0;
+  }
+  function releasePrints() {
+    if (!room.hasAttribute('data-buffering-start') || !screen.classList.contains('is-showing') ||
+        !canPreview() || video.paused || video.readyState<3 ||
+        bufferedAhead()<Math.min(4,video.duration-video.currentTime-.05)) return;
+    room.removeAttribute('data-buffering-start');
+    video.removeEventListener('progress',releasePrints);
+    video.removeEventListener('timeupdate',releasePrints);
+    window.dispatchEvent(new Event('portfolio:screening-ready'));
+  }
+  if (smallScreen.matches) {
+    video.addEventListener('progress',releasePrints);
+    video.addEventListener('timeupdate',releasePrints);
+  }
+  // 'playing' may precede the compositor's first video frame in WebViews.
+  // Tie the reveal to this specific selection, including quick reversals.
+  let pictureId,paintId;
+  function cancelReveal() {
+    if (pictureId!=null) video.cancelVideoFrameCallback?.(pictureId);
+    cancelAnimationFrame(paintId);
+    pictureId=paintId=null;
+  }
+  function revealPreview() {
+    cancelReveal();
+    const id=playId;
+    const reveal=()=>{
+      if (id!==playId || !canPreview() || video.paused || video.error || video.readyState<2) return;
+      cancelReveal();
+      screen.classList.add('is-showing');
+      showSignal(video.readyState>=3 && !video.seeking);
+      releasePrints();
+    };
+    if (!smallScreen.matches || screen.classList.contains('is-showing')) return reveal();
+    if (video.requestVideoFrameCallback) pictureId=video.requestVideoFrameCallback(reveal);
+    // Some embedded players only send the callback for the *next* frame.
+    paintId=requestAnimationFrame(()=>{paintId=requestAnimationFrame(reveal)});
   }
   for (const type of ['pause','waiting','ended','seeking','emptied','error']) {
     video.addEventListener(type, () => showSignal(false));
@@ -176,7 +240,40 @@ prepareGalleryChapter(document.getElementById('ai-screening'), warm => {
       if (canPreview() && video.readyState < 3) hint('waiting');
     }, 650);
   }
+  // The first 'playing' on a congested connection can mean only a few
+  // frames. Protect the opening shot once, while the artwork is still on
+  // screen. A user gesture, a new selection or leaving the room cancels it.
+  let requestedAt=0,primed=false,preroll=0;
+  function stopPreroll() {
+    clearTimeout(preroll);
+    preroll=0;
+    video.removeEventListener('progress',checkPreroll);
+    video.removeEventListener('canplaythrough',checkPreroll);
+  }
+  function roll() {
+    stopPreroll();
+    if (canPreview()) startFilm();
+  }
+  function checkPreroll() {
+    if (video.readyState===4 || bufferedAhead()>=1.8) roll();
+  }
+  function bufferOpening() {
+    if (primed || !smallScreen.matches || !canPreview()) return false;
+    primed=true;
+    if (video.readyState!==3 || video.currentTime>.1 || performance.now()-requestedAt<650 ||
+        !video.buffered.length || bufferedAhead()>=1.2) return false;
+    hint('waiting');
+    video.pause();
+    video.addEventListener('progress',checkPreroll);
+    video.addEventListener('canplaythrough',checkPreroll);
+    // Some WebViews stop downloading when paused. Always let their native
+    // buffering take over, even without further progress events.
+    preroll=setTimeout(roll,3000);
+    return true;
+  }
   function cancelPreview() {
+    stopPreroll();
+    cancelReveal();
     clearTimeout(previewTimer);
     clearTimeout(retryTimer);
     clearTimeout(hintTimer);
@@ -184,6 +281,7 @@ prepareGalleryChapter(document.getElementById('ai-screening'), warm => {
     ++playId;
   }
   function clearPreview() {
+    primed=false;
     showSignal(false);
     cancelPreview();
     attempts = 0;
@@ -198,7 +296,10 @@ prepareGalleryChapter(document.getElementById('ai-screening'), warm => {
   function prepareFilm(preload = 'auto') {
     const path = useLightFilm ? selected.dataset.mobile : selected.dataset.src;
     if (video.preload !== preload) video.preload = preload;
-    if (!video.hasAttribute('src') || video.error) video.src = window.portfolioMedia?.(path) || path;
+    if (!video.hasAttribute('src') || video.error) {
+      requestedAt=performance.now();
+      video.src = window.portfolioMedia?.(path) || path;
+    }
   }
   function retryPreview(reload = false) {
     if (!canPreview()) return;
@@ -218,7 +319,7 @@ prepareGalleryChapter(document.getElementById('ai-screening'), warm => {
     }, ++attempts * 750);
   }
   function startFilm() {
-    if (!player.open && !canPreview()) return;
+    if (preroll || (!player.open && !canPreview())) return;
     const id = ++playId;
     prepareFilm();
     if (!player.open) {
@@ -251,6 +352,7 @@ prepareGalleryChapter(document.getElementById('ai-screening'), warm => {
     video.muted = true;
     requestProgress();
     if (!video.paused && !video.error) {
+      if (video.readyState>=3 && !screen.classList.contains('is-showing')) revealPreview();
       showSignal(video.readyState >= 3 && !video.seeking);
       return;
     }
@@ -274,16 +376,17 @@ prepareGalleryChapter(document.getElementById('ai-screening'), warm => {
         screen.classList.contains('is-showing')) syncPreview();
   });
   video.addEventListener('playing', () => {
+    if (preroll || bufferOpening()) return;
     attempts = 0;
     hint();
     if (player.open) return;
-    if (canPreview()) {
-      screen.classList.add('is-showing');
-      showSignal(true);
-    } else video.pause();
+    if (canPreview()) revealPreview();
+    else video.pause();
   });
   video.addEventListener('error', () => {
     if (!video.error || !video.hasAttribute('src')) return;
+    stopPreroll();
+    cancelReveal();
     screen.classList.remove('is-showing');
     if (useLightFilm) {
       useLightFilm = false;
@@ -352,7 +455,7 @@ prepareGalleryChapter(document.getElementById('ai-screening'), warm => {
     const status = src ? (kind || '展映作品') : '待映';
     label.querySelector('b').textContent = title;
     label.querySelector('small').textContent = status;
-    if (cover.src !== (poster || housePoster)) cover.src = poster || housePoster;
+    printPoster(cover,cover.parentElement,poster ? wrap(index) : -1,poster || housePoster);
     hint();
     if (!drag) syncPreview();
   }
@@ -637,7 +740,6 @@ prepareGalleryChapter(document.getElementById('ai-screening'), warm => {
       video.className = 'screening-preview';
       if (smallScreen.matches) video.disablePictureInPicture = true;
       cover.after(video);
-      if (!video.paused && !video.error) screen.classList.add('is-showing');
       if (score) score.muted = scoreMuted;
     }
     syncPreview();

@@ -97,8 +97,10 @@ function mountScreeningLights(room,screen,entries,reduced) {
         {transform:'rotateX(0)'}
       ],{duration:430,delay:i*49,easing:'cubic-bezier(.37,.05,.19,1)',fill:'backwards'});
     });
-    if (reduced.matches) paint();
-    else if (!raf) {
+    // Draw the strands before a new face turns towards the reader. The
+    // regular clock can still yield to the rest of a rapid chapter turn.
+    if (reduced.matches || fresh.length) paint();
+    if (!reduced.matches && !raf) {
       last=performance.now();
       raf=requestAnimationFrame(tick);
     }
