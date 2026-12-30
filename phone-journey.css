@@ -124,7 +124,7 @@
   /* Android QQ composites this layer in software. The opaque optical pass
      already shades the title. Avoid recomputing wide blur kernels over it.
      The fallback plates keep their geometry for future viewport changes. */
-  [data-qq-phone][data-qq-glass] #home .prism-live .phone-prism canvas {
+  [data-qq-phone] #home .phone-prism canvas {
     width:100%;height:100%;display:block;
   }
   @media (min-resolution:2.5dppx) {

@@ -5,7 +5,7 @@
 // sends opaque, top-down RGBA buffers to a software-backed display canvas.
 const packed=new URL(self.location.href).searchParams.has('qq-frame');
 let canvas,gl,layout,program,loc,frame=0,active=false,ready=false,failed=false,visible=1;
-let resumed=false;
+let resumed=false,standby=false,safety=0;
 let optics,polished,crystal,horizon,tracks=[],stamp=0,clock=0,first=false,release=0;
 const {PI,cos,sin}=Math;
 const faults = error => {
@@ -977,7 +977,7 @@ function draw(dt){
 let outstanding=0, lastPan=0, mistTick=false, period=1000/60;
 const pool=[];
 function schedule(){
-  if(frame||!ready||!active||failed)return;
+  if(frame||!ready||!active||failed||(first&&standby))return;
   if(!packed){frame=requestAnimationFrame(tick);return}
   // Avoid queueing a second full-screen transfer while the page moves.
   if(outstanding>=(pageY>0?1:2))return;
@@ -1088,6 +1088,13 @@ onmessage=({data})=>{
     const finish=waiting.get(data.path);
     if(finish)finish(data.bitmap);
     else data.bitmap?.close();
+  }else if(data.standby!==undefined){
+    // Keep decoded frames, textures and in-flight downloads resident. Starting
+    // the display clock from zero prevents a burst of catch-up on the reveal.
+    clearTimeout(safety);
+    standby=data.standby;
+    if(standby)safety=setTimeout(()=>{standby=false;stamp=0;schedule()},3000);
+    else {stamp=0;schedule()}
   }else if(packed && data.recycle){
     period=data.period||1000/60;
     outstanding--;

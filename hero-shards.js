@@ -1065,6 +1065,16 @@ function mountHeroShards() {
       worker.postMessage({path,bitmap:null});
     }
   }
+  // Let all four original streams decode a complete first composite, then keep
+  // their clocks at the beginning while the opaque opening owns the screen.
+  function primeSurface(instance) {
+    if(!document.getElementById('folio-load')?.wave?.staging)return;
+    const worker=instance.worker;
+    worker.postMessage({standby:true});
+    window.addEventListener('portfolio:roll-film',()=>{
+      if(mobileSurface===instance&&instance.worker===worker)worker.postMessage({standby:false});
+    },{once:true});
+  }
   function startMobileSurface() {
     if(qqPhone() && /Android/i.test(navigator.userAgent) && !nativeOnly && mobileLayout &&
        (window.VideoDecoder || window.ImageDecoder) && window.Path2D){
@@ -1082,11 +1092,12 @@ function mountHeroShards() {
       // colour. Don't ask QQ to sample a second fixed copy underneath it.
       // Restore that copy before the first pixel of the next chapter enters.
       const root=document.documentElement;
-      let covered=false,unlock=0;
+      let covered=false,unlock=0,arrival;
       function revealBack(){
         if(covered){covered=false;root.removeAttribute('data-qq-cover')}
       }
       function alignBack(){
+        if(arrival&&(!active||scrollY>0))completeMix();
         if(!active || !instance.painted || unlock || !qqPhone() || scrollY>0)revealBack();
         else if(!covered){covered=true;root.setAttribute('data-qq-cover','')}
       }
@@ -1099,6 +1110,8 @@ function mountHeroShards() {
       window.addEventListener('touchstart',touch,{passive:true});
       window.addEventListener('scroll',alignBack,{passive:true});
       instance.uncover=()=>{
+        arrival?.cancel();
+        arrival=null;
         root.removeAttribute('data-qq-glass');
         clearTimeout(unlock);
         window.removeEventListener('touchstart',touch);
@@ -1113,23 +1126,38 @@ function mountHeroShards() {
         viewpoint?.refresh();
         mountFilms();
       }
+      function completeMix(){
+        if(mobileSurface!==instance)return;
+        stage.classList.add('prism-live');
+        root.setAttribute('data-qq-glass','');
+        arrival?.cancel();
+        arrival=null;
+        instance.painted=true;
+        alignBack();
+        homeFrame();
+        viewpoint?.refresh();
+      }
       function present(){
         if(mobileSurface!==instance)return;
         clearTimeout(instance.timer);
         if(instance.painted){homeFrame();return}
-        instance.painted=true;
-        stage.classList.add('prism-live');
-        root.setAttribute('data-qq-glass','');
-        alignBack();
-        homeFrame();
-        viewpoint?.refresh();
+        if(arrival)return;
+        // If QQ's first opaque frame arrives late, mix it over the four
+        // stills *before* hiding the fallback. A swipe takes over immediately.
+        const panel=document.getElementById('folio-load');
+        if(panel?.opening&&!panel.wave?.staging&&active&&!scrollY&&canvas.animate&&
+           !matchMedia('(prefers-reduced-motion:reduce)').matches){
+          arrival=canvas.animate([{opacity:0},{opacity:1}],{duration:190,easing:'ease-in-out',fill:'both'});
+          arrival.onfinish=completeMix;
+        }else completeMix();
         window.dispatchEvent(new Event('portfolio:film'));
       }
       display.append(canvas);
       instance.run(active);
-      import('./qq-glass-v1.js?v=3cb35ecb1656').then(({createGlass})=>{
+      import('./qq-glass-v1.js?v=7e11800d76bf').then(({createGlass})=>{
         if(mobileSurface!==instance)return;
         instance.worker=createGlass({shareMap,cadence:phoneRefresh.period,canvas,layout:mobileLayout,posters,optics,crops:paneCrops,fail,present});
+        primeSurface(instance);
         instance.run(active);
         viewpoint?.refresh();
       }).catch(fail);
@@ -1152,7 +1180,7 @@ function mountHeroShards() {
     try {
       canvas.className='phone-prism';
       const output=canvas.transferControlToOffscreen();
-      const worker=new Worker('phone-prism.js?v=6b9500814066');
+      const worker=new Worker('phone-prism.js?v=88148feaeece');
       const instance=mobileSurface={worker,canvas,timer:0,run(on){
         clearTimeout(instance.timer);
         if(on && !instance.painted)instance.timer=setTimeout(fallback,15000);
@@ -1181,6 +1209,7 @@ function mountHeroShards() {
       };
       display.append(canvas);
       worker.postMessage({canvas:output,layout:mobileLayout,share:!!(window.createImageBitmap && Image.prototype.decode)},[output]);
+      primeSurface(instance);
       // Cull only fully offscreen pixels. A margin protects rapid reversals.
       if(window.IntersectionObserver){
         instance.observer=new IntersectionObserver(list=>{
