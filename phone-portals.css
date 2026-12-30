@@ -68,6 +68,7 @@
      both openings immediately, using the profile silk already in memory.
      Reduced-motion and software-only paths retain the original poster. */
   @media(prefers-reduced-motion:no-preference) {
+    .commerce-portals .portal-art::before {transition:opacity .30s cubic-bezier(.23,.46,.56,.84)}
     .commerce-portals.portal-near:not(.portal-poster) .portal-art::before {
       inset:0;
       background:

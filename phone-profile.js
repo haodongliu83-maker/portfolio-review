@@ -55,6 +55,11 @@
   function scatter(){
     if(loaded)return;
     loaded=true;
+    // Keep each fallback sheet at its assigned pose. A cold sheet can
+    // finish halfway through the second flick, before WebGL is ready.
+    plates.forEach((image,i)=>{
+      if(!image.complete || !image.naturalWidth)art.classList.add(i?'await-gems':'await-facets');
+    });
     // A non-WebGL browser keeps the same composition and tilt.
     chips.forEach(([n,x,y,size,angle,z,alpha],i)=>{
       const chip=document.createElement('i'),long=n<16,cell=long?n:n-16,cols=long?5:6;
@@ -233,21 +238,24 @@
   }
   // Reuse the real canvas. Stage the program and each original atlas on
   // separate frames behind the cover, without advancing any entrance clock.
+  // A late shared weave may arrive after a double swipe. Let the portals
+  // use it first. The arrival observer resumes a suspended link on return.
+  const needed=()=>section.classList.contains('phone-arrived') || (priming && scrollY<innerHeight);
   function prime(){
     if(!priming || active || preflight || !paint || art.dataset.cuts)return;
     preflight=requestAnimationFrame(()=>{
       preflight=0;
-      if(!paint || !priming || active || away || document.hidden || !art.isConnected || moving())return;
+      if(!paint || !priming || active || away || document.hidden || !art.isConnected || !needed() || moving())return;
       paint(time,tx,ty);
       art.dataset.lit='';
     });
   }
   function prepare(){
-    if(!loaded || !art.isConnected || !handheldView.matches || queued || paint || unavailable || !smoke.naturalWidth)return;
+    if(!loaded || !art.isConnected || !handheldView.matches || queued || paint || unavailable || !smoke.naturalWidth || !needed())return;
     queued=true;
     const warm=()=>{
       queued=false;
-      if(!art.isConnected || away || document.hidden || !handheldView.matches || paint)return;
+      if(!art.isConnected || away || document.hidden || !handheldView.matches || paint || !needed())return;
       // A late texture should not force a shader link during a finger drag.
       if(moving() && !calm.matches){
         clearTimeout(retryWarm);
@@ -297,6 +305,7 @@
     section.classList.toggle('profile-live',active);
     if(!active){
       cancelAnimationFrame(frame);frame=previous=0;
+      if(!priming)clearTimeout(retryWarm);
       if(!handheldView.matches && art.isConnected){box?.disconnect();art.remove()}
     }else{priming=false;dirty=true;request()}
   }
@@ -326,6 +335,7 @@
     if(image.src.includes('?retry='))for(const chip of spares){
       if(chip.classList.contains('long-cut')===!i)chip.style.backgroundImage='url("'+image.src+'")';
     }
+    art.classList.remove(i?'await-gems':'await-facets');
     dirty=true;request();prime();
   }));
   monitor(smoke,source.href,prepare);

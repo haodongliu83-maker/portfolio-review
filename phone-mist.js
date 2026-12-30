@@ -56,12 +56,30 @@
   }
   function portalMaterials(){
     const layers={};
+    // The wheel shares the portal images. Two readbacks on their load
+    // events can otherwise land in a single frame during a fast turn.
+    const pending=[];
+    function schedule(){
+      requestAnimationFrame(()=>{
+        if(window.requestIdleCallback)requestIdleCallback(project,{timeout:350});
+        else setTimeout(project,0);
+      });
+    }
+    function project(){
+      if(assistedPageY!==null || movingOnPhone(performance.now()) ||
+         document.getElementById('folio-load')?.classList.contains('fl-cut')){
+        setTimeout(schedule,150);
+        return;
+      }
+      const [key,image]=pending.shift();
+      try{layers[key]=portalInk(image,key==='rim')}catch{}
+      if(pending.length)schedule();
+    }
     function load(key,url){
       const image=new Image();
       image.decoding='async';
       image.onload=()=>{
-        // Keep the laser independent of texture decode and canvas readback.
-        try{layers[key]=portalInk(image,key==='rim')}catch{}
+        if(pending.push([key,image])===1)schedule();
       };
       image.src=url;
     }

@@ -129,6 +129,8 @@
     background:radial-gradient(ellipse closest-side,#060b27a1 24%,#090d2980 58%,transparent);
   }
   @media (prefers-reduced-motion:no-preference) {
+    #overview .profile-sculpture i {transition:opacity .24s ease-out}
+    #overview .await-gems i:not(.long-cut),#overview .await-facets i.long-cut {opacity:0!important}
     #overview:has(.profile-sculpture):not(.profile-live) .overview-transcript {opacity:0}
     #overview.profile-live .profile-intro :is(p,h2),#overview.profile-live .profile-years {
       animation:profile-line-in .78s cubic-bezier(.2,.78,.21,1) var(--cue,70ms) backwards;

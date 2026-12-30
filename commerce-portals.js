@@ -106,10 +106,17 @@
   function materials() {
     return decoded ||= Promise.all(gates.map(plate));
   }
+  function releaseQueue() {
+    // This signal also changes the catalogue font. Keep its layout pass
+    // out of the drag and the two original texture uploads.
+    if (busy()) { setTimeout(releaseQueue,150); return; }
+    window.dispatchEvent(new Event('portfolio:portals-ready'));
+  }
   function prepareRelief() {
     if (decoded || retryTimer || !handheldView.matches || !motion.matches || failed) return;
     materials().then(()=>{
-      window.dispatchEvent(new Event('portfolio:portals-ready'));
+      if (visible && !stage.classList.contains('portal-detailed')) setTimeout(releaseQueue,520);
+      else releaseQueue();
     },()=>{
       decoded=null;
       if (++retries<=2) retryTimer=setTimeout(()=>{
@@ -227,8 +234,11 @@
         float thread=exp(-lip*lip*1550.);
         float fold=lip+.065+.086*(wake.x+front.y-.5);
         float veil=exp(-fold*fold*26.)*(.3+.57*front.x);
+        float curl=abs(fold+.11*(back.y-front.x)+.13*wake.y);
+        float billow=abs(fold+.11+.29*(front.y-.5)+.21*(back.y-.5));
+        vec3 filaments=vec3(.08+.43*exp(-curl*43.)+.18*front.y+.39*exp(-billow*26.));
         skin=mix(vec3(.32*thread+.12*exp(-lip*lip*190.))+
-          ((lace*1.26+wisp*.94)*woven+vec3(.17))*veil,skin,relief);
+          (mix(filaments,lace*1.26+wisp*.94,woven)+vec3(.17))*veil,skin,relief);
       }
       float peak = max(skin.r,max(skin.g,skin.b));
       vec3 facet = mineralReflection(radial,variant);
@@ -451,7 +461,7 @@
       #else
       precision mediump float;
       #endif
-      uniform sampler2D weave;
+      uniform sampler2D weave, currents;
       uniform vec3 other;
       uniform float yarnTime, woven;
       uniform vec3 pulse; // entrance, plume brightness (negative for sparks), rim expansion
@@ -472,6 +482,16 @@
         float fold=.026*sin(8.*u-yarnTime*.57+seed)*sin(3.14159*v);
         vec3 silk=texture2D(weave,vec2(along,clamp(v+fold,0.,1.))).rgb;
         float density=dot(silk,vec3(.31,.48,.21));
+        // Keep the very same ribbons moving if the shared sheet is late.
+        // Advect thin folds in material space, then only dissolve the ink.
+        if(woven<1.) {
+          vec2 eddy=texture2D(currents,vec2(along*.48,v*.53+seed)).rg-.5;
+          vec2 fiber=texture2D(currents,vec2(along*1.12,v*1.43)+eddy.yx*.22).gb-.5;
+          float d=v-.5+fold+.63*eddy.x+.23*fiber.y;
+          float mist=.046+.24*exp(-d*d*36.)+.32*exp(-abs(d+.29*eddy.y)*62.);
+          mist*=smoothstep(0.,.24,min(v,1.-v))*(.88+.81*fiber.x);
+          density=mix(mist,density,woven);
+        }
         float crest=smoothstep(.14,.78,density);
         vec3 tone=mix(mineralReflection(normalize(world),variant),vec3(.977,.961,.941),.16-.08*crest);
         float breathe=.93+.12*sin(5.*u-yarnTime*.49+seed);
@@ -479,7 +499,7 @@
         float join = smoothstep(.45,1.,pulse.x)*(1.-pulse.z);
         float aperture=smoothstep(mix(.72,.984,join),mix(.97,1.001,join),length(world));
         float otherLip=smoothstep(.985,1.21,length(world-other.xy)/other.z);
-        float alpha=density*ribbon.w*breathe*aperture*otherLip*(.84+.16*crest)*woven;
+        float alpha=density*ribbon.w*breathe*aperture*otherLip*(.84+.16*crest);
         if(pulse.y>0.) {
           float plume = smoothstep(.0,.32,u)*smoothstep(.0,.18,1.-u);
           alpha *= (.78+1.13*crest)*pulse.y*plume;
@@ -527,7 +547,7 @@
     gl.bindTexture(gl.TEXTURE_2D,texture);
     let wovenAt=material!==silk || material===decodedSilk ? -1 : null;
     function uploadSilk() {
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,material);
+      uploadImage(material);
       gl.generateMipmap(gl.TEXTURE_2D);
     }
     if (wovenAt!==null) uploadSilk();
@@ -543,19 +563,19 @@
     gl.uniform1f(rimLight,Number(wovenAt!==null));
     const params=Object.fromEntries(['gate','clock','yarnTime','variant','other','weave','burst','pulse','woven'].map(name=>[name,gl.getUniformLocation(mesh,name)]));
     gl.useProgram(mesh);gl.uniform1i(params.weave,2);
-    gl.uniform1f(params.woven,1);
+    gl.uniform1i(gl.getUniformLocation(mesh,'currents'),1);
+    gl.uniform1f(params.woven,Number(wovenAt!==null));
     const shellPoint=gl.getAttribLocation(program,'point');
     gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
     gl.enableVertexAttribArray(shellPoint);gl.vertexAttribPointer(shellPoint,2,gl.FLOAT,false,0,0);
     return (positions,w,h,t,canUpload)=>{
-      if (wovenAt===null) {
-        if (!canUpload || material!==decodedSilk) return;
+      if (wovenAt===null && canUpload && material===decodedSilk) {
         gl.activeTexture(gl.TEXTURE2);
         uploadSilk();
         gl.activeTexture(gl.TEXTURE0);
         wovenAt=t;
       }
-      if (wovenAt>=0) {
+      if (wovenAt!==null && wovenAt>=0) {
         const u=Math.min(1,(t-wovenAt)/.38), light=u*u*(3-2*u);
         gl.uniform1f(rimLight,light);
         gl.useProgram(mesh);
@@ -764,7 +784,7 @@
     return shader;
   }
   function resize() {
-    if ((!program && !smoke) || (!visible && !(handheldView.matches && nearby)) || departing) return;
+    if ((!program && !smoke) || (!visible && !(handheldView.matches && (nearby || preflight))) || departing) return;
     // Both surfaces can extend into the adjoining sections. The gate links stay
     // in the grid, so use the rendered canvas as the origin for both pipelines.
     let area = canvas.isConnected && canvas.getBoundingClientRect();
@@ -790,9 +810,15 @@
       ];
     });
   }
+  // Keep the browser's native four-channel path for the original mobile
+  // images, including those that finish after the first visible frame.
+  function uploadImage(image) {
+    const format=handheldView.matches ? gl.RGBA : gl.RGB;
+    gl.texImage2D(gl.TEXTURE_2D,0,format,format,gl.UNSIGNED_BYTE,image);
+  }
   function draw(now, prime=false) {
     if (!prime) frame = requestAnimationFrame(draw);
-    const moving = movingOnPhone(now);
+    const moving = movingOnPhone(now) || (handheldView.matches && assistedPageY!==null);
     // During a swipe both chapters may be drawing. Keep the flow advancing
     // even on QQ, using the same simulation time as the settled animation.
     const shared = moving || modestGPU || qqPhone();
@@ -819,11 +845,11 @@
     // Upload at most one late texture per refresh. Neither gate changes
     // material until the other side is ready, including after a reversal.
     let canUpload=!moving;
-    if (reliefTime===null && canUpload && gates.every(g=>g.image)) {
-      const next=gates.find(g=>!g.mapped);
+    if (reliefTime===null && canUpload) {
+      const next=gates.find(g=>g.image && !g.mapped);
       if (next) {
         gl.bindTexture(gl.TEXTURE_2D,next.texture);
-        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,next.image);
+        uploadImage(next.image);
         next.mapped=true;
         canUpload=false;
       }
@@ -909,6 +935,15 @@
     makeCurrentTexture();
     gl.activeTexture(gl.TEXTURE0);
     reliefTime=null;
+    // Reuse the opening queue on a warm connection without starting any
+    // speculative transfer during the film or delaying setup for a decode.
+    if (preflight && !decoded) {
+      const stills=document.getElementById('folio-load')?.stills;
+      const pair=gates.map(g=>stills?.get('assets/2d/portal-ring-'+g.link.dataset.market+'.webp'));
+      // The normal approach still owns retries and the catalogue font.
+      if (pair.every(image=>image?.complete && image.naturalWidth))
+        gates.forEach(gate=>plate(gate)?.catch(()=>{}));
+    }
     for (const gate of gates) {
       yield;
       gate.texture = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,gate.texture);
@@ -917,7 +952,7 @@
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
       gate.mapped=!!gate.image;
-      if (gate.mapped) gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,gate.image);
+      if (gate.mapped) uploadImage(gate.image);
       else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,1,1,0,gl.RGB,gl.UNSIGNED_BYTE,null);
     }
     if (gates.every(g=>g.mapped)) reliefTime=-1;
@@ -932,19 +967,53 @@
     yield;
     if (handheldView.matches && gates.every(g=>g.viewport)) draw(performance.now(),true);
   }
+  // A reader can cross both folds without an idle frame on the profile.
+  // Spend idle slices on one offscreen frame during the opening. Leave
+  // network priority to the cover and keep the logo handoff clear.
+  let preflight=false, guardUntil=0;
+  let poster;
+  function showPoster() {
+    if (!handheldView.matches || (!nearby && !visible) || !failed || poster) return;
+    // Keep the animated CSS current until the fallback itself is drawable.
+    poster=new Image();
+    poster.decoding='async';
+    poster.onload=()=>{
+      if (failed && handheldView.matches) stage.classList.add('portal-poster');
+      poster=null;
+    };
+    poster.onerror=()=>{poster=null};
+    poster.src='phone-portal-start-v1.webp';
+  }
+  window.addEventListener('portfolio:prepare',()=>{
+    if (!handheldView.matches || !motion.matches || navigator.connection?.saveData ||
+        !document.getElementById('folio-load')?.opening) return;
+    setTimeout(()=>{
+      if (primed || failed || nearby || !handheldView.matches || scrollY>=innerHeight) return;
+      preflight=true;
+      sync();
+    },90);
+  },{once:true});
+  window.addEventListener('portfolio:roll-film',()=>{
+    if (handheldView.matches && document.getElementById('folio-load')?.opening) guardUntil=performance.now()+380;
+  },{once:true});
+  window.addEventListener('portfolio:enter',()=>{
+    if (handheldView.matches && document.getElementById('folio-load')?.opening)
+      guardUntil=Math.max(guardUntil,performance.now()+250);
+  },{once:true});
   function eligible() {
     return motion.matches && !document.hidden && !phoneDialogOpen() &&
-      (visible || departing || (handheldView.matches && nearby));
+      (visible || departing || (handheldView.matches && (nearby || preflight)));
   }
   function busy() {
+    const now=performance.now();
     return !departing && handheldView.matches &&
-      (movingOnPhone(performance.now()) || document.documentElement.hasAttribute('data-portfolio-loading'));
+      (now<guardUntil || assistedPageY!==null || movingOnPhone(now) ||
+       (!preflight && document.documentElement.hasAttribute('data-portfolio-loading')));
   }
   function deferBoot() {
     if (idle || loading || failed || !eligible()) return;
     if (busy()) {
-      const pause = document.documentElement.hasAttribute('data-portfolio-loading') ? 145 :
-        Math.max(24, pageMovingUntil-performance.now()+2);
+      const pause = Math.max(64, Math.max(guardUntil,pageMovingUntil)-performance.now()+3);
       settleTimer=setTimeout(sync,pause);
       return;
     }
@@ -966,18 +1035,18 @@
       if (!build) {
         let weave;
         if (handheldView.matches) {
-          prepareRelief();
+          if (!preflight || nearby || visible) prepareRelief();
           if (!navigator.connection?.saveData) weave=weaveMap();
         } else await materials();
         if (failed || !eligible() || busy()) return;
         build=setup(weave);
       }
       do {
-        if (build.next().done) { build=null; break; }
+        if (build.next().done) { build=null; preflight=false; break; }
       } while (!handheldView.matches);
     } catch {
       failed=true; program=null; build=null;
-      if (handheldView.matches) stage.classList.add('portal-poster');
+      showPoster();
       canvas.remove();
     } finally {
       loading=false; sync();
@@ -1008,7 +1077,9 @@
     nearby=entry.isIntersecting && entry.boundingClientRect.width>0;
     if (!handheldView.matches) return;
     if (nearby) {
+      preflight=false;
       stage.classList.add('portal-near');
+      showPoster();
       prepareRelief();
     }
     sync();
@@ -1017,7 +1088,7 @@
   canvas.addEventListener('webglcontextlost',event => {
     event.preventDefault(); failed = true; primed=false; build=null; program = null; smoke?.resetMesh(); sync();
     stage.classList.remove('portal-detailed');
-    if (handheldView.matches) stage.classList.add('portal-poster');
+    showPoster();
   });
   canvas.addEventListener('webglcontextrestored',() => { failed = false; sync(); });
   // The scroll-linked tail is fully transparent when the 3D section settles.
