@@ -233,6 +233,18 @@
     background:radial-gradient(ellipse closest-side,#01061554,transparent);
   }
   #render-stage .render-turntable {overflow:hidden;background:none}
+  /* The 1507 px print has 100 transparent pixels on each side. Fit the
+     1307 px silhouette to the same 1 px margin as the live orbit. */
+  #render-stage .render-turntable[data-stand]::before,
+  #render-stage .render-turntable[data-stand-primer]::after {
+    inset:1px calc(1px - (100% - 2px) * .07651);
+  }
+  #render-stage .render-turntable[data-stand-primer]::after {
+    content:"";position:absolute;pointer-events:none;
+    background:var(--stand-primer) center / contain no-repeat;
+  }
+  #render-stage .render-turntable[data-stand-primer=full]::after,
+  #render-stage .render-turntable.is-interactive:not([data-opening])::after {opacity:0}
   #render-stage .render-turntable[role=img] {pointer-events:none}
   #render-stage .render-turntable[role=img]+.render-model-caption .render-orbit-mark {display:none}
   /* The framing module compensates the CSS overscan when fitting the
@@ -261,6 +273,7 @@
   }
   #render-stage .render-arrow::after {width:9px;height:9px;border-width:1.5px 1.5px 0 0}
   @media(prefers-reduced-motion:no-preference) {
+    #render-stage .render-turntable[data-stand-primer]:not([data-grabbed])::after {transition:opacity .20s ease-out}
     #render-stage .render-arrow::after {transition:scale .16s ease-out}
     #render-stage .render-arrow:active::after {scale:.81}
     #render-stage .render-turntable:not(.is-interactive)::before,
@@ -270,6 +283,12 @@
     #render-stage.studio-visible .render-grid {animation:studio-rise .48s ease-out backwards}
     #render-stage .render-turntable.is-interactive:not([data-grabbed])::before,
     #render-stage .render-turntable.is-interactive:not([data-grabbed]) model-viewer {transition:opacity .2s}
+    /* Keep the opaque print behind the first live frame until the canvas
+       is solid. Simultaneous opposing fades leak the dark stage through. */
+    #render-stage .render-turntable[data-stand].is-interactive:not([data-grabbed]):not([data-opening])::before,
+    #render-stage .render-turntable[data-stand-primer=waiting].is-interactive:not([data-grabbed]):not([data-opening])::after {
+      transition:opacity .10s ease-out .14s;
+    }
   }
 }
 @media(max-width:700px) and (orientation:portrait), (max-width:700px) and (min-height:501px) {

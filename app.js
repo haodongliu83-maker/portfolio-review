@@ -226,6 +226,9 @@ function whenSectionSettles(element, run, delay = 160) {
     clearTimeout(timer);
     if (document.hidden || phoneDialogOpen()) return;
     timer = setTimeout(() => {
+      // A finger held between the portals and the turntable is not a
+      // settled section, even when there have been no new scroll events.
+      if (assistedPageY!==null || movingOnPhone(performance.now())) return schedule();
       const box = element.getBoundingClientRect();
       const visible = Math.min(innerHeight,box.bottom) - Math.max(0,box.top);
       if (!box.height || visible < Math.min(innerHeight,box.height)*.35) return;
@@ -857,6 +860,14 @@ function pinchScrollableArt(surface, image, resize) {
     });
     deck.addEventListener('click', event => openSheet(event.target));
   }
+  function fetchStudioViewer() {
+    if (!handheldView.matches || !window.WebGL2RenderingContext || navigator.connection?.saveData ||
+        document.querySelector('link[rel="modulepreload"][href*="phone-model-viewer.js"]')) return;
+    const link = document.createElement('link');
+    link.rel = 'modulepreload';
+    link.href = 'phone-model-viewer.js?v=a41813647759';
+    document.head.append(link);
+  }
   function mountRenderStudio() {
     const frame = renderStage.querySelector('.render-turntable');
     const template = frame.querySelector('template');
@@ -879,16 +890,6 @@ function pinchScrollableArt(surface, image, resize) {
     // replacement viewers created when a visitor changes products.
     window.ModelViewerElement ??= {};
     window.ModelViewerElement.dracoDecoderLocation = new URL('vendor/draco-gltf/', document.baseURI).href;
-    // Fetch the viewer during the approach. Evaluation and WebGL
-    // initialization still wait until the visitor stops on the model.
-    if (handheldView.matches && window.WebGL2RenderingContext && !navigator.connection?.saveData &&
-        !document.querySelector('link[rel="modulepreload"][href*="phone-model-viewer.js"]')) {
-      const link = document.createElement('link');
-      link.rel = 'modulepreload';
-      link.href = 'phone-model-viewer.js?v=a41813647759';
-      link.fetchPriority = 'low';
-      document.head.append(link);
-    }
     function canDrawModel() {
       // A WebView may expose WebGL2 yet refuse to create the context. Probe
       // the viewer's actual options once, after scrolling has settled, before
@@ -909,6 +910,17 @@ function pinchScrollableArt(surface, image, resize) {
     const modules = new Promise(resolve=>whenSectionSettles(renderStage,resolve,handheldView.matches ? 240 : 420)).then(async()=>{
       if (handheldView.matches) {
         if (!canDrawModel()) return [];
+        // All four products use the same Draco decoder. Let the browser
+        // fetch it alongside the viewer, without executing it on the drag.
+        if (!navigator.connection?.saveData && window.WebAssembly) {
+          for (const file of ['draco_wasm_wrapper.js','draco_decoder.wasm']) {
+            const preload=document.createElement('link');
+            preload.rel='preload';preload.as='fetch';preload.crossOrigin='anonymous';
+            preload.fetchPriority='low';
+            preload.href='vendor/draco-gltf/'+file;
+            document.head.append(preload);
+          }
+        }
         // Never initialise two contexts and parse the viewer in the same frame.
         await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
       }
@@ -946,8 +958,8 @@ function pinchScrollableArt(surface, image, resize) {
       if (handheldView.matches && (!modelVisible || document.hidden || phoneDialogOpen())) return;
       const now=performance.now();
       const wait=handheldView.matches ? Math.max(earliestMount,pageMovingUntil)-now : 0;
-      if (wait>0) {
-        mountTimer=setTimeout(tryMount,Math.ceil(wait));
+      if (wait>0 || (handheldView.matches && assistedPageY!==null)) {
+        mountTimer=setTimeout(tryMount,Math.max(60,Math.ceil(wait)));
         return;
       }
       const start=pendingMount;
@@ -996,6 +1008,12 @@ function pinchScrollableArt(surface, image, resize) {
       tile.replaceChildren(card);
       tile.setAttribute('aria-label','查看大图：'+slide.alt);
       const key = slide.thumbnail || slide.src;
+      // Claim these requests so the opening queue cannot request the
+      // same four views again when the delayed portal event fires.
+      if (handheldView.matches && current===0) {
+        const held=document.getElementById('folio-load')?.stills;
+        if (held && !held.has(key)) held.set(key,img);
+      }
       const ready = () => {
         if (tile.firstElementChild!==card) return;
         card.dataset.decoded = key;
@@ -1149,10 +1167,18 @@ function pinchScrollableArt(surface, image, resize) {
       const model = template.content.firstElementChild.cloneNode(true);
       activeModel = model;
       const isStand = current === 0;
+      if (handheldView.matches) {
+        frame.toggleAttribute('data-stand',isStand);
+        if (direction) {
+          frame.removeAttribute('data-stand-primer');
+          frame.dispatchEvent(new Event('studio:change'));
+        }
+      }
       frame.classList.remove('is-interactive');
       frame.removeAttribute('role');
       frame.removeAttribute('aria-label');
       frame.style.setProperty('--render-poster', 'url("' + stillSource(product) + '")');
+      if (handheldView.matches && isStand && !direction) window.phoneStudio?.standPrint(frame,stillSource(product));
       hint.textContent = '正在加载模型…';
       const detailURL = detailSource(product);
       const usePreview = product.preview && !loadedDetails.has(detailURL) && (!handheldView.matches || !window.phoneStudio?.fullModel());
@@ -1177,10 +1203,12 @@ function pinchScrollableArt(surface, image, resize) {
         frame.setAttribute('role', 'img');
         frame.setAttribute('aria-label', product.name);
         hint.textContent = '当前显示模型静帧';
+        if (handheldView.matches) window.dispatchEvent(new Event('portfolio:studio-ready'));
       }
       model.addEventListener('load', () => {
         if (activeModel !== model) return;
         frame.classList.add('is-interactive');
+        if (handheldView.matches) window.dispatchEvent(new Event('portfolio:studio-ready'));
         hint.textContent = '按住拖动';
         hint.append(node('b', '旋转模型'));
         syncPlayback();
@@ -1321,10 +1349,21 @@ function pinchScrollableArt(surface, image, resize) {
   modelLayout.observe(turntable);
   modelLayout.observe(renderStage);
   modelLayout.observe(renderStage.querySelector('.render-heading'));
+  // The four small renders can be requested independently of an unfinished
+  // portal. Keep the large module and WebGL out of the preceding chapter.
+  let studioBuilt=false;
+  function prepareStudio() {
+    if (studioBuilt || renderStage.hidden) return;
+    studioBuilt=true;
+    mountRenderStudio();
+  }
+  if (handheldView.matches && !navigator.connection?.saveData && !/2g/.test(navigator.connection?.effectiveType))
+    whenChapterNear(renderStage,prepareStudio,.62);
   const studioObserver = new IntersectionObserver(entries => {
     if (renderStage.hidden || !entries.some(entry => entry.intersectionRatio >= .12)) return;
     studioObserver.disconnect();
-    mountRenderStudio();
+    prepareStudio();
+    fetchStudioViewer();
   }, {rootMargin:handheldView.matches ? '0px 0px 24px' : '0px 0px '+Math.round(innerHeight*1.15)+'px 0px',threshold:.12});
   studioObserver.observe(renderStage);
 

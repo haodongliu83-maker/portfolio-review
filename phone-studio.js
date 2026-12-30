@@ -17,14 +17,36 @@
     return spareBandwidth() && !(navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4);
   }
 
+  // The stand is already present in the stylesheet. Only uncover the
+  // full-size print once the WebView can composite it. Never let a late
+  // print cover the live viewer or a different product.
+  function standPrint(slot,url) {
+    if (!slot.hasAttribute('data-stand-primer')) return;
+    const held=document.getElementById('folio-load')?.stills?.get(url);
+    const image=held || new Image();
+    image.fetchPriority='high';
+    if (!held) {
+      image.decoding='async';
+      image.src=url;
+    }
+    const show=()=>{
+      if (image.naturalWidth && slot.hasAttribute('data-stand-primer'))
+        slot.dataset.standPrimer='full';
+    };
+    if (image.decode) image.decode().then(show,()=>{});
+    else if (image.complete) show();
+    else image.addEventListener('load',show,{once:true});
+  }
+
   // The stand has a transparent 1507 x 1137 render from the opening camera.
   // Keep that render through shader compilation and the first few WebGL
   // frames, but let direct manipulation bypass the cross-fade immediately.
   function openingShot() {
     const slot=studio.querySelector('.render-turntable');
+    if (!slot.style.getPropertyValue('--render-poster')) slot.dataset.standPrimer='waiting';
     let revealFrame,opening;
     function release(e) {
-      if (!opening) return;
+      if (!opening || (e?.type==='pointerdown' && !opening.modelIsVisible)) return;
       cancelAnimationFrame(revealFrame);
       opening.setAttribute('auto-rotate-delay','900');
       slot.toggleAttribute('data-grabbed',e?.type==='pointerdown' || e?.type==='keydown');
@@ -36,22 +58,29 @@
       if (model.localName!=='model-viewer') return;
       release();
       slot.removeAttribute('data-grabbed');
-      if (!media.matches || !slot.style.getPropertyValue('--render-poster').includes('turntable-poster')) return;
+      if (!media.matches || !slot.hasAttribute('data-stand')) return;
       opening=model;
       slot.setAttribute('data-opening','');
       model.setAttribute('auto-rotate-delay','1600');
       // The mobile renderer now prepares materials before load. Align the
       // poster handoff with the live canvas, even on a slow first orbit.
-      let painted=0, attempts=0;
+      let painted=0;
       const reveal=()=>{
         if (model!==opening)return;
-        if (!model.isConnected || ++attempts>=30 || (model.modelIsVisible && ++painted>=3)) return release();
+        if (!model.isConnected) return release();
+        if (!model.modelIsVisible) {
+          painted=0;
+          model.addEventListener('model-visibility',reveal,{once:true});
+          return;
+        }
+        if (++painted>=3) return release();
         revealFrame=requestAnimationFrame(reveal);
       };
       revealFrame=requestAnimationFrame(reveal);
     },true);
     slot.addEventListener('pointerdown',release,{capture:true,passive:true});
     slot.addEventListener('keydown',release,true);
+    slot.addEventListener('studio:change',release);
     media.addEventListener('change',release);
   }
 
@@ -220,5 +249,5 @@
   }
   media.addEventListener('change',activate);
   activate();
-  window.phoneStudio={fullModel,gallery};
+  window.phoneStudio={fullModel,gallery,standPrint};
 })();

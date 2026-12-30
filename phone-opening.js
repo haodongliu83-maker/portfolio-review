@@ -19,7 +19,7 @@
   ];
   const watch=new AbortController();
   const {signal}=watch;
-  let film=false, portals=false, queued=0, loading=0, timer=0;
+  let film=false, portals=false, studio=false, queued=0, loading=0, timer=0;
   function schedule() {
     if (queued || !jobs.length || document.hidden || signal.aborted) return;
     queued=requestAnimationFrame(pump);
@@ -33,6 +33,9 @@
     const spare=panel.preparing && performance.now()<1800 && link.facets?.naturalWidth && link.art?.naturalWidth;
     if (chapter<1 && !film && !spare) return;
     if (chapter>0 && chapter<=2 && !portals) return;
+    // Do not give the first model's bandwidth to the packaging, manual
+    // and closing plates. Scrolling on to the cinema lifts this immediately.
+    if (chapter===3 && !studio) return;
     const parallel=spare || (film && performance.now()<3000) ? 2 : 1;
     while (loading<parallel && jobs.length) {
       // Favour the next chapter during continuous reading, retaining the
@@ -40,6 +43,7 @@
       let i=chapter>0 ? jobs.findIndex(([at])=>at===chapter+1) : 0;
       if (i<0) i=jobs.findIndex(([at])=>at>chapter);
       if (i<0) return;
+      if (chapter===2 && !studio && jobs[i][0]>3) return;
       const [at,path]=jobs.splice(i,1)[0];
       if ((at===2 && portals) || held.has(path)) continue;
       const image=new Image();
@@ -59,6 +63,7 @@
   }
   window.addEventListener('portfolio:film',()=>{film=true;schedule()},{once:true,signal});
   window.addEventListener('portfolio:portals-ready',()=>{portals=true;schedule()},{once:true,signal});
+  window.addEventListener('portfolio:studio-ready',()=>{studio=true;schedule()},{once:true,signal});
   window.addEventListener('portfolio:prepare',schedule,{once:true,signal});
   panel.warmPrints?.();
   if (panel.warmPrints) {
