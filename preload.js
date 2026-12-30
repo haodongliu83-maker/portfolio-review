@@ -27,6 +27,7 @@
     bytes.textContent = (received/1e6).toFixed(1) + ' / ' + (total/1e6).toFixed(1) + ' MB';
   }
   function update(item,value) {
+    panel.wave?.credit(item.url,value);
     received += value - item.loaded;
     item.loaded = value;
     if (!repaint) repaint = setTimeout(draw,70);
