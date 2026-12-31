@@ -51,6 +51,106 @@ const outline = new Int16Array([
 
 const standOutline = Float32Array.from(outline, value => value / 10000);
 
+// A stand seen at the opening 26° field of view occupies 60.88% of the
+// buffer height. Size the *silhouette*, not the transparent canvas. The
+// hull fits a 0.94:1 gate at every orbit. Rotation never reallocates it.
+export function standRaster(width,height,dpr,smallGPU) {
+  const aspect = .94;
+  const opening = Math.min((width-2)/.702, (height-2)/.6088);
+  const budget = smallGPU ? 1800000 : 3950000;
+  const density = Math.max(dpr,smallGPU ? 1.16 : 1.46);
+  const h = Math.max(1, Math.round(Math.min(opening*density,Math.sqrt(budget/aspect))/dpr));
+  return {width:Math.round(h*aspect), height:h};
+}
+
+let studio;
+export function prepareStand(model,frame) {
+  // Share a small generated light probe between both meshes and all visits.
+  // It needs neither a network fetch nor a change to the shared phone model.
+  try {
+    studio ||= standStudio();
+    model.setAttribute('environment-image',studio);
+    model.setAttribute('exposure','.86');
+    model.setAttribute('tone-mapping','neutral');
+    model.addEventListener('load',()=>polishStand(model),{once:true});
+  } catch { /* Keep the neutral studio if object URLs are unavailable. */ }
+  const smallGPU = navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4;
+  function resize() {
+    const w = frame.clientWidth, h = frame.clientHeight;
+    if (w<3 || h<3) return;
+    const dpr = window.devicePixelRatio || 1;
+    const size = standRaster(w,h,dpr,smallGPU);
+    model.style.inset = '0 auto auto 0';
+    model.style.width = size.width+'px';
+    model.style.height = size.height+'px';
+    // model-viewer measures the drag in fractions of the internal height.
+    model.orbitSensitivity = size.height / (h * (dpr >= 1.4 ? 1 : 1.2));
+  }
+  resize();
+  const watch = new ResizeObserver(resize);
+  watch.observe(frame);
+  window.addEventListener('resize',resize);
+  return () => {
+    watch.disconnect();
+    window.removeEventListener('resize',resize);
+  };
+}
+
+function standStudio() {
+  // Linear radiance around the orbit. Broad overhead softbox, narrow vertical
+  // strips for machined edges and a cool kick along the far side of the plate.
+  const width=128, height=64;
+  const header='#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y '+height+' +X '+width+'\n';
+  const data=new Uint8Array(width*height*4);
+  const bell=x=>Math.exp(-x*x);
+  let at=0;
+  for(let j=0;j<height;j++){
+    const a=((j+.5)/height-.5)*Math.PI;
+    for(let i=0;i<width;i++){
+      const phi=((i+.5)/width-.5)*2*Math.PI;
+      const x=Math.cos(a)*Math.cos(phi),y=-Math.sin(a),z=Math.cos(a)*Math.sin(phi);
+      const panel=7*bell((y-.94)/.118)*bell((x+.22)/.6);
+      const rim=13*bell((x-.92)/.12)*bell((z-.28)/.115)*bell((y-.18)/.62);
+      const key=8*bell((z-.8)/.28)*bell((x+.44)/.26)*bell((y-.26)/.62);
+      const back=17*bell((z+.86)/.18)*bell((y-.35)/.115);
+      const bar=5*bell((x+.9)/.2)*bell((z+.22)/.085)*bell(y/.67);
+      const fill=4.4*bell((z-.76)/.13)*bell((y+.10)/.148) +
+                 2.7*bell((x-.92)/.14)*bell((y+.13)/.19);
+      const neutral=.16+.18*(y+1)+panel+key+bar+fill+1.15*bell((y+.57)/.16);
+      const r=neutral+.67*rim+.95*back, g=neutral+.84*rim+back, b=neutral+rim+back*1.1;
+      const e=Math.ceil(Math.log2(b)), scale=255/2**e;
+      data[at++]=r*scale;data[at++]=g*scale;data[at++]=b*scale;data[at++]=128+e;
+    }
+  }
+  return URL.createObjectURL(new Blob([header,data],{type:'application/octet-stream'}))+'#arm.hdr';
+}
+
+function polishStand(model) {
+  for (const material of model.model.materials) {
+    const pbr = material.pbrMetallicRoughness;
+    switch (material.name) {
+      case 'Satin black powder coat':
+        pbr.setMetallicFactor(.57);
+        pbr.setRoughnessFactor(.229);
+        break;
+      case 'Graphite gas spring housing':
+        pbr.setMetallicFactor(.69);
+        pbr.setRoughnessFactor(.23);
+        break;
+      case 'Machined steel':
+        pbr.setBaseColorFactor([.26,.28,.31,1]);
+        pbr.setRoughnessFactor(.21);
+        break;
+      case 'Gunmetal fasteners':
+        pbr.setMetallicFactor(.85);
+        pbr.setRoughnessFactor(.2);
+        pbr.setBaseColorFactor([.21,.23,.26,1]);
+        break;
+    }
+  }
+}
+
+
 // Other products use their own GLB bounds, including transforms and accessories.
 function boxCorners(model) {
   const center = model.getBoundingBoxCenter(), size = model.getDimensions();
@@ -131,6 +231,7 @@ export function fitRenderModel(model, frame, isStand = true) {
   model.style.transformOrigin = 'center center';
   const observer = new ResizeObserver(fit);
   observer.observe(frame);
+  observer.observe(model);
   const rotation = new MutationObserver(syncTurntable);
   rotation.observe(model, {attributes:true, attributeFilter:['auto-rotate']});
   model.addEventListener('load', fit);
@@ -148,7 +249,7 @@ export function fitRenderModel(model, frame, isStand = true) {
 
 // Keep the interactive preview under the pointer until the detail model is ready
 // and the user's orbit gesture, including its easing, has settled.
-export function upgradeRenderPreview(preview, src, frame, isStand, replace) {
+export function upgradeRenderPreview(preview, src, frame, isStand, replace, failed) {
   const controller = new AbortController();
   const {signal} = controller;
   const detail = frame.querySelector('template').content.firstElementChild.cloneNode(true);
@@ -163,12 +264,17 @@ export function upgradeRenderPreview(preview, src, frame, isStand, replace) {
   let pressed = false;
   let ready = false;
   let timer;
+  const stopRaster = isStand ? prepareStand(detail,frame) : null;
   let stopFit;
+  function cleanup() {
+    stopFit?.();
+    stopRaster?.();
+  }
 
   function cancel() {
     controller.abort();
     clearTimeout(timer);
-    stopFit?.();
+    cleanup();
     detail.remove();
   }
   function queueSwap() {
@@ -185,7 +291,7 @@ export function upgradeRenderPreview(preview, src, frame, isStand, replace) {
       detail.inert = false;
       detail.style.removeProperty('opacity');
       detail.style.removeProperty('pointer-events');
-      replace(detail, stopFit);
+      replace(detail, cleanup);
       if (focused) detail.focus({preventScroll:true});
     }, 120);
   }
@@ -206,7 +312,10 @@ export function upgradeRenderPreview(preview, src, frame, isStand, replace) {
     ready = true;
     queueSwap();
   }, {signal, once:true});
-  detail.addEventListener('error', cancel, {signal, once:true});
+  detail.addEventListener('error', () => {
+    cancel();
+    failed?.();
+  }, {signal, once:true});
   detail.setAttribute('src', src);
   frame.append(detail);
   detail.shadowRoot?.querySelector('.userInput')?.part.add('orbit-surface');

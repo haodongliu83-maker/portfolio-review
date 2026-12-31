@@ -27,6 +27,7 @@
     bytes.textContent = (received/1e6).toFixed(1) + ' / ' + (total/1e6).toFixed(1) + ' MB';
   }
   function update(item,value) {
+    panel.wave?.credit(item.url,value);
     received += value - item.loaded;
     item.loaded = value;
     if (!repaint) repaint = setTimeout(draw,70);
@@ -34,12 +35,14 @@
   function problem(label,again) {
     panel.bindHero?.();
     panel.started = true;
+    panel.classList.add('fl-error');
     panel.release();
     panel.hidden = false;
     state.textContent = label;
     retry.hidden = false;
     retry.onclick = () => {
       retry.hidden = true;
+      panel.classList.remove('fl-error');
       state.textContent = panel.backgroundLabel;
       again();
     };
@@ -50,9 +53,9 @@
     ? caches.open('sivan-media-v1') : null).catch(() => null);
   async function download(item, early, retrying) {
     const {url, size, digest} = item;
-    // Match the phone's CSS and Image requests so the browser shares pending
+    // Match the native CSS and Image requests so the browser shares pending
     // transfers even when the HTTP cache is cold. Count each completed image once.
-    if (panel.onDemand && !desktop && !digest && url.endsWith('.webp')) {
+    if (panel.onDemand && !digest && url.endsWith('.webp')) {
       const atlas = url.endsWith('/phone-gems-v1.webp') ? '--mobile-gems' :
         url.endsWith('/assets/mobile/facets.webp') ? '--mobile-facets' : '';
       await new Promise((resolve,reject) => {
@@ -105,9 +108,8 @@
         }
       } catch { /* Storage is optional, including in private browsing. */ }
     }
-    // Warm media is usable immediately. Only one small hero clip may
-    // compete with the page itself, at the browser's lowest priority.
-    if (!early) await panel.entered;
+    // Only full catalogue mode can place a media job here before entry.
+    if (!early && !panel.opening) await panel.entered;
     const controller = new AbortController();
     let idle;
     function resetTimeout() {
@@ -243,7 +245,7 @@
     const slow = /(^|-)2g|3g/.test(navigator.connection?.effectiveType || '');
     const mediaJobs = [worker(films,first)];
     if (!slow) mediaJobs.push(worker(films));
-    await panel.entered;
+    await (panel.opening ? panel.ready : panel.entered);
     collect(observer.takeRecords());
     const imageJobs = Array.from({length:slow?1:3},()=>worker(images));
     await Promise.all([...imageJobs,...mediaJobs,panel.ready]);
@@ -258,14 +260,16 @@
       return;
     }
     draw(true);
+    if (panel.opening) panel.classList.add('fl-complete');
     state.textContent = panel.progressLabel+'就绪';
+    if (panel.opening) await panel.entered;
     setTimeout(() => {
       panel.classList.add('fl-done');
       setTimeout(() => {
         panel.release();
         panel.hidden = true;
       },330);
-    },170);
+    },panel.wave ? 430 : 170);
   }
 
   async function begin() {
