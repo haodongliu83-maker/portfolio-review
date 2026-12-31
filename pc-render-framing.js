@@ -51,35 +51,47 @@ const outline = new Int16Array([
 
 const standOutline = Float32Array.from(outline, value => value / 10000);
 
-// A stand seen at the opening 26° field of view occupies 60.88% of the
-// buffer height. Size the *silhouette*, not the transparent canvas. The
-// hull fits a 0.94:1 gate at every orbit. Rotation never reallocates it.
-export function standRaster(width,height,dpr,smallGPU) {
-  const aspect = .94;
-  const opening = Math.min((width-2)/.702, (height-2)/.6088);
-  const budget = smallGPU ? 1800000 : 3950000;
+// Projected opening bounds as fractions of the internal height at 26°.
+// A fixed gate keeps pixel density steady through a drag, including the
+// bicycle's preview-to-detail swap. The drone renders continuously.
+const studios = {
+  stand:   {w:.7020, h:.6088, aspect:.94, exposure:.86},
+  drone:   {w:.9277, h:.4328, aspect:1, exposure:.68},
+  bicycle: {w:.9385, h:.6780, aspect:1, exposure:.39},
+  sneaker: {w:.8971, h:.6289, aspect:1, exposure:.53}
+};
+export function studioRaster(width,height,dpr,smallGPU,kind) {
+  const {w,h:heightRatio,aspect} = studios[kind];
+  const opening = Math.min((width-2)/w, (height-2)/heightRatio) * (kind==='stand' ? 1 : .96);
+  const budget = kind==='drone' ? (smallGPU ? 1250000 : 2450000) : (smallGPU ? 1800000 : 3950000);
   const density = Math.max(dpr,smallGPU ? 1.16 : 1.46);
   const h = Math.max(1, Math.round(Math.min(opening*density,Math.sqrt(budget/aspect))/dpr));
   return {width:Math.round(h*aspect), height:h};
 }
 
-let studio;
-export function prepareStand(model,frame) {
+const probes = new Map();
+export function prepareStudio(model,frame,kind) {
+  if (kind==='drone') {
+    // GLB bounds only know the rest pose. Allow the full blade disc to
+    // cross the vertical axis without clipping the top/bottom of the canvas.
+    model.setAttribute('max-camera-orbit','auto auto 117%');
+    model.setAttribute('camera-orbit','27deg 70deg 117%');
+  }
   // Share a small generated light probe between both meshes and all visits.
   // It needs neither a network fetch nor a change to the shared phone model.
   try {
-    studio ||= standStudio();
-    model.setAttribute('environment-image',studio);
-    model.setAttribute('exposure','.86');
+    if (!probes.has(kind)) probes.set(kind,studioLight(kind));
+    model.setAttribute('environment-image',probes.get(kind));
+    model.setAttribute('exposure',String(studios[kind].exposure));
     model.setAttribute('tone-mapping','neutral');
-    model.addEventListener('load',()=>polishStand(model),{once:true});
+    model.addEventListener('load',()=>polishMaterials(model,kind),{once:true});
   } catch { /* Keep the neutral studio if object URLs are unavailable. */ }
   const smallGPU = navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4;
   function resize() {
     const w = frame.clientWidth, h = frame.clientHeight;
     if (w<3 || h<3) return;
     const dpr = window.devicePixelRatio || 1;
-    const size = standRaster(w,h,dpr,smallGPU);
+    const size = studioRaster(w,h,dpr,smallGPU,kind);
     model.style.inset = '0 auto auto 0';
     model.style.width = size.width+'px';
     model.style.height = size.height+'px';
@@ -96,7 +108,7 @@ export function prepareStand(model,frame) {
   };
 }
 
-function standStudio() {
+function studioLight(kind) {
   // Linear radiance around the orbit. Broad overhead softbox, narrow vertical
   // strips for machined edges and a cool kick along the far side of the plate.
   const width=128, height=64;
@@ -116,49 +128,112 @@ function standStudio() {
       const bar=5*bell((x+.9)/.2)*bell((z+.22)/.085)*bell(y/.67);
       const fill=4.4*bell((z-.76)/.13)*bell((y+.10)/.148) +
                  2.7*bell((x-.92)/.14)*bell((y+.13)/.19);
-      const neutral=.16+.18*(y+1)+panel+key+bar+fill+1.15*bell((y+.57)/.16);
-      const r=neutral+.67*rim+.95*back, g=neutral+.84*rim+back, b=neutral+rim+back*1.1;
+      let neutral=.16+.18*(y+1)+panel+key+bar+fill+1.15*bell((y+.57)/.16);
+      let cool=rim, edge=back;
+      if (kind!=='stand') {
+        // Broad key and a dark reflection band give the lacquer shape.
+        // Side strips graze the weave and catch the narrow wheel spokes.
+        const strip=bell((x+.34)/.087)*bell((y-.48)/.44)*bell((z-.78)/.38);
+        const soft=bell((x-.4)/.49)*bell((y-.72)/.37)*bell((z-.52)/.54);
+        const overhead=bell((x+.1)/.42)*bell((y-.95)/.16);
+        const bounce=bell((y+.53)/.25);
+        if (kind==='drone') {
+          neutral=.12+.09*(1+y)+2.8*overhead+2.4*soft+10*strip+.55*bar+.22*fill+.5*bounce;
+          cool=1.2*rim+6*bell((z-.29)/.1)*bell((x+.88)/.17);
+          edge=.095*back+5*bell((z+.62)/.065)*bell((y-.72)/.13)
+               +9*bell((x+.76)/.05)*bell((y-.33)/.36)*bell((z+.56)/.19);
+        } else if (kind==='bicycle') {
+          neutral=.25+.15*(1+y)+4.2*overhead+4.4*soft+.7*key+6*strip+bar+.65*fill+.65*bounce;
+          cool=.73*rim;
+          edge=.82*back;
+        } else {
+          neutral=.19+.15*(1+y)+2.9*overhead+2.6*soft+key+.76*bar+.32*fill+.52*bounce;
+          cool=.39*rim;
+          edge=.71*back;
+        }
+      }
+      const r=neutral+.67*cool+.95*edge, g=neutral+.84*cool+edge, b=neutral+cool+edge*1.1;
       const e=Math.ceil(Math.log2(b)), scale=255/2**e;
       data[at++]=r*scale;data[at++]=g*scale;data[at++]=b*scale;data[at++]=128+e;
     }
   }
-  return URL.createObjectURL(new Blob([header,data],{type:'application/octet-stream'}))+'#arm.hdr';
+  return URL.createObjectURL(new Blob([header,data],{type:'application/octet-stream'}))+'#'+kind+'.hdr';
 }
 
-function polishStand(model) {
+// Keep the original UVs, normal maps and channel-packed roughness. Each
+// entry is [metalness, roughness, optional linear tint, optional clearcoat].
+const finishes = {
+  stand: {
+    'Satin black powder coat':[.57,.229],
+    'Graphite gas spring housing':[.69,.23],
+    'Machined steel':[null,.21,[.26,.28,.31,1]],
+    'Gunmetal fasteners':[.85,.2,[.21,.23,.26,1]]
+  },
+  drone: {
+    'Obsidian / curved shell':[.43,.285,[.031,.037,.048,1],.39],
+    'Graphite / folding arms':[.48,.36,[.052,.063,.077,1],.19],
+    'Carbon / rotor blades':[.28,.39,[.033,.038,.047,1]],
+    'Black titanium / trim and hubs':[.79,.215,[.19,.21,.24,1]],
+    'Machined graphite / optical seat':[.71,.195],
+    'Objective / coated inner elements':[.16,.17,[1,1,1,1],.29],
+    'Optics / clear anti-reflective cover':[.28,.095,[.095,.35,.66,.27],.64],
+    'Lens / precision retainer':[.83,.185,[.21,.23,.255,1]]
+  },
+  bicycle: {
+    'Touring bicycle 1012':[.94,.88],
+    'Touring bicycle 1002':[.96,.92],
+    'Touring bicycle 1011':[1,.78],
+    'Touring bicycle 1001':[.92,.96]
+  },
+  sneaker: {
+    'Cornflower overlays':[.02,.43,[.103,.24,.61,1]],
+    'Honeycomb reinforcement':[.07,.415,[.034,.103,.284,1]],
+    'Woven laces':[0,.81,[.46,.535,.64,1]],
+    'Swoosh':[.06,.34,[.009,.011,.014,1]],
+    'Tongue textile':[0,.85,[.67,.71,.77,1]],
+    'Tongue facing':[0,.66,[.77,.81,.86,1]],
+    'Rubber tread':[0,.78,[.014,.016,.021,1]],
+    'Heel foam':[0,.69,[.025,.029,.04,1]],
+    'Quarter mesh':[0,.82,[.305,.334,.378,1]],
+    'Silver quarter panel':[.39,.39,[.55,.593,.67,1]],
+    'Seams':[0,.8,[.28,.39,.62,1]],
+    'Toe mesh':[0,.78,[.205,.355,.65,1]],
+    'Reflective heel dots':[.42,.235],
+    'Air unit':[.31,.15,[.076,.13,.18,1]]
+  }
+};
+function polishMaterials(model,kind) {
   for (const material of model.model.materials) {
     const pbr = material.pbrMetallicRoughness;
-    switch (material.name) {
-      case 'Satin black powder coat':
-        pbr.setMetallicFactor(.57);
-        pbr.setRoughnessFactor(.229);
-        break;
-      case 'Graphite gas spring housing':
-        pbr.setMetallicFactor(.69);
-        pbr.setRoughnessFactor(.23);
-        break;
-      case 'Machined steel':
-        pbr.setBaseColorFactor([.26,.28,.31,1]);
-        pbr.setRoughnessFactor(.21);
-        break;
-      case 'Gunmetal fasteners':
-        pbr.setMetallicFactor(.85);
-        pbr.setRoughnessFactor(.2);
-        pbr.setBaseColorFactor([.21,.23,.26,1]);
-        break;
-    }
+    const finish=finishes[kind]?.[material.name];
+    if (!finish) continue;
+    const [metal,rough,tint,coat]=finish;
+    if (metal!=null) pbr.setMetallicFactor(metal);
+    pbr.setRoughnessFactor(rough);
+    if (tint) pbr.setBaseColorFactor(tint);
+    if (coat!=null) material.setClearcoatFactor?.(coat);
   }
 }
 
 
 // Other products use their own GLB bounds, including transforms and accessories.
-function boxCorners(model) {
+function boxCorners(model,kind) {
   const center = model.getBoundingBoxCenter(), size = model.getDimensions();
   const corners = [];
   for (const dx of [-.5, .5]) {
     for (const dy of [-.5, .5]) {
       for (const dz of [-.5, .5]) {
         corners.push(center.x + dx * size.x, center.y + dy * size.y, center.z + dz * size.z);
+      }
+    }
+  }
+  if (kind==='drone') {
+    // Rotor centres in metres. Circumscribe each moving blade with a
+    // fixed polygon so the framing never pulses with the propeller phase.
+    for (const [x,y,z] of [[.1673,.0923,.1698],[.1385,.0516,-.1698]]) {
+      for (const side of [-1,1]) for (let i=0;i<16;i++) {
+        const angle=i*Math.PI/8;
+        corners.push(side*x+.112*Math.cos(angle),y,z+.112*Math.sin(angle));
       }
     }
   }
@@ -187,7 +262,10 @@ function projectedBounds(vertices, theta, phi, radius, target, focal) {
   return {width:right - left, height:bottom - top, x:(left + right) / 2, y:(top + bottom) / 2};
 }
 
-export function fitRenderModel(model, frame, isStand = true) {
+// Older open tabs can lazy-import this module after a deployment.
+export const prepareStand = (model,frame) => prepareStudio(model,frame,'stand');
+export function fitRenderModel(model, frame, kind = 'stand') {
+  const isStand = kind==='stand' || kind===true;
   let openingOrbit, vertices;
   let project, scheduled=0, previousYaw;
   function fit() {
@@ -198,7 +276,7 @@ export function fitRenderModel(model, frame, isStand = true) {
     openingOrbit ??= {theta, phi};
     const target = model.getCameraTarget();
     const focal = model.clientHeight / (2 * Math.tan(model.getFieldOfView() * Math.PI / 360));
-    vertices ??= isStand ? standOutline : boxCorners(model);
+    vertices ??= isStand ? standOutline : boxCorners(model,kind);
     const opening = projectedBounds(vertices, openingOrbit.theta, openingOrbit.phi, radius, target, focal);
     const x = (width - model.clientWidth) / 2 - model.offsetLeft;
     const y = (height - model.clientHeight) / 2 - model.offsetTop;
@@ -249,7 +327,7 @@ export function fitRenderModel(model, frame, isStand = true) {
 
 // Keep the interactive preview under the pointer until the detail model is ready
 // and the user's orbit gesture, including its easing, has settled.
-export function upgradeRenderPreview(preview, src, frame, isStand, replace, failed) {
+export function upgradeRenderPreview(preview, src, frame, kind, replace, failed) {
   const controller = new AbortController();
   const {signal} = controller;
   const detail = frame.querySelector('template').content.firstElementChild.cloneNode(true);
@@ -261,10 +339,10 @@ export function upgradeRenderPreview(preview, src, frame, isStand, replace, fail
   detail.setAttribute('alt', preview.alt);
   detail.setAttribute('camera-orbit', preview.getAttribute('camera-orbit'));
   detail.setAttribute('exposure',preview.getAttribute('exposure'));
-  let pressed = false;
+  let pressed = preview.matches(':active');
   let ready = false;
   let timer;
-  const stopRaster = isStand ? prepareStand(detail,frame) : null;
+  const stopRaster = kind ? prepareStudio(detail,frame,kind===true ? 'stand' : kind) : null;
   let stopFit;
   function cleanup() {
     stopFit?.();
@@ -303,12 +381,13 @@ export function upgradeRenderPreview(preview, src, frame, isStand, replace, fail
     pressed = false;
     queueSwap();
   }
-  for (const type of ['pointerup', 'pointercancel', 'blur']) {
+  for (const type of ['pointerup', 'pointercancel']) {
     window.addEventListener(type, release, {signal, capture:true});
   }
+  window.addEventListener('blur', release, {signal});
   preview.addEventListener('camera-change', queueSwap, {signal});
   detail.addEventListener('load', () => {
-    stopFit = fitRenderModel(detail, frame, isStand);
+    stopFit = fitRenderModel(detail, frame, kind);
     ready = true;
     queueSwap();
   }, {signal, once:true});
