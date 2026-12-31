@@ -58,7 +58,7 @@ const studios = {
   stand:   {w:.7020, h:.6088, aspect:.94, exposure:.86},
   drone:   {w:.9277, h:.4328, aspect:1, exposure:.68},
   bicycle: {w:.9385, h:.6780, aspect:1, exposure:.39},
-  sneaker: {w:.8971, h:.6289, aspect:1, exposure:.53}
+  sneaker: {w:.9120, h:.6063, aspect:1, exposure:.53}
 };
 export function studioRaster(width,height,dpr,smallGPU,kind) {
   const {w,h:heightRatio,aspect} = studios[kind];
@@ -138,7 +138,7 @@ function studioLight(kind) {
         const overhead=bell((x+.1)/.42)*bell((y-.95)/.16);
         const bounce=bell((y+.53)/.25);
         if (kind==='drone') {
-          neutral=.12+.09*(1+y)+2.8*overhead+2.4*soft+10*strip+.55*bar+.22*fill+.5*bounce;
+          neutral=.12+.09*(1+y)+2.8*overhead+2.4*soft+10*strip+.55*bar+.22*fill+.5*bounce+1.15*bell((y+.89)/.16);
           cool=1.2*rim+6*bell((z-.29)/.1)*bell((x+.88)/.17);
           edge=.095*back+5*bell((z+.62)/.065)*bell((y-.72)/.13)
                +9*bell((x+.76)/.05)*bell((y-.33)/.36)*bell((z+.56)/.19);
@@ -147,7 +147,7 @@ function studioLight(kind) {
           cool=.73*rim;
           edge=.82*back;
         } else {
-          neutral=.19+.15*(1+y)+2.9*overhead+2.6*soft+key+.76*bar+.32*fill+.52*bounce;
+          neutral=.17+.15*(1+y)+2.9*overhead+2.6*soft+key+.76*bar+.32*fill+.48*bounce+1.83*bell((y+.89)/.16);
           cool=.39*rim;
           edge=.71*back;
         }
@@ -192,10 +192,10 @@ const finishes = {
     'Swoosh':[.06,.34,[.009,.011,.014,1]],
     'Tongue textile':[0,.85,[.67,.71,.77,1]],
     'Tongue facing':[0,.66,[.77,.81,.86,1]],
-    'Rubber tread':[0,.78,[.014,.016,.021,1]],
-    'Heel foam':[0,.69,[.025,.029,.04,1]],
+    'Rubber tread':[0,.72,[.027,.031,.042,1]],
+    'Heel foam':[0,.69,[.039,.044,.06,1]],
     'Quarter mesh':[0,.82,[.305,.334,.378,1]],
-    'Silver quarter panel':[.39,.39,[.55,.593,.67,1]],
+    'Silver quarter panel':[.32,.46,[.51,.555,.62,1]],
     'Seams':[0,.8,[.28,.39,.62,1]],
     'Toe mesh':[0,.78,[.205,.355,.65,1]],
     'Reflective heel dots':[.42,.235],
@@ -207,6 +207,9 @@ function polishMaterials(model,kind) {
     const pbr = material.pbrMetallicRoughness;
     const finish=finishes[kind]?.[material.name];
     if (!finish) continue;
+    // The crank, chainrings and derailleur use open shells in both LODs.
+    // Culling the back faces leaves the far pedal floating in mid-air.
+    if (kind==='bicycle' && material.name==='Touring bicycle 1002') material.setDoubleSided(true);
     const [metal,rough,tint,coat]=finish;
     if (metal!=null) pbr.setMetallicFactor(metal);
     pbr.setRoughnessFactor(rough);
